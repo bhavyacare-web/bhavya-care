@@ -12,16 +12,18 @@ const firebaseConfig = {
 };
 
 let db = null;
+let storage = null;
 try {
     if (typeof firebase !== "undefined") {
         if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
         if (typeof firebase.firestore === "function") db = firebase.firestore();
+        if (typeof firebase.storage === "function") storage = firebase.storage();
     }
 } catch (e) {
     console.error("Init error:", e);
 }
 
-const GOOGLE_SCRIPT_URL = "[https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec](https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec)";
+const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec";
 
 let isUserVip = false;
 let currentPlanStatus = "basic";
@@ -38,8 +40,11 @@ let unsubPatient = null;
 let unsubWallet = null;
 let unsubBookingsUid = null;
 let unsubBookingsMobile = null;
+let unsubRetests = null;
+
 let bookingsByUidMap = new Map();
 let bookingsByMobileMap = new Map();
+let retestByOrderMap = new Map();
 
 // =======================================================
 // SECURITY & FORMATTING HELPERS
@@ -206,6 +211,7 @@ function stopRealtimeListeners() {
     try { if (unsubWallet) unsubWallet(); } catch (e) {}
     try { if (unsubBookingsUid) unsubBookingsUid(); } catch (e) {}
     try { if (unsubBookingsMobile) unsubBookingsMobile(); } catch (e) {}
+    try { if (unsubRetests) unsubRetests(); } catch (e) {}
 }
 
 async function logoutDashboard() {
@@ -468,7 +474,6 @@ function startRealtimeDashboard(user) {
             safeSetText("infoName", pName);
             safeSetText("infoMobile", pMobile);
 
-            // Option 2: Withdraw / KYC button ALWAYS visible
             const btnWithdraw = document.getElementById("btn-withdraw");
             if (btnWithdraw) {
                 const isWithdrawActive = String(patient.withdraw || "").toLowerCase() === "active";
@@ -478,13 +483,11 @@ function startRealtimeDashboard(user) {
                     : '<i class="fas fa-university"></i> Withdraw / KYC';
             }
 
-            // Pending VIP English Warning Banner
             const pendingWarnEl = document.getElementById("dashPendingVipWarning");
             if (pendingWarnEl) {
                 pendingWarnEl.style.display = (planRaw === "pending") ? "flex" : "none";
             }
 
-            // VIP Status Card
             safeSetText("vipStatus", planRaw === "pending" ? "VIP PENDING" : planRaw.toUpperCase());
             const vipBtn = document.getElementById("btn-vip-action");
             if (vipBtn) {
@@ -499,14 +502,12 @@ function startRealtimeDashboard(user) {
                 }
             }
 
-            // Render Split VIP Complimentary Packages & VIP Details Modal
             renderVipPackagesSection(patient, pName, pUserId);
 
-            // Profile Fields & Avatar
             const banner = document.getElementById("profileBanner");
             const profileImages = document.querySelectorAll(".profile-img");
             const editPreview = document.getElementById("editProfilePreview");
-            const fallbackUrl = `[https://ui-avatars.com/api/?name=$](https://ui-avatars.com/api/?name=$){encodeURIComponent(pName)}&background=e6f0fa&color=0056b3&bold=true`;
+            const fallbackUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(pName)}&background=e6f0fa&color=0056b3&bold=true`;
 
             safeSetValue("infoEmail", patient.email || "");
             safeSetValue("infoAddress", patient.address || "");
@@ -527,13 +528,11 @@ function startRealtimeDashboard(user) {
             const isProfileComplete = !!(patient.address && (patient.city || patient.city_village) && patient.pincode);
             if (banner) banner.style.display = isProfileComplete ? "none" : "block";
 
-            // Refresh VIP Exclusive Special Offers (discount_profile) & Trending Packages
             if (dashAllServices.length > 0) {
                 renderVipSpecialOffers();
                 renderDashboardPackages(dashCurrentSubCat);
             }
 
-            // Start Walk-in Mobile Auto-Link listener once mobile is known
             if (!mobileListenerStarted && pMobile) {
                 mobileListenerStarted = true;
                 startMobileLinkedBookingsListener(pMobile);
@@ -584,9 +583,25 @@ function startRealtimeDashboard(user) {
         });
         mergeAndRenderAllBookings();
     });
+
+    // 4. Real-time Re-test Requests Listener (Pending / Approved / Rejected + Reason / Completed)
+    unsubRetests = db.collection("retest_requests").where("uid", "==", user.uid).onSnapshot((snap) => {
+        retestByOrderMap.clear();
+        const docs = [];
+        snap.forEach(doc => {
+            const d = doc.data();
+            docs.push({ docId: doc.id, ...d, ts: getTimestampMillis(d.created_at) });
+        });
+        docs.sort((a, b) => a.ts - b.ts);
+        docs.forEach(r => {
+            if (r.order_id) retestByOrderMap.set(String(r.order_id), r);
+        });
+        renderBookingCards(globalBookingsData);
+        renderFilteredReports(globalCompletedReports);
+    }, (err) => console.warn("Retest listener skipped:", err.message));
 }
 
-// Auto-Link Walk-in & Camp Bookings/Reports by Patient's 10-digit Mobile Number
+// Auto-Link Walk-in & Camp Bookings/Reports by 10-digit Mobile Number
 function startMobileLinkedBookingsListener(rawMobile) {
     if (!db || !rawMobile) return;
     const digits10 = String(rawMobile).replace(/\D/g, "").slice(-10);
@@ -623,7 +638,7 @@ function mergeAndRenderAllBookings() {
 }
 
 // =======================================================
-// VIP PACKAGE DETAILS & SPLIT CLAIM CARDS (VIP-FREE-001 & VIP-FREE-002)
+// VIP PACKAGE DETAILS & SPLIT CLAIM CARDS
 // =======================================================
 function renderVipPackagesSection(patient, pName, pUserId) {
     const cardBox = document.getElementById("vipPackagesCard");
@@ -642,7 +657,6 @@ function renderVipPackagesSection(patient, pName, pUserId) {
         ? Number(patient.vip_ecg_pft_pkg_remaining)
         : (patient.vip_ecg_pft_pkg_claimed ? 0 : memberCount);
 
-    // Populate VIP Details Modal
     safeSetText("vd-plan-type", memberCount >= 2 ? `${memberCount} Members Family Plan` : "1 Member Individual Plan");
     safeSetText("vd-start", vd.start_date || vd.vip_start_date || (isUserVip ? "Active" : "Pending"));
     safeSetText("vd-end", vd.end_date || vd.vip_end_date || (isUserVip ? "Active" : "Pending"));
@@ -678,7 +692,6 @@ function renderVipPackagesSection(patient, pName, pUserId) {
         } else { mem3.style.display = "none"; }
     }
 
-    // Show VIP Packages Card on Dashboard Overview for Active VIP
     if (!cardBox || !grid) return;
     if (!isUserVip) {
         cardBox.style.display = "none";
@@ -776,8 +789,7 @@ if (fileInput) {
                 const scaleSize = 200 / img.width;
                 canvas.width = 200;
                 canvas.height = img.height * scaleSize;
-                const ctx = canvas.getContext("2d");
-                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
                 const compressedBase64 = canvas.toDataURL("image/jpeg", 0.6);
                 document.getElementById("editProfilePreview").src = compressedBase64;
                 document.getElementById("infoImageBase64").value = compressedBase64;
@@ -873,6 +885,7 @@ function normalizeBookingDoc(docId, d) {
         order_id: d.order_id || docId,
         date: formatFirestoreDate(d.created_at || d.date),
         timestamp: createdTs,
+        completed_at_ms: getTimestampMillis(d.completed_at || d.updated_at || d.created_at),
         patient_name: d.patient_name || "Patient",
         mobile: d.mobile || "",
         email: d.email || "",
@@ -887,6 +900,7 @@ function normalizeBookingDoc(docId, d) {
         sample_collected_by: d.sample_collected_by || "",
         reverted_to_basic: !!d.reverted_to_basic,
         report_pdf: d.report_pdf || d.report_urls || d.report_url || "",
+        retest_report_url: d.retest_report_url || "",
         hand_reports: d.hand_reports || "",
         rating: d.rating || ""
     };
@@ -902,6 +916,65 @@ function parseReportUrls(rawVal) {
         if (Array.isArray(parsed)) return parsed.filter(u => u && String(u).trim() !== "");
     } catch (e) {}
     return [str];
+}
+
+// Re-test Status Box / 48-Hour Button Builder (Prevents Duplicate Form & Shows Live Reason)
+function buildRetestStatusOrBtnHtml(bk) {
+    const orderId = String(bk.order_id || "");
+    const rt = retestByOrderMap.get(orderId);
+    const retestPdf = (rt && rt.retest_report_url) || bk.retest_report_url || "";
+
+    // 1. Verified Re-test Report Ready / Completed
+    if (retestPdf || (rt && String(rt.status || "").toLowerCase() === "completed")) {
+        return `
+        <div style="margin-top:10px; padding:11px 12px; background:#eff6ff; border:1.5px solid #3b82f6; border-radius:10px;">
+            <div style="font-size:11.5px; color:#1d4ed8; font-weight:800; margin-bottom:4px;">
+                <i class="fas fa-shield-alt"></i> Triple Protection Re-test Completed
+            </div>
+            ${rt && rt.test_name ? `<div style="font-size:11.5px; color:#334155;"><strong>Test:</strong> ${escapeHtml(rt.test_name)}</div>` : ""}
+            ${rt && rt.admin_remarks ? `<div style="font-size:11.5px; color:#475569; margin-top:3px;"><strong>Lab Remarks:</strong> ${escapeHtml(rt.admin_remarks)}</div>` : ""}
+            ${retestPdf ? `<a href="${escapeHtml(retestPdf)}" target="_blank" rel="noopener noreferrer" style="display:block; text-align:center; margin-top:8px; padding:10px; background:#2563eb; color:white; border-radius:8px; text-decoration:none; font-weight:800; font-size:12px;"><i class="fas fa-file-medical"></i> Download Re-test / Verified Report PDF</a>` : ""}
+        </div>`;
+    }
+
+    // 2. Request Already Submitted -> Pending / Approved / Rejected (With Reason)
+    if (rt) {
+        const st = String(rt.status || "Pending").toLowerCase();
+
+        if (st === "rejected") {
+            return `
+            <div style="margin-top:10px; padding:11px 12px; background:#fef2f2; border:1.5px solid #ef4444; border-radius:10px; font-size:12px; color:#991b1b; line-height:1.5;">
+                <div style="font-weight:800; margin-bottom:3px;"><i class="fas fa-times-circle"></i> Re-test Request Rejected</div>
+                <div><strong>Test:</strong> ${escapeHtml(rt.test_name || "-")}</div>
+                <div style="margin-top:4px; background:#ffffff; padding:7px 9px; border-radius:7px; border:1px solid #fecaca;">
+                    <strong>Reason:</strong> ${escapeHtml(rt.admin_remarks || "Request did not meet Triple Protection re-test criteria.")}
+                </div>
+            </div>`;
+        }
+
+        if (st === "approved") {
+            return `
+            <div style="margin-top:10px; padding:11px 12px; background:#ecfdf5; border:1.5px solid #10b981; border-radius:10px; font-size:12px; color:#065f46; line-height:1.5;">
+                <div style="font-weight:800; margin-bottom:3px;"><i class="fas fa-check-circle"></i> Re-test Approved / Scheduled</div>
+                <div><strong>Test:</strong> ${escapeHtml(rt.test_name || "-")}</div>
+                ${rt.admin_remarks ? `<div style="margin-top:4px; background:#ffffff; padding:7px 9px; border-radius:7px; border:1px solid #a7f3d0;"><strong>Lab Note:</strong> ${escapeHtml(rt.admin_remarks)}</div>` : ""}
+            </div>`;
+        }
+
+        return `
+        <div style="margin-top:10px; padding:10px 12px; background:#fffbeb; border:1.5px solid #f59e0b; border-radius:10px; font-size:12px; color:#92400e; line-height:1.5;">
+            <div style="font-weight:800;"><i class="fas fa-hourglass-half"></i> Re-test Request Pending Review</div>
+            <div><strong>Test:</strong> ${escapeHtml(rt.test_name || "-")} • Our quality team is verifying your doctor's prescription.</div>
+        </div>`;
+    }
+
+    // 3. Enforce 48-Hour Window
+    const hoursPassed = bk.completed_at_ms ? ((Date.now() - bk.completed_at_ms) / (1000 * 60 * 60)) : 0;
+    if (hoursPassed > 48) {
+        return `<div style="margin-top:8px; font-size:11px; color:#64748b; text-align:center; font-weight:600;"><i class="fas fa-lock"></i> Triple Protection 48-hour re-test window closed.</div>`;
+    }
+
+    return `<button onclick="openRetestModal('${escapeHtml(orderId)}')" style="margin-top:8px; width:100%; background:#ffffff; color:var(--primary); border:1.5px solid var(--primary); padding:9px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;"><i class="fas fa-shield-alt"></i> Doubtful Result? Request Re-test (48h)</button>`;
 }
 
 function clearBookingFilters() {
@@ -994,7 +1067,7 @@ function renderBookingCards(bookings) {
             if (handReportsArr.length > 0) {
                 reportSectionHtml += `<div style="font-size:11px; color:#b45309; margin-top:8px; font-weight:bold; text-transform:uppercase;">Collect Physically (In-Hand):</div><ul style="margin:4px 0; padding-left:20px; font-size:12px; color:#b45309; font-weight:600;">${handReportsArr.map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ul>`;
             }
-            reportSectionHtml += `<button onclick="openRetestModal('${escapeHtml(bk.order_id)}')" style="margin-top:8px; width:100%; background:#ffffff; color:var(--primary); border:1.5px solid var(--primary); padding:9px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;"><i class="fas fa-shield-alt"></i> Doubtful Result? Request Re-test</button></div>`;
+            reportSectionHtml += buildRetestStatusOrBtnHtml(bk) + `</div>`;
         }
 
         cardsHtml += `
@@ -1029,29 +1102,97 @@ function renderBookingCards(bookings) {
 }
 
 function openRetestModal(orderId) {
+    if (retestByOrderMap.has(String(orderId))) {
+        showToast("Re-test request already submitted for this order.", "info");
+        return;
+    }
     document.getElementById("rtOrderIdHidden").value = orderId;
     document.getElementById("rtOrderIdTxt").innerText = "#" + orderId;
     document.getElementById("rtTestNameInput").value = "";
     document.getElementById("rtReasonInput").value = "";
+    const rxEl = document.getElementById("rtDoctorRxFile");
+    if (rxEl) rxEl.value = "";
+    const cbEl = document.getElementById("rtPolicyConsent");
+    if (cbEl) cbEl.checked = false;
     document.getElementById("retestModal").style.display = "block";
+}
+
+function compressRxImageToBase64(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = (ev) => {
+            const img = new Image();
+            img.src = ev.target.result;
+            img.onload = () => {
+                const canvas = document.createElement("canvas");
+                const maxW = 800;
+                const scale = img.width > maxW ? (maxW / img.width) : 1;
+                canvas.width = img.width * scale;
+                canvas.height = img.height * scale;
+                canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+                resolve(canvas.toDataURL("image/jpeg", 0.72));
+            };
+            img.onerror = reject;
+        };
+        reader.onerror = reject;
+    });
 }
 
 async function submitRetestRequest() {
     const orderId = document.getElementById("rtOrderIdHidden").value;
     const testName = document.getElementById("rtTestNameInput").value.trim();
     const reason = document.getElementById("rtReasonInput").value.trim();
+    const rxFileInput = document.getElementById("rtDoctorRxFile");
+    const consentCb = document.getElementById("rtPolicyConsent");
     const btn = document.getElementById("btnSubmitRetest");
 
+    if (retestByOrderMap.has(String(orderId))) {
+        showToast("You have already submitted a re-test request for this order.", "error");
+        document.getElementById("retestModal").style.display = "none";
+        return;
+    }
     if (!testName || !reason) {
-        showToast("Please enter both test name and reason.", "error");
+        showToast("Please enter both doubtful test name and reason.", "error");
+        return;
+    }
+    if (!rxFileInput || !rxFileInput.files || rxFileInput.files.length === 0) {
+        showToast("MBBS/MD Doctor's written prescription is mandatory.", "error");
+        return;
+    }
+    if (consentCb && !consentCb.checked) {
+        showToast("Please tick the Triple Protection policy consent checkbox.", "error");
         return;
     }
     if (!db || !currentAuthUser) return;
 
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting...';
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading & Submitting...';
     btn.disabled = true;
 
     try {
+        const file = rxFileInput.files[0];
+        let doctorRxUrl = "";
+        let doctorRxBase64 = "";
+
+        if (!storage && typeof firebase.storage === "function") storage = firebase.storage();
+        if (storage) {
+            try {
+                const safeName = `retest_rx_${orderId}_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+                const snap = await storage.ref().child(`prescriptions/${safeName}`).put(file);
+                doctorRxUrl = await snap.ref.getDownloadURL();
+            } catch (stErr) {
+                console.warn("Storage upload fallback:", stErr);
+            }
+        }
+
+        if (!doctorRxUrl) {
+            if (file.type && file.type.startsWith("image/")) {
+                doctorRxBase64 = await compressRxImageToBase64(file);
+            } else {
+                throw new Error("Could not upload PDF. Please upload a clear photo of the doctor's prescription.");
+            }
+        }
+
         const pName = (currentPatientDoc && (currentPatientDoc.name || currentPatientDoc.patient_name)) || "Patient";
         const pMobile = (currentPatientDoc && (currentPatientDoc.mobile || currentPatientDoc.mobile_number)) || currentAuthUser.phoneNumber || "";
         const pEmail = (currentPatientDoc && currentPatientDoc.email) || "";
@@ -1065,8 +1206,12 @@ async function submitRetestRequest() {
             email: pEmail,
             test_name: testName,
             reason: reason,
+            doctor_rx_url: doctorRxUrl,
+            doctor_rx_base64: doctorRxBase64,
+            policy_accepted: true,
             status: "Pending",
             admin_remarks: "",
+            retest_report_url: "",
             created_at: firebase.firestore.FieldValue.serverTimestamp()
         });
 
@@ -1081,14 +1226,15 @@ async function submitRetestRequest() {
                       <li><b>Patient:</b> ${escapeHtml(pName)} (${escapeHtml(pMobile)})</li>
                       <li><b>Doubtful Test:</b> ${escapeHtml(testName)}</li>
                       <li><b>Reason:</b> ${escapeHtml(reason)}</li>
+                      ${doctorRxUrl ? `<li><b>MBBS Doctor Rx:</b> <a href="${escapeHtml(doctorRxUrl)}">View Prescription</a></li>` : "<li><b>MBBS Doctor Rx:</b> Attached in Admin Panel</li>"}
                     </ul>
                    </div>`
         });
 
         document.getElementById("retestModal").style.display = "none";
-        showToast("Re-test request submitted! Our quality team will contact you shortly.", "success");
+        showToast("Re-test request submitted! Status is now Pending Review.", "success");
     } catch (e) {
-        showToast("Failed to submit request: " + e.message, "error");
+        showToast("Submission failed: " + e.message, "error");
     } finally {
         btn.innerHTML = '<i class="fas fa-sync-alt"></i> Submit Re-test Request';
         btn.disabled = false;
@@ -1205,12 +1351,12 @@ function renderFilteredReports(bookings) {
             hasReports = true;
             let linksHtml = "";
             onlinePdfArr.forEach((url, i) => {
-                linksHtml += `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="display:block; text-align:center; background:var(--success-light); color:#065f46; padding:11px; border-radius:10px; text-decoration:none; font-weight:800; font-size:12px; margin-top:8px; border:1px solid #a7f3d0;"><i class="fas fa-cloud-download-alt"></i> Download E-Report ${onlinePdfArr.length > 1 ? i + 1 : "PDF"}</a>`;
+                linksHtml += `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="display:block; text-align:center; background:var(--success-light); color:#065f46; padding:11px; border-radius:10px; text-decoration:none; font-weight:800; font-size:12px; margin-top:8px; border:1px solid #a7f3d0;"><i class="fas fa-cloud-download-alt"></i> Download Original E-Report ${onlinePdfArr.length > 1 ? i + 1 : "PDF"}</a>`;
             });
             if (handReportsArr.length > 0) {
                 linksHtml += `<div style="font-size:11px; color:#b45309; margin-top:10px; font-weight:700; text-transform:uppercase;">Collect Physically (In-Hand):</div><ul style="margin:4px 0; padding-left:20px; font-size:12px; color:#b45309; font-weight:600;">${handReportsArr.map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ul>`;
             }
-            linksHtml += `<button onclick="openRetestModal('${escapeHtml(bk.order_id)}')" style="margin-top:8px; width:100%; background:#eff6ff; color:var(--primary); border:1.5px solid #93c5fd; padding:10px; border-radius:10px; font-size:12px; font-weight:800; cursor:pointer;"><i class="fas fa-shield-alt"></i> Triple Protection: Doubtful Result? Request Re-test</button>`;
+            linksHtml += buildRetestStatusOrBtnHtml(bk);
 
             reportsHtml += `
             <div style="background:#fff; border:1px solid var(--border); border-left: 4px solid var(--success); border-radius:12px; padding:16px; margin-bottom:14px;">
@@ -1423,7 +1569,6 @@ function buildPackageCardHtml(pkg, isVip, isSpecialOffer = false) {
     </div>`;
 }
 
-// Dedicated VIP Special Offers Section (discount_profile)
 function renderVipSpecialOffers() {
     const section = document.getElementById("vipSpecialOffersSection");
     const slider = document.getElementById("vipSpecialOffersSlider");
@@ -1522,6 +1667,10 @@ window.showDashPopup = function (id) {
             html = `<div style="background:#e0f2fe;color:#0284c7;padding:7px 12px;border-radius:8px;font-weight:bold;font-size:12px;margin-bottom:12px;display:inline-block;"><i class="fas fa-microscope"></i> Includes ${escapeHtml(srv.number_of_test)} Parameters</div>` + html;
         }
         document.getElementById("dashModalDesc").innerHTML = html;
+        document.getElementById("dashboardInfoModal").style.display = "flex";
+    } else if (String(id).toUpperCase() === "VIP-FREE-002") {
+        document.getElementById("dashModalTitle").innerText = "VIP Package: ECG + PFT + 50+ Body Parameters";
+        document.getElementById("dashModalDesc").innerHTML = "<ul><li>ECG (Heart Screening)</li><li>PFT (Pulmonary Function Test)</li><li>50+ Body Composition Parameters Analysis</li></ul>";
         document.getElementById("dashboardInfoModal").style.display = "flex";
     } else {
         showToast("Details loading or unavailable.", "info");
