@@ -8,28 +8,44 @@
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://www.bhavyadiagnostics.com/contact.html">
     <link rel="icon" href="image/logo.jpeg" type="image/jpeg">
+    <link rel="apple-touch-icon" href="image/logo.jpeg">
 
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
-        :root { --primary: #0056b3; --primary-hover: #004494; --primary-light: #e6f0fa; --success: #10b981; --warning: #f59e0b; --bg-color: #f8fafc; --card-bg: #ffffff; --text-main: #0f172a; --text-muted: #64748b; --border: #e2e8f0; }
-        * { box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        :root {
+            --primary: #0056b3; --primary-hover: #004494; --primary-light: #e6f0fa;
+            --success: #10b981; --warning: #f59e0b; --danger: #ef4444;
+            --bg-color: #f8fafc; --card-bg: #ffffff;
+            --text-main: #0f172a; --text-muted: #64748b; --border: #e2e8f0;
+        }
+        * { box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
         body { background: var(--bg-color); margin: 0; padding-bottom: 40px; color: var(--text-main); }
-        
-        .header { background: var(--card-bg); padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 15px rgba(0,0,0,0.03); position: sticky; top: 0; z-index: 100; border-bottom: 1px solid var(--border); }
+
+        .header { background: var(--card-bg); padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; gap: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); position: sticky; top: 0; z-index: 100; border-bottom: 1px solid var(--border); }
         .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-        .brand img { height: 40px; border-radius: 8px; }
+        .brand img { height: 40px; width: 40px; border-radius: 8px; object-fit: contain; }
         .brand h3 { margin: 0; font-size: 18px; font-weight: 800; color: var(--primary); }
         .brand span { color: var(--success); }
-        .back-btn { background: var(--primary-light); color: var(--primary); border: none; padding: 9px 15px; border-radius: 8px; font-weight: 700; cursor: pointer; text-decoration: none; font-size: 13px; display: flex; align-items: center; gap: 6px; }
-        
+        .back-btn { background: var(--primary-light); color: var(--primary); border: none; padding: 9px 15px; border-radius: 8px; font-weight: 700; cursor: pointer; text-decoration: none; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+
         .container { max-width: 800px; margin: 28px auto; padding: 0 18px; }
-        
-        .page-title { text-align: center; margin-bottom: 26px; }
+
+        .page-title { text-align: center; margin-bottom: 24px; }
         .page-title h1 { margin: 0 0 8px 0; font-size: 26px; font-weight: 800; color: var(--text-main); }
         .page-title p { margin: 0; color: var(--text-muted); font-size: 14px; }
 
-        .contact-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 26px; }
+        .ticket-history-bar {
+            display: none; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+            background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 14px; padding: 12px 16px; margin-bottom: 20px;
+            font-size: 13px; color: #1e40af; font-weight: 600;
+        }
+        .ticket-history-bar a {
+            background: var(--primary); color: #ffffff; text-decoration: none; padding: 8px 14px;
+            border-radius: 9px; font-size: 12.5px; font-weight: 800; white-space: nowrap;
+        }
+
+        .contact-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 24px; }
         .c-card { background: var(--card-bg); padding: 20px; border-radius: 16px; border: 1px solid var(--border); text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.02); transition: 0.25s; text-decoration: none; color: inherit; display: block; }
         .c-card:hover { transform: translateY(-3px); border-color: var(--primary); box-shadow: 0 8px 20px rgba(0, 86, 179, 0.1); }
         .c-card i { font-size: 28px; margin-bottom: 10px; }
@@ -38,7 +54,7 @@
 
         .form-card { background: var(--card-bg); border-radius: 18px; padding: 26px; box-shadow: 0 10px 30px rgba(0,0,0,0.04); border: 1px solid var(--border); margin-bottom: 25px; }
         .form-card h3 { margin: 0 0 18px 0; color: var(--primary); display: flex; align-items: center; gap: 8px; font-size: 18px; }
-        
+
         .form-group { margin-bottom: 16px; }
         .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
         label { font-weight: 700; display: block; margin-bottom: 6px; font-size: 13px; color: #334155; }
@@ -49,13 +65,23 @@
         .btn-submit { background: var(--primary); color: white; border: none; padding: 15px; border-radius: 12px; font-size: 15px; font-weight: 800; width: 100%; cursor: pointer; transition: 0.25s; box-shadow: 0 4px 15px rgba(0, 86, 179, 0.25); margin-top: 8px; }
         .btn-submit:disabled { background: #94a3b8; cursor: not-allowed; box-shadow: none; }
 
+        #ticketSuccessBox {
+            display: none; background: #ecfdf5; border: 1.5px solid #34d399; color: #065f46;
+            border-radius: 14px; padding: 16px; margin-bottom: 18px; font-size: 13.5px; line-height: 1.55;
+        }
+
         #toast-container { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 10px; width: 90%; max-width: 400px; pointer-events: none; }
         .toast { background: #1e293b; color: white; padding: 14px 20px; border-radius: 10px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; animation: slideUpToast 0.35s ease; }
         .toast.success { background: var(--success); }
-        .toast.error { background: #ef4444; }
+        .toast.error { background: var(--danger); }
         @keyframes slideUpToast { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 
-        @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } .form-card { padding: 20px; } }
+        @media (max-width: 600px) {
+            .grid-2 { grid-template-columns: 1fr; }
+            .form-card { padding: 20px; }
+            .header { padding: 12px 14px; }
+            .brand h3 { font-size: 16px; }
+        }
     </style>
 </head>
 <body>
@@ -72,6 +98,12 @@
     <div class="page-title">
         <h1>How can we help you?</h1>
         <p>Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh • Timings: 7:00 AM – 8:00 PM</p>
+    </div>
+
+    <!-- Shown automatically to logged-in patients -->
+    <div id="ticketHistoryBar" class="ticket-history-bar">
+        <span><i class="fas fa-history"></i> Already raised a ticket? Track live status &amp; support replies in your dashboard.</span>
+        <a href="patient_dashboard/patient_dashboard.html">View My Tickets</a>
     </div>
 
     <!-- Quick Contact Cards -->
@@ -96,6 +128,9 @@
     <!-- Contact Form -->
     <div class="form-card">
         <h3><i class="fas fa-paper-plane"></i> Send us a message</h3>
+
+        <div id="ticketSuccessBox"></div>
+
         <form id="supportForm">
             <div class="grid-2">
                 <div class="form-group">
@@ -104,7 +139,7 @@
                 </div>
                 <div class="form-group">
                     <label>Mobile Number <span style="color:#ef4444;">*</span></label>
-                    <input type="tel" id="supMobile" placeholder="10-digit mobile number" maxlength="10" required>
+                    <input type="tel" inputmode="numeric" id="supMobile" placeholder="10-digit mobile number" maxlength="10" required>
                 </div>
             </div>
 
@@ -137,7 +172,7 @@
                 </div>
                 <div class="form-group">
                     <label>Order ID (Optional)</label>
-                    <input type="text" id="supOrderId" placeholder="E.g., ORD-123456">
+                    <input type="text" id="supOrderId" placeholder="E.g., ORD-123456" oninput="this.value=this.value.toUpperCase().replace(/^#/, '')">
                 </div>
             </div>
 
@@ -157,6 +192,7 @@
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+<script src="custom-alert.js"></script>
 
 <script>
     const firebaseConfig = {
@@ -188,50 +224,73 @@
 
     const getClean10DigitMobile = (rawNum) => {
         if (!rawNum) return "";
-        let clean = String(rawNum).replace(/\D/g, '');
+        let clean = String(rawNum).replace(/\D/g, "");
         if (clean.length > 10) clean = clean.slice(-10);
         return clean;
     };
 
-    function showToast(message, type = 'success') {
-        const container = document.getElementById('toast-container');
-        const toast = document.createElement('div');
+    function showToast(message, type = "success") {
+        const container = document.getElementById("toast-container");
+        const toast = document.createElement("div");
         toast.className = `toast ${type}`;
-        const icon = type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle';
+        const icon = type === "success" ? "fa-check-circle" : "fa-exclamation-circle";
         toast.innerHTML = `<i class="fas ${icon}"></i> <span>${escapeHtml(message)}</span>`;
         container.appendChild(toast);
         setTimeout(() => { toast.remove(); }, 3500);
     }
 
+    // Optional prefill if opened with ?order_id=ORD-123456
+    document.addEventListener("DOMContentLoaded", () => {
+        const params = new URLSearchParams(window.location.search);
+        const oid = params.get("order_id");
+        if (oid) {
+            document.getElementById("supOrderId").value = oid.toUpperCase().replace(/^#/, "");
+        }
+    });
+
+    function fillUserFields(name, mobile10, email) {
+        if (name) {
+            const nameInput = document.getElementById("supName");
+            nameInput.value = name;
+            nameInput.readOnly = true;
+        }
+        if (mobile10 && mobile10.length === 10) {
+            const mobileInput = document.getElementById("supMobile");
+            mobileInput.value = mobile10;
+            mobileInput.readOnly = true;
+        }
+        if (email) {
+            document.getElementById("supEmail").value = email;
+        }
+    }
+
     firebase.auth().onAuthStateChanged(async (user) => {
         if (user) {
             loggedInUid = user.uid;
-            if (localStorage.getItem("bhavya_role") === "patient") {
+            loggedInUserId = localStorage.getItem("bhavya_user_id") || user.uid;
+
+            if (localStorage.getItem("bhavya_role") === "patient" || user.phoneNumber) {
                 document.getElementById("backLink").href = "patient_dashboard/patient_dashboard.html";
+                document.getElementById("ticketHistoryBar").style.display = "flex";
             }
+
+            // Immediate fallback autofill from Auth + localStorage
+            fillUserFields(
+                localStorage.getItem("bhavya_name") || "",
+                getClean10DigitMobile(user.phoneNumber || localStorage.getItem("bhavya_mobile")),
+                ""
+            );
 
             try {
                 const snap = await db.collection("patients").doc(user.uid).get();
                 if (snap.exists) {
                     const p = snap.data();
-                    loggedInUserId = p.user_id || localStorage.getItem("bhavya_user_id") || user.uid;
-                    const name = p.name || p.patient_name || localStorage.getItem("bhavya_name") || "";
-                    const mobile = getClean10DigitMobile(p.mobile || p.mobile_number || user.phoneNumber);
-                    const email = p.email || "";
-
-                    if (name) {
-                        const nameInput = document.getElementById("supName");
-                        nameInput.value = name;
-                        nameInput.readOnly = true;
-                    }
-                    if (mobile.length === 10) {
-                        const mobileInput = document.getElementById("supMobile");
-                        mobileInput.value = mobile;
-                        mobileInput.readOnly = true;
-                    }
-                    if (email) {
-                        document.getElementById("supEmail").value = email;
-                    }
+                    loggedInUserId = p.user_id || loggedInUserId;
+                    fillUserFields(
+                        p.name || p.patient_name || localStorage.getItem("bhavya_name") || "",
+                        getClean10DigitMobile(p.mobile || p.mobile_number || user.phoneNumber),
+                        p.email || ""
+                    );
                 }
             } catch (e) {
                 console.warn("Autofill error:", e);
@@ -247,7 +306,7 @@
         const email = document.getElementById("supEmail").value.trim().toLowerCase();
         const userType = document.getElementById("supUserType").value;
         const issueType = document.getElementById("supIssueType").value;
-        const orderId = document.getElementById("supOrderId").value.trim().toUpperCase();
+        const orderId = document.getElementById("supOrderId").value.trim().toUpperCase().replace(/^#/, "");
         const message = document.getElementById("supMessage").value.trim();
         const btn = document.getElementById("btnSubmit");
 
@@ -256,29 +315,35 @@
             return;
         }
 
+        const effectiveUid = loggedInUid || (firebase.auth().currentUser ? firebase.auth().currentUser.uid : "");
+        const effectiveUserId = (loggedInUserId && loggedInUserId !== "GUEST")
+            ? loggedInUserId
+            : (localStorage.getItem("bhavya_user_id") || (effectiveUid || "GUEST"));
+
         btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Submitting...`;
         btn.disabled = true;
 
         try {
             const ticketId = "TKT-" + Date.now().toString().slice(-6);
 
-            // 1. Save directly in Firestore 'support_queries' (shows immediately in Admin Panel)
+            // 1. Save in Firestore 'support_queries' (Synced live to Admin Panel & Patient Dashboard)
             await db.collection("support_queries").doc(ticketId).set({
                 ticket_id: ticketId,
-                uid: loggedInUid || "",
-                user_id: loggedInUserId || "GUEST",
+                uid: effectiveUid,
+                user_id: effectiveUserId,
                 name: name,
                 mobile: mobile,
                 email: email,
                 user_type: userType,
                 issue_type: issueType,
-                order_id: orderId || "N/A",
+                order_id: orderId,
                 message: message,
                 status: "Open",
+                admin_reply: "",
                 created_at: firebase.firestore.FieldValue.serverTimestamp()
             });
 
-            // 2. Send email alert to contact@bhavyadiagnostics.com
+            // 2. Email alert to Bhavya Diagnostics Admin
             await db.collection("mail").add({
                 from: "Bhavya Diagnostics <contact@bhavyadiagnostics.com>",
                 replyTo: email && email.includes("@") ? email : "contact@bhavyadiagnostics.com",
@@ -296,6 +361,7 @@
                 }
             }).catch(() => {});
 
+            // 3. Confirmation email to patient (if email provided)
             if (email && email.includes("@")) {
                 await db.collection("mail").add({
                     from: "Bhavya Diagnostics <contact@bhavyadiagnostics.com>",
@@ -303,9 +369,21 @@
                     to: [email],
                     message: {
                         subject: `Support Ticket Received (${ticketId}) - Bhavya Diagnostics`,
-                        html: `<p>Dear <b>${escapeHtml(name)}</b>,</p><p>We have received your support query (Ticket ID: <b>${escapeHtml(ticketId)}</b>). Our team will contact you shortly on <b>+91 ${escapeHtml(mobile)}</b>.</p>`
+                        html: `<p>Dear <b>${escapeHtml(name)}</b>,</p>
+                               <p>We have received your support query (Ticket ID: <b>${escapeHtml(ticketId)}</b>). Our team will contact you shortly on <b>+91 ${escapeHtml(mobile)}</b>.</p>
+                               <p style="font-size:12px;color:#64748b;">Bhavya Diagnostics Bahadurgarh • Helpline: 89501 12467</p>`
                     }
                 }).catch(() => {});
+            }
+
+            const successBox = document.getElementById("ticketSuccessBox");
+            if (successBox) {
+                successBox.innerHTML = `
+                    <strong><i class="fas fa-check-circle"></i> Support Ticket Created: #${escapeHtml(ticketId)}</strong><br>
+                    Our team will contact you shortly on <b>+91 ${escapeHtml(mobile)}</b>.
+                    ${effectiveUid ? `<br><a href="patient_dashboard/patient_dashboard.html" style="display:inline-block; margin-top:8px; color:#0056b3; font-weight:800; text-decoration:underline;">View Live Ticket Status in Dashboard →</a>` : ""}
+                `;
+                successBox.style.display = "block";
             }
 
             showToast(`Request submitted! Ticket ID: ${ticketId}`, "success");
