@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <script>
-        // ✨ STRICT SESSION PROTECTION LOGIC ✨
+        // STRICT SESSION PROTECTION LOGIC
         document.addEventListener("DOMContentLoaded", () => {
             const userId = localStorage.getItem("bhavya_user_id");
             const role = localStorage.getItem("bhavya_role");
@@ -19,7 +19,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     
-    <!-- ✨ LOCAL & DIAGNOSTIC SEO META TAGS ✨ -->
+    <!-- LOCAL & DIAGNOSTIC SEO META TAGS -->
     <title>Bhavya Diagnostics Bahadurgarh | NABL Lab Blood Tests, Full Body Checkup, ECG &amp; PFT</title>
     <meta name="description" content="Bhavya Diagnostics, Main Jhajjar Road, Bahadurgarh — Book 700+ NABL certified lab tests (CBC, Thyroid, LFT, KFT, HbA1c, Vitamin D3/B12), Full Body Health Packages starting ₹199, ECG, PFT &amp; Bhavya VIP Membership with free home sample collection. Call/WhatsApp 89501 12467.">
     <meta name="keywords" content="Bhavya Diagnostics, Bhavya Diagnostics Bahadurgarh, blood test lab in Bahadurgarh, NABL lab Bahadurgarh, full body checkup Bahadurgarh, free home sample collection Bahadurgarh, Arogya Health Package 199, Gold Health Package 699, Platinum Health Package 1199, Bhavya VIP Membership, ECG test Bahadurgarh, PFT test Bahadurgarh, CBC LFT KFT Lipid Thyroid HbA1c Vitamin D3 Vitamin B12 test near Main Jhajjar Road Bahadurgarh">
@@ -149,7 +149,7 @@
         .hs-dot { width: 7px; height: 7px; border-radius: 50%; background: #cbd5e1; border: none; padding: 0; cursor: pointer; transition: 0.25s; }
         .hs-dot.active { width: 18px; border-radius: 4px; background: var(--primary); }
 
-        /* ✨ MODERN CENTERED MOBILE-FIRST LOGIN MODAL ✨ */
+        /* MODERN CENTERED MOBILE-FIRST LOGIN MODAL */
         #login-section {
             display: none;
             position: fixed;
@@ -224,7 +224,7 @@
         /* SECTIONS */
         .section-hero { background: linear-gradient(180deg, #e0f2fe 0%, #eff6ff 100%); padding: 20px 20px 36px; text-align: center; border-bottom: 1px solid #e2e8f0; }
         .section-diagnostics { background: #ffffff; padding: 48px 20px; border-bottom: 1px solid #e2e8f0; }
-        .section-vip-wrap { background: #ffffff; padding: 10px 20px 48px; }
+        .section-vip-wrap { background: #ffffff; padding: 24px 20px 48px; }
         .section-trust { background: #f8fafc; padding: 30px 20px; border-bottom: 1px solid #e2e8f0; }
         .section-triple { background: #ffffff; padding: 52px 20px; border-bottom: 1px solid #e2e8f0; }
         .section-packages { background: #f1f5f9; padding: 54px 20px; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; }
@@ -257,7 +257,45 @@
         .btn-more-services { display: inline-flex; align-items: center; gap: 8px; background: var(--text-main); color: white; padding: 14px 32px; border-radius: 12px; font-weight: 800; font-size: 15px; text-decoration: none; transition: 0.25s; margin-top: 18px; box-shadow: 0 6px 16px rgba(15,23,42,0.18); }
         .btn-more-services:hover { background: var(--primary); }
 
-        /* ✨ CLEAN & PREMIUM VIP MEMBERSHIP SECTION ✨ */
+        /* ✨ LIVE HEALTH CAMP BOOKING CARD (CONTROLLED BY ADMIN ON/OFF) ✨ */
+        .camp-live-card {
+            display: none;
+            max-width: 820px;
+            margin: 26px auto 0;
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 55%, #a7f3d0 100%);
+            border: 2px solid #10b981;
+            border-radius: 22px;
+            padding: 24px 26px;
+            text-align: left;
+            box-shadow: 0 14px 32px rgba(16, 185, 129, 0.18);
+            position: relative;
+            overflow: hidden;
+            animation: slideUpToast 0.35s ease-out;
+        }
+        .camp-live-flex { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
+        .camp-live-pill {
+            display: inline-flex; align-items: center; gap: 7px;
+            background: #065f46; color: #ffffff;
+            font-size: 11px; font-weight: 800; padding: 5px 12px; border-radius: 999px;
+            text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 10px;
+        }
+        .camp-pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: #34d399; animation: campPulse 1.4s infinite; }
+        @keyframes campPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.35); } }
+        .camp-live-title { font-size: 22px; font-weight: 800; color: #064e3b; margin: 0 0 6px; line-height: 1.25; }
+        .camp-live-sub { font-size: 13.5px; color: #047857; font-weight: 600; margin: 0 0 10px; line-height: 1.5; }
+        .camp-rate-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+        .camp-rate-chip { background: rgba(255,255,255,0.85); color: #065f46; border: 1px solid #6ee7b7; font-size: 11.5px; font-weight: 800; padding: 4px 10px; border-radius: 8px; }
+        .btn-camp-book {
+            background: linear-gradient(135deg, #059669 0%, #047857 100%);
+            color: #ffffff; border: none; padding: 15px 26px; border-radius: 14px;
+            font-size: 15px; font-weight: 800; text-decoration: none;
+            display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+            box-shadow: 0 8px 20px rgba(5, 150, 105, 0.32); cursor: pointer; transition: 0.25s;
+            white-space: nowrap;
+        }
+        .btn-camp-book:hover { transform: translateY(-2px); filter: brightness(1.06); }
+
+        /* CLEAN & PREMIUM VIP MEMBERSHIP SECTION */
         .vip-banner {
             max-width: 1000px;
             margin: 0 auto;
@@ -316,7 +354,7 @@
         }
         .btn-vip:hover { transform: translateY(-2px); filter: brightness(1.05); }
 
-        /* ✨ TRIPLE PROTECTION GUARANTEE SECTION ✨ */
+        /* TRIPLE PROTECTION GUARANTEE SECTION */
         .triple-grid { max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
         .triple-card {
             background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 18px; padding: 24px 20px;
@@ -416,7 +454,7 @@
 
         @keyframes slideUpToast { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 
-        /* 📱 MOBILE OPTIMIZATION 📱 */
+        /* MOBILE OPTIMIZATION */
         @media (max-width: 768px) {
             .navbar { padding: 10px 14px; }
             .logo img { height: 42px; }
@@ -426,7 +464,7 @@
 
             .section-hero { padding: 14px 14px 24px; }
             .section-diagnostics { padding: 28px 14px; }
-            .section-vip-wrap { padding: 6px 14px 32px; }
+            .section-vip-wrap { padding: 16px 14px 32px; }
             .section-triple { padding: 34px 14px; }
 
             .section-heading { margin-bottom: 18px; }
@@ -458,6 +496,12 @@
             .hero-title { font-size: 22px; line-height: 1.28; margin-bottom: 8px; }
             .hero-subtitle { font-size: 13px; line-height: 1.5; }
             .btn-more-services { padding: 12px 24px; font-size: 14px; width: 100%; justify-content: center; }
+
+            /* Mobile Camp Live Card */
+            .camp-live-card { padding: 18px 16px; border-radius: 18px; margin-top: 18px; }
+            .camp-live-title { font-size: 18px; }
+            .camp-live-sub { font-size: 12.5px; }
+            .btn-camp-book { width: 100%; padding: 13px 18px; font-size: 14px; }
 
             /* Clean Mobile VIP Card */
             .vip-banner { grid-template-columns: 1fr; padding: 24px 18px; gap: 18px; border-radius: 20px; text-align: left; }
@@ -530,7 +574,6 @@
             .footer-grid { grid-template-columns: 1fr; gap: 26px; }
             .footer-bottom { flex-direction: column; text-align: center; }
 
-            /* Mobile Login Modal Polish */
             #login-section { padding: 24px 18px 20px; border-radius: 20px; }
             #login-section h3 { font-size: 19px; }
         }
@@ -566,7 +609,7 @@
         </div>
     </header>
 
-    <!-- ✨ MODERN MOBILE-FIRST PATIENT LOGIN MODAL ✨ -->
+    <!-- MODERN MOBILE-FIRST PATIENT LOGIN MODAL -->
     <div id="login-section" role="dialog" aria-modal="true" aria-labelledby="form-title">
         <button class="login-close-btn" onclick="closeLoginPopup()" aria-label="Close Login"><i class="fas fa-times"></i></button>
         <div class="login-brand-icon"><i class="fas fa-mobile-alt"></i></div>
@@ -575,7 +618,6 @@
         <div class="welcome-bonus-pill"><i class="fas fa-gift"></i> Get ₹100 Welcome Bonus on First Login!</div>
 
         <div id="phone-section">
-            <!-- Kept hidden for backward compatibility with existing app.js -->
             <div id="partner-role-container" style="display: none;">
                 <select id="partnerRole" class="input-box"><option value="patient" selected>Patient</option></select>
             </div>
@@ -668,16 +710,38 @@
         </div>
     </section>
 
-    <!-- TEST & PACKAGE BOOKING HEADING SECTION -->
+    <!-- TEST & PACKAGE BOOKING + LIVE CAMP BOOKING SECTION -->
     <section class="section-diagnostics" style="text-align: center;">
         <div class="section-heading" style="margin-bottom: 18px;">
             <h1 class="hero-title">Book Lab Tests &amp; Health Packages<br><span>Fast, Affordable &amp; Trusted.</span></h1>
             <p class="hero-subtitle">Choose from 700+ NABL-certified blood tests, full body checkup packages, ECG &amp; PFT with doorstep sample collection in Bahadurgarh.</p>
         </div>
         <a href="booking/booking.html" class="btn-more-services">Book Tests &amp; Packages <i class="fas fa-arrow-right"></i></a>
+
+        <!-- LIVE HEALTH CAMP BOOKING OPTION (AUTOMATICALLY SHOWS WHEN ADMIN TURNS CAMP ON) -->
+        <div id="campBookingSection" class="camp-live-card">
+            <div class="camp-live-flex">
+                <div style="flex: 1; min-width: 240px;">
+                    <div class="camp-live-pill"><span class="camp-pulse-dot"></span> Health Camp Booking Open</div>
+                    <h2 class="camp-live-title" id="campAreaHeading">Special Health Camp — Bahadurgarh</h2>
+                    <p class="camp-live-sub" id="campTimingSub">Compare MRP, Basic, VIP &amp; Exclusive Camp Prices and book your camp slot directly online.</p>
+                    <div class="camp-rate-chips">
+                        <span class="camp-rate-chip">MRP</span>
+                        <span class="camp-rate-chip">Basic Rate</span>
+                        <span class="camp-rate-chip">VIP Rate</span>
+                        <span class="camp-rate-chip" style="background:#065f46; color:#ffffff; border-color:#065f46;">★ Special Camp Price</span>
+                    </div>
+                </div>
+                <div>
+                    <a href="booking/booking.html?mode=camp" onclick="startCampBookingMode()" class="btn-camp-book">
+                        <i class="fas fa-campground"></i> Book Camp Tests <i class="fas fa-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
     </section>
 
-    <!-- ✨ CLEAN BHAVYA VIP MEMBERSHIP SECTION ✨ -->
+    <!-- CLEAN BHAVYA VIP MEMBERSHIP SECTION -->
     <section class="section-vip-wrap">
         <div class="vip-banner">
             <div class="vip-content">
@@ -693,8 +757,8 @@
             </div>
             <div class="vip-cta-card">
                 <div class="vip-price-label">Membership Plans</div>
-                <div class="vip-price-main">₹2,000 <span style="font-size:13px; color:#cbd5e1; font-weight:600;">onwards</span></div>
-                <p class="vip-price-sub">Individual &amp; Family Plans • Free Diet &amp; Report Guidance</p>
+                <div class="vip-price-main" id="homeVipPriceDisplay">₹2,000 <span style="font-size:13px; color:#cbd5e1; font-weight:600;">onwards</span></div>
+                <p class="vip-price-sub" id="homeVipSubText">1 &amp; 2 Member Plans • Free Diet &amp; Report Guidance</p>
                 <button onclick="openVipImageModal()" class="btn-vip"><i class="fas fa-crown"></i> Explore &amp; Buy VIP Plan</button>
             </div>
         </div>
@@ -722,7 +786,7 @@
         </div>
     </section>
 
-    <!-- ✨ TRIPLE PROTECTION GUARANTEE SECTION ✨ -->
+    <!-- TRIPLE PROTECTION GUARANTEE SECTION -->
     <section class="section-triple">
         <div class="section-heading">
             <h2>Our Triple Protection Accuracy Promise</h2>
@@ -825,7 +889,7 @@
         </div>
     </section>
 
-    <!-- ✨ CLEAN FOOTER (NO UNUSED BUTTONS) ✨ -->
+    <!-- CLEAN FOOTER -->
     <footer class="footer">
         <div class="footer-grid">
             <div class="footer-col">
@@ -899,11 +963,71 @@
 
     <div id="homeToastContainer" style="position:fixed; bottom:90px; left:50%; transform:translateX(-50%); z-index:9999; display:flex; flex-direction:column; gap:10px; pointer-events:none; width: 92%; max-width: 400px;"></div>
 
-    <!-- Branded Popup Alert Override -->
     <script src="custom-alert.js"></script>
     <script src="app.js"></script>
 
     <script>
+        // =======================================================
+        // LIVE HEALTH CAMP LISTENER (settings/camp_mode)
+        // =======================================================
+        function applyCampBannerUI(campData) {
+            const section = document.getElementById("campBookingSection");
+            const heading = document.getElementById("campAreaHeading");
+            const sub = document.getElementById("campTimingSub");
+            const vipPriceEl = document.getElementById("homeVipPriceDisplay");
+            const vipSubEl = document.getElementById("homeVipSubText");
+            if (!section) return;
+
+            if (campData && campData.active === true) {
+                const area = String(campData.area_name || "Bahadurgarh").trim();
+                const timing = String(campData.camp_date || "").trim();
+                if (heading) heading.innerText = `Health Camp Live at ${area}`;
+                if (sub) {
+                    sub.innerText = timing
+                        ? `${timing} • Compare MRP, Basic, VIP & Special Camp Prices and book your slot.`
+                        : `Compare MRP, Basic, VIP & Special Camp Prices and book your camp slot directly.`;
+                }
+                section.style.display = "block";
+
+                // Update VIP card badge if camp VIP price is set
+                const campVip1 = Number(campData.vip_1_price || 0);
+                if (campVip1 > 0 && vipPriceEl && vipSubEl) {
+                    vipPriceEl.innerHTML = `₹${campVip1.toLocaleString("en-IN")} <span style="font-size:12px; color:#34d399; font-weight:800;">CAMP OFFER</span>`;
+                    vipSubEl.innerText = `Special Camp VIP Rate at ${area} • Limited Time`;
+                }
+            } else {
+                section.style.display = "none";
+                if (vipPriceEl && vipSubEl) {
+                    vipPriceEl.innerHTML = `₹2,000 <span style="font-size:13px; color:#cbd5e1; font-weight:600;">onwards</span>`;
+                    vipSubEl.innerText = `1 & 2 Member Plans • Free Diet & Report Guidance`;
+                }
+            }
+        }
+
+        function startLiveCampListener() {
+            try {
+                const cached = localStorage.getItem("bhavya_camp_mode_cache");
+                if (cached) applyCampBannerUI(JSON.parse(cached));
+            } catch (e) {}
+
+            try {
+                if (typeof firebase !== "undefined" && typeof firebase.firestore === "function") {
+                    const homeDb = firebase.firestore();
+                    homeDb.collection("settings").doc("camp_mode").onSnapshot((doc) => {
+                        const data = doc.exists ? doc.data() : { active: false };
+                        try { localStorage.setItem("bhavya_camp_mode_cache", JSON.stringify(data)); } catch (e) {}
+                        applyCampBannerUI(data);
+                    }, (err) => console.warn("Camp status listener:", err.message));
+                }
+            } catch (e) {
+                console.warn("Camp listener init skipped:", e);
+            }
+        }
+
+        function startCampBookingMode() {
+            try { sessionStorage.setItem("bhavya_booking_mode", "camp"); } catch (e) {}
+        }
+
         // COMPACT HEADER IMAGE SLIDER LOGIC
         let headerSlideIndex = 0;
         let headerSlideTimer = null;
@@ -953,6 +1077,7 @@
         }
 
         document.addEventListener("DOMContentLoaded", () => {
+            startLiveCampListener();
             initHeaderSlider();
             if (!sessionStorage.getItem('vipPopupShown')) {
                 setTimeout(() => {
@@ -1136,6 +1261,7 @@
 
             let packages = homeAllServices.filter(s =>
                 s.service_id !== "VIP-FREE-001" &&
+                s.service_id !== "VIP-FREE-002" &&
                 (String(s.service_type).trim().toLowerCase() === 'profile' ||
                  String(s.service_type).trim().toLowerCase() === 'package' ||
                  String(s.service_type).trim().toLowerCase() === 'discount_profile')
@@ -1273,11 +1399,11 @@
                 const importantKeywords = ["cbc", "thyroid", "hba1c", "lipid", "lft", "kft", "vitamin d", "full body"];
                 let popular = [];
                 importantKeywords.forEach(k => {
-                    let match = homeAllServices.find(s => s.service_id !== "VIP-FREE-001" && !popular.includes(s) && String(s.service_name).toLowerCase().includes(k));
+                    let match = homeAllServices.find(s => s.service_id !== "VIP-FREE-001" && s.service_id !== "VIP-FREE-002" && !popular.includes(s) && String(s.service_name).toLowerCase().includes(k));
                     if (match) popular.push(match);
                 });
                 popular = popular.slice(0, 6);
-                if (popular.length === 0) popular = homeAllServices.filter(s => s.service_id !== "VIP-FREE-001").slice(0, 6);
+                if (popular.length === 0) popular = homeAllServices.filter(s => s.service_id !== "VIP-FREE-001" && s.service_id !== "VIP-FREE-002").slice(0, 6);
 
                 html += `<div style="padding:10px 16px; background:#f8fafc; font-size:11.5px; font-weight:800; color:#64748b; text-transform:uppercase; border-bottom:1px solid #e2e8f0;">🔥 Popular Tests</div>`;
                 popular.forEach(s => { html += renderSearchRow(s, isPkgType(s)); });
@@ -1291,8 +1417,8 @@
                     return name.includes(query) || secondName.includes(query) || cat.includes(query) || desc.includes(query);
                 };
 
-                let matchingTests = homeAllServices.filter(s => s.service_id !== "VIP-FREE-001" && !isPkgType(s) && matchesQuery(s)).slice(0, 5);
-                let matchingPackages = homeAllServices.filter(s => s.service_id !== "VIP-FREE-001" && isPkgType(s) && matchesQuery(s)).slice(0, 5);
+                let matchingTests = homeAllServices.filter(s => s.service_id !== "VIP-FREE-001" && s.service_id !== "VIP-FREE-002" && !isPkgType(s) && matchesQuery(s)).slice(0, 5);
+                let matchingPackages = homeAllServices.filter(s => s.service_id !== "VIP-FREE-001" && s.service_id !== "VIP-FREE-002" && isPkgType(s) && matchesQuery(s)).slice(0, 5);
 
                 if (matchingTests.length === 0 && matchingPackages.length === 0) {
                     resultsDiv.innerHTML = "<div style='padding:16px; text-align:center; color:#64748b; font-weight:600;'><i class='fas fa-search' style='font-size:22px; color:#cbd5e1; margin-bottom:8px;'></i><br>No tests or packages found</div>";
