@@ -58,6 +58,9 @@ let currentWithdrawSub = "kyc";
 let liveUnsubscribers = [];
 let initialBookingsLoaded = false;
 
+let adminPrintableBillHtml = "";
+let adminPrintableOrderId = "";
+
 function showMsg(msg, title) {
     if (typeof window.bhavyaAlert === "function") return window.bhavyaAlert(msg, title);
     alert(msg);
@@ -541,7 +544,7 @@ async function saveCampModeSettings(turnOn) {
 }
 
 // =======================================================
-// 6. BOOKINGS, MULTIPLE LAB REPORTS, REVIEWS & VIP WARNING
+// 6. BOOKINGS, AGE/GENDER, WA BUTTONS, PRINT BILL & REPORTS
 // =======================================================
 function getOrderReportUrls(order) {
     if (!order) return [];
@@ -576,14 +579,14 @@ function isUnapprovedVipBooking(booking) {
     if (st.includes("cancel") || booking.reverted_to_basic) return false;
 
     const tier = String(booking.pricing_tier || "").toLowerCase();
+    if (tier === "basic" || tier === "camp") return false;
     const bookedAtPendingVip = (booking.is_vip_pending_booking === true || tier === "pending");
 
-    // Also cross-check patient's live plan in Firestore if UID exists
     if (booking.uid) {
         const pat = allPatients.find(p => p.uid === booking.uid);
         if (pat) {
             const livePlan = String(pat.current_plan_status || pat.plan || "").toLowerCase();
-            if (livePlan === "vip") return false; // Already approved!
+            if (livePlan === "vip") return false;
             if (bookedAtPendingVip || tier === "vip") return true;
         }
     }
@@ -663,6 +666,10 @@ function renderBookingsTable() {
             if (parts.length) slotTxt = parts.join(" | ");
         }
 
+        const ageGenderBadge = (b.patient_age || b.patient_gender)
+            ? ` <span style="font-size:11px; color:var(--primary); font-weight:700;">(${escapeHtml([b.patient_age ? b.patient_age + "Y" : "", b.patient_gender || ""].filter(Boolean).join(" / "))})</span>`
+            : "";
+
         const cleanMobile = String(b.mobile || "").replace(/\D/g, "").slice(-10);
         const callBtn = cleanMobile.length === 10
             ? ` <a href="tel:${cleanMobile}" style="color:#059669; font-weight:800; text-decoration:none; margin-left:6px;"><i class="fas fa-phone-alt"></i> Call</a>`
@@ -677,13 +684,34 @@ function renderBookingsTable() {
             ? ` <span class="badge b-confirmed">WALK-IN</span>`
             : (b.booking_source === "camp" ? ` <span class="badge b-sample">CAMP${b.camp_area ? " • " + escapeHtml(b.camp_area) : ""}</span>` : "");
 
+        const paySt = String(b.payment_status || "DUE").toUpperCase();
+        const payColor = paySt.includes("PAID") ? "var(--success)" : "var(--danger)";
+        const orderNum = b.order_id || b.docId;
+        const pNameSafe = b.patient_name || "Patient";
+        const modeTxt = b.booking_source === "camp"
+            ? `Health Camp${b.camp_area ? " (" + b.camp_area + ")" : ""}`
+            : (String(b.fulfillment || "home").toLowerCase().includes("home") ? "Home Sample Collection" : "Center Visit (Main Jhajjar Road, Bahadurgarh)");
+
+        // 1. WhatsApp Report Ready Button
         const reportUrls = getOrderReportUrls(b);
         const waLinksBlock = reportUrls.map((u, idx) => (reportUrls.length > 1 ? `Report ${idx + 1}: ${u}` : `Download Report PDF: ${u}`)).join("\n");
         const waReportMsg = reportUrls.length > 0
-            ? `Namaste ${b.patient_name || "Patient"}, your diagnostic report${reportUrls.length > 1 ? "s" : ""} for Order #${b.order_id || b.docId} from Bhavya Diagnostics Bahadurgarh ${reportUrls.length > 1 ? "are" : "is"} ready.\n\n${waLinksBlock}\n\nHelpline: 89501 12467`
+            ? `Namaste ${pNameSafe}, your diagnostic report${reportUrls.length > 1 ? "s" : ""} for Order #${orderNum} from Bhavya Diagnostics Bahadurgarh ${reportUrls.length > 1 ? "are" : "is"} ready.\n\n${waLinksBlock}\n\nHelpline: 89501 12467`
             : "";
         const waShareBtn = (reportUrls.length > 0 && cleanMobile.length === 10)
-            ? `<a href="https://wa.me/91${cleanMobile}?text=${encodeURIComponent(waReportMsg)}" target="_blank" rel="noopener noreferrer" class="btn-act btn-wa"><i class="fab fa-whatsapp"></i> WhatsApp Report${reportUrls.length > 1 ? "s (" + reportUrls.length + ")" : ""}</a>`
+            ? `<a href="https://wa.me/91${cleanMobile}?text=${encodeURIComponent(waReportMsg)}" target="_blank" rel="noopener noreferrer" class="btn-act btn-wa"><i class="fab fa-whatsapp"></i> WA Report${reportUrls.length > 1 ? "s (" + reportUrls.length + ")" : ""}</a>`
+            : "";
+
+        // 2. WhatsApp Booking Confirmed / Slot Button
+        const waConfirmMsg = `Namaste ${pNameSafe}, your booking #${orderNum} at Bhavya Diagnostics Bahadurgarh is CONFIRMED.\n\nMode: ${modeTxt}\nSlot: ${slotTxt}\nTotal Payable: ₹${Number(b.final_total || 0)} (${paySt})\n\nPlease follow fasting instructions if applicable. Helpline: 89501 12467`;
+        const waConfirmBtn = (canCollectSample && !isCancelled && !isCompleted && !isSampleCollected && cleanMobile.length === 10)
+            ? `<a href="https://wa.me/91${cleanMobile}?text=${encodeURIComponent(waConfirmMsg)}" target="_blank" rel="noopener noreferrer" class="btn-act btn-wa-soft"><i class="fab fa-whatsapp"></i> WA Slot</a>`
+            : "";
+
+        // 3. WhatsApp Sample Collected / Payment Receipt Button
+        const waSampleMsg = `Namaste ${pNameSafe}, your diagnostic sample for Order #${orderNum} has been safely collected by Bhavya Diagnostics (${b.sample_collected_by || currentStaff.name}).\n\nAmount: ₹${Number(b.final_total || 0)}\nPayment Status: ${paySt}${b.payment_method ? " (" + b.payment_method + ")" : ""}\n\nYour digital report will be shared soon on WhatsApp & Dashboard. Helpline: 89501 12467`;
+        const waSampleBtn = (canCollectSample && isSampleCollected && cleanMobile.length === 10)
+            ? `<a href="https://wa.me/91${cleanMobile}?text=${encodeURIComponent(waSampleMsg)}" target="_blank" rel="noopener noreferrer" class="btn-act btn-wa-soft"><i class="fab fa-whatsapp"></i> WA Sample</a>`
             : "";
 
         const reportLinkHtml = reportUrls.length > 0
@@ -700,18 +728,18 @@ function renderBookingsTable() {
             ? `<div style="font-size:11.5px; color:#0369a1; font-weight:700; margin-top:4px;"><i class="fas fa-vial"></i> Collected By: ${escapeHtml(b.sample_collected_by)}</div>`
             : "";
 
-        const paySt = String(b.payment_status || "DUE").toUpperCase();
-        const payColor = paySt.includes("PAID") ? "var(--success)" : "var(--danger)";
-
         const b2bLineHtml = canSeeB2B
             ? (isCompleted
                 ? `<br><small style="color:#b45309; font-weight:800;">B2B Lab Cost: ₹${Number(b.lab_cost || 0)}</small>`
                 : `<br><small style="color:#94a3b8; font-weight:600;">B2B Cost: On Completion</small>`)
             : "";
 
-        // Warning when patient booked at VIP rates while VIP application is still unapproved/pending
         const vipWarnHtml = isUnapprovedVipBooking(b)
             ? `<div class="vip-unapproved-warn"><i class="fas fa-exclamation-triangle"></i> Warning: Booked at VIP rates without VIP Approval (VIP Pending).</div>`
+            : "";
+
+        const otherPatientTag = b.booked_for_other
+            ? `<br><span style="font-size:10px; background:#e0e7ff; color:#3730a3; padding:2px 6px; border-radius:4px; font-weight:800;">OTHER PATIENT (${escapeHtml(String(b.pricing_tier || "BASIC").toUpperCase())})</span>`
             : "";
 
         const revertedTag = b.reverted_to_basic
@@ -719,6 +747,7 @@ function renderBookingsTable() {
             : "";
 
         let actionBtns = [];
+        actionBtns.push(`<button class="btn-act btn-bill" onclick="openAdminBillPreview('${escapeHtml(b.docId)}')"><i class="fas fa-file-invoice"></i> Bill</button>`);
         if (canCollectSample && st === "pending") {
             actionBtns.push(`<button class="btn-act btn-blue" onclick="updateOrderStatus('${escapeHtml(b.docId)}', 'Confirmed')"><i class="fas fa-check"></i> Confirm</button>`);
         }
@@ -729,15 +758,17 @@ function renderBookingsTable() {
             actionBtns.push(`<button class="btn-act btn-amber" onclick="markOrderPaid('${escapeHtml(b.docId)}')"><i class="fas fa-rupee-sign"></i> Mark Paid</button>`);
         }
         if (canUploadReport && !isCancelled) {
-            actionBtns.push(`<button class="btn-act btn-green" onclick="openReportUploadModal('${escapeHtml(b.docId)}')"><i class="fas fa-upload"></i> ${reportUrls.length > 0 ? "Add / Manage Reports" : "Upload Report"}</button>`);
+            actionBtns.push(`<button class="btn-act btn-green" onclick="openReportUploadModal('${escapeHtml(b.docId)}')"><i class="fas fa-upload"></i> ${reportUrls.length > 0 ? "Manage Reports" : "Upload Report"}</button>`);
         }
+        if (waConfirmBtn) actionBtns.push(waConfirmBtn);
+        if (waSampleBtn) actionBtns.push(waSampleBtn);
         if (waShareBtn) actionBtns.push(waShareBtn);
 
         const mainRowHtml = `
         <tr>
-            <td data-label="Order ID & Date"><strong>#${escapeHtml(b.order_id || b.docId)}</strong>${sourceBadge}<br><small style="color:#64748b;">${formatDateDisplay(b.created_at)}</small></td>
+            <td data-label="Order ID & Date"><strong>#${escapeHtml(orderNum)}</strong>${sourceBadge}<br><small style="color:#64748b;">${formatDateDisplay(b.created_at)}</small></td>
             <td data-label="Patient & GPS">
-                <strong>${escapeHtml(b.patient_name || "Patient")}</strong><br>
+                <strong>${escapeHtml(pNameSafe)}</strong>${ageGenderBadge}<br>
                 <small>📞 ${escapeHtml(b.mobile || "-")}${callBtn}</small><br>
                 <small style="color:#64748b;">${escapeHtml(b.address || "")} ${escapeHtml(b.pincode || "")}</small>
                 ${mapLinkHtml}
@@ -750,14 +781,14 @@ function renderBookingsTable() {
             <td data-label="Billing">
                 <strong>Bill: ₹${Number(b.final_total || 0)}</strong>
                 <span style="font-size:10.5px; font-weight:800; color:${payColor}; margin-left:4px;">(${escapeHtml(paySt)})</span>
-                ${b2bLineHtml}${revertedTag}${vipWarnHtml}
+                ${b2bLineHtml}${otherPatientTag}${revertedTag}${vipWarnHtml}
             </td>
             <td data-label="Status & Report">
                 <span class="badge ${badgeCls}">${escapeHtml(b.status || "Pending")}</span>
                 ${collectedNote}${reportLinkHtml}${retestUrlHtml}
             </td>
             <td data-label="Actions">
-                <div class="actions-wrap">${actionBtns.length ? actionBtns.join("") : '<small style="color:#94a3b8;">No actions</small>'}</div>
+                <div class="actions-wrap">${actionBtns.join("")}</div>
             </td>
         </tr>`;
 
@@ -771,7 +802,7 @@ function renderBookingsTable() {
                             <strong style="color:#d97706;"><i class="fas fa-star"></i> Patient Review (${Number(b.rating || 0)}/5): ${renderStarsHtml(b.rating)}</strong>
                             ${b.feedback ? ` — <span style="font-weight:600;">"${escapeHtml(b.feedback)}"</span>` : ` <small style="color:#92400e;">(No written comment)</small>`}
                         </div>
-                        <small style="color:#92400e; font-weight:700;">#${escapeHtml(b.order_id || b.docId)}</small>
+                        <small style="color:#92400e; font-weight:700;">#${escapeHtml(orderNum)}</small>
                     </div>
                 </td>
                </tr>`
@@ -779,6 +810,151 @@ function renderBookingsTable() {
 
         return mainRowHtml + reviewSubRowHtml;
     }).join("");
+}
+
+// =======================================================
+// PRINTABLE BILL / PAYMENT RECEIPT (ADMIN & STAFF)
+// =======================================================
+function openAdminBillPreview(docId) {
+    const b = allBookings.find(x => x.docId === docId);
+    if (!b) return;
+
+    const orderNum = b.order_id || b.docId;
+    const paySt = String(b.payment_status || "DUE").toUpperCase().includes("PAID") ? "PAID" : "PAYMENT DUE";
+    const payColor = paySt === "PAID" ? "#059669" : "#dc2626";
+    const ageGenderTxt = [b.patient_age ? `${b.patient_age} Yrs` : "", b.patient_gender || ""].filter(Boolean).join(" / ") || "N/A";
+    const modeTxt = b.booking_source === "camp"
+        ? `Health Camp${b.camp_area ? " (" + b.camp_area + ")" : ""}`
+        : (String(b.fulfillment || "home").toLowerCase().includes("home") ? "Home Sample Collection" : "Center Visit");
+
+    let slotTxt = b.slot || "As scheduled";
+    if (!b.slot && b.lab_slots && typeof b.lab_slots === "object") {
+        const parts = Object.values(b.lab_slots).filter(s => s && s.date).map(s => `${s.date} ${s.time || ""}`);
+        if (parts.length) slotTxt = parts.join(" | ");
+    }
+
+    const items = Array.isArray(b.cart_items) ? b.cart_items : [];
+    const rowsHtml = items.map((item, idx) => {
+        const name = item.service_name || item.test_name || "Diagnostic Test";
+        const qty = Number(item.qty || 1);
+        const lineAmt = Number(item.price || 0) * qty;
+        const labName = item.selected_lab_name || b.lab_id || "Bhavya Diagnostics";
+        return `
+            <tr>
+                <td style="padding:8px 6px; border-bottom:1px solid #e2e8f0; text-align:center;">${idx + 1}</td>
+                <td style="padding:8px 6px; border-bottom:1px solid #e2e8f0;">
+                    <strong>${escapeHtml(name)}</strong>
+                    <div style="font-size:10.5px; color:#64748b;">Lab: ${escapeHtml(labName)}</div>
+                </td>
+                <td style="padding:8px 6px; border-bottom:1px solid #e2e8f0; text-align:center;">${qty}</td>
+                <td style="padding:8px 6px; border-bottom:1px solid #e2e8f0; text-align:right; font-weight:700;">₹${lineAmt}</td>
+            </tr>`;
+    }).join("");
+
+    const subtotal = Number(b.subtotal ?? b.final_total ?? 0);
+    const collCharge = Number(b.collection_charge ?? 0);
+    const totalDisc = Number(b.total_discount ?? ((Number(b.wallet_used) || 0) + (Number(b.referral_discount) || 0) + (Number(b.promo_discount) || 0)));
+    const finalTotal = Number(b.final_total ?? 0);
+
+    const billHtml = `
+        <div class="receipt-sheet" style="font-family:'Inter',Arial,sans-serif; color:#0f172a;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; border-bottom:2px solid #0056b3; padding-bottom:12px; margin-bottom:12px;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <img src="image/logo.jpeg" alt="Bhavya Diagnostics" style="width:48px; height:48px; border-radius:8px; object-fit:contain; border:1px solid #cbd5e1;">
+                    <div>
+                        <div style="font-size:17px; font-weight:900; color:#0056b3; line-height:1.15;">BHAVYA DIAGNOSTICS</div>
+                        <div style="font-size:10.5px; color:#475569; margin-top:2px;">Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh (HR) – 124507</div>
+                        <div style="font-size:10.5px; color:#0f172a; font-weight:700;">Helpline: +91 89501 12467 &bull; bhavyadiagnostics.com</div>
+                    </div>
+                </div>
+                <div style="text-align:right;">
+                    <div style="font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase;">Receipt</div>
+                    <div style="font-size:13.5px; font-weight:900; color:#0f172a;">#${escapeHtml(orderNum)}</div>
+                    <span style="display:inline-block; margin-top:4px; padding:2px 8px; border-radius:6px; font-size:10px; font-weight:800; color:#fff; background:${payColor};">${paySt}</span>
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:9px; padding:10px 12px; font-size:11.5px; line-height:1.55; margin-bottom:12px;">
+                <div>
+                    <div><strong>Patient Name:</strong> ${escapeHtml(b.patient_name || "Patient")}</div>
+                    <div><strong>Age / Gender:</strong> ${escapeHtml(ageGenderTxt)}</div>
+                    <div><strong>Mobile:</strong> ${escapeHtml(b.mobile || "N/A")}</div>
+                    <div><strong>Address:</strong> ${escapeHtml([b.address, b.city, b.pincode].filter(Boolean).join(", ") || "Bahadurgarh")}</div>
+                </div>
+                <div>
+                    <div><strong>Booking Date:</strong> ${escapeHtml(formatDateDisplay(b.created_at || b.date))}</div>
+                    <div><strong>Appointment:</strong> ${escapeHtml(slotTxt)}</div>
+                    <div><strong>Service Mode:</strong> ${escapeHtml(modeTxt)}</div>
+                    <div><strong>Rate Plan:</strong> ${escapeHtml(String(b.pricing_tier || b.booking_source || "BASIC").toUpperCase())}${b.payment_method ? " • " + escapeHtml(b.payment_method) : ""}</div>
+                </div>
+            </div>
+
+            <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:12px;">
+                <thead>
+                    <tr style="background:#eff6ff; color:#0056b3;">
+                        <th style="padding:7px 6px; text-align:center; width:34px;">#</th>
+                        <th style="padding:7px 6px; text-align:left;">Test / Health Package</th>
+                        <th style="padding:7px 6px; text-align:center; width:44px;">Qty</th>
+                        <th style="padding:7px 6px; text-align:right; width:74px;">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+            </table>
+
+            <div style="border-top:1.5px dashed #cbd5e1; padding-top:10px; font-size:12px; line-height:1.7;">
+                <div style="display:flex; justify-content:space-between;"><span>Subtotal:</span><strong>₹${subtotal}</strong></div>
+                <div style="display:flex; justify-content:space-between;"><span>Home Collection Charge:</span><strong>${collCharge > 0 ? "₹" + collCharge : "FREE"}</strong></div>
+                ${totalDisc > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669;"><span>Total Discount${b.promo_code ? " (" + escapeHtml(b.promo_code) + ")" : ""}:</span><strong>-₹${totalDisc}</strong></div>` : ""}
+                <div style="display:flex; justify-content:space-between; font-size:15px; font-weight:900; color:#0056b3; border-top:1px solid #cbd5e1; margin-top:6px; padding-top:8px;">
+                    <span>Net Payable (${paySt}):</span>
+                    <span>₹${finalTotal}</span>
+                </div>
+            </div>
+
+            <div style="margin-top:14px; padding-top:10px; border-top:1px solid #e2e8f0; font-size:10px; color:#64748b; text-align:center; line-height:1.5;">
+                This is a computer-generated diagnostic bill &amp; receipt from Bhavya Diagnostics, Bahadurgarh.<br>
+                Reports are strictly for clinical correlation by a qualified physician. Thank you for choosing Bhavya Diagnostics!
+            </div>
+        </div>`;
+
+    adminPrintableBillHtml = billHtml;
+    adminPrintableOrderId = orderNum;
+    document.getElementById("adminBillPreviewBody").innerHTML = billHtml;
+    document.getElementById("adminBillPreviewModal").classList.add("active");
+}
+
+function printAdminCurrentBill() {
+    if (!adminPrintableBillHtml) return;
+    const win = window.open("", "_blank", "width=820,height=900");
+    if (!win) {
+        return showMsg("Please allow popups in your browser to print or save receipt PDF.", "Popup Blocked");
+    }
+    const absoluteLogo = new URL("image/logo.jpeg", window.location.href).href;
+    const printableHtml = adminPrintableBillHtml.replace(/src="image\/logo\.jpeg"/g, `src="${absoluteLogo}"`);
+
+    win.document.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Bhavya Diagnostics Receipt #${escapeHtml(adminPrintableOrderId)}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    body { margin: 0; padding: 24px; background: #ffffff; font-family: 'Inter', Arial, sans-serif; }
+    .receipt-sheet { max-width: 720px; margin: 0 auto; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 22px; }
+    @media print {
+      body { padding: 0; }
+      .receipt-sheet { border: none; padding: 8px; }
+    }
+  </style>
+</head>
+<body>
+  ${printableHtml}
+  <script>
+    window.onload = function() { setTimeout(function(){ window.print(); }, 300); };
+  <\/script>
+</body>
+</html>`);
+    win.document.close();
 }
 
 function renderModalExistingReports() {
@@ -1007,13 +1183,15 @@ async function markOrderPaid(docId) {
 }
 
 // =======================================================
-// 7. WALK-IN / HEALTH CAMP QUICK ENTRY (USES COLUMN T camp_price FOR CAMP)
+// 7. WALK-IN / HEALTH CAMP QUICK ENTRY (WITH AGE & GENDER)
 // =======================================================
 function openWalkinModal() {
     if (!canManageSampleCollection()) return;
     walkinSelectedItems = [];
     document.getElementById("wkName").value = "";
     document.getElementById("wkMobile").value = "";
+    if (document.getElementById("wkAge")) document.getElementById("wkAge").value = "";
+    if (document.getElementById("wkGender")) document.getElementById("wkGender").value = "";
     document.getElementById("wkEmail").value = "";
     document.getElementById("wkTestSearch").value = "";
     document.getElementById("wkDiscount").value = "0";
@@ -1112,6 +1290,9 @@ async function submitWalkinBooking() {
     if (!canManageSampleCollection()) return;
     const name = document.getElementById("wkName").value.trim();
     const mobile = document.getElementById("wkMobile").value.trim().replace(/\D/g, "");
+    const ageRaw = document.getElementById("wkAge") ? document.getElementById("wkAge").value.trim() : "";
+    const ageNum = parseInt(ageRaw, 10);
+    const gender = document.getElementById("wkGender") ? document.getElementById("wkGender").value.trim() : "";
     const email = document.getElementById("wkEmail").value.trim().toLowerCase();
     const source = document.getElementById("wkSource").value;
     const disc = Number(document.getElementById("wkDiscount").value || 0);
@@ -1119,6 +1300,9 @@ async function submitWalkinBooking() {
 
     if (!name || walkinSelectedItems.length === 0) {
         return showMsg("Please enter Patient Name and select at least one test/package.", "Incomplete Entry");
+    }
+    if (!ageRaw || isNaN(ageNum) || ageNum < 1 || ageNum > 120 || !gender) {
+        return showMsg("Please enter a valid Age (1–120) and Gender for accurate lab reference ranges.", "Age & Gender Required");
     }
 
     const btn = document.getElementById("btnSaveWalkin");
@@ -1141,8 +1325,11 @@ async function submitWalkinBooking() {
             uid: "",
             user_id: source.toUpperCase(),
             booking_source: source,
+            pricing_tier: source === "camp" ? "camp" : "basic",
             camp_area: campArea,
             patient_name: name,
+            patient_age: ageNum,
+            patient_gender: gender,
             mobile: mobile,
             email: email,
             address: source === "camp" ? `Health Camp${campArea ? " (" + campArea + ")" : ""}` : "Walk-in Collection Center",
@@ -1152,6 +1339,7 @@ async function submitWalkinBooking() {
             fulfillment: "center",
             slot: new Date().toLocaleDateString("en-IN"),
             subtotal: subtotal,
+            collection_charge: 0,
             total_discount: disc,
             final_total: finalTotal,
             lab_cost: totalLabCost,
@@ -1284,6 +1472,10 @@ async function updateRetestStatus(docId, newStatus) {
         updated_at: firebase.firestore.FieldValue.serverTimestamp()
     });
 
+    if (req.order_id) {
+        db.collection("bookings").doc(req.order_id).set({ retest_status: newStatus }, { merge: true }).catch(() => {});
+    }
+
     if (req.email && req.email.includes("@")) {
         await sendAutoEmail({
             type: "report",
@@ -1349,6 +1541,7 @@ async function submitRetestReport() {
 
         if (req.order_id) {
             await db.collection("bookings").doc(req.order_id).set({
+                retest_status: "Completed",
                 retest_report_url: pdfUrl,
                 retest_completed_at: firebase.firestore.FieldValue.serverTimestamp()
             }, { merge: true });
@@ -1699,6 +1892,9 @@ function renderPatientsMasterTable() {
     tbody.innerHTML = list.map(p => {
         const name = p.name || p.patient_name || "Patient";
         const mobile = p.mobile || p.mobile_number || "-";
+        const ageGender = (p.age || p.gender)
+            ? ` <small style="color:var(--primary); font-weight:700;">(${escapeHtml([p.age ? p.age + "Y" : "", p.gender || ""].filter(Boolean).join(" / "))})</small>`
+            : "";
         const wallet = Number(p.current_wallet_balance ?? p.wallet_balance ?? 0);
         const plan = String(p.current_plan_status || p.plan || "basic").toUpperCase();
         const wStatus = String(p.withdraw || "inactive").toLowerCase();
@@ -1709,7 +1905,7 @@ function renderPatientsMasterTable() {
         <tr>
             <td data-label="Photo"><img src="${avatar}" class="patient-avatar" alt="Pic"></td>
             <td data-label="User ID"><strong>${escapeHtml(p.user_id || p.uid.slice(0, 8))}</strong></td>
-            <td data-label="Name & Contact"><strong>${escapeHtml(name)}</strong><br><small>📞 ${escapeHtml(mobile)}</small><br><small style="color:#64748b;">${escapeHtml(p.email || "")}</small></td>
+            <td data-label="Name & Contact"><strong>${escapeHtml(name)}</strong>${ageGender}<br><small>📞 ${escapeHtml(mobile)}</small><br><small style="color:#64748b;">${escapeHtml(p.email || "")}</small></td>
             <td data-label="Address"><small>${escapeHtml([p.address, p.city, p.pincode].filter(Boolean).join(", ") || "Not Provided")}</small></td>
             <td data-label="Wallet"><strong style="color:var(--success); font-size:15px;">₹${wallet}</strong></td>
             <td data-label="Plan"><span class="badge ${plan === "VIP" ? "b-completed" : "b-confirmed"}">${escapeHtml(plan)}</span></td>
@@ -1951,7 +2147,7 @@ async function markPayoutPaid(docId) {
 }
 
 // =======================================================
-// 12. PRESCRIPTIONS, SUPPORT QUERIES & PATIENT REVIEWS
+// 12. PRESCRIPTIONS, SUPPORT QUERIES (WITH REPLY) & REVIEWS
 // =======================================================
 function switchSupportSubTab(sub) {
     document.getElementById("subtab-rx").classList.toggle("active", sub === "rx");
@@ -1997,14 +2193,18 @@ function renderRxAndSupportTables() {
         } else {
             supBody.innerHTML = allSupportQueries.map(q => {
                 const st = String(q.status || "Open");
+                const isRes = st.toLowerCase() === "resolved";
+                const replyNote = q.admin_reply
+                    ? `<div style="margin-top:5px; font-size:11.5px; color:#065f46; background:#ecfdf5; border:1px solid #a7f3d0; padding:5px 8px; border-radius:6px;"><b>Reply:</b> ${escapeHtml(q.admin_reply)}</div>`
+                    : "";
                 return `
                 <tr>
                     <td data-label="Ticket & Date"><strong>${escapeHtml(q.ticket_id || q.docId)}</strong><br><small>${formatDateDisplay(q.created_at || q.date)}</small></td>
                     <td data-label="User Info"><strong>${escapeHtml(q.name || "-")}</strong><br><small>📞 ${escapeHtml(q.mobile || "-")}</small></td>
                     <td data-label="Issue & Order"><strong>${escapeHtml(q.issue_type || "-")}</strong><br><small>Order: ${escapeHtml(q.order_id || "N/A")}</small></td>
-                    <td data-label="Message"><small>${escapeHtml(q.message || "-")}</small></td>
-                    <td data-label="Status"><span class="badge ${st.toLowerCase() === "resolved" ? "b-completed" : "b-pending"}">${escapeHtml(st)}</span></td>
-                    <td data-label="Action">${st.toLowerCase() !== "resolved" ? `<button class="btn-act btn-green" onclick="resolveTicket('${escapeHtml(q.docId)}')">Mark Resolved</button>` : "Resolved"}</td>
+                    <td data-label="Message"><small>${escapeHtml(q.message || "-")}</small>${replyNote}</td>
+                    <td data-label="Status"><span class="badge ${isRes ? "b-completed" : "b-pending"}">${escapeHtml(st)}</span></td>
+                    <td data-label="Action">${!isRes ? `<button class="btn-act btn-green" onclick="resolveTicket('${escapeHtml(q.docId)}')">Reply &amp; Resolve</button>` : "Resolved ✅"}</td>
                 </tr>`;
             }).join("");
         }
@@ -2055,8 +2255,32 @@ async function markRxCompleted(docId) {
 }
 
 async function resolveTicket(docId) {
-    await db.collection("support_queries").doc(docId).update({ status: "Resolved" });
-    showAdminToast("Ticket Resolved", "success");
+    const ticket = allSupportQueries.find(q => q.docId === docId);
+    const reply = prompt(
+        "Enter resolution / reply message for patient (shown live on their Patient Dashboard):",
+        "Your query has been resolved. Thank you for contacting Bhavya Diagnostics."
+    );
+    if (reply === null) return;
+
+    await db.collection("support_queries").doc(docId).update({
+        status: "Resolved",
+        admin_reply: reply.trim(),
+        resolved_by: currentStaff.name,
+        resolved_at: firebase.firestore.FieldValue.serverTimestamp()
+    });
+
+    if (ticket && ticket.email && ticket.email.includes("@")) {
+        await sendAutoEmail({
+            type: "contact",
+            to: ticket.email,
+            subject: `Support Ticket Resolved (#${ticket.ticket_id || docId}) - Bhavya Diagnostics`,
+            html: `<p>Dear <b>${escapeHtml(ticket.name || "Patient")}</b>,</p>
+                   <p>Your support ticket <b>#${escapeHtml(ticket.ticket_id || docId)}</b> (${escapeHtml(ticket.issue_type || "")}) has been marked <b>Resolved</b>.</p>
+                   ${reply.trim() ? `<p><b>Support Response:</b> ${escapeHtml(reply.trim())}</p>` : ""}
+                   <p style="font-size:12px;color:#64748b;">Bhavya Diagnostics Bahadurgarh • Helpline: 89501 12467</p>`
+        });
+    }
+    showAdminToast("Ticket Resolved & Patient Notified", "success");
 }
 
 // =======================================================
@@ -2203,7 +2427,7 @@ async function deleteClinicExpense(docId) {
 }
 
 // =======================================================
-// 14. STAFF MANAGEMENT & 1-YEAR OLD DATA BACKUP + DELETE
+// 14. STAFF MANAGEMENT & 1-YEAR OLD DATA + MAIL CLEANUP
 // =======================================================
 function renderStaffTable() {
     const tbody = document.getElementById("staffTableBody");
@@ -2316,18 +2540,39 @@ function getOneYearCutoffMillis() {
     return d.getTime();
 }
 
-function scanOldRecords() {
+async function fetchOldMailDocs(cutoffMillis) {
+    try {
+        const snap = await db.collection("mail").get();
+        const oldMails = [];
+        snap.forEach(doc => {
+            const d = doc.data();
+            const dt = getDateObj((d.delivery && (d.delivery.endTime || d.delivery.startTime)) || d.created_at || d.timestamp);
+            if (dt && dt.getTime() < cutoffMillis) {
+                oldMails.push(doc.id);
+            }
+        });
+        return oldMails;
+    } catch (e) {
+        console.warn("Mail scan skipped (check Firestore rules for mail read/delete):", e.message);
+        return [];
+    }
+}
+
+async function scanOldRecords() {
     if (currentStaff.role !== "super_admin") return;
+    const el = document.getElementById("cleanupStatusText");
+    if (el) el.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Scanning bookings, prescriptions &amp; email logs older than 365 days...';
+
     const cutoff = getOneYearCutoffMillis();
     const oldBookings = allBookings.filter(b => b.tsMillis > 0 && b.tsMillis < cutoff);
     const oldRx = allPrescriptions.filter(r => {
         const d = getDateObj(r.created_at || r.upload_date);
         return d && d.getTime() < cutoff;
     });
+    const oldMailIds = await fetchOldMailDocs(cutoff);
 
-    const el = document.getElementById("cleanupStatusText");
     if (el) {
-        el.innerHTML = `Found <strong>${oldBookings.length}</strong> bookings and <strong>${oldRx.length}</strong> prescriptions older than 365 days.`;
+        el.innerHTML = `Found <strong>${oldBookings.length}</strong> bookings, <strong>${oldRx.length}</strong> prescriptions, and <strong>${oldMailIds.length}</strong> email logs (<code>mail</code>) older than 365 days.`;
     }
 }
 
@@ -2340,37 +2585,43 @@ async function backupAndDeleteOldRecords() {
         const d = getDateObj(r.created_at || r.upload_date);
         return d && d.getTime() < cutoff;
     });
+    const oldMailIds = await fetchOldMailDocs(cutoff);
 
-    if (oldBookings.length === 0 && oldRx.length === 0) {
-        return showMsg("No bookings or prescriptions older than 365 days found.", "Already Clean");
+    if (oldBookings.length === 0 && oldRx.length === 0 && oldMailIds.length === 0) {
+        return showMsg("No bookings, prescriptions, or email logs older than 365 days found.", "Already Clean");
     }
 
-    const csvRows = [
-        ["Order ID", "Date", "Patient Name", "Mobile", "Tests", "Status", "Payment Status", "Final Total (INR)", "B2B Lab Cost (INR)"]
-    ];
-    oldBookings.forEach(b => {
-        const tests = (Array.isArray(b.cart_items) ? b.cart_items : []).map(i => i.service_name || "").join(" | ");
-        const row = [
-            b.order_id || b.docId,
-            b.isoDate || "",
-            b.patient_name || "",
-            b.mobile || "",
-            tests,
-            b.status || "",
-            b.payment_status || "",
-            Number(b.final_total || 0),
-            Number(b.lab_cost || 0)
-        ].map(v => `"${String(v).replace(/"/g, '""')}"`);
-        csvRows.push(row);
-    });
+    if (oldBookings.length > 0) {
+        const csvRows = [
+            ["Order ID", "Date", "Patient Name", "Age", "Gender", "Mobile", "Tests", "Status", "Payment Status", "Final Total (INR)", "B2B Lab Cost (INR)"]
+        ];
+        oldBookings.forEach(b => {
+            const tests = (Array.isArray(b.cart_items) ? b.cart_items : []).map(i => i.service_name || "").join(" | ");
+            const row = [
+                b.order_id || b.docId,
+                b.isoDate || "",
+                b.patient_name || "",
+                b.patient_age || "",
+                b.patient_gender || "",
+                b.mobile || "",
+                tests,
+                b.status || "",
+                b.payment_status || "",
+                Number(b.final_total || 0),
+                Number(b.lab_cost || 0)
+            ].map(v => `"${String(v).replace(/"/g, '""')}"`);
+            csvRows.push(row);
+        });
 
-    const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `Bhavya_Diagnostics_1Yr_Archive_${new Date().toISOString().split("T")[0]}.csv`;
-    link.click();
+        const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `Bhavya_Diagnostics_1Yr_Archive_${new Date().toISOString().split("T")[0]}.csv`;
+        link.click();
+    }
 
-    if (!confirm(`CSV Backup downloaded!\n\nNow permanently delete ${oldBookings.length} old bookings (with their PDFs) and ${oldRx.length} old prescriptions?`)) {
+    const confirmMsg = `${oldBookings.length > 0 ? "CSV Backup downloaded!\n\n" : ""}Now permanently delete:\n• ${oldBookings.length} old bookings (with PDFs)\n• ${oldRx.length} old prescriptions\n• ${oldMailIds.length} old email logs?`;
+    if (!confirm(confirmMsg)) {
         return;
     }
 
@@ -2381,7 +2632,8 @@ async function backupAndDeleteOldRecords() {
     try {
         if (storage) {
             for (const b of oldBookings) {
-                const urls = Array.isArray(b.report_pdf) ? b.report_pdf : (b.report_url ? [b.report_url] : []);
+                const urls = [...getOrderReportUrls(b)];
+                if (b.retest_report_url) urls.push(b.retest_report_url);
                 for (const u of urls) {
                     if (u && String(u).includes("firebasestorage")) {
                         try { await storage.refFromURL(u).delete(); } catch (e) {}
@@ -2392,7 +2644,8 @@ async function backupAndDeleteOldRecords() {
 
         const targets = [
             ...oldBookings.map(b => db.collection("bookings").doc(b.docId)),
-            ...oldRx.map(r => db.collection("prescriptions").doc(r.docId))
+            ...oldRx.map(r => db.collection("prescriptions").doc(r.docId)),
+            ...oldMailIds.map(id => db.collection("mail").doc(id))
         ];
 
         for (let i = 0; i < targets.length; i += 450) {
@@ -2402,7 +2655,7 @@ async function backupAndDeleteOldRecords() {
         }
 
         showMsg(`Backup saved & ${targets.length} records older than 1 year permanently deleted.`, "✅ Cleanup Complete");
-        scanOldRecords();
+        await scanOldRecords();
     } catch (err) {
         showMsg("Cleanup error: " + err.message, "Error");
     } finally {
