@@ -23,7 +23,7 @@ try {
     console.error("Init error:", e);
 }
 
-const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec";
+const GOOGLE_SCRIPT_URL = "[https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec](https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec)";
 
 let isUserVip = false;
 let currentPlanStatus = "basic";
@@ -36,6 +36,9 @@ let dashAllServices = [];
 let dashCurrentSubCat = "all";
 let dashPageCart = [];
 
+// Profile GPS coordinates state
+let profileGeoData = { lat: "", lng: "", map_link: "" };
+
 // Live listener unsubscribers (Auto-Refresh without reload)
 let unsubPatient = null;
 let unsubWallet = null;
@@ -44,6 +47,7 @@ let unsubBookingsMobile = null;
 let unsubRetests = null;
 let unsubTicketsUid = null;
 let unsubTicketsMobile = null;
+let unsubCampMode = null;
 
 let bookingsByUidMap = new Map();
 let bookingsByMobileMap = new Map();
@@ -74,7 +78,7 @@ function createLocalAvatarSvg(name) {
     const initials = parts.length >= 2
         ? (parts[0][0] + parts[1][0]).toUpperCase()
         : (clean.slice(0, 2) || "BD").toUpperCase();
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+    const svg = `<svg xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" width="120" height="120" viewBox="0 0 120 120">
         <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0056b3"/><stop offset="100%" stop-color="#10b981"/></linearGradient></defs>
         <rect width="120" height="120" rx="24" fill="url(#g)"/>
         <text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="44" font-weight="800">${initials}</text>
@@ -209,9 +213,43 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (e) { dashPageCart = []; }
 
     updateGlobalCartBadge();
+    startLiveCampDashListener();
     initAuthAndDashboard();
     loadDashboardPackages();
 });
+
+function startLiveCampDashListener() {
+    const applyUI = (campData) => {
+        const card = document.getElementById("dashCampCard");
+        const title = document.getElementById("dashCampTitle");
+        const sub = document.getElementById("dashCampSub");
+        if (!card) return;
+        if (campData && campData.active === true) {
+            const area = String(campData.area_name || "Bahadurgarh").trim();
+            const timing = String(campData.camp_date || "").trim();
+            if (title) title.innerText = `Health Camp Live at ${area}`;
+            if (sub) sub.innerText = timing
+                ? `${timing} • Compare MRP, Basic, VIP & Special Camp Rates.`
+                : "Compare MRP, Basic, VIP & Special Camp Rates and book online.";
+            card.style.display = "flex";
+        } else {
+            card.style.display = "none";
+        }
+    };
+
+    try {
+        const cached = localStorage.getItem("bhavya_camp_mode_cache");
+        if (cached) applyUI(JSON.parse(cached));
+    } catch (e) {}
+
+    if (!db) return;
+    if (unsubCampMode) unsubCampMode();
+    unsubCampMode = db.collection("settings").doc("camp_mode").onSnapshot((doc) => {
+        const data = doc.exists ? doc.data() : { active: false };
+        try { localStorage.setItem("bhavya_camp_mode_cache", JSON.stringify(data)); } catch (e) {}
+        applyUI(data);
+    }, (err) => console.warn("Camp dashboard listener:", err.message));
+}
 
 function initAuthAndDashboard() {
     if (typeof firebase === "undefined" || !firebase.auth) {
@@ -236,7 +274,7 @@ function initAuthAndDashboard() {
 }
 
 function stopRealtimeListeners() {
-    [unsubPatient, unsubWallet, unsubBookingsUid, unsubBookingsMobile, unsubRetests, unsubTicketsUid, unsubTicketsMobile].forEach(fn => {
+    [unsubPatient, unsubWallet, unsubBookingsUid, unsubBookingsMobile, unsubRetests, unsubTicketsUid, unsubTicketsMobile, unsubCampMode].forEach(fn => {
         try { if (typeof fn === "function") fn(); } catch (e) {}
     });
 }
@@ -299,7 +337,7 @@ function switchTab(tabId, clickedEl) {
     if (clickedEl && clickedEl.classList && clickedEl.classList.contains("nav-item")) {
         clickedEl.classList.add("active");
     } else {
-        const activeNav = document.querySelector(`[onclick*="switchTab('${tabId}'"].nav-item:not(.mobile-only)`);
+        const activeNav = document.querySelector(`.nav-item[data-tab="${tabId}"]`);
         if (activeNav) activeNav.classList.add("active");
     }
 }
@@ -422,7 +460,9 @@ document.addEventListener("click", (e) => {
 // =======================================================
 function startRealtimeDashboard(user) {
     if (!db || !user) return;
-    stopRealtimeListeners();
+    [unsubPatient, unsubWallet, unsubBookingsUid, unsubBookingsMobile, unsubRetests, unsubTicketsUid, unsubTicketsMobile].forEach(fn => {
+        try { if (typeof fn === "function") fn(); } catch (e) {}
+    });
 
     const patientRef = db.collection("patients").doc(user.uid);
     let mobileListenersStarted = false;
@@ -500,6 +540,12 @@ function startRealtimeDashboard(user) {
             safeSetText("refCodeDisplay", pRefCode);
             safeSetText("infoName", pName);
             safeSetText("infoMobile", pMobile);
+
+            profileGeoData = {
+                lat: patient.location_lat || "",
+                lng: patient.location_lng || "",
+                map_link: patient.map_link || ""
+            };
 
             const btnWithdraw = document.getElementById("btn-withdraw");
             if (btnWithdraw) {
@@ -689,7 +735,7 @@ function normalizeSupportTicketDoc(docId, d) {
         docId: docId,
         ticket_id: d.ticket_id || docId,
         issue_type: d.issue_type || "General Support",
-        order_id: d.order_id || "",
+        order_id: (d.order_id && String(d.order_id).toUpperCase() !== "N/A") ? d.order_id : "",
         message: d.message || "",
         status: String(d.status || "Open").trim(),
         admin_reply: d.admin_reply || d.admin_remarks || "",
@@ -708,13 +754,11 @@ function mergeAndRenderSupportTickets() {
     globalSupportTickets = list;
 
     const openCount = list.filter(t => String(t.status).toLowerCase() !== "resolved").length;
-    ["desktopTicketBadge", "mobileTicketBadge"].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) {
-            el.innerText = openCount;
-            el.style.display = openCount > 0 ? "inline-block" : "none";
-        }
-    });
+    const badgeEl = document.getElementById("navTicketBadge");
+    if (badgeEl) {
+        badgeEl.innerText = openCount;
+        badgeEl.style.display = openCount > 0 ? "inline-flex" : "none";
+    }
 
     renderSupportTicketsList();
     updateRecentActivity();
@@ -902,8 +946,72 @@ function handleVipCardClick() {
 }
 
 // =======================================================
-// PROFILE IMAGE & SAVE
+// PROFILE AUTOMATIC GPS LOCATION DETECTOR + MANUAL SAVE
 // =======================================================
+function detectProfileLocation() {
+    const btn = document.getElementById("btnProfileDetectLocation");
+    const statusMsg = document.getElementById("profileLocationStatus");
+
+    if (!navigator.geolocation) {
+        statusMsg.style.color = "var(--danger)";
+        statusMsg.innerText = "GPS location is not supported by your browser. Please enter address manually below.";
+        return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Detecting Exact Location...';
+    statusMsg.style.color = "var(--primary)";
+    statusMsg.innerText = "Please allow location access on your device...";
+
+    navigator.geolocation.getCurrentPosition(
+        async (position) => {
+            const lat = position.coords.latitude.toFixed(6);
+            const lng = position.coords.longitude.toFixed(6);
+            profileGeoData = {
+                lat: lat,
+                lng: lng,
+                map_link: `[https://www.google.com/maps?q=$](https://www.google.com/maps?q=$){lat},${lng}`
+            };
+
+            try {
+                const res = await fetch(`[https://nominatim.openstreetmap.org/reverse?format=json&lat=$](https://nominatim.openstreetmap.org/reverse?format=json&lat=$){lat}&lon=${lng}&addressdetails=1`);
+                const data = await res.json();
+                const addr = data.address || {};
+
+                const city = addr.city || addr.town || addr.village || addr.suburb || "";
+                const district = addr.state_district || addr.county || "";
+                const state = addr.state || "";
+                const pincode = (addr.postcode || "").replace(/\D/g, "").slice(0, 6);
+                const fullAddress = data.display_name || "";
+
+                if (fullAddress) safeSetValue("infoAddress", fullAddress);
+                if (city) safeSetValue("infoCity", city);
+                if (district) safeSetValue("infoDistrict", district);
+                if (state) safeSetValue("infoState", state);
+                if (pincode) safeSetValue("infoPincode", pincode);
+
+                statusMsg.style.color = "var(--success)";
+                statusMsg.innerHTML = '<i class="fas fa-check-circle"></i> GPS location detected! You can edit House No. or Landmark manually before saving.';
+            } catch (e) {
+                statusMsg.style.color = "var(--warning)";
+                statusMsg.innerText = "GPS pin captured! Please verify City, State & Pincode manually below.";
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-check"></i> Location Detected (Re-detect)';
+            }
+        },
+        (err) => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-crosshairs"></i> Detect My Current Location (GPS)';
+            statusMsg.style.color = "var(--danger)";
+            statusMsg.innerText = err.code === 1
+                ? "Location permission denied. Please turn on GPS or enter your address manually below."
+                : "Could not detect location. Please enter your address manually below.";
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+}
+
 const fileInput = document.getElementById("profileImageInput");
 if (fileInput) {
     fileInput.addEventListener("change", function (e) {
@@ -958,6 +1066,12 @@ async function savePatientProfile() {
             updated_at: firebase.firestore.FieldValue.serverTimestamp()
         };
 
+        if (profileGeoData.lat && profileGeoData.lng) {
+            updatePayload.location_lat = profileGeoData.lat;
+            updatePayload.location_lng = profileGeoData.lng;
+            updatePayload.map_link = profileGeoData.map_link;
+        }
+
         if (newImg && newImg.length > 50) {
             updatePayload.image = newImg;
             updatePayload.patient_image = newImg;
@@ -992,7 +1106,7 @@ async function savePatientProfile() {
 }
 
 // =======================================================
-// BOOKINGS, REPORTS & TRIPLE PROTECTION RE-TEST (FIXED!)
+// BOOKINGS, REPORTS & TRIPLE PROTECTION RE-TEST
 // =======================================================
 function normalizeBookingDoc(docId, d) {
     const items = Array.isArray(d.cart_items) ? d.cart_items : [];
@@ -1049,13 +1163,11 @@ function parseReportUrls(rawVal) {
     return [str];
 }
 
-// Re-test Status Box / 48-Hour Button Builder (STRICTLY PREVENTS DUPLICATE FORM)
 function buildRetestStatusOrBtnHtml(bk) {
     const normId = normalizeOrderId(bk.order_id);
     const rt = retestByOrderMap.get(normId);
     const retestPdf = (rt && rt.retest_report_url) || bk.retest_report_url || "";
 
-    // 1. Completed / Verified Re-test Report Ready
     if (retestPdf || (rt && String(rt.status || "").toLowerCase() === "completed")) {
         return `
         <div style="margin-top:10px; padding:11px 12px; background:#eff6ff; border:1.5px solid #3b82f6; border-radius:10px;">
@@ -1068,7 +1180,6 @@ function buildRetestStatusOrBtnHtml(bk) {
         </div>`;
     }
 
-    // 2. Request Already Submitted -> Pending / Approved / Rejected (Reason Shown Directly)
     if (rt || bk.retest_status) {
         const st = String((rt && rt.status) || bk.retest_status || "Pending").toLowerCase();
 
@@ -1099,7 +1210,6 @@ function buildRetestStatusOrBtnHtml(bk) {
         </div>`;
     }
 
-    // 3. Enforce 48-Hour Window
     const hoursPassed = bk.completed_at_ms ? ((Date.now() - bk.completed_at_ms) / (1000 * 60 * 60)) : 0;
     if (hoursPassed > 48) {
         return `<div style="margin-top:8px; font-size:11px; color:#64748b; text-align:center; font-weight:600;"><i class="fas fa-lock"></i> Triple Protection 48-hour re-test window closed.</div>`;
@@ -1350,15 +1460,12 @@ async function submitRetestRequest() {
 
         const docRef = await db.collection("retest_requests").add(newReqPayload);
 
-        // Also mark retest_status on booking doc so it stays locked even before listener sync
         db.collection("bookings").doc(orderId).set({ retest_status: "Pending" }, { merge: true }).catch(() => {});
 
-        // Immediately update local map & re-render so form NEVER shows again!
         retestByOrderMap.set(orderId, { docId: docRef.id, ...newReqPayload, ts: Date.now() });
         renderBookingCards(globalBookingsData);
         renderFilteredReports(globalCompletedReports);
 
-        // Admin alert email
         await sendAutoEmail({
             type: "report",
             to: ["contact@bhavyadiagnostics.com", "report@bhavyadiagnostics.com"],
@@ -1375,7 +1482,6 @@ async function submitRetestRequest() {
                    </div>`
         });
 
-        // Patient confirmation email
         if (pEmail && pEmail.includes("@")) {
             await sendAutoEmail({
                 type: "report",
@@ -1431,7 +1537,6 @@ async function submitCancelOrder() {
             cancelled_at: firebase.firestore.FieldValue.serverTimestamp()
         });
 
-        // Refund wallet + Restore Member-Wise VIP Free Package quota if applicable
         const patientRef = db.collection("patients").doc(currentAuthUser.uid);
         const pSnap = await patientRef.get();
         if (pSnap.exists) {
@@ -1455,7 +1560,6 @@ async function submitCancelOrder() {
                 });
             }
 
-            // Restore member-wise VIP package quota if order had VIP-FREE-001 or VIP-FREE-002
             const items = Array.isArray(oData.cart_items) ? oData.cart_items : [];
             const membersTotal = Number(pData.vip_member_count || (Array.isArray(pData.vipMembers) ? pData.vipMembers.length : 1) || 1);
 
@@ -1682,7 +1786,7 @@ async function submitFeedback() {
 }
 
 // =======================================================
-// VIP SPECIAL OFFERS (discount_profile) & TRENDING PACKAGES
+// VIP SPECIAL OFFERS & TRENDING PACKAGES
 // =======================================================
 function loadDashboardPackages() {
     try {
