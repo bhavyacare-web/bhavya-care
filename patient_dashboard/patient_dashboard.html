@@ -4,9 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <title>Patient Dashboard | Bhavya Diagnostics Bahadurgarh</title>
-    <meta name="description" content="Manage your diagnostic lab bookings, download NABL certified medical reports, view Bhavya VIP Membership card and wallet balance at Bhavya Diagnostics Bahadurgarh.">
+    <meta name="description" content="Manage your diagnostic lab bookings, download NABL certified medical reports, print receipts, view Bhavya VIP Membership card and wallet balance at Bhavya Diagnostics Bahadurgarh.">
     <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#0056b3">
     <link rel="canonical" href="https://www.bhavyadiagnostics.com/patient_dashboard/patient_dashboard.html">
+    <link rel="manifest" href="../manifest.json">
     <link rel="icon" href="../image/logo.jpeg" type="image/jpeg">
     <link rel="apple-touch-icon" href="../image/logo.jpeg">
 
@@ -27,7 +29,7 @@
         * { box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
 
         body { background-color: var(--bg-color); margin: 0; padding: 0; display: flex; flex-direction: column; height: 100vh; overflow: hidden; color: var(--text-main); }
-        .main-content { flex-grow: 1; overflow-y: auto; padding: 20px; padding-bottom: 96px; -webkit-overflow-scrolling: touch; }
+        .main-content { flex-grow: 1; overflow-y: auto; padding: 20px; padding-bottom: 92px; -webkit-overflow-scrolling: touch; }
 
         .tab-content { display: none; animation: slideUp 0.25s ease-out; }
         .tab-content.active { display: block; }
@@ -35,12 +37,12 @@
 
         /* HEADER */
         .mobile-header { background: var(--card-bg); padding: 11px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.03); z-index: 100; position: sticky; top: 0; border-bottom: 1px solid var(--border); margin: -12px -12px 14px -12px; }
-        .brand h2 { margin: 0; font-size: 16.5px; color: var(--primary); font-weight: 800; letter-spacing: -0.4px; }
+        .brand h2 { margin: 0; font-size: 17px; color: var(--primary); font-weight: 800; letter-spacing: -0.4px; white-space: nowrap; }
         .brand span { color: var(--success); }
 
         .user-profile-mini { display: flex; align-items: center; gap: 8px; cursor: pointer; min-width: 0; }
-        .user-profile-mini .greeting { font-size: 10.5px; color: var(--text-light); text-align: right; font-weight: 500; }
-        .user-profile-mini .name { font-size: 13px; font-weight: 800; color: var(--text-main); margin: 0; max-width: 95px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .user-profile-mini .greeting { font-size: 10.5px; color: var(--text-light); text-align: right; font-weight: 500; line-height: 1.2; }
+        .user-profile-mini .name { font-size: 13px; font-weight: 800; color: var(--text-main); margin: 0; max-width: 92px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .profile-img { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--primary-light); object-fit: cover; flex-shrink: 0; }
 
         .btn-logout-icon {
@@ -54,23 +56,17 @@
             cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
         }
 
-        /* LIVE HEALTH CAMP BANNER INSIDE DASHBOARD */
+        /* LIVE HEALTH CAMP BANNER */
         .dash-camp-card {
-            display: none;
+            display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
             background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
-            border: 1.5px solid #10b981;
-            border-radius: 16px;
-            padding: 14px 16px;
-            margin-bottom: 16px;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            flex-wrap: wrap;
+            border: 1.5px solid #34d399; border-radius: 16px; padding: 14px 16px; margin-bottom: 16px;
+            box-shadow: 0 6px 16px rgba(16, 185, 129, 0.12);
         }
         .dash-camp-btn {
-            background: #059669; color: #ffffff; border: none; padding: 9px 15px;
-            border-radius: 10px; font-size: 12.5px; font-weight: 800; text-decoration: none;
-            display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+            background: #059669; color: #ffffff; text-decoration: none; padding: 10px 15px;
+            border-radius: 10px; font-size: 12.5px; font-weight: 800; display: inline-flex;
+            align-items: center; gap: 6px; white-space: nowrap;
         }
 
         /* PENDING VIP ENGLISH WARNING */
@@ -144,7 +140,7 @@
         }
         .vip-pkg-claim-btn:disabled { cursor: not-allowed; opacity: 0.75; }
 
-        /* EXCLUSIVE VIP SPECIAL OFFERS */
+        /* EXCLUSIVE VIP SPECIAL OFFERS (discount_profile) */
         .vip-offers-box {
             display: none;
             background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
@@ -152,20 +148,12 @@
             box-shadow: 0 6px 20px rgba(245, 158, 11, 0.12);
         }
 
+        /* PARTNER WITHDRAW BANNER IN WALLET TAB */
         .withdraw-promo-box { background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border: 1px solid #86efac; border-radius: 16px; padding: 18px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; }
         .withdraw-promo-btn { background: #059669; color: #ffffff; padding: 11px 18px; border-radius: 10px; font-weight: 800; font-size: 13px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(5, 150, 105, 0.25); }
 
         .data-box { background: var(--card-bg); padding: 18px; border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.03); margin-bottom: 18px; border: 1px solid var(--border); }
         .section-title { margin: 0 0 14px 0; color: var(--text-main); font-size: 15.5px; font-weight: 800; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-
-        /* GPS LOCATION DETECTOR BUTTON (PROFILE TAB) */
-        .gps-btn {
-            width: 100%; background: #eff6ff; color: var(--primary); border: 1.5px dashed #3b82f6;
-            padding: 12px 14px; border-radius: 12px; font-weight: 800; font-size: 13.5px;
-            cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s;
-            margin-top: 8px;
-        }
-        .gps-btn:hover:not(:disabled) { background: #dbeafe; }
 
         /* SKELETON LOADERS */
         .skeleton-box { background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%); background-size: 200% 100%; animation: loading 1.5s infinite; border-radius: 8px; }
@@ -187,27 +175,16 @@
         .status-danger { background: var(--danger-light); color: #991b1b; }
         .status-info { background: #e0f2fe; color: #0369a1; }
 
-        /* NAVIGATION (HOME, TESTS, REPORTS, HELP, MENU) */
-        .bottom-nav {
-            position: fixed; bottom: 0; left: 0; right: 0; background: var(--card-bg);
-            display: flex; justify-content: space-around; align-items: center;
-            padding: 8px 4px 14px 4px; box-shadow: 0 -4px 20px rgba(0,0,0,0.07);
-            z-index: 1000; border-top-left-radius: 20px; border-top-right-radius: 20px;
-            border-top: 1px solid var(--border);
-        }
-        .nav-item {
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
-            color: #64748b; text-decoration: none; font-size: 10px; font-weight: 700;
-            gap: 3px; padding: 6px 4px; border-radius: 12px; transition: 0.2s;
-            cursor: pointer; position: relative; flex: 1;
-        }
+        /* NAVIGATION (HOME • TESTS • REPORTS • HELP • MENU) */
+        .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card-bg); display: flex; justify-content: space-around; padding: 8px 4px 16px 4px; box-shadow: 0 -4px 20px rgba(0,0,0,0.06); z-index: 1000; border-top-left-radius: 20px; border-top-right-radius: 20px; }
+        .nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #94a3b8; text-decoration: none; font-size: 10px; font-weight: 700; gap: 4px; padding: 6px 6px; border-radius: 12px; transition: 0.25s; cursor: pointer; position: relative; flex: 1; }
         .nav-item i { font-size: 18px; }
         .nav-item.active { color: var(--primary); }
         .nav-badge {
+            position: absolute; top: 2px; right: 12%;
             background: var(--danger); color: #fff; font-size: 9px; font-weight: 800;
             min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
             display: none; align-items: center; justify-content: center;
-            position: absolute; top: 2px; right: 14%;
         }
 
         /* PACKAGE CARDS SLIDER */
@@ -244,20 +221,31 @@
         @keyframes shimmerDash { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
         .dash-skel { background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%); background-size: 200% 100%; animation: shimmerDash 1.5s infinite; border-radius: 8px; }
 
-        /* FLOATING CART BUTTON ONLY */
-        #floatingCartBtn { position: fixed; bottom: 86px; right: 16px; background: var(--primary); color: white; width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 4px 15px rgba(0, 86, 179, 0.38); cursor: pointer; z-index: 1000; }
+        /* FLOATING CART BUTTON */
+        #floatingCartBtn { position: fixed; bottom: 88px; right: 16px; background: var(--primary); color: white; width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 4px 15px rgba(0, 86, 179, 0.38); cursor: pointer; z-index: 1000; }
         #globalCartBadge { position: absolute; top: -2px; right: -2px; background: var(--danger); color: white; font-size: 11px; font-weight: 800; width: 21px; height: 21px; border-radius: 50%; display: none; align-items: center; justify-content: center; border: 2px solid white; }
 
-        .input-box { width: 100%; padding: 13px; margin-top: 5px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px; outline: none; font-family: inherit; font-weight: 500; background: #f8fafc; }
+        .input-box { width: 100%; padding: 13px; margin-top: 5px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px; outline: none; font-family: inherit; font-weight: 500; background: #f8fafc; color: var(--text-main); }
         .input-box:focus { border-color: var(--primary); background: #ffffff; box-shadow: 0 0 0 3px var(--primary-light); }
         .form-group { margin-top: 12px; }
+        .gps-btn { width: 100%; background: #eff6ff; color: var(--primary); border: 1.5px dashed #3b82f6; padding: 12px 14px; border-radius: 12px; font-weight: 800; font-size: 13.5px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; }
+        .gps-btn:hover:not(:disabled) { background: #dbeafe; }
 
-        /* SUBTLE LEGAL LINKS (PROFILE & MENU ONLY — NO FOOTER LOGO) */
-        .legal-inline-links {
-            margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border);
-            text-align: center; font-size: 12px; color: var(--text-light);
-        }
+        .legal-inline-links { text-align: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-light); }
         .legal-inline-links a { color: var(--primary); text-decoration: none; font-weight: 700; margin: 0 6px; }
+
+        /* BOOKING ACTION STRIP (BILL + BOOK AGAIN) */
+        .booking-action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+        .btn-bill-print {
+            background: #eff6ff; color: var(--primary); border: 1.5px solid #bfdbfe;
+            padding: 9px 10px; border-radius: 10px; font-size: 12px; font-weight: 800;
+            cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        }
+        .btn-book-again {
+            background: #f0fdf4; color: #059669; border: 1.5px solid #a7f3d0;
+            padding: 9px 10px; border-radius: 10px; font-size: 12px; font-weight: 800;
+            cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        }
 
         /* Filter Bar */
         .filter-bar { display: flex; gap: 10px; margin-bottom: 16px; background: #ffffff; padding: 12px; border-radius: 14px; border: 1px solid var(--border); align-items: center; }
@@ -269,7 +257,7 @@
         .filter-btn { background: var(--primary-light); color: var(--primary); border: none; padding: 10px 16px; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 13px; white-space: nowrap; }
 
         /* Modals & Bottom Sheets */
-        .modal-overlay { width: 92%; max-width: 430px; background: #ffffff; box-shadow: 0 24px 55px rgba(15,23,42,0.28), 0 0 0 100vmax rgba(15,23,42,0.55); border-radius: 22px; display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 2500; padding: 24px 20px; max-height: 88vh; overflow-y: auto; }
+        .modal-overlay { width: 92%; max-width: 440px; background: #ffffff; box-shadow: 0 24px 55px rgba(15,23,42,0.28), 0 0 0 100vmax rgba(15,23,42,0.55); border-radius: 22px; display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 2500; padding: 24px 20px; max-height: 88vh; overflow-y: auto; }
         .close-btn-modal { position: absolute; top: 14px; right: 14px; font-size: 17px; color: #64748b; cursor: pointer; border: none; background: #f1f5f9; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
 
         .bottom-sheet { position: fixed; bottom: -100%; left: 0; width: 100%; max-height: 85vh; overflow-y: auto; background: #fff; border-radius: 26px 26px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,0.12); z-index: 2001; padding: 22px 20px 28px; transition: bottom 0.3s ease; }
@@ -287,7 +275,7 @@
         @keyframes slideUpToast { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
         @keyframes fadeOutToast { from { opacity: 1; } to { opacity: 0; } }
 
-        /* PROFESSIONAL VIP PRIVILEGE ID CARD (WITH LOGO) */
+        /* PROFESSIONAL VIP PRIVILEGE ID CARD */
         .vip-card-wrapper { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.88); z-index: 9999; align-items: center; justify-content: center; backdrop-filter: blur(6px); padding: 16px; overflow-y: auto; }
         .vip-card-wrapper.active { display: flex; }
         .vip-card-modal-inner { width: 100%; max-width: 400px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
@@ -336,25 +324,18 @@
             .mobile-only { display: none !important; }
             .desktop-only { display: flex; }
             .mobile-header { display: none; }
-            .bottom-nav {
-                flex-direction: column; position: static; width: 258px; flex-shrink: 0;
-                overflow-y: auto; justify-content: flex-start; align-items: stretch;
-                padding: 24px 14px; box-shadow: 2px 0 10px rgba(0,0,0,0.03); border-radius: 0; border-top: none;
-            }
-            .nav-item {
-                flex-direction: row; justify-content: flex-start; gap: 14px; font-size: 14px;
-                padding: 13px 16px; margin-bottom: 5px; width: 100%; flex: none; border-radius: 13px;
-            }
+            .bottom-nav { flex-direction: column; position: static; width: 258px; flex-shrink: 0; overflow-y: auto; justify-content: flex-start; padding: 24px 14px; box-shadow: 2px 0 10px rgba(0,0,0,0.03); border-radius: 0; }
+            .nav-item { flex-direction: row; justify-content: flex-start; flex: 0 0 auto; gap: 14px; font-size: 14px; padding: 13px 16px; margin-bottom: 5px; width: 100%; border-radius: 13px; }
             .nav-item.active { background: var(--primary-light); }
             .nav-badge { position: static; margin-left: auto; }
-            .main-content { padding: 32px; padding-bottom: 40px; }
-            .desktop-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+            .main-content { padding: 34px; padding-bottom: 40px; }
+            .desktop-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; gap: 14px; }
             #floatingCartBtn { bottom: 30px; right: 32px; width: 58px; height: 58px; font-size: 23px; }
         }
 
         @media (max-width: 768px) {
             .desktop-header { display: none; }
-            .main-content { padding: 12px; padding-bottom: 96px; }
+            .main-content { padding: 12px; padding-bottom: 92px; }
             .data-box { padding: 15px; margin-bottom: 14px; border-radius: 16px; }
             .quick-actions-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
             .q-btn { padding: 10px 4px; border-radius: 13px; gap: 5px; }
@@ -373,9 +354,9 @@
 </head>
 <body>
 
-    <!-- NAVIGATION: LOGO ONLY AT TOP (DESKTOP SIDEBAR TOP & MOBILE TOP HEADER), HELP INTEGRATED WITH HOME / TESTS / REPORTS -->
+    <!-- SIDEBAR (DESKTOP) / BOTTOM NAV (MOBILE): HOME • TESTS • REPORTS • HELP • MENU -->
     <nav class="bottom-nav" id="sidebar" aria-label="Dashboard Navigation">
-        <div class="brand desktop-only" style="padding: 6px 10px 24px; align-items:center; gap:10px;">
+        <div class="brand desktop-only" style="padding: 4px 12px 24px; align-items:center; gap:10px;">
             <img src="../image/logo.jpeg" alt="Bhavya Diagnostics Logo" style="height:38px; width:38px; border-radius:9px; object-fit:contain; flex-shrink:0;">
             <h2 style="font-size:18px; margin:0;">Bhavya<span>Diagnostics</span></h2>
         </div>
@@ -385,32 +366,32 @@
         <a class="nav-item" data-tab="reports" onclick="switchTab('reports', this)"><i class="fas fa-file-medical-alt"></i> <span>Reports</span></a>
         <a class="nav-item" data-tab="tickets" onclick="switchTab('tickets', this)"><i class="fas fa-headset"></i> <span>Help</span> <span id="navTicketBadge" class="nav-badge">0</span></a>
 
-        <a class="nav-item mobile-only" onclick="toggleMobileMenu()"><i class="fas fa-bars"></i> <span>Menu</span></a>
+        <a class="nav-item mobile-only" onclick="toggleMobileMenu()"><i class="fas fa-layer-group"></i> <span>Menu</span></a>
 
         <a class="nav-item desktop-only" data-tab="wallet" onclick="switchTab('wallet', this)"><i class="fas fa-wallet"></i> <span>Wallet &amp; Withdraw</span></a>
         <a class="nav-item desktop-only" data-tab="profile" onclick="switchTab('profile', this)"><i class="fas fa-user-circle"></i> <span>Profile</span></a>
         <a class="nav-item desktop-only" style="color: var(--danger); margin-top: auto;" onclick="logoutDashboard()"><i class="fas fa-sign-out-alt"></i> <span>Logout</span></a>
     </nav>
 
-    <!-- MOBILE MENU BOTTOM SHEET (INCLUDES LOGOUT & LEGAL LINKS) -->
+    <!-- MOBILE MENU BOTTOM SHEET -->
     <div class="sheet-backdrop" id="menuBackdrop" onclick="toggleMobileMenu()"></div>
     <div class="bottom-sheet" id="mobileMenuSheet">
         <div class="sheet-handle"></div>
-        <h3 style="margin: 0 0 14px 0; color: var(--text-main); font-size: 17px; font-weight: 800;">Account &amp; More</h3>
+        <h3 style="margin: 0 0 14px 0; color: var(--text-main); font-size: 17px; font-weight: 800;">More Options</h3>
         <div style="display: grid; grid-template-columns: 1fr; gap: 10px;">
-            <button class="q-btn" style="border-color:#e2e8f0; flex-direction:row; padding:13px; justify-content: flex-start;" onclick="toggleMobileMenu(); switchTab('profile')">
-                <div class="icon-circle" style="background:#eff6ff; color:var(--primary); width: 34px; height: 34px;"><i class="fas fa-user"></i></div>
-                <span style="font-size: 13.5px;">My Profile &amp; Address (GPS)</span>
-            </button>
-            <button class="q-btn" style="border-color:#bbf7d0; background:#f0fdf4; flex-direction:row; padding:13px; justify-content: flex-start;" onclick="toggleMobileMenu(); switchTab('wallet')">
-                <div class="icon-circle" style="background:#d1fae5; color:#059669; width: 34px; height: 34px;"><i class="fas fa-wallet"></i></div>
-                <span style="font-size: 13.5px; color:#065f46;">Wallet &amp; Partner Withdrawal</span>
+            <button class="q-btn" style="border-color:#bbf7d0; background:#f0fdf4; flex-direction:row; padding:13px; justify-content: flex-start;" onclick="toggleMobileMenu(); window.location.href='../withdraw.html'">
+                <div class="icon-circle" style="background:#d1fae5; color:#059669; width: 34px; height: 34px;"><i class="fas fa-university"></i></div>
+                <span style="font-size: 13.5px; color:#065f46;">Wallet &amp; Withdraw (Partner KYC)</span>
             </button>
             <button class="q-btn" style="border-color:#fde68a; background:#fffbeb; flex-direction:row; padding:13px; justify-content: flex-start;" onclick="toggleMobileMenu(); handleVipCardClick()">
                 <div class="icon-circle" style="background:#fef3c7; color:#d97706; width: 34px; height: 34px;"><i class="fas fa-crown"></i></div>
                 <span style="font-size: 13.5px; color:#92400e;">My VIP Card &amp; Plan Details</span>
             </button>
-            <button class="q-btn" style="border-color:#fecaca; background:#fef2f2; flex-direction:row; padding:13px; justify-content: flex-start;" onclick="toggleMobileMenu(); logoutDashboard()">
+            <button class="q-btn" style="border-color:#e2e8f0; flex-direction:row; padding:13px; justify-content: flex-start;" onclick="toggleMobileMenu(); switchTab('profile')">
+                <div class="icon-circle" style="background:#f1f5f9; color:#475569; width: 34px; height: 34px;"><i class="fas fa-user"></i></div>
+                <span style="font-size: 13.5px;">My Profile Info</span>
+            </button>
+            <button class="q-btn" style="border-color:#fecaca; background:#fff5f5; flex-direction:row; padding:13px; justify-content: flex-start;" onclick="logoutDashboard()">
                 <div class="icon-circle" style="background:#fee2e2; color:#dc2626; width: 34px; height: 34px;"><i class="fas fa-sign-out-alt"></i></div>
                 <span style="color:#dc2626; font-size: 13.5px; font-weight:800;">Logout Securely</span>
             </button>
@@ -448,7 +429,7 @@
         </header>
 
         <div id="profileBanner" style="display:none; background: var(--warning-light); color: #b45309; padding: 11px 15px; font-size: 12.5px; font-weight: 600; text-align: center; border-radius: 12px; margin-bottom: 14px; border: 1px dashed #fcd34d;">
-            ⚠️ <strong>Profile Incomplete:</strong> Complete your address &amp; email anytime for faster home collection &amp; reports.
+            ⚠️ <strong>Profile Incomplete:</strong> Complete your age, gender, address &amp; email anytime for faster home collection &amp; accurate reports.
             <button onclick="switchTab('profile')" style="background: #b45309; color: white; border: none; padding: 5px 12px; border-radius: 7px; margin-left: 8px; cursor: pointer; font-weight: bold; font-size: 12px;">Update</button>
         </div>
 
@@ -472,7 +453,7 @@
         <!-- TAB 1: OVERVIEW -->
         <div id="overview" class="tab-content active">
 
-            <!-- LIVE HEALTH CAMP BANNER (AUTO-SHOWS WHEN ADMIN TURNS CAMP ON) -->
+            <!-- LIVE HEALTH CAMP BANNER -->
             <div id="dashCampCard" class="dash-camp-card">
                 <div style="flex:1; min-width:210px;">
                     <div style="font-size:11px; font-weight:800; color:#065f46; text-transform:uppercase; letter-spacing:0.5px;">🏕️ Health Camp Live Now</div>
@@ -679,7 +660,7 @@
             </div>
         </div>
 
-        <!-- TAB 6: PROFILE (WITH AUTOMATIC GPS + MANUAL LOCATION DETECTOR, LOGOUT & LEGAL LINKS) -->
+        <!-- TAB 6: PROFILE (WITH AGE/GENDER, AUTOMATIC GPS + MANUAL LOCATION, LOGOUT & LEGAL LINKS) -->
         <div id="profile" class="tab-content">
             <div class="data-box">
                 <div class="section-title" style="align-items: center;">
@@ -699,6 +680,21 @@
                 </div>
 
                 <h5 style="margin: 0 0 8px 0; color: var(--primary); font-size: 12px; text-transform: uppercase;">Personal &amp; Address Details</h5>
+
+                <div style="display: flex; gap: 10px;">
+                    <div class="form-group" style="flex: 1;">
+                        <input type="number" id="infoAge" min="1" max="120" inputmode="numeric" class="input-box" placeholder="Age (Years)">
+                    </div>
+                    <div class="form-group" style="flex: 1;">
+                        <select id="infoGender" class="input-box">
+                            <option value="">Select Gender</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+
                 <div class="form-group"><input type="email" id="infoEmail" class="input-box" placeholder="Email Address (For Reports & Confirmations)"></div>
 
                 <!-- AUTOMATIC GPS LOCATION DETECTOR (OR TYPE MANUALLY BELOW) -->
@@ -839,6 +835,39 @@
             <textarea id="fbReviewText" class="input-box" rows="3" placeholder="Write your review here... (Optional)" style="resize:none; margin-bottom:16px;"></textarea>
             <button id="submitFeedbackBtn" onclick="submitFeedback()" style="width:100%; background:#10b981; color:white; border:none; padding:12px; border-radius:10px; font-weight:800; cursor:pointer;">
                 <i class="fas fa-paper-plane"></i> Submit Feedback
+            </button>
+        </div>
+    </div>
+
+    <!-- GOOGLE MAPS REVIEW PROMPT (AUTO-SHOWN AFTER 4★ OR 5★ FEEDBACK) -->
+    <div class="modal-overlay" id="googleReviewModal" style="text-align: center;">
+        <button class="close-btn-modal" onclick="document.getElementById('googleReviewModal').style.display='none'">✖</button>
+        <div style="background:#fef3c7; width:60px; height:60px; border-radius:50%; display:flex; align-items:center; justify-content:center; margin:0 auto 12px;">
+            <i class="fas fa-star" style="font-size:28px; color:#f59e0b;"></i>
+        </div>
+        <h3 style="margin:0 0 8px; font-size:19px; color:#0f172a; font-weight:800;">Thank You for the Great Rating!</h3>
+        <p style="margin:0 0 18px; font-size:13.5px; color:#475569; line-height:1.55;">
+            Your feedback means a lot to our Bahadurgarh lab team. Would you take 10 seconds to share your review on <strong>Google Maps</strong> to help other patients find us?
+        </p>
+        <a id="googleReviewLinkBtn" href="https://www.google.com/maps/search/?api=1&query=Bhavya+Diagnostics+Main+Jhajjar+Road+Bahadurgarh" target="_blank" rel="noopener noreferrer" onclick="document.getElementById('googleReviewModal').style.display='none'" style="display:flex; align-items:center; justify-content:center; gap:8px; width:100%; background:#0056b3; color:#ffffff; text-decoration:none; padding:13px; border-radius:12px; font-weight:800; font-size:14px; margin-bottom:10px;">
+            <i class="fab fa-google"></i> Share Review on Google Maps
+        </a>
+        <button type="button" onclick="document.getElementById('googleReviewModal').style.display='none'" style="width:100%; background:#f1f5f9; color:#475569; border:none; padding:11px; border-radius:11px; font-weight:700; font-size:13px; cursor:pointer;">
+            Maybe Later
+        </button>
+    </div>
+
+    <!-- PRINTABLE BILL / RECEIPT PREVIEW MODAL -->
+    <div class="modal-overlay" id="billPreviewModal" style="max-width: 520px; padding: 20px;">
+        <button class="close-btn-modal" onclick="document.getElementById('billPreviewModal').style.display='none'">✖</button>
+        <h3 style="margin:0 0 12px; font-size:16.5px; font-weight:800; color:var(--primary); padding-right:28px;">
+            <i class="fas fa-file-invoice"></i> Diagnostic Bill / Receipt
+        </h3>
+        <div id="billPreviewBody" style="background:#ffffff; border:1px solid var(--border); border-radius:12px; padding:14px; max-height:56vh; overflow-y:auto; font-size:12.5px; color:#1e293b;"></div>
+        <div style="display:flex; gap:10px; margin-top:14px;">
+            <button type="button" onclick="document.getElementById('billPreviewModal').style.display='none'" style="flex:0.7; background:#f1f5f9; color:#475569; border:none; padding:12px; border-radius:11px; font-weight:800; cursor:pointer;">Close</button>
+            <button type="button" id="btnPrintBillNow" onclick="printCurrentBill()" style="flex:1.3; background:var(--primary); color:#ffffff; border:none; padding:12px; border-radius:11px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:7px;">
+                <i class="fas fa-print"></i> Print / Save PDF
             </button>
         </div>
     </div>
