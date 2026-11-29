@@ -1,0 +1,25 @@
+{
+  "name": "Bhavya Diagnostics Bahadurgarh",
+  "short_name": "Bhavya Diagnostics",
+  "description": "Book 700+ NABL certified blood tests, Full Body Health Packages, ECG & PFT with Free Home Sample Collection in Bahadurgarh.",
+  "start_url": "/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#0056b3",
+  "icons": [
+    {
+      "src": "image/logo.jpeg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "image/logo.jpeg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}
