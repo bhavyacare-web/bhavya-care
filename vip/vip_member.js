@@ -14,40 +14,33 @@ const firebaseConfig = {
 let db = null;
 try {
     if (typeof firebase !== "undefined") {
-        if (!firebase.apps.length) {
-            firebase.initializeApp(firebaseConfig);
-        }
-        if (typeof firebase.firestore === "function") {
-            db = firebase.firestore();
-        }
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        if (typeof firebase.firestore === "function") db = firebase.firestore();
     }
 } catch (e) {
-    console.error("Firebase init error:", e);
+    console.error("Init error:", e);
 }
 
-// Public catalog & rules URL (services_rule sheet)
-const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec";
+const GAS_URL = "https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec";
 
-let vipPrice1Member = 2000;
-let vipPrice2Member = 3600;
+// State
+let currentUser = null;
+let currentPatient = null;
+let sheetRules = {};
+let campConfig = { active: false, area_name: "", camp_date: "", vip_1_price: 0, vip_2_price: 0 };
+
+let regularPrice1 = 2000;
+let regularPrice2 = 3600;
 let selectedMemberCount = 1;
-let vipReferralDiscount = 500;
-let finalAmount = 2000;
+let selectedPayMode = "online_upi";
+let isPincodeVerified = false;
 
-let validReferrerId = "";
-let validReferrerUid = "";
-let appliedPromo = null; // { code, discount_type, discount_value }
-let verifiedPincode = "";
-
-let currentAuthUser = null;
-let currentPatientData = {};
-let sheetRulesCache = {};
-let patientUnsubscribe = null;
+let appliedPromo = null; // { code, discount_type, discount_value, min_order }
+let appliedReferral = null; // { code, referrer_uid, referrer_user_id, discount }
+let uploadedScreenshotBase64 = "";
 
 function showMsg(msg, title) {
-    if (typeof window.bhavyaAlert === "function") {
-        return window.bhavyaAlert(msg, title);
-    }
+    if (typeof window.bhavyaAlert === "function") return window.bhavyaAlert(msg, title);
     alert(msg);
     return Promise.resolve();
 }
@@ -68,12 +61,6 @@ function generateCustomUserId(name, mobile) {
     return prefix + digits;
 }
 
-function formatPayModeLabel(mode) {
-    if (mode === "pay_on_collection") return "Payment on Collection Time";
-    if (mode === "cash_center" || mode === "cash") return "Cash at Center";
-    return "Online UPI";
-}
-
 async function sendAutoEmail({ to, subject, html }) {
     if (!db || !to) return;
     const recipients = (Array.isArray(to) ? to : [to]).filter(e => e && String(e).includes("@"));
@@ -84,629 +71,662 @@ async function sendAutoEmail({ to, subject, html }) {
         replyTo: "contact@bhavyadiagnostics.com",
         to: recipients,
         message: { subject: subject, html: html }
-    }).catch(err => console.error("Auto email error:", err));
+    }).catch(err => console.error("Email trigger error:", err));
 }
 
-function hideAllContainers() {
-    const ids = [
-        "vip-loading-container",
-        "vip-pincode-container",
-        "vip-pending-container",
-        "vip-active-container",
-        "vip-rejected-container",
-        "vip-form-container"
-    ];
-    ids.forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.style.display = "none";
+// =======================================================
+// 2. INITIALIZATION & AUTH CHECK
+// =======================================================
+document.addEventListener("DOMContentLoaded", () => {
+    bindScreenshotInput();
+    startLiveCampVipListener();
+    fetchVipRulesFromSheet();
+    initVipAuth();
+});
+
+function initVipAuth() {
+    if (typeof firebase === "undefined" || !firebase.auth) return;
+
+    firebase.auth().onAuthStateChanged((user) => {
+        if (!user) {
+            showMsg("Please login with your mobile number first to apply for Bhavya VIP Membership.", "Login Required")
+                .then(() => window.location.replace("../index.html"));
+            return;
+        }
+        currentUser = user;
+        startPatientAndRequestListeners(user);
     });
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-    if (typeof firebase === "undefined" || !firebase.auth) {
-        window.location.replace("../index.html");
+function startPatientAndRequestListeners(user) {
+    if (!db || !user) return;
+
+    db.collection("patients").doc(user.uid).onSnapshot((doc) => {
+        if (!doc.exists) return;
+        currentPatient = doc.data();
+
+        const plan = String(currentPatient.current_plan_status || currentPatient.plan || "basic").toLowerCase().trim();
+        const pName = currentPatient.name || currentPatient.patient_name || localStorage.getItem("bhavya_name") || "";
+        const pMobile = String(currentPatient.mobile || currentPatient.mobile_number || user.phoneNumber || "").replace(/^\+91/, "");
+        const pEmail = currentPatient.email || "";
+        const pPin = currentPatient.pincode || "";
+        const pAddr = currentPatient.address || "";
+
+        // Prefill form fields cleanly (without overriding if user is typing)
+        const m1El = document.getElementById("member1Name");
+        if (m1El && !m1El.value) m1El.value = pName;
+        const mobEl = document.getElementById("vipMobile");
+        if (mobEl) mobEl.value = pMobile;
+        const emailEl = document.getElementById("vipEmail");
+        if (emailEl && !emailEl.value && pEmail) emailEl.value = pEmail;
+        const pinEl = document.getElementById("vipPincode");
+        if (pinEl && !pinEl.value && pPin) {
+            pinEl.value = pPin;
+            verifyVipPincode(true);
+        }
+        const addrEl = document.getElementById("vipAddress");
+        if (addrEl && !addrEl.value && pAddr) addrEl.value = pAddr;
+
+        if (plan === "vip" || plan === "pending") {
+            showExistingVipStatus(plan, currentPatient);
+        } else {
+            document.getElementById("vipStatusScreen").style.display = "none";
+            document.getElementById("vipFormContainer").style.display = "block";
+        }
+    });
+}
+
+function showExistingVipStatus(plan, patient) {
+    document.getElementById("vipFormContainer").style.display = "none";
+    const screen = document.getElementById("vipStatusScreen");
+    screen.style.display = "block";
+
+    const iconBox = document.getElementById("vsIconCircle");
+    const titleEl = document.getElementById("vsTitle");
+    const msgEl = document.getElementById("vsMessage");
+    const detailsBox = document.getElementById("vsDetailsBox");
+
+    const vd = patient.vip_details || {};
+    const members = Array.isArray(patient.vipMembers) && patient.vipMembers.length > 0
+        ? patient.vipMembers.join(", ")
+        : (patient.name || "Member");
+
+    if (plan === "vip") {
+        iconBox.style.background = "var(--success-soft)";
+        iconBox.style.color = "#059669";
+        iconBox.innerHTML = '<i class="fas fa-crown"></i>';
+        titleEl.innerText = "Your Bhavya VIP Membership is ACTIVE!";
+        msgEl.innerText = "You can claim your complimentary Blood Package, ECG/PFT/50+ Body Parameters, and download your Official VIP ID Card from your Patient Dashboard.";
+        detailsBox.innerHTML = `
+            <div><strong>Covered Members:</strong> ${escapeHtml(members)}</div>
+            <div><strong>Valid From:</strong> ${escapeHtml(vd.start_date || "Active")}</div>
+            <div><strong>Valid Till:</strong> ${escapeHtml(vd.end_date || "1 Year")}</div>
+        `;
+    } else {
+        iconBox.style.background = "var(--gold-soft)";
+        iconBox.style.color = "#d97706";
+        iconBox.innerHTML = '<i class="fas fa-hourglass-half"></i>';
+        titleEl.innerText = "VIP Application Pending Verification";
+        msgEl.innerText = "Your VIP application has been received! Once our team verifies your payment (or you pay at the Camp / Center), your VIP card and free packages will unlock immediately.";
+        detailsBox.innerHTML = `
+            <div><strong>Covered Members:</strong> ${escapeHtml(members)}</div>
+            <div><strong>Status:</strong> <span style="color:#d97706; font-weight:800;">Pending Admin Approval</span></div>
+            <div style="margin-top:6px; font-size:12px; color:#92400e;">Need instant activation? Call/WhatsApp <strong>89501 12467</strong>.</div>
+        `;
+    }
+}
+
+// =======================================================
+// 3. LIVE HEALTH CAMP LISTENER (settings/camp_mode)
+// =======================================================
+function startLiveCampVipListener() {
+    try {
+        const cached = localStorage.getItem("bhavya_camp_mode_cache");
+        if (cached) {
+            campConfig = JSON.parse(cached);
+            applyCampVipPricingUI();
+        }
+    } catch (e) {}
+
+    if (!db) return;
+    db.collection("settings").doc("camp_mode").onSnapshot((doc) => {
+        campConfig = doc.exists
+            ? doc.data()
+            : { active: false, area_name: "", camp_date: "", vip_1_price: 0, vip_2_price: 0 };
+        try { localStorage.setItem("bhavya_camp_mode_cache", JSON.stringify(campConfig)); } catch (e) {}
+        applyCampVipPricingUI();
+    }, (err) => console.warn("Camp VIP listener:", err.message));
+}
+
+function isCampVipOfferActiveForPlan(memberCount) {
+    if (!campConfig || campConfig.active !== true) return false;
+    const campVal = memberCount === 2 ? Number(campConfig.vip_2_price || 0) : Number(campConfig.vip_1_price || 0);
+    return campVal > 0;
+}
+
+function isAnyCampVipActive() {
+    if (!campConfig || campConfig.active !== true) return false;
+    return Number(campConfig.vip_1_price || 0) > 0 || Number(campConfig.vip_2_price || 0) > 0;
+}
+
+function fetchVipRulesFromSheet() {
+    fetch(GAS_URL, {
+        method: "POST",
+        body: JSON.stringify({ action: "getBookingData", user_id: localStorage.getItem("bhavya_user_id") || "" })
+    })
+        .then(r => r.json())
+        .then(res => {
+            if (res.status === "success" && res.data && res.data.rules) {
+                sheetRules = res.data.rules;
+                const p1 = Number(sheetRules.vip_plan_price_1_member || sheetRules.vip_plan_price || 0);
+                const p2 = Number(sheetRules.vip_plan_price_2_member || 0);
+                if (p1 > 0) regularPrice1 = p1;
+                if (p2 > 0) regularPrice2 = p2;
+                applyCampVipPricingUI();
+            }
+        })
+        .catch(() => applyCampVipPricingUI());
+}
+
+function applyCampVipPricingUI() {
+    const campBanner = document.getElementById("vipCampBanner");
+    const campTitle = document.getElementById("vipCampBannerTitle");
+    const campSub = document.getElementById("vipCampBannerSub");
+    const campBadgeSmall = document.getElementById("campBadgeSmall");
+    const payOptCamp = document.getElementById("payOptCamp");
+    const payCampDesc = document.getElementById("payCampDeskDesc");
+
+    const anyCampOn = campConfig && campConfig.active === true;
+    const anyCampVipPrice = isAnyCampVipActive();
+    const area = String(campConfig.area_name || "Bahadurgarh").trim();
+    const timing = String(campConfig.camp_date || "").trim();
+
+    if (campBanner) {
+        if (anyCampOn && anyCampVipPrice) {
+            campBanner.style.display = "block";
+            if (campTitle) campTitle.innerText = `Health Camp Live at ${area} — Special VIP Rates!`;
+            if (campSub) campSub.innerText = timing ? `${timing} • Instant Camp Discount Applied` : "Exclusive Health Camp VIP Membership Pricing Active";
+        } else {
+            campBanner.style.display = "none";
+        }
+    }
+
+    if (payOptCamp) {
+        payOptCamp.style.display = anyCampOn ? "flex" : "none";
+        if (payCampDesc && anyCampOn) {
+            payCampDesc.innerText = `Pay directly at Bhavya Diagnostics Health Camp Desk (${area}) via Cash or UPI for instant activation.`;
+        }
+        if (!anyCampOn && selectedPayMode === "camp_desk") {
+            selectPayMode("online_upi");
+        }
+    }
+
+    // Update Plan 1 Card
+    const card1 = document.getElementById("planCard1");
+    const tag1 = document.getElementById("planTag1");
+    const camp1 = Number(campConfig.vip_1_price || 0);
+    const hasCamp1 = anyCampOn && camp1 > 0;
+
+    if (card1) card1.classList.toggle("camp-active", hasCamp1);
+    if (tag1) {
+        tag1.className = hasCamp1 ? "plan-tag camp" : "plan-tag";
+        tag1.innerText = hasCamp1 ? "Camp Rate" : "Individual";
+    }
+    document.getElementById("plan1Mrp").innerText = (hasCamp1 && regularPrice1 > camp1) ? `Regular: ₹${regularPrice1.toLocaleString("en-IN")}` : "";
+    document.getElementById("plan1Price").innerText = `₹${(hasCamp1 ? camp1 : regularPrice1).toLocaleString("en-IN")}`;
+    document.getElementById("plan1Save").innerText = (hasCamp1 && regularPrice1 > camp1)
+        ? `Save ₹${(regularPrice1 - camp1).toLocaleString("en-IN")} at Health Camp!`
+        : "1 Year Full Benefits";
+
+    // Update Plan 2 Card
+    const card2 = document.getElementById("planCard2");
+    const tag2 = document.getElementById("planTag2");
+    const camp2 = Number(campConfig.vip_2_price || 0);
+    const hasCamp2 = anyCampOn && camp2 > 0;
+
+    if (card2) card2.classList.toggle("camp-active", hasCamp2);
+    if (tag2) {
+        tag2.className = hasCamp2 ? "plan-tag camp" : "plan-tag";
+        tag2.innerText = hasCamp2 ? "Camp Rate" : "Best Value";
+    }
+    document.getElementById("plan2Mrp").innerText = (hasCamp2 && regularPrice2 > camp2) ? `Regular: ₹${regularPrice2.toLocaleString("en-IN")}` : "";
+    document.getElementById("plan2Price").innerText = `₹${(hasCamp2 ? camp2 : regularPrice2).toLocaleString("en-IN")}`;
+    document.getElementById("plan2Save").innerText = (hasCamp2 && regularPrice2 > camp2)
+        ? `Save ₹${(regularPrice2 - camp2).toLocaleString("en-IN")} at Health Camp!`
+        : "Ideal for Couples / Parents";
+
+    // Handle Camp Rate Promo Lock
+    const currentPlanHasCamp = isCampVipOfferActiveForPlan(selectedMemberCount);
+    if (campBadgeSmall) campBadgeSmall.style.display = currentPlanHasCamp ? "inline-block" : "none";
+
+    const noStackNote = document.getElementById("campNoStackNote");
+    const codeWrap = document.getElementById("vipCodeInputWrap");
+    if (noStackNote && codeWrap) {
+        noStackNote.style.display = currentPlanHasCamp ? "block" : "none";
+        codeWrap.style.display = currentPlanHasCamp ? "none" : "block";
+    }
+
+    if (currentPlanHasCamp) {
+        appliedPromo = null;
+        appliedReferral = null;
+    }
+
+    updateVipBillSummary();
+}
+
+function selectVipPlan(memberCount) {
+    selectedMemberCount = memberCount;
+    document.getElementById("planCard1").classList.toggle("selected", memberCount === 1);
+    document.getElementById("planCard2").classList.toggle("selected", memberCount === 2);
+    document.getElementById("member2Wrap").style.display = memberCount === 2 ? "block" : "none";
+    applyCampVipPricingUI();
+}
+
+function selectPayMode(mode) {
+    selectedPayMode = mode;
+    const map = {
+        camp_desk: { el: "payOptCamp", radio: "radioCampDesk" },
+        online_upi: { el: "payOptOnline", radio: "radioOnlineUpi" },
+        center_cash: { el: "payOptCenter", radio: "radioCenterCash" }
+    };
+
+    Object.keys(map).forEach(k => {
+        const opt = document.getElementById(map[k].el);
+        const rad = document.getElementById(map[k].radio);
+        if (opt) opt.classList.toggle("selected", k === mode);
+        if (rad) rad.checked = (k === mode);
+    });
+
+    const upiBox = document.getElementById("onlineUpiBox");
+    if (upiBox) upiBox.style.display = mode === "online_upi" ? "block" : "none";
+}
+
+// =======================================================
+// 4. PINCODE CHECK & PROMO / REFERRAL CODE
+// =======================================================
+function verifyVipPincode(silent = false) {
+    const pin = document.getElementById("vipPincode").value.trim().replace(/\D/g, "");
+    const msg = document.getElementById("pinStatusMsg");
+
+    if (pin.length !== 6) {
+        isPincodeVerified = false;
+        if (!silent) {
+            msg.style.color = "var(--danger)";
+            msg.innerText = "Please enter a valid 6-digit pincode.";
+        }
+        return false;
+    }
+
+    const rawPins = String(sheetRules.vip_available_pincodes || sheetRules.serviceable_pincodes || "").trim();
+    if (!rawPins) {
+        isPincodeVerified = true;
+        msg.style.color = "var(--success)";
+        msg.innerHTML = `<i class="fas fa-check-circle"></i> Bhavya VIP Service is available in ${pin}!`;
+        return true;
+    }
+
+    const allowed = rawPins.split(",").map(p => p.trim()).filter(Boolean);
+    if (allowed.includes(pin)) {
+        isPincodeVerified = true;
+        msg.style.color = "var(--success)";
+        msg.innerHTML = `<i class="fas fa-check-circle"></i> Bhavya VIP Service is available in ${pin}!`;
+        return true;
+    } else {
+        isPincodeVerified = false;
+        msg.style.color = "var(--danger)";
+        msg.innerHTML = `<i class="fas fa-times-circle"></i> Currently VIP home service is not active in ${pin}. Call 89501 12467 for help.`;
+        return false;
+    }
+}
+
+async function applyVipPromoOrRef() {
+    if (isCampVipOfferActiveForPlan(selectedMemberCount)) {
         return;
     }
 
-    let initialized = false;
-    firebase.auth().onAuthStateChanged(async (user) => {
-        if (initialized) return;
-        initialized = true;
+    const input = document.getElementById("vipCodeInput");
+    const code = input.value.trim().toUpperCase();
+    const msg = document.getElementById("vipCodeMsg");
+    const btnApply = document.getElementById("btnApplyVipCode");
+    const btnRemove = document.getElementById("btnRemoveVipCode");
 
-        if (!user) {
-            localStorage.setItem("pending_vip_redirect", "true");
-            await showMsg("Please login first to buy Bhavya VIP Membership.", "Login Required");
-            window.location.replace("../index.html");
+    if (!code) {
+        msg.style.color = "var(--danger)";
+        msg.innerText = "Please enter a Promo or Referral Code.";
+        return;
+    }
+
+    btnApply.disabled = true;
+    btnApply.innerText = "Checking...";
+
+    try {
+        if (!db) throw new Error("Service unavailable");
+        const basePrice = selectedMemberCount === 2 ? regularPrice2 : regularPrice1;
+
+        // 1. Check Promo Codes collection
+        const promoDoc = await db.collection("promo_codes").doc(code).get();
+        if (promoDoc.exists) {
+            const p = promoDoc.data();
+            const st = String(p.status || "inactive").toLowerCase();
+            const applyOn = String(p.apply_on || "all").toLowerCase();
+            const minOrder = Number(p.min_order || 0);
+
+            if (st !== "active" || (applyOn !== "vip" && applyOn !== "all")) {
+                msg.style.color = "var(--danger)";
+                msg.innerText = "This promo code is expired or not valid for VIP Membership.";
+                return;
+            }
+            if (basePrice < minOrder) {
+                msg.style.color = "var(--danger)";
+                msg.innerText = `Minimum plan value ₹${minOrder} required for this code.`;
+                return;
+            }
+
+            appliedPromo = {
+                code: code,
+                discount_type: String(p.discount_type || "flat").toLowerCase(),
+                discount_value: Number(p.discount_value || 0),
+                min_order: minOrder
+            };
+            appliedReferral = null;
+
+            const label = appliedPromo.discount_type === "percent"
+                ? `${appliedPromo.discount_value}% OFF`
+                : `₹${appliedPromo.discount_value} OFF`;
+            msg.style.color = "var(--success)";
+            msg.innerHTML = `<i class="fas fa-check-circle"></i> Promo Code Applied! ${label} discount added.`;
+            input.readOnly = true;
+            btnApply.style.display = "none";
+            btnRemove.style.display = "inline-block";
+            updateVipBillSummary();
             return;
         }
 
-        currentAuthUser = user;
-        await initVipPage(user);
-    });
-});
-
-async function initVipPage(user) {
-    try {
-        // 1. Load Dynamic Prices & Rules from Google Sheet (services_rule)
-        try {
-            const ruleRes = await fetch(GOOGLE_SCRIPT_URL, {
-                method: "POST",
-                body: JSON.stringify({ action: "getBookingData", user_id: "" })
-            });
-            const ruleJson = await ruleRes.json();
-            if (ruleJson.status === "success" && ruleJson.data && ruleJson.data.rules) {
-                sheetRulesCache = ruleJson.data.rules;
-                vipPrice1Member = Number(sheetRulesCache.vip_plan_price_1_member || sheetRulesCache.vip_plan_price || 2000);
-                vipPrice2Member = Number(sheetRulesCache.vip_plan_price_2_member || 3600);
-                vipReferralDiscount = Number(sheetRulesCache.vip_purchase_referral_bonus || sheetRulesCache.vip_referral_discount || 500);
-            }
-        } catch (ruleErr) {
-            console.warn("Using default VIP rules:", ruleErr);
-        }
-
-        const p1El = document.getElementById("price1Member");
-        const p2El = document.getElementById("price2Member");
-        if (p1El) p1El.innerText = vipPrice1Member;
-        if (p2El) p2El.innerText = vipPrice2Member;
-        recalculatePayable();
-
-        // 2. Real-time Listener (Auto-Refresh) on Patient Document — NO Profile Completion Blocker
-        const patientRef = db.collection("patients").doc(user.uid);
-        if (patientUnsubscribe) patientUnsubscribe();
-
-        let initialRendered = false;
-        patientUnsubscribe = patientRef.onSnapshot(async (docSnap) => {
-            const pData = docSnap.exists ? docSnap.data() : {};
-            currentPatientData = pData;
-
-            const pName = pData.name || pData.patient_name || localStorage.getItem("bhavya_name") || "";
-            const pMobile = pData.mobile || pData.mobile_number || user.phoneNumber || "";
-            let pUserId = pData.user_id || "";
-
-            if (!pUserId || pUserId === user.uid || pUserId.length > 12) {
-                pUserId = generateCustomUserId(pName || "Patient", pMobile);
-                if (docSnap.exists) {
-                    patientRef.set({ user_id: pUserId, referral_code: pUserId }, { merge: true }).catch(() => {});
-                }
-            }
-
-            currentPatientData.user_id = pUserId;
-            localStorage.setItem("bhavya_user_id", pUserId);
-            if (pName) localStorage.setItem("bhavya_name", pName);
-
-            const planStatus = String(pData.current_plan_status || pData.plan || "basic").toLowerCase().trim();
-            const vipDetails = pData.vip_details || {};
-            const vipSubStatus = String(vipDetails.vip_status || planStatus).toLowerCase().trim();
-
-            // If user is currently filling out the form, don't interrupt unless status became pending/active
-            const formVisible = document.getElementById("vip-form-container").style.display === "block";
-
-            if (planStatus === "pending" || vipSubStatus === "pending" || vipSubStatus === "inactive") {
-                hideAllContainers();
-                document.getElementById("vip-pending-container").style.display = "block";
-                const summaryBox = document.getElementById("pendingSummaryBox");
-                if (summaryBox) {
-                    const members = Array.isArray(pData.vipMembers) && pData.vipMembers.length ? pData.vipMembers.join(", ") : (pName || "Self");
-                    const planLabel = (Number(vipDetails.member_count || pData.vipMembers?.length || 1) === 2) ? "2 Members Plan" : "1 Member Plan";
-                    summaryBox.innerHTML = `
-                        <p style="margin:0 0 6px 0;"><strong>Applicant:</strong> ${escapeHtml(pName || "Patient")} (${escapeHtml(pUserId)})</p>
-                        <p style="margin:0 0 6px 0;"><strong>Selected Plan:</strong> ${escapeHtml(planLabel)}</p>
-                        <p style="margin:0 0 6px 0;"><strong>Covered Members:</strong> ${escapeHtml(members)}</p>
-                        <p style="margin:0;"><strong>Payable / Paid:</strong> ₹${escapeHtml(vipDetails.amount_paid ?? finalAmount)} (${escapeHtml(formatPayModeLabel(vipDetails.payment_mode))})</p>
-                    `;
-                }
-                initialRendered = true;
-                return;
-            }
-
-            if (planStatus === "vip" || vipSubStatus === "active") {
-                hideAllContainers();
-                document.getElementById("vip-active-container").style.display = "block";
-                const planLabel = (Number(vipDetails.member_count || pData.vipMembers?.length || 1) === 2) ? "2 Members Family Plan" : "1 Member Individual Plan";
-                document.getElementById("activePlanType").innerText = planLabel;
-                document.getElementById("activeStartDate").innerText = vipDetails.start_date || "Active";
-                document.getElementById("activeEndDate").innerText = vipDetails.end_date || "Active";
-                const members = Array.isArray(pData.vipMembers) && pData.vipMembers.length ? pData.vipMembers.join(", ") : (pName || "Self");
-                document.getElementById("activeMembersList").innerText = members;
-                initialRendered = true;
-                return;
-            }
-
-            if (planStatus === "rejected" || vipSubStatus === "rejected") {
-                if (!formVisible) {
-                    hideAllContainers();
-                    document.getElementById("vip-rejected-container").style.display = "block";
-                    document.getElementById("rejectedRemarks").innerText = vipDetails.admin_remarks || "Please check payment details and re-apply.";
-                }
-                initialRendered = true;
-                return;
-            }
-
-            // Directly show Pincode Check (No Complete Profile Requirement)
-            if (!initialRendered) {
-                hideAllContainers();
-                const mem1El = document.getElementById("mem1Name");
-                if (mem1El && pName) mem1El.value = pName;
-                if (pData.pincode && document.getElementById("checkPincodeInput")) {
-                    document.getElementById("checkPincodeInput").value = pData.pincode;
-                }
-                document.getElementById("vip-pincode-container").style.display = "block";
-                initialRendered = true;
-            }
-        }, (err) => {
-            console.error("VIP live listener error:", err);
-            hideAllContainers();
-            document.getElementById("vip-pincode-container").style.display = "block";
-        });
-
-    } catch (err) {
-        console.error("Init VIP page error:", err);
-        hideAllContainers();
-        document.getElementById("vip-pincode-container").style.display = "block";
-    }
-}
-
-function showVipPincodeCheck() {
-    hideAllContainers();
-    document.getElementById("vip-pincode-container").style.display = "block";
-}
-
-function selectMemberPlan(count) {
-    selectedMemberCount = count === 2 ? 2 : 1;
-    document.getElementById("planCard1").classList.toggle("selected", selectedMemberCount === 1);
-    document.getElementById("planCard2").classList.toggle("selected", selectedMemberCount === 2);
-
-    const radios = document.querySelectorAll('input[name="memberPlan"]');
-    radios.forEach(r => { r.checked = (Number(r.value) === selectedMemberCount); });
-
-    const mem2Group = document.getElementById("member2Group");
-    if (mem2Group) {
-        mem2Group.style.display = selectedMemberCount === 2 ? "block" : "none";
-    }
-
-    recalculatePayable();
-}
-
-function getBasePlanPrice() {
-    return selectedMemberCount === 2 ? vipPrice2Member : vipPrice1Member;
-}
-
-function recalculatePayable() {
-    const base = getBasePlanPrice();
-    let discountAmt = 0;
-    let summaryText = selectedMemberCount === 2 ? "2 Members Plan" : "1 Member Plan";
-
-    if (appliedPromo) {
-        if (appliedPromo.discount_type === "percent") {
-            discountAmt = Math.round((base * Number(appliedPromo.discount_value || 0)) / 100);
-        } else {
-            discountAmt = Number(appliedPromo.discount_value || 0);
-        }
-        summaryText += ` • Promo (${appliedPromo.code}): -₹${discountAmt}`;
-    } else if (validReferrerId) {
-        discountAmt = vipReferralDiscount;
-        summaryText += ` • Referral Discount: -₹${discountAmt}`;
-    }
-
-    finalAmount = Math.max(0, base - discountAmt);
-
-    const finalEl = document.getElementById("finalPayable");
-    const upiBtnAmt = document.getElementById("upiBtnAmt");
-    const sumEl = document.getElementById("discountSummaryLine");
-    if (finalEl) finalEl.innerText = finalAmount;
-    if (upiBtnAmt) upiBtnAmt.innerText = finalAmount;
-    if (sumEl) sumEl.innerText = summaryText;
-}
-
-async function verifyPincodeAndProceed() {
-    const pincode = document.getElementById("checkPincodeInput").value.trim();
-    if (!pincode || !/^\d{6}$/.test(pincode)) {
-        showMsg("Please enter a valid 6-digit pincode.", "Invalid Pincode");
-        return;
-    }
-
-    const btn = document.getElementById("btnCheckPincode");
-    btn.innerText = "Checking...";
-    btn.disabled = true;
-
-    try {
-        const rawVipPins = String(sheetRulesCache.vip_available_pincodes || sheetRulesCache.serviceable_pincodes || "").trim();
-        if (rawVipPins) {
-            const allowedList = rawVipPins.split(",").map(p => p.trim()).filter(Boolean);
-            if (allowedList.includes(pincode)) {
-                verifiedPincode = pincode;
-                document.getElementById("vip-pincode-container").style.display = "none";
-                document.getElementById("vip-form-container").style.display = "block";
-                togglePaymentMode();
-                recalculatePayable();
-                return;
-            } else {
-                showMsg("Currently, VIP Membership is not available in your area (" + pincode + ").", "Not Serviceable");
-                return;
-            }
-        }
-
-        const response = await fetch(GOOGLE_SCRIPT_URL, {
-            method: "POST",
-            body: JSON.stringify({ action: "checkVipPincode", pincode: pincode })
-        });
-        const result = await response.json();
-
-        if (result.status === "success") {
-            verifiedPincode = pincode;
-            document.getElementById("vip-pincode-container").style.display = "none";
-            document.getElementById("vip-form-container").style.display = "block";
-            togglePaymentMode();
-            recalculatePayable();
-        } else {
-            showMsg("Currently, VIP Membership is not available in your area. Please try again later.", "Not Serviceable");
-            document.getElementById("checkPincodeInput").value = "";
-        }
-    } catch (error) {
-        showMsg("Network error. Please try again.", "Connection Issue");
-    } finally {
-        btn.innerHTML = 'Check &amp; Proceed <i class="fas fa-arrow-right"></i>';
-        btn.disabled = false;
-    }
-}
-
-function togglePaymentMode() {
-    const selected = document.querySelector('input[name="payMode"]:checked');
-    const isOnline = selected ? (selected.value === "online") : true;
-    document.getElementById("online-pay-section").style.display = isOnline ? "block" : "none";
-}
-
-function copyUpiId() {
-    if (navigator.clipboard) {
-        navigator.clipboard.writeText("8950112467@ptsbi").then(() => {
-            showMsg("UPI ID copied: 8950112467@ptsbi", "Copied");
-        }).catch(() => {});
-    }
-}
-
-function payViaUPI() {
-    if (navigator.clipboard) {
-        navigator.clipboard.writeText("8950112467@ptsbi").catch(() => {});
-    }
-    const upiId = "8950112467@ptsbi";
-    const name = "Bhavya Diagnostics";
-    const upiUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(name)}&am=${finalAmount}&cu=INR&tn=Bhavya%20VIP%20Plan`;
-    window.location.href = upiUrl;
-}
-
-// =======================================================
-// VERIFY CAMP PROMO CODE OR REFERRAL CODE (FIREBASE)
-// =======================================================
-async function verifyCode() {
-    const codeInput = document.getElementById("refCodeInput");
-    const code = codeInput.value.trim().toUpperCase();
-    const msg = document.getElementById("refMsg");
-    const btn = document.getElementById("btn-apply-ref");
-    const removeBtn = document.getElementById("btn-remove-ref");
-
-    if (!code) {
-        msg.style.display = "block";
-        msg.style.color = "var(--danger)";
-        msg.innerText = "Please enter a promo or referral code first.";
-        return;
-    }
-
-    btn.innerText = "Checking...";
-    btn.disabled = true;
-
-    try {
-        if (!db) throw new Error("Database not ready");
-
-        // 1. Check Camp Promo Code in Firestore ('promo_codes/{CODE}')
-        try {
-            const promoSnap = await db.collection("promo_codes").doc(code).get();
-            if (promoSnap.exists) {
-                const promo = promoSnap.data();
-                const status = String(promo.status || "inactive").toLowerCase().trim();
-                const applyOn = String(promo.apply_on || "all").toLowerCase().trim();
-
-                if (status === "active" && (applyOn === "vip" || applyOn === "all")) {
-                    validReferrerId = "";
-                    validReferrerUid = "";
-                    appliedPromo = {
-                        code: code,
-                        discount_type: String(promo.discount_type || "flat").toLowerCase(),
-                        discount_value: Number(promo.discount_value || 0)
-                    };
-                    recalculatePayable();
-
-                    const label = appliedPromo.discount_type === "percent"
-                        ? `${appliedPromo.discount_value}% OFF`
-                        : `₹${appliedPromo.discount_value} OFF`;
-                    msg.style.display = "block";
-                    msg.style.color = "var(--success)";
-                    msg.innerText = `Camp Offer Applied! ${label} discount added.`;
-                    codeInput.readOnly = true;
-                    btn.style.display = "none";
-                    if (removeBtn) removeBtn.style.display = "inline-block";
-                    return;
-                } else {
-                    msg.style.display = "block";
-                    msg.style.color = "var(--danger)";
-                    msg.innerText = "This promo code is expired or not valid for VIP Membership.";
-                    return;
-                }
-            }
-        } catch (promoErr) {
-            console.warn("Promo check skipped:", promoErr);
-        }
-
-        // 2. Check Referral Code in Firestore ('patients')
-        const allowSelf = String(sheetRulesCache.allow_self_referral || "FALSE").toUpperCase() === "TRUE";
-        const myUserId = (currentPatientData.user_id || localStorage.getItem("bhavya_user_id") || "").toUpperCase();
-
-        if (!allowSelf && myUserId && code === myUserId) {
-            msg.style.display = "block";
+        // 2. Check Referral Code in patients collection
+        const myId = String((currentPatient && currentPatient.user_id) || localStorage.getItem("bhavya_user_id") || "").toUpperCase();
+        if (myId && code === myId) {
             msg.style.color = "var(--danger)";
             msg.innerText = "You cannot use your own referral code.";
             return;
         }
 
-        const snap = await db.collection("patients").where("referral_code", "==", code).limit(1).get();
-        if (!snap.empty) {
-            const refDoc = snap.docs[0];
-            if (!allowSelf && currentAuthUser && refDoc.id === currentAuthUser.uid) {
-                msg.style.display = "block";
+        const refSnap = await db.collection("patients").where("referral_code", "==", code).limit(1).get();
+        if (!refSnap.empty) {
+            const refDoc = refSnap.docs[0];
+            if (currentUser && refDoc.id === currentUser.uid) {
                 msg.style.color = "var(--danger)";
                 msg.innerText = "You cannot use your own referral code.";
                 return;
             }
+            const refData = refDoc.data();
+            const refDisc = Number(sheetRules.vip_referral_discount || 200);
 
+            appliedReferral = {
+                code: code,
+                referrer_uid: refDoc.id,
+                referrer_user_id: refData.user_id || code,
+                discount: refDisc
+            };
             appliedPromo = null;
-            validReferrerUid = refDoc.id;
-            validReferrerId = refDoc.data().user_id || refDoc.id;
-            recalculatePayable();
 
-            msg.style.display = "block";
             msg.style.color = "var(--success)";
-            msg.innerText = `Referral Code Applied! ₹${vipReferralDiscount} discount added.`;
-            codeInput.readOnly = true;
-            btn.style.display = "none";
-            if (removeBtn) removeBtn.style.display = "inline-block";
+            msg.innerHTML = `<i class="fas fa-check-circle"></i> Referral Code Applied! ₹${refDisc} instant discount.`;
+            input.readOnly = true;
+            btnApply.style.display = "none";
+            btnRemove.style.display = "inline-block";
+            updateVipBillSummary();
             return;
         }
 
-        msg.style.display = "block";
         msg.style.color = "var(--danger)";
-        msg.innerText = "Invalid Promo or Referral Code.";
-    } catch (err) {
-        msg.style.display = "block";
+        msg.innerText = "Code not matched. Please check and try again.";
+    } catch (e) {
         msg.style.color = "var(--danger)";
-        msg.innerText = "Error checking code. Please try again.";
+        msg.innerText = "Unable to verify code right now. Please try again.";
     } finally {
-        btn.innerText = "Apply";
-        btn.disabled = false;
+        btnApply.disabled = false;
+        btnApply.innerText = "Apply";
     }
 }
 
-function removeAppliedCode() {
+function removeVipCode() {
     appliedPromo = null;
-    validReferrerId = "";
-    validReferrerUid = "";
-    const codeInput = document.getElementById("refCodeInput");
-    const msg = document.getElementById("refMsg");
-    const btn = document.getElementById("btn-apply-ref");
-    const removeBtn = document.getElementById("btn-remove-ref");
-
-    if (codeInput) {
-        codeInput.readOnly = false;
-        codeInput.value = "";
-    }
-    if (msg) msg.style.display = "none";
-    if (btn) btn.style.display = "inline-block";
-    if (removeBtn) removeBtn.style.display = "none";
-    recalculatePayable();
+    appliedReferral = null;
+    const input = document.getElementById("vipCodeInput");
+    input.readOnly = false;
+    input.value = "";
+    document.getElementById("vipCodeMsg").innerHTML = "";
+    document.getElementById("btnApplyVipCode").style.display = "inline-block";
+    document.getElementById("btnRemoveVipCode").style.display = "none";
+    updateVipBillSummary();
 }
 
-const payScreenshotInput = document.getElementById("payScreenshot");
-if (payScreenshotInput) {
-    payScreenshotInput.addEventListener("change", function(e) {
+// =======================================================
+// 5. BILL CALCULATION & SCREENSHOT COMPRESSION
+// =======================================================
+function getComputedVipBill() {
+    const baseFee = selectedMemberCount === 2 ? regularPrice2 : regularPrice1;
+    const campRate = selectedMemberCount === 2 ? Number(campConfig.vip_2_price || 0) : Number(campConfig.vip_1_price || 0);
+    const hasCampRate = campConfig && campConfig.active === true && campRate > 0;
+
+    let discount = 0;
+    let discountLabel = "";
+
+    if (hasCampRate) {
+        discount = Math.max(0, baseFee - campRate);
+        discountLabel = `Health Camp Discount (${campConfig.area_name || "Camp"})`;
+        return { baseFee, discount, discountLabel, finalPayable: campRate, isCampRateApplied: true };
+    }
+
+    if (appliedPromo) {
+        discount = appliedPromo.discount_type === "percent"
+            ? Math.round((baseFee * appliedPromo.discount_value) / 100)
+            : appliedPromo.discount_value;
+        discount = Math.min(discount, baseFee);
+        discountLabel = `Promo Code (${appliedPromo.code})`;
+    } else if (appliedReferral) {
+        discount = Math.min(appliedReferral.discount, baseFee);
+        discountLabel = `Referral Discount (${appliedReferral.code})`;
+    }
+
+    const finalPayable = Math.max(0, baseFee - discount);
+    return { baseFee, discount, discountLabel, finalPayable, isCampRateApplied: false };
+}
+
+function updateVipBillSummary() {
+    const bill = getComputedVipBill();
+    document.getElementById("sumPlanLabel").innerText = selectedMemberCount === 2 ? "2 Members Family VIP Plan" : "1 Member Individual VIP Plan";
+    document.getElementById("sumBasePrice").innerText = `₹${bill.baseFee.toLocaleString("en-IN")}`;
+
+    const discRow = document.getElementById("sumDiscountRow");
+    if (bill.discount > 0) {
+        discRow.style.display = "flex";
+        document.getElementById("sumDiscountLabel").innerText = bill.discountLabel + ":";
+        document.getElementById("sumDiscountVal").innerText = `-₹${bill.discount.toLocaleString("en-IN")}`;
+    } else {
+        discRow.style.display = "none";
+    }
+
+    document.getElementById("sumFinalPayable").innerText = bill.finalPayable.toLocaleString("en-IN");
+}
+
+function bindScreenshotInput() {
+    const fileEl = document.getElementById("vipSsFile");
+    if (!fileEl) return;
+    fileEl.addEventListener("change", (e) => {
         const file = e.target.files[0];
-        if (!file) return;
+        if (!file) { uploadedScreenshotBase64 = ""; return; }
         const reader = new FileReader();
         reader.readAsDataURL(file);
-        reader.onload = function(event) {
+        reader.onload = (ev) => {
             const img = new Image();
-            img.src = event.target.result;
-            img.onload = function() {
+            img.src = ev.target.result;
+            img.onload = () => {
                 const canvas = document.createElement("canvas");
-                const maxW = 600;
+                const maxW = 700;
                 const scale = img.width > maxW ? (maxW / img.width) : 1;
                 canvas.width = img.width * scale;
                 canvas.height = img.height * scale;
-                const ctx = canvas.getContext("2d");
-                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                document.getElementById("payScreenshotBase64").value = canvas.toDataURL("image/jpeg", 0.7);
+                canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+                uploadedScreenshotBase64 = canvas.toDataURL("image/jpeg", 0.68);
             };
         };
     });
 }
 
 // =======================================================
-// SUBMIT VIP APPLICATION TO FIREBASE + AUTO EMAIL
+// 6. SUBMIT VIP APPLICATION
 // =======================================================
-async function submitVIP() {
-    if (!db || !currentAuthUser) {
-        await showMsg("Session expired. Please login again.", "Session Expired");
-        window.location.replace("../index.html");
-        return;
+async function submitVipApplication() {
+    if (!db || !currentUser) {
+        return showMsg("Please login again to submit your VIP application.", "Login Required");
     }
 
-    const m1 = document.getElementById("mem1Name").value.trim();
-    const m2 = selectedMemberCount === 2 ? document.getElementById("mem2Name").value.trim() : "";
+    const pinValid = verifyVipPincode(false);
+    if (!pinValid) return;
 
-    if (!m1) {
-        showMsg("Please enter Member 1 (Primary) Full Name.", "Missing Name");
-        return;
-    }
-    if (selectedMemberCount === 2 && !m2) {
-        showMsg("Please enter Member 2 Full Name for the 2-Member VIP Plan.", "Missing Name");
-        return;
-    }
+    const m1 = document.getElementById("member1Name").value.trim();
+    const m2 = document.getElementById("member2Name").value.trim();
+    const mobile = document.getElementById("vipMobile").value.trim();
+    const email = document.getElementById("vipEmail").value.trim().toLowerCase();
+    const address = document.getElementById("vipAddress").value.trim();
+    const pincode = document.getElementById("vipPincode").value.trim().replace(/\D/g, "");
+    const utr = document.getElementById("vipUtrInput").value.trim();
 
-    const consentEl = document.getElementById("vipConsentCheckbox");
-    if (consentEl && !consentEl.checked) {
-        showMsg("Please accept the Terms & Conditions and Privacy Policy checkbox.", "Consent Required");
-        return;
-    }
+    if (!m1) return showMsg("Please enter Member 1 Full Name.", "Name Required");
+    if (selectedMemberCount === 2 && !m2) return showMsg("Please enter Member 2 Full Name for the 2-Member Family Plan.", "Member 2 Required");
+    if (!address) return showMsg("Please enter your complete address.", "Address Required");
 
-    const payMode = document.querySelector('input[name="payMode"]:checked').value;
-    const screenshot = document.getElementById("payScreenshotBase64") ? document.getElementById("payScreenshotBase64").value : "";
-
-    if (payMode === "online" && !screenshot) {
-        showMsg("Please upload the UPI payment screenshot first.", "Screenshot Required");
-        return;
+    if (selectedPayMode === "online_upi" && !utr && !uploadedScreenshotBase64) {
+        return showMsg("Please enter the UPI Transaction ID / UTR or upload your payment screenshot.", "Payment Proof Required");
     }
 
-    const btn = document.getElementById("btn-submit");
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting...';
+    const btn = document.getElementById("btnSubmitVipApp");
     btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting Application...';
 
     try {
-        const pMobile = currentPatientData.mobile || currentPatientData.mobile_number || currentAuthUser.phoneNumber || "";
-        const pUserId = currentPatientData.user_id || generateCustomUserId(m1, pMobile);
-        const payId = document.getElementById("payId") ? document.getElementById("payId").value.trim() : "";
-        const payModeText = formatPayModeLabel(payMode);
+        const bill = getComputedVipBill();
+        const userId = (currentPatient && currentPatient.user_id) || localStorage.getItem("bhavya_user_id") || generateCustomUserId(m1, mobile);
+        const membersArray = selectedMemberCount === 2 ? [m1, m2] : [m1];
 
-        const m1_id = pUserId + "_M1";
-        const m2_id = m2 ? (pUserId + "_M2") : "";
-        const membersArr = [m1, m2].filter(Boolean);
-        const planTypeLabel = selectedMemberCount === 2 ? "2_members" : "1_member";
-
-        const vipDetailsObj = {
-            start_date: "",
-            end_date: "",
-            plan_type: planTypeLabel,
-            member_count: selectedMemberCount,
-            member1_name: m1,
-            member1_id: m1_id,
-            member2_name: m2,
-            member2_id: m2_id,
-            referrer_user_id: validReferrerId,
-            referrer_uid: validReferrerUid,
-            promo_code_used: appliedPromo ? appliedPromo.code : "",
-            payment_mode: payMode,
-            payment_mode_label: payModeText,
-            payment_id: payId,
-            payment_screenshot: payMode === "online" ? screenshot : "",
-            base_price: getBasePlanPrice(),
-            amount_paid: finalAmount,
-            admin_remarks: "",
-            vip_status: "pending",
-            applied_at: new Date().toISOString()
+        const payModeLabels = {
+            camp_desk: `Pay at Health Camp (${campConfig.area_name || "Camp Desk"})`,
+            online_upi: "Online UPI Transfer",
+            center_cash: "Pay at Center / Collection"
         };
 
-        // 1. Update 'patients/{uid}' (Works even if user skipped profile completion)
-        const patientUpdate = {
-            uid: currentAuthUser.uid,
-            user_id: pUserId,
-            referral_code: currentPatientData.referral_code || pUserId,
-            name: currentPatientData.name || m1,
-            patient_name: currentPatientData.patient_name || m1,
-            mobile: pMobile,
-            pincode: currentPatientData.pincode || verifiedPincode || "",
+        const vipDetailsObj = {
+            member_count: selectedMemberCount,
+            member1_name: m1,
+            member1_id: `${userId}_M1`,
+            member2_name: selectedMemberCount === 2 ? m2 : "",
+            member2_id: selectedMemberCount === 2 ? `${userId}_M2` : "",
+            vip_status: "pending",
+            camp_mode_applied: bill.isCampRateApplied,
+            camp_area: bill.isCampRateApplied ? (campConfig.area_name || "") : ""
+        };
+
+        // 1. Save VIP Request Document (Read directly by admin.js)
+        await db.collection("vip_requests").doc(currentUser.uid).set({
+            uid: currentUser.uid,
+            user_id: userId,
+            patient_name: m1,
+            mobile: mobile,
+            email: email,
+            address: address,
+            pincode: pincode,
+            members: membersArray,
+            member_count: selectedMemberCount,
+            regular_price: bill.baseFee,
+            discount_amount: bill.discount,
+            amount_paid: bill.finalPayable,
+            camp_mode_applied: bill.isCampRateApplied,
+            camp_area: bill.isCampRateApplied ? (campConfig.area_name || "") : "",
+            promo_code_used: (!bill.isCampRateApplied && appliedPromo) ? appliedPromo.code : "",
+            referrer_uid: (!bill.isCampRateApplied && appliedReferral) ? appliedReferral.referrer_uid : "",
+            referrer_user_id: (!bill.isCampRateApplied && appliedReferral) ? appliedReferral.referrer_user_id : "",
+            payment_mode: selectedPayMode,
+            payment_mode_label: payModeLabels[selectedPayMode] || selectedPayMode,
+            payment_id: selectedPayMode === "online_upi" ? (utr || "Screenshot Attached") : payModeLabels[selectedPayMode],
+            payment_screenshot: selectedPayMode === "online_upi" ? uploadedScreenshotBase64 : "",
+            status: "pending",
+            admin_remarks: "",
+            created_at: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        // 2. Update Patient Document (Member-Wise Lock arrays initialized!)
+        await db.collection("patients").doc(currentUser.uid).set({
+            user_id: userId,
+            name: m1,
+            patient_name: m1,
+            email: email || (currentPatient && currentPatient.email) || "",
+            address: address,
+            pincode: pincode,
             current_plan_status: "pending",
             plan: "pending",
-            isVip: false,
+            vipMembers: membersArray,
             vip_member_count: selectedMemberCount,
-            vipMembers: membersArr,
-            // Split VIP Free Packages (VIP-FREE-001 Blood & VIP-FREE-002 ECG+PFT+BCA)
-            vip_package_status: "pending",
-            vip_blood_pkg_status: "pending",
-            vip_ecg_pft_pkg_status: "pending",
+            vip_blood_claimed_by: [],
+            vip_ecg_pft_claimed_by: [],
             vip_blood_pkg_remaining: selectedMemberCount,
             vip_ecg_pft_pkg_remaining: selectedMemberCount,
             vip_details: vipDetailsObj,
             updated_at: firebase.firestore.FieldValue.serverTimestamp()
-        };
-
-        await db.collection("patients").doc(currentAuthUser.uid).set(patientUpdate, { merge: true });
-
-        // 2. Save in 'vip_requests/{uid}' for Admin Panel approval
-        await db.collection("vip_requests").doc(currentAuthUser.uid).set({
-            uid: currentAuthUser.uid,
-            user_id: pUserId,
-            patient_name: m1,
-            mobile: pMobile,
-            email: currentPatientData.email || "",
-            pincode: currentPatientData.pincode || verifiedPincode || "",
-            address: [currentPatientData.address, currentPatientData.city, currentPatientData.pincode || verifiedPincode].filter(Boolean).join(", "),
-            plan_type: planTypeLabel,
-            member_count: selectedMemberCount,
-            members: membersArr,
-            member_1_name: m1,
-            member_1_user_id: m1_id,
-            member_2_name: m2,
-            member_2_user_id: m2_id,
-            referrer_user_id: validReferrerId,
-            referrer_uid: validReferrerUid,
-            promo_code_used: appliedPromo ? appliedPromo.code : "",
-            payment_mode: payMode,
-            payment_mode_label: payModeText,
-            payment_id: payId,
-            payment_screenshot: payMode === "online" ? screenshot : "",
-            base_price: getBasePlanPrice(),
-            amount_paid: finalAmount,
-            status: "pending",
-            admin_remarks: "",
-            created_at: firebase.firestore.FieldValue.serverTimestamp()
         }, { merge: true });
 
-        // 3. Increment Promo Code usage count if a Camp Promo Code was applied
-        if (appliedPromo && appliedPromo.code) {
+        // 3. Increment Promo Code usage if applied
+        if (!bill.isCampRateApplied && appliedPromo && appliedPromo.code) {
             db.collection("promo_codes").doc(appliedPromo.code).update({
                 used_count: firebase.firestore.FieldValue.increment(1)
             }).catch(() => {});
         }
 
-        // 4. Send Auto Emails
-        const patientEmail = currentPatientData.email || "";
-        if (patientEmail && patientEmail.includes("@")) {
-            await sendAutoEmail({
-                to: patientEmail,
-                subject: "VIP Membership Application Received - Bhavya Diagnostics",
-                html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;border:1px solid #e2e8f0;border-radius:12px;padding:20px;">
-                        <h2 style="color:#0056b3;margin-top:0;">VIP Membership Application Received</h2>
-                        <p>Dear <b>${escapeHtml(m1)}</b>,</p>
-                        <p>We have received your <b>Bhavya VIP Plan (${selectedMemberCount} Member${selectedMemberCount > 1 ? "s" : ""})</b> application (Payable: <b>₹${finalAmount}</b>, Mode: <b>${escapeHtml(payModeText)}</b>).</p>
-                        <p><b>Covered Members:</b> ${escapeHtml(membersArr.join(", "))}</p>
-                        <p style="background:#fffbeb;border:1px solid #f59e0b;padding:10px;border-radius:8px;color:#92400e;font-size:13px;">
-                            <b>Important:</b> You can book tests at VIP rates right now. However, if your VIP Membership is not activated before or at sample collection time, your booking prices will be converted to Standard Basic rates.
-                        </p>
-                        <p style="font-size:12px;color:#64748b;">Bhavya Diagnostics • Main Jhajjar Road, Bahadurgarh • Helpline: 89501 12467</p>
-                       </div>`
-            });
-        }
+        // 4. Send Admin + Patient Auto-Emails
+        const summaryHtml = `
+            <div style="font-family:Arial,sans-serif;max-width:580px;margin:auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+                <div style="background:#0f172a;color:#facc15;padding:18px 22px;">
+                    <h2 style="margin:0;font-size:19px;">👑 Bhavya VIP Membership Application</h2>
+                    <p style="margin:4px 0 0;font-size:13px;color:#cbd5e1;">Applicant: <b>${escapeHtml(m1)}</b> (${escapeHtml(userId)})</p>
+                </div>
+                <div style="padding:18px 22px;color:#1e293b;font-size:13.5px;line-height:1.6;">
+                    <ul style="padding-left:18px;">
+                        <li><b>Plan:</b> ${selectedMemberCount} Member${selectedMemberCount > 1 ? "s" : ""} VIP Plan ${bill.isCampRateApplied ? `(Health Camp: ${escapeHtml(campConfig.area_name || "Camp")})` : ""}</li>
+                        <li><b>Covered Members:</b> ${escapeHtml(membersArray.join(", "))}</li>
+                        <li><b>Mobile:</b> ${escapeHtml(mobile)}</li>
+                        <li><b>Address:</b> ${escapeHtml(address)} - ${escapeHtml(pincode)}</li>
+                        <li><b>Payable Amount:</b> ₹${bill.finalPayable}</li>
+                        <li><b>Payment Mode:</b> ${escapeHtml(payModeLabels[selectedPayMode])} ${utr ? `(UTR: ${escapeHtml(utr)})` : ""}</li>
+                    </ul>
+                    <p style="font-size:12px;color:#64748b;">Bhavya Diagnostics Bahadurgarh • Helpline: 89501 12467</p>
+                </div>
+            </div>`;
 
         await sendAutoEmail({
             to: "contact@bhavyadiagnostics.com",
-            subject: `New VIP Application (${selectedMemberCount}M): ${m1} (${pUserId}) - ₹${finalAmount}`,
-            html: `<div style="font-family:Arial,sans-serif;padding:16px;border:1px solid #e2e8f0;border-radius:10px;">
-                    <h3 style="color:#0056b3;margin-top:0;">New VIP Membership Request</h3>
-                    <ul>
-                      <li><b>Applicant:</b> ${escapeHtml(m1)} (${escapeHtml(pUserId)})</li>
-                      <li><b>Mobile:</b> ${escapeHtml(pMobile)}</li>
-                      <li><b>Pincode:</b> ${escapeHtml(currentPatientData.pincode || verifiedPincode || "N/A")}</li>
-                      <li><b>Plan:</b> ${selectedMemberCount} Member(s) — ${escapeHtml(membersArr.join(", "))}</li>
-                      <li><b>Payment Mode:</b> ${escapeHtml(payModeText)}</li>
-                      <li><b>Amount:</b> ₹${finalAmount} (Promo: ${escapeHtml(appliedPromo ? appliedPromo.code : "None")} | Ref: ${escapeHtml(validReferrerId || "None")})</li>
-                      <li><b>UTR / Ref:</b> ${escapeHtml(payId || "N/A")}</li>
-                    </ul>
-                   </div>`
+            subject: `👑 New VIP Application: ${m1} (${selectedMemberCount}M — ₹${bill.finalPayable})${bill.isCampRateApplied ? " [CAMP]" : ""}`,
+            html: summaryHtml
         });
 
+        if (email && email.includes("@")) {
+            await sendAutoEmail({
+                to: email,
+                subject: "Bhavya VIP Application Received - Bhavya Diagnostics",
+                html: summaryHtml
+            });
+        }
+
         localStorage.setItem("bhavya_plan_cache", "pending");
-        localStorage.setItem("bhavya_name", m1);
-        await showMsg("VIP Application Submitted! Your VIP rates are unlocked. Note: Please ensure VIP activation before sample collection time to keep VIP prices.", "Application Submitted");
-    } catch (error) {
-        console.error("VIP submission error:", error);
-        showMsg("Submission failed: " + error.message, "Error");
-        btn.innerHTML = 'Submit VIP Application <i class="fas fa-arrow-right"></i>';
+        await showMsg(
+            `Application submitted for ${selectedMemberCount} Member VIP Plan (₹${bill.finalPayable})!\n\nOnce payment is verified by Admin, your VIP ID Card and complimentary packages will be unlocked.`,
+            "🎉 VIP Application Submitted"
+        );
+        window.location.href = "../patient_dashboard/patient_dashboard.html";
+    } catch (err) {
+        console.error("VIP submit error:", err);
+        showMsg("Could not submit VIP application: " + err.message, "Submission Error");
+    } finally {
         btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-crown"></i> Submit VIP Membership Application';
     }
 }
