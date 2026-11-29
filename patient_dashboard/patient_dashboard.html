@@ -11,7 +11,7 @@
     <link rel="apple-touch-icon" href="../image/logo.jpeg">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
     <style>
@@ -103,9 +103,14 @@
         }
         .vip-pkg-item h5 { margin: 0 0 5px; font-size: 13.5px; font-weight: 800; color: #facc15; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
         .vip-pkg-item p { margin: 0; font-size: 11.5px; color: #cbd5e1; line-height: 1.45; }
+        .vip-member-row {
+            display: flex; justify-content: space-between; align-items: center; gap: 8px;
+            background: rgba(15, 23, 42, 0.45); border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 7px 10px; border-radius: 9px; margin-top: 6px; font-size: 12px;
+        }
         .vip-pkg-claim-btn {
-            width: 100%; border: none; padding: 9px 12px; border-radius: 9px; font-size: 12px;
-            font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            border: none; padding: 6px 11px; border-radius: 7px; font-size: 11px;
+            font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
         }
         .vip-pkg-claim-btn:disabled { cursor: not-allowed; opacity: 0.75; }
 
@@ -122,7 +127,7 @@
         .withdraw-promo-btn { background: #059669; color: #ffffff; padding: 11px 18px; border-radius: 10px; font-weight: 800; font-size: 13px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(5, 150, 105, 0.25); }
 
         .data-box { background: var(--card-bg); padding: 18px; border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.03); margin-bottom: 18px; border: 1px solid var(--border); }
-        .section-title { margin: 0 0 14px 0; color: var(--text-main); font-size: 15.5px; font-weight: 800; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .section-title { margin: 0 0 14px 0; color: var(--text-main); font-size: 15.5px; font-weight: 800; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 
         /* SKELETON LOADERS */
         .skeleton-box { background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%); background-size: 200% 100%; animation: loading 1.5s infinite; border-radius: 8px; }
@@ -146,9 +151,10 @@
 
         /* NAVIGATION */
         .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card-bg); display: flex; justify-content: space-around; padding: 9px 5px 18px 5px; box-shadow: 0 -4px 20px rgba(0,0,0,0.06); z-index: 1000; border-top-left-radius: 20px; border-top-right-radius: 20px; }
-        .nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #94a3b8; text-decoration: none; font-size: 10px; font-weight: 700; gap: 4px; padding: 7px 12px; border-radius: 12px; transition: 0.25s; cursor: pointer; }
+        .nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #94a3b8; text-decoration: none; font-size: 10px; font-weight: 700; gap: 4px; padding: 7px 12px; border-radius: 12px; transition: 0.25s; cursor: pointer; position: relative; }
         .nav-item i { font-size: 19px; }
         .nav-item.active { color: var(--primary); }
+        .nav-badge { background: var(--danger); color: #fff; font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px; margin-left: auto; display: none; }
 
         /* PACKAGE CARDS SLIDER */
         .dash-cat-nav { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 12px; white-space: nowrap; -webkit-overflow-scrolling: touch; }
@@ -185,7 +191,7 @@
         .dash-skel { background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%); background-size: 200% 100%; animation: shimmerDash 1.5s infinite; border-radius: 8px; }
 
         /* FLOATING BUTTONS */
-        #floatingHelpBtn { position: fixed; bottom: 152px; right: 16px; background: #e11d48; color: white; height: 48px; padding: 0 16px; border-radius: 26px; display: flex; align-items: center; justify-content: center; font-size: 18px; box-shadow: 0 4px 15px rgba(225, 29, 72, 0.35); z-index: 1000; text-decoration: none; }
+        #floatingHelpBtn { position: fixed; bottom: 152px; right: 16px; background: #e11d48; color: white; height: 48px; padding: 0 16px; border-radius: 26px; display: flex; align-items: center; justify-content: center; font-size: 18px; box-shadow: 0 4px 15px rgba(225, 29, 72, 0.35); z-index: 1000; text-decoration: none; cursor: pointer; border: none; }
         .help-text { font-size: 13.5px; font-weight: 800; margin-left: 7px; }
         #floatingCartBtn { position: fixed; bottom: 88px; right: 16px; background: var(--primary); color: white; width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 4px 15px rgba(0, 86, 179, 0.38); cursor: pointer; z-index: 1000; }
         #globalCartBadge { position: absolute; top: -2px; right: -2px; background: var(--danger); color: white; font-size: 11px; font-weight: 800; width: 21px; height: 21px; border-radius: 50%; display: none; align-items: center; justify-content: center; border: 2px solid white; }
@@ -222,31 +228,84 @@
         @keyframes slideUpToast { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
         @keyframes fadeOutToast { from { opacity: 1; } to { opacity: 0; } }
 
-        /* VIP DIGITAL CARD */
-        .vip-card-wrapper { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.85); z-index: 9999; align-items: center; justify-content: center; backdrop-filter: blur(5px); padding: 20px; }
+        /* ===================================================== */
+        /* ✨ PROFESSIONAL VIP PRIVILEGE ID CARD (WITH LOGO) ✨   */
+        /* ===================================================== */
+        .vip-card-wrapper { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.88); z-index: 9999; align-items: center; justify-content: center; backdrop-filter: blur(6px); padding: 16px; overflow-y: auto; }
         .vip-card-wrapper.active { display: flex; }
-        .premium-vip-card { width: 100%; max-width: 380px; background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border-radius: 20px; padding: 24px; color: white; position: relative; overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.5); border: 1px solid #334155; }
-        .card-header-inner { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 22px; }
-        .brand-text { font-size: 19px; font-weight: 900; margin: 0; color: #f8fafc; }
-        .brand-text span { color: #f59e0b; }
-        .chip-icon { width: 42px; height: 32px; background: linear-gradient(135deg, #fcd34d 0%, #d97706 100%); border-radius: 6px; }
-        .patient-info-row { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
-        .patient-photo { width: 58px; height: 58px; border-radius: 12px; object-fit: cover; border: 2px solid #f59e0b; }
-        .patient-details p { margin: 0; line-height: 1.4; }
-        .patient-name-card { font-size: 17px; font-weight: 800; color: #facc15; text-transform: uppercase; }
-        .patient-id-card { font-size: 11px; color: #cbd5e1; font-weight: 600; letter-spacing: 1.5px; }
-        .members-list { background: rgba(255,255,255,0.06); padding: 12px; border-radius: 10px; margin-bottom: 18px; border: 1px solid rgba(255,255,255,0.1); }
-        .members-list h5 { margin: 0 0 8px 0; font-size: 10px; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; }
-        .members-list p { margin: 0 0 4px 0; font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; }
-        .members-list p span { color: #f59e0b; font-size: 11px; }
-        .card-footer-inner { display: flex; justify-content: space-between; align-items: flex-end; }
+        .vip-card-modal-inner { width: 100%; max-width: 400px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+        .premium-vip-card {
+            width: 100%;
+            background: linear-gradient(145deg, #0b1933 0%, #0f294d 55%, #091529 100%);
+            border-radius: 20px;
+            color: #ffffff;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 24px 50px rgba(0,0,0,0.55);
+            border: 1.5px solid rgba(250, 204, 21, 0.55);
+        }
+        .vip-card-gold-stripe {
+            height: 5px;
+            width: 100%;
+            background: linear-gradient(90deg, #f59e0b 0%, #fde047 50%, #10b981 100%);
+        }
+        .vip-card-pad { padding: 18px 20px 14px; position: relative; z-index: 2; }
+        .vip-card-head {
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+            padding-bottom: 13px; margin-bottom: 14px;
+            border-bottom: 1px solid rgba(255,255,255,0.14);
+        }
+        .vip-brand-group { display: flex; align-items: center; gap: 10px; }
+        .vip-card-logo {
+            width: 44px; height: 44px; border-radius: 10px; object-fit: contain;
+            background: #ffffff; padding: 3px; border: 1.5px solid #facc15; flex-shrink: 0;
+        }
+        .vip-brand-title { font-size: 16.5px; font-weight: 900; margin: 0; color: #ffffff; letter-spacing: -0.2px; line-height: 1.15; }
+        .vip-brand-title span { color: #34d399; }
+        .vip-brand-sub { font-size: 9px; font-weight: 700; color: #cbd5e1; letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; display: block; }
+        .vip-priv-pill {
+            background: linear-gradient(135deg, #f59e0b 0%, #eab308 100%);
+            color: #0f172a; font-size: 9.5px; font-weight: 900; padding: 5px 9px;
+            border-radius: 8px; text-transform: uppercase; letter-spacing: 0.7px; white-space: nowrap;
+        }
+        .patient-info-row { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+        .patient-photo {
+            width: 64px; height: 64px; border-radius: 14px; object-fit: cover;
+            border: 2.5px solid #facc15; background: #1e293b; flex-shrink: 0;
+        }
+        .patient-details { min-width: 0; flex: 1; }
+        .patient-details p { margin: 0; line-height: 1.38; }
+        .patient-name-card { font-size: 16.5px; font-weight: 900; color: #fde047; text-transform: uppercase; letter-spacing: 0.4px; word-break: break-word; }
+        .patient-id-card { font-size: 11px; color: #e2e8f0; font-weight: 700; letter-spacing: 1.2px; margin-top: 2px !important; }
+        .patient-phone-card { font-size: 11px; color: #93c5fd; font-weight: 600; margin-top: 2px !important; }
+        .members-list {
+            background: rgba(255,255,255,0.07); padding: 10px 12px; border-radius: 12px;
+            margin-bottom: 13px; border: 1px solid rgba(255,255,255,0.13);
+        }
+        .members-list h5 { margin: 0 0 6px 0; font-size: 9.5px; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; display: flex; justify-content: space-between; }
+        .members-list p { margin: 0 0 4px 0; font-size: 12px; font-weight: 700; color: #f8fafc; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+        .members-list p:last-child { margin-bottom: 0; }
+        .members-list p span { color: #facc15; font-size: 10.5px; font-weight: 800; }
+        .card-footer-inner { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
         .footer-item { display: flex; flex-direction: column; gap: 2px; }
-        .footer-label { font-size: 9px; color: #94a3b8; text-transform: uppercase; }
-        .footer-value { font-size: 12px; font-weight: 700; color: #f8fafc; }
-        .ref-box { background: rgba(245, 158, 11, 0.15); border: 1px dashed #f59e0b; padding: 6px 11px; border-radius: 8px; text-align: center; }
-        .download-btn-wrapper { position: absolute; bottom: -66px; left: 0; width: 100%; display: flex; justify-content: center; gap: 12px; }
-        .btn-card-action { background: var(--primary); color: white; border: none; padding: 11px 22px; border-radius: 12px; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 7px; }
-        .btn-card-action.close { background: #ef4444; }
+        .footer-label { font-size: 8.5px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 700; }
+        .footer-value { font-size: 11.5px; font-weight: 800; color: #f8fafc; }
+        .ref-box { background: rgba(250, 204, 21, 0.14); border: 1px dashed #facc15; padding: 5px 11px; border-radius: 9px; text-align: center; }
+        .vip-card-bottom-bar {
+            background: rgba(2, 6, 23, 0.65);
+            border-top: 1px solid rgba(255,255,255,0.1);
+            padding: 9px 16px;
+            font-size: 9.5px;
+            color: #cbd5e1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .download-btn-wrapper { width: 100%; display: flex; justify-content: center; gap: 12px; }
+        .btn-card-action { flex: 1; background: var(--primary); color: white; border: none; padding: 12px 16px; border-radius: 12px; font-weight: 800; font-size: 13.5px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; box-shadow: 0 8px 20px rgba(0,0,0,0.28); }
+        .btn-card-action.close { background: #ef4444; flex: 0.6; }
 
         .mobile-only { display: flex; }
         .desktop-only { display: none; }
@@ -257,7 +316,7 @@
             .desktop-only { display: flex; }
             .mobile-header { display: none; }
             .bottom-nav { flex-direction: column; position: static; width: 258px; justify-content: flex-start; padding: 26px 14px; box-shadow: 2px 0 10px rgba(0,0,0,0.03); border-radius: 0; }
-            .nav-item { flex-direction: row; justify-content: flex-start; gap: 14px; font-size: 14px; padding: 14px 18px; margin-bottom: 6px; width: 100%; border-radius: 13px; }
+            .nav-item { flex-direction: row; justify-content: flex-start; gap: 14px; font-size: 14px; padding: 13px 18px; margin-bottom: 5px; width: 100%; border-radius: 13px; }
             .nav-item.active { background: var(--primary-light); }
             .main-content { padding: 34px; padding-bottom: 40px; }
             .desktop-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
@@ -297,6 +356,7 @@
 
         <a class="nav-item mobile-only" onclick="toggleMobileMenu()"><i class="fas fa-layer-group"></i> <span>Menu</span></a>
 
+        <a class="nav-item desktop-only" onclick="switchTab('tickets', this)"><i class="fas fa-headset"></i> <span>Help Tickets</span> <span id="desktopTicketBadge" class="nav-badge">0</span></a>
         <a class="nav-item desktop-only" onclick="switchTab('wallet', this)"><i class="fas fa-wallet"></i> <span>Wallet &amp; Withdraw</span></a>
         <a class="nav-item desktop-only" onclick="switchTab('profile', this)"><i class="fas fa-user-circle"></i> <span>Profile</span></a>
         <a class="nav-item desktop-only" style="color: var(--danger); margin-top: auto;" onclick="logoutDashboard()"><i class="fas fa-sign-out-alt"></i> <span>Logout</span></a>
@@ -307,13 +367,18 @@
         <div class="sheet-handle"></div>
         <h3 style="margin: 0 0 16px 0; color: var(--text-main); font-size: 17px; font-weight: 800;">More Options</h3>
         <div style="display: grid; grid-template-columns: 1fr; gap: 10px;">
+            <button class="q-btn" style="border-color:#fecdd3; background:#fff1f2; flex-direction:row; padding:14px; justify-content: flex-start;" onclick="toggleMobileMenu(); switchTab('tickets')">
+                <div class="icon-circle" style="background:#ffe4e6; color:#e11d48; width: 34px; height: 34px;"><i class="fas fa-headset"></i></div>
+                <span style="font-size: 13.5px; color:#9f1239;">My Help &amp; Support Tickets</span>
+                <span id="mobileTicketBadge" class="nav-badge">0</span>
+            </button>
             <button class="q-btn" style="border-color:#bbf7d0; background:#f0fdf4; flex-direction:row; padding:14px; justify-content: flex-start;" onclick="toggleMobileMenu(); window.location.href='../withdraw.html'">
                 <div class="icon-circle" style="background:#d1fae5; color:#059669; width: 34px; height: 34px;"><i class="fas fa-university"></i></div>
                 <span style="font-size: 13.5px; color:#065f46;">Wallet &amp; Withdraw (Partner KYC)</span>
             </button>
             <button class="q-btn" style="border-color:#fde68a; background:#fffbeb; flex-direction:row; padding:14px; justify-content: flex-start;" onclick="toggleMobileMenu(); handleVipCardClick()">
                 <div class="icon-circle" style="background:#fef3c7; color:#d97706; width: 34px; height: 34px;"><i class="fas fa-crown"></i></div>
-                <span style="font-size: 13.5px; color:#92400e;">My VIP Plan Details</span>
+                <span style="font-size: 13.5px; color:#92400e;">My VIP Card &amp; Plan Details</span>
             </button>
             <button class="q-btn" style="border-color:#e2e8f0; flex-direction:row; padding:14px; justify-content: flex-start;" onclick="toggleMobileMenu(); switchTab('profile')">
                 <div class="icon-circle" style="background:#f1f5f9; color:#475569; width: 34px; height: 34px;"><i class="fas fa-user"></i></div>
@@ -326,9 +391,9 @@
         </div>
     </div>
 
-    <a href="../contact.html" id="floatingHelpBtn" aria-label="Help and Support">
+    <button type="button" id="floatingHelpBtn" onclick="switchTab('tickets')" aria-label="Help and Support Tickets">
         <i class="fas fa-headset"></i><span class="help-text">Help</span>
-    </a>
+    </button>
 
     <div id="floatingCartBtn" onclick="goToGlobalCart()" role="button" aria-label="View Cart">
         <i class="fas fa-shopping-cart"></i>
@@ -345,7 +410,7 @@
             <div style="display: flex; align-items: center;">
                 <div class="user-profile-mini" onclick="switchTab('profile')">
                     <div class="greeting"><p style="margin:0;">Hello,</p><p class="name" id="userNameMobile">Loading...</p></div>
-                    <img src="https://ui-avatars.com/api/?name=User&background=e6f0fa&color=0056b3" alt="Patient Profile" class="profile-img" id="mobileProfileImg">
+                    <img src="" alt="Patient Profile" class="profile-img" id="mobileProfileImg">
                 </div>
             </div>
         </header>
@@ -362,7 +427,7 @@
             </div>
             <div style="display: flex; align-items: center;">
                 <div class="user-profile-mini" style="background: white; padding: 6px 16px 6px 6px; border-radius: 30px; border: 1px solid var(--border);" onclick="switchTab('profile')">
-                    <img src="https://ui-avatars.com/api/?name=User&background=e6f0fa&color=0056b3" alt="Patient Profile" class="profile-img" id="desktopProfileImg">
+                    <img src="" alt="Patient Profile" class="profile-img" id="desktopProfileImg">
                     <span style="font-weight: 700; color: var(--text-main); margin-left: 8px; font-size: 13.5px;" id="userIdDisplay">Loading...</span>
                 </div>
             </div>
@@ -394,15 +459,15 @@
                 <button class="q-btn" onclick="window.location.href='../prescription.html'">
                     <div class="icon-circle" style="background:#fef3c7; color:#d97706;"><i class="fas fa-file-upload"></i></div><span>Upload Rx</span>
                 </button>
-                <button class="q-btn" onclick="window.location.href='tel:8950112467'">
-                    <div class="icon-circle" style="background:#f3e8ff; color:#2563eb;"><i class="fas fa-phone-alt"></i></div><span>Call Lab</span>
+                <button class="q-btn" onclick="switchTab('tickets')">
+                    <div class="icon-circle" style="background:#ffe4e6; color:#e11d48;"><i class="fas fa-headset"></i></div><span>Help Tickets</span>
                 </button>
                 <button class="q-btn" onclick="window.open('https://wa.me/918950112467', '_blank', 'noopener,noreferrer')">
                     <div class="icon-circle" style="background:#dcfce7; color:#25D366;"><i class="fab fa-whatsapp"></i></div><span>WhatsApp</span>
                 </button>
             </div>
 
-            <!-- VIP COMPLIMENTARY PACKAGES DETAILS & CLAIM SECTION -->
+            <!-- VIP COMPLIMENTARY PACKAGES DETAILS & MEMBER-WISE CLAIM SECTION -->
             <div id="vipPackagesCard" class="vip-pkg-box">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                     <div>
@@ -410,7 +475,7 @@
                         <div id="vipValidityMini" style="font-size:11.5px; color:#cbd5e1; margin-top:2px;">Active Membership Benefits</div>
                     </div>
                     <button onclick="handleVipCardClick()" style="background:rgba(255,255,255,0.14); color:#ffffff; border:1px solid rgba(255,255,255,0.28); padding:6px 12px; border-radius:8px; font-size:11.5px; font-weight:700; cursor:pointer;">
-                        <i class="fas fa-id-card"></i> VIP Card &amp; Details
+                        <i class="fas fa-id-card"></i> VIP ID Card &amp; Details
                     </button>
                 </div>
                 <div class="vip-pkg-grid" id="vipPackagesGrid"></div>
@@ -474,7 +539,10 @@
             </div>
 
             <div class="data-box">
-                <div class="section-title">Recent Activity</div>
+                <div class="section-title">
+                    <span>Recent Activity</span>
+                    <span style="font-size:12px; color:var(--primary); cursor:pointer; font-weight:700;" onclick="switchTab('tickets')">Support History <i class="fas fa-chevron-right"></i></span>
+                </div>
                 <div id="recentActivityContainer">
                     <div class="skel-card skeleton-box"><div class="skel-icon skeleton-box"></div><div style="flex:1"><div class="skel-text skeleton-box"></div><div class="skel-text short skeleton-box"></div></div></div>
                 </div>
@@ -524,7 +592,23 @@
             </div>
         </div>
 
-        <!-- TAB 4: WALLET -->
+        <!-- TAB 4: HELP & SUPPORT TICKET HISTORY -->
+        <div id="tickets" class="tab-content">
+            <div class="data-box">
+                <div class="section-title">
+                    <span><i class="fas fa-headset" style="color:#e11d48; margin-right:6px;"></i> My Help &amp; Support Tickets</span>
+                    <a href="../contact.html" style="background:var(--primary); color:#ffffff; padding:8px 14px; border-radius:9px; font-size:12px; font-weight:800; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                        <i class="fas fa-plus"></i> Raise New Ticket
+                    </a>
+                </div>
+                <p style="margin:0 0 14px; font-size:12.5px; color:var(--text-light);">Track all support queries and help tickets raised with Bhavya Diagnostics.</p>
+                <div id="supportTicketsContainer">
+                    <div class="skel-card skeleton-box" style="height:85px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 5: WALLET -->
         <div id="wallet" class="tab-content">
             <div class="withdraw-promo-box">
                 <div>
@@ -544,7 +628,7 @@
             </div>
         </div>
 
-        <!-- TAB 5: PROFILE -->
+        <!-- TAB 6: PROFILE -->
         <div id="profile" class="tab-content">
             <div class="data-box">
                 <div class="section-title" style="align-items: center;">
@@ -552,7 +636,7 @@
                     <button onclick="switchTab('overview')" style="background:none; border:none; color:var(--text-light); font-size:22px; cursor:pointer;"><i class="fas fa-times-circle"></i></button>
                 </div>
                 <div style="text-align: center; margin-bottom: 18px;">
-                    <img id="editProfilePreview" src="https://ui-avatars.com/api/?name=User&background=e6f0fa&color=0056b3" alt="Profile Preview" style="width: 86px; height: 86px; border-radius: 50%; object-fit: cover; border: 4px solid var(--primary-light); margin-bottom: 8px;"><br>
+                    <img id="editProfilePreview" src="" alt="Profile Preview" style="width: 86px; height: 86px; border-radius: 50%; object-fit: cover; border: 4px solid var(--primary-light); margin-bottom: 8px;"><br>
                     <input type="file" id="profileImageInput" accept="image/*" style="font-size: 12px; max-width: 220px;">
                 </div>
                 <div style="background: var(--bg-color); padding: 14px; border-radius: 12px; margin-bottom: 16px; border: 1px solid var(--border);">
@@ -607,7 +691,7 @@
         <div style="display:none; justify-content:space-between; background:white; border:1px solid var(--border); padding:10px 14px; border-radius:10px; margin-bottom:8px; align-items:center;" id="vd-mem3"></div>
 
         <button onclick="generateAndShowVipCard()" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); width: 100%; color: white; border: none; margin-top: 12px; font-weight: 800; padding: 13px; border-radius: 12px; cursor: pointer; font-size: 14.5px;">
-            <i class="fas fa-id-card"></i> View &amp; Download VIP Card
+            <i class="fas fa-id-card"></i> View &amp; Download Official VIP ID Card
         </button>
     </div>
 
@@ -687,39 +771,57 @@
         </div>
     </div>
 
-    <!-- VIP DIGITAL CARD MODAL -->
+    <!-- ✨ PROFESSIONAL VIP PRIVILEGE ID CARD MODAL (WITH BHAVYA DIAGNOSTICS LOGO) ✨ -->
     <div id="vipCardModal" class="vip-card-wrapper">
-        <div style="position: relative; width: 100%; max-width: 380px;">
+        <div class="vip-card-modal-inner">
             <div id="vipCardElement" class="premium-vip-card">
-                <div class="card-header-inner">
-                    <h3 class="brand-text">Bhavya<span>Diagnostics</span> <span style="font-size:10px; font-weight:600; color:#94a3b8; display:block; letter-spacing:2px;">PREMIUM HEALTHCARE</span></h3>
-                    <div class="chip-icon"></div>
-                </div>
-                <div class="patient-info-row">
-                    <img id="vc-photo" src="" alt="VIP Member Photo" class="patient-photo" onerror="this.src='https://ui-avatars.com/api/?name=VIP&background=f59e0b&color=fff'">
-                    <div class="patient-details">
-                        <p class="patient-name-card" id="vc-name">Loading...</p>
-                        <p class="patient-id-card" id="vc-id">ID: ----</p>
+                <div class="vip-card-gold-stripe"></div>
+                <div class="vip-card-pad">
+                    <div class="vip-card-head">
+                        <div class="vip-brand-group">
+                            <img src="../image/logo.jpeg" alt="Bhavya Diagnostics Logo" class="vip-card-logo">
+                            <div>
+                                <h3 class="vip-brand-title">Bhavya <span>Diagnostics</span></h3>
+                                <span class="vip-brand-sub">NABL Partner Labs • Triple Protection</span>
+                            </div>
+                        </div>
+                        <span class="vip-priv-pill">👑 VIP ID CARD</span>
+                    </div>
+
+                    <div class="patient-info-row">
+                        <img id="vc-photo" src="" alt="VIP Member Photo" class="patient-photo">
+                        <div class="patient-details">
+                            <p class="patient-name-card" id="vc-name">Loading...</p>
+                            <p class="patient-id-card" id="vc-id">ID: ----</p>
+                            <p class="patient-phone-card" id="vc-phone">📞 ----</p>
+                        </div>
+                    </div>
+
+                    <div class="members-list">
+                        <h5><span>Covered Family Members</span><span id="vc-plan-badge" style="color:#34d399;">VIP PLAN</span></h5>
+                        <div id="vc-members-container"></div>
+                    </div>
+
+                    <div class="card-footer-inner">
+                        <div style="display: flex; gap: 16px;">
+                            <div class="footer-item"><span class="footer-label">Valid From</span><span class="footer-value" id="vc-start">--/--/--</span></div>
+                            <div class="footer-item"><span class="footer-label">Valid Thru</span><span class="footer-value" id="vc-end" style="color: #fca5a5;">--/--/--</span></div>
+                        </div>
+                        <div class="ref-box">
+                            <span class="footer-label" style="color: #fde047;">Referral Code</span>
+                            <span class="footer-value" id="vc-ref" style="color: #facc15; font-size:13px; letter-spacing:1px; display:block;">----</span>
+                        </div>
                     </div>
                 </div>
-                <div class="members-list">
-                    <h5>Covered Members</h5>
-                    <div id="vc-members-container"></div>
-                </div>
-                <div class="card-footer-inner">
-                    <div style="display: flex; gap: 18px;">
-                        <div class="footer-item"><span class="footer-label">Valid From</span><span class="footer-value" id="vc-start">--/--/--</span></div>
-                        <div class="footer-item"><span class="footer-label">Valid Thru</span><span class="footer-value" id="vc-end" style="color: #fca5a5;">--/--/--</span></div>
-                    </div>
-                    <div class="ref-box">
-                        <span class="footer-label" style="color: #fcd34d;">Referral Code</span>
-                        <span class="footer-value" id="vc-ref" style="color: #facc15; font-size:14px; letter-spacing:1px; display:block;">----</span>
-                    </div>
+                <div class="vip-card-bottom-bar">
+                    <span>Main Jhajjar Road, Bahadurgarh</span>
+                    <span style="font-weight:800; color:#fde047;">Helpline: 89501 12467</span>
                 </div>
             </div>
+
             <div class="download-btn-wrapper">
                 <button class="btn-card-action close" onclick="closeVipCardModal()"><i class="fas fa-times"></i> Close</button>
-                <button class="btn-card-action" onclick="downloadVipCard()"><i class="fas fa-download"></i> Download Card</button>
+                <button class="btn-card-action" id="btnDownloadVipCard" onclick="downloadVipCard()"><i class="fas fa-download"></i> Download ID Card</button>
             </div>
         </div>
     </div>
