@@ -13,75 +13,56 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    
+
     <style>
-        /* CSS Variables & Reset */
-        :root { 
+        :root {
             --primary: #0056b3; --primary-light: #e6f0fa;
             --success: #10b981; --success-light: #d1fae5;
             --warning: #f59e0b; --warning-light: #fef3c7;
             --danger: #ef4444; --danger-light: #fee2e2;
-            --bg-color: #f8fafc; --card-bg: #ffffff; 
-            --text-main: #0f172a; --text-light: #64748b; 
+            --bg-color: #f8fafc; --card-bg: #ffffff;
+            --text-main: #0f172a; --text-light: #64748b;
             --border: #e2e8f0;
         }
         * { box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
-        
+
         body { background-color: var(--bg-color); margin: 0; padding: 0; display: flex; flex-direction: column; height: 100vh; overflow: hidden; color: var(--text-main); }
-        .main-content { flex-grow: 1; overflow-y: auto; padding: 20px; padding-bottom: 95px; -webkit-overflow-scrolling: touch; }
-        
-        .tab-content { display: none; animation: slideUp 0.28s ease-out; }
+        .main-content { flex-grow: 1; overflow-y: auto; padding: 20px; padding-bottom: 92px; -webkit-overflow-scrolling: touch; }
+
+        .tab-content { display: none; animation: slideUp 0.25s ease-out; }
         .tab-content.active { display: block; }
         @keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
-        
-        /* Header Styles */
-        .mobile-header { background: var(--card-bg); padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,0.03); z-index: 100; position: sticky; top: 0; border-bottom: 1px solid var(--border); }
-        .brand h2 { margin: 0; font-size: 19px; color: var(--primary); font-weight: 800; letter-spacing: -0.4px; }
+
+        /* HEADER */
+        .mobile-header { background: var(--card-bg); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,0.03); z-index: 100; position: sticky; top: 0; border-bottom: 1px solid var(--border); margin: -12px -12px 14px -12px; }
+        .brand h2 { margin: 0; font-size: 18px; color: var(--primary); font-weight: 800; letter-spacing: -0.4px; }
         .brand span { color: var(--success); }
-        
-        .user-profile-mini { display: flex; align-items: center; gap: 10px; cursor: pointer; }
-        .user-profile-mini .greeting { font-size: 11.5px; color: var(--text-light); text-align: right; font-weight: 500; }
+
+        .user-profile-mini { display: flex; align-items: center; gap: 9px; cursor: pointer; }
+        .user-profile-mini .greeting { font-size: 11px; color: var(--text-light); text-align: right; font-weight: 500; }
         .user-profile-mini .name { font-size: 14px; font-weight: 800; color: var(--text-main); margin: 0; }
-        .profile-img { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--primary-light); object-fit: cover; }
-        
-        /* PENDING VIP ENGLISH WARNING BANNER */
+        .profile-img { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--primary-light); object-fit: cover; }
+
+        /* PENDING VIP ENGLISH WARNING */
         .dash-vip-warning {
-            display: none; background: #fffbeb; border: 1.5px solid #f59e0b; color: #92400e;
-            padding: 13px 15px; border-radius: 14px; font-size: 12.5px; line-height: 1.5;
-            margin-bottom: 16px; gap: 10px; align-items: flex-start; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.12);
+            display: none; align-items: flex-start; gap: 10px;
+            background: #fffbeb; border: 1.5px solid #f59e0b; color: #92400e;
+            padding: 12px 14px; border-radius: 14px; font-size: 12.5px; line-height: 1.5;
+            margin-bottom: 16px; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.12);
         }
-        .dash-vip-warning i { color: #d97706; font-size: 18px; margin-top: 2px; flex-shrink: 0; }
+        .dash-vip-warning i { color: #d97706; font-size: 17px; margin-top: 2px; flex-shrink: 0; }
 
-        /* SPLIT VIP COMPLIMENTARY PACKAGES SECTION */
-        .vip-pkg-box {
-            display: none; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-            color: #ffffff; border-radius: 18px; padding: 18px; margin-bottom: 18px;
-            border: 1px solid rgba(250, 204, 21, 0.35); box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
-        }
-        .vip-pkg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
-        .vip-pkg-item {
-            background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16);
-            border-radius: 14px; padding: 13px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
-        }
-        .vip-pkg-item h5 { margin: 0 0 4px; font-size: 13.5px; font-weight: 800; color: #facc15; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-        .vip-pkg-item p { margin: 0; font-size: 11.5px; color: #cbd5e1; line-height: 1.45; }
-        .vip-pkg-claim-btn {
-            width: 100%; border: none; padding: 9px 12px; border-radius: 9px; font-weight: 800; font-size: 12px;
-            cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: 0.2s;
-        }
-        .vip-pkg-claim-btn:disabled { opacity: 0.65; cursor: default; }
-
-        /* GLOBAL SEARCH BAR + LIVE DROPDOWN WITH ADD BUTTON */
-        .global-search-box { position: relative; margin-bottom: 18px; max-width: 820px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); border-radius: 14px; }
-        .global-search-box input { width: 100%; padding: 15px 96px 15px 44px; border-radius: 14px; border: 1.5px solid #cbd5e1; font-size: 14px; outline: none; font-weight: 500; font-family: inherit; background: #ffffff; }
+        /* GLOBAL SEARCH BAR WITH DIRECT ADD DROPDOWN */
+        .global-search-box { position: relative; margin-bottom: 18px; max-width: 820px; box-shadow: 0 4px 15px rgba(0,0,0,0.04); border-radius: 14px; z-index: 50; }
+        .global-search-box input { width: 100%; padding: 14px 86px 14px 42px; border-radius: 14px; border: 1.5px solid #cbd5e1; font-size: 14px; outline: none; font-weight: 500; font-family: inherit; background: #ffffff; }
         .global-search-box input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
-        .global-search-box i.fa-search { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 15px; pointer-events: none; }
-        .global-search-btn { position: absolute; right: 6px; top: 6px; bottom: 6px; background: var(--primary); color: white; border: none; padding: 0 18px; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 13px; }
+        .global-search-box i.fa-search { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 15px; pointer-events: none; }
+        .global-search-btn { position: absolute; right: 5px; top: 5px; bottom: 5px; background: var(--primary); color: white; border: none; padding: 0 16px; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer; }
 
         #dashSearchResults {
-            display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0;
-            background: #ffffff; border-radius: 14px; box-shadow: 0 16px 38px rgba(15, 23, 42, 0.18);
-            border: 1px solid #cbd5e1; z-index: 1200; max-height: 360px; overflow-y: auto;
+            display: none; position: absolute; top: calc(100% + 5px); left: 0; right: 0;
+            background: #ffffff; border: 1px solid #cbd5e1; border-radius: 14px;
+            box-shadow: 0 16px 36px rgba(15, 23, 42, 0.16); max-height: 360px; overflow-y: auto; z-index: 200;
         }
         .ds-row { padding: 10px 14px; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
         .ds-left { flex: 1; min-width: 0; cursor: pointer; }
@@ -94,24 +75,44 @@
 
         /* QUICK ACTIONS GRID */
         .quick-actions-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; }
-        .q-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 14px 8px; background: var(--card-bg); border-radius: 16px; border: 1px solid var(--border); cursor: pointer; transition: 0.2s; box-shadow: 0 2px 5px rgba(0,0,0,0.02); }
+        .q-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 13px 8px; background: var(--card-bg); border-radius: 15px; border: 1px solid var(--border); cursor: pointer; transition: 0.2s; box-shadow: 0 2px 5px rgba(0,0,0,0.02); }
         .q-btn:active { transform: scale(0.96); }
         .q-btn .icon-circle { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; }
         .q-btn span { font-size: 11px; font-weight: 700; color: var(--text-main); text-align: center; }
-        
+
         /* COMPACT WALLET & VIP CARDS */
         .compact-cards-row { display: flex; gap: 14px; margin-bottom: 20px; }
         .compact-card { flex: 1; border-radius: 16px; padding: 16px; position: relative; overflow: hidden; color: white; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 10px 20px rgba(0,0,0,0.08); }
         .card-wallet { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
         .card-vip { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); cursor: pointer; }
-        .cc-title { font-size: 11px; font-weight: 600; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center; }
+        .cc-title { font-size: 11px; font-weight: 600; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
         .cc-value { font-size: 22px; font-weight: 800; margin: 0; line-height: 1.2; }
-        .cc-action { background: rgba(255,255,255,0.22); border: 1px solid rgba(255,255,255,0.35); color: white; padding: 6px 11px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer; margin-top: 10px; backdrop-filter: blur(5px); width: max-content; }
-        .cc-icon { position: absolute; right: -15px; bottom: -20px; font-size: 76px; opacity: 0.14; }
+        .cc-action { background: rgba(255,255,255,0.22); border: 1px solid rgba(255,255,255,0.35); color: white; padding: 6px 12px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer; margin-top: 10px; backdrop-filter: blur(5px); width: max-content; }
+        .cc-icon { position: absolute; right: -14px; bottom: -18px; font-size: 74px; opacity: 0.14; }
 
-        /* VIP SPECIAL OFFERS (discount_profile) */
+        /* SPLIT VIP COMPLIMENTARY PACKAGES BOX */
+        .vip-pkg-box {
+            display: none; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: #ffffff; border-radius: 18px; padding: 16px; margin-bottom: 18px;
+            border: 1.5px solid rgba(250, 204, 21, 0.4); box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+        }
+        .vip-pkg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+        .vip-pkg-item {
+            background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 14px; padding: 13px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+        }
+        .vip-pkg-item h5 { margin: 0 0 5px; font-size: 13.5px; font-weight: 800; color: #facc15; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+        .vip-pkg-item p { margin: 0; font-size: 11.5px; color: #cbd5e1; line-height: 1.45; }
+        .vip-pkg-claim-btn {
+            width: 100%; border: none; padding: 9px 12px; border-radius: 9px; font-size: 12px;
+            font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        }
+        .vip-pkg-claim-btn:disabled { cursor: not-allowed; opacity: 0.75; }
+
+        /* EXCLUSIVE VIP SPECIAL OFFERS (discount_profile) */
         .vip-offers-box {
-            display: none; background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+            display: none;
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
             border: 1.5px solid #f59e0b; padding: 16px 18px; border-radius: 20px; margin-bottom: 20px;
             box-shadow: 0 6px 20px rgba(245, 158, 11, 0.12);
         }
@@ -122,7 +123,7 @@
 
         .data-box { background: var(--card-bg); padding: 18px; border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.03); margin-bottom: 18px; border: 1px solid var(--border); }
         .section-title { margin: 0 0 14px 0; color: var(--text-main); font-size: 15.5px; font-weight: 800; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-        
+
         /* SKELETON LOADERS */
         .skeleton-box { background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%); background-size: 200% 100%; animation: loading 1.5s infinite; border-radius: 8px; }
         .skel-text { height: 12px; margin-bottom: 10px; width: 100%; }
@@ -135,7 +136,7 @@
         .list-item:last-child { border-bottom: none; padding-bottom: 0; }
         .list-info h5 { margin: 0 0 4px 0; font-size: 13.5px; color: var(--text-main); font-weight: 700; }
         .list-info p { margin: 0; font-size: 11.5px; color: var(--text-light); }
-        
+
         .status-badge { padding: 4px 10px; border-radius: 8px; font-size: 10px; font-weight: 800; display: inline-block; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.4px; }
         .status-success { background: var(--success-light); color: #065f46; }
         .status-warning { background: var(--warning-light); color: #b45309; }
@@ -188,11 +189,11 @@
         .help-text { font-size: 13.5px; font-weight: 800; margin-left: 7px; }
         #floatingCartBtn { position: fixed; bottom: 88px; right: 16px; background: var(--primary); color: white; width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 4px 15px rgba(0, 86, 179, 0.38); cursor: pointer; z-index: 1000; }
         #globalCartBadge { position: absolute; top: -2px; right: -2px; background: var(--danger); color: white; font-size: 11px; font-weight: 800; width: 21px; height: 21px; border-radius: 50%; display: none; align-items: center; justify-content: center; border: 2px solid white; }
-        
+
         .input-box { width: 100%; padding: 13px; margin-top: 5px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px; outline: none; font-family: inherit; font-weight: 500; background: #f8fafc; }
         .input-box:focus { border-color: var(--primary); background: #ffffff; box-shadow: 0 0 0 3px var(--primary-light); }
         .form-group { margin-top: 14px; }
-        
+
         /* Filter Bar */
         .filter-bar { display: flex; gap: 10px; margin-bottom: 16px; background: #ffffff; padding: 12px; border-radius: 14px; border: 1px solid var(--border); align-items: center; }
         .search-wrapper { flex: 2; position: relative; }
@@ -203,7 +204,7 @@
         .filter-btn { background: var(--primary-light); color: var(--primary); border: none; padding: 10px 16px; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 13px; white-space: nowrap; }
 
         /* Modals & Bottom Sheets */
-        .modal-overlay { width: 92%; max-width: 420px; background: #ffffff; box-shadow: 0 24px 55px rgba(15,23,42,0.28), 0 0 0 100vmax rgba(15,23,42,0.55); border-radius: 22px; display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 2500; padding: 24px 20px; max-height: 88vh; overflow-y: auto; }
+        .modal-overlay { width: 92%; max-width: 430px; background: #ffffff; box-shadow: 0 24px 55px rgba(15,23,42,0.28), 0 0 0 100vmax rgba(15,23,42,0.55); border-radius: 22px; display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 2500; padding: 24px 20px; max-height: 88vh; overflow-y: auto; }
         .close-btn-modal { position: absolute; top: 14px; right: 14px; font-size: 17px; color: #64748b; cursor: pointer; border: none; background: #f1f5f9; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
 
         .bottom-sheet { position: fixed; bottom: -100%; left: 0; width: 100%; background: #fff; border-radius: 26px 26px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,0.12); z-index: 2001; padding: 24px 20px 30px; transition: bottom 0.3s ease; }
@@ -255,7 +256,7 @@
             .mobile-only { display: none !important; }
             .desktop-only { display: flex; }
             .mobile-header { display: none; }
-            .bottom-nav { flex-direction: column; position: static; width: 255px; justify-content: flex-start; padding: 28px 14px; box-shadow: 2px 0 10px rgba(0,0,0,0.03); border-radius: 0; }
+            .bottom-nav { flex-direction: column; position: static; width: 258px; justify-content: flex-start; padding: 26px 14px; box-shadow: 2px 0 10px rgba(0,0,0,0.03); border-radius: 0; }
             .nav-item { flex-direction: row; justify-content: flex-start; gap: 14px; font-size: 14px; padding: 14px 18px; margin-bottom: 6px; width: 100%; border-radius: 13px; }
             .nav-item.active { background: var(--primary-light); }
             .main-content { padding: 34px; padding-bottom: 40px; }
@@ -263,16 +264,16 @@
             #floatingHelpBtn { bottom: 104px; right: 32px; height: 54px; padding: 0 20px; }
             #floatingCartBtn { bottom: 30px; right: 32px; width: 58px; height: 58px; font-size: 23px; }
         }
-        
-        @media (max-width: 768px) { 
-            .desktop-header { display: none; } 
+
+        @media (max-width: 768px) {
+            .desktop-header { display: none; }
             .main-content { padding: 12px; padding-bottom: 92px; }
-            .data-box { padding: 15px; margin-bottom: 14px; border-radius: 16px; } 
-            .quick-actions-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; } 
-            .q-btn { padding: 10px 4px; border-radius: 13px; gap: 5px; } 
+            .data-box { padding: 15px; margin-bottom: 14px; border-radius: 16px; }
+            .quick-actions-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+            .q-btn { padding: 10px 4px; border-radius: 13px; gap: 5px; }
             .q-btn .icon-circle { width: 36px; height: 36px; font-size: 15px; }
             .q-btn span { font-size: 10px; line-height: 1.2; }
-            .compact-cards-row { gap: 10px; margin-bottom: 16px; } 
+            .compact-cards-row { gap: 10px; margin-bottom: 16px; }
             .compact-card { padding: 13px; border-radius: 14px; }
             .cc-value { font-size: 19px; }
             .vip-pkg-grid { grid-template-columns: 1fr; }
@@ -284,17 +285,18 @@
     </style>
 </head>
 <body>
-    
+
     <nav class="bottom-nav" id="sidebar" aria-label="Dashboard Navigation">
-        <div class="brand desktop-header" style="padding: 8px 16px 32px; text-align:center;">
-            <h2>Bhavya<span>Diagnostics</span></h2>
+        <div class="brand desktop-header" style="padding: 8px 14px 28px; display:flex; align-items:center; gap:10px;">
+            <img src="../image/logo.jpeg" alt="Bhavya Diagnostics Logo" style="height:38px; width:38px; border-radius:9px; object-fit:contain; flex-shrink:0;">
+            <h2 style="font-size:18px; margin:0;">Bhavya<span>Diagnostics</span></h2>
         </div>
         <a class="nav-item active" onclick="switchTab('overview', this)"><i class="fas fa-home"></i> <span>Home</span></a>
         <a class="nav-item" onclick="switchTab('bookings', this)"><i class="fas fa-microscope"></i> <span>Tests</span></a>
         <a class="nav-item" onclick="switchTab('reports', this)"><i class="fas fa-file-medical-alt"></i> <span>Reports</span></a>
-        
+
         <a class="nav-item mobile-only" onclick="toggleMobileMenu()"><i class="fas fa-layer-group"></i> <span>Menu</span></a>
-        
+
         <a class="nav-item desktop-only" onclick="switchTab('wallet', this)"><i class="fas fa-wallet"></i> <span>Wallet &amp; Withdraw</span></a>
         <a class="nav-item desktop-only" onclick="switchTab('profile', this)"><i class="fas fa-user-circle"></i> <span>Profile</span></a>
         <a class="nav-item desktop-only" style="color: var(--danger); margin-top: auto;" onclick="logoutDashboard()"><i class="fas fa-sign-out-alt"></i> <span>Logout</span></a>
@@ -327,21 +329,19 @@
     <a href="../contact.html" id="floatingHelpBtn" aria-label="Help and Support">
         <i class="fas fa-headset"></i><span class="help-text">Help</span>
     </a>
-    
+
     <div id="floatingCartBtn" onclick="goToGlobalCart()" role="button" aria-label="View Cart">
         <i class="fas fa-shopping-cart"></i>
         <span id="globalCartBadge">0</span>
     </div>
 
     <main class="main-content">
-        
-        <div id="profileBanner" style="display:none; background: var(--warning-light); color: #b45309; padding: 11px 15px; font-size: 12.5px; font-weight: 600; text-align: center; border-radius: 12px; margin-bottom: 14px; border: 1px dashed #fcd34d;">
-            ⚠️ <strong>Profile Incomplete:</strong> Complete your address &amp; email anytime for faster home collection &amp; reports.
-            <button onclick="switchTab('profile')" style="background: #b45309; color: white; border: none; padding: 5px 12px; border-radius: 7px; margin-left: 8px; cursor: pointer; font-weight: bold; font-size: 12px;">Update</button>
-        </div>
 
         <header class="mobile-header">
-            <div class="brand"><h2>Bhavya<span>Diagnostics</span></h2></div>
+            <div class="brand" style="display:flex; align-items:center; gap:8px;">
+                <img src="../image/logo.jpeg" alt="Bhavya Diagnostics Logo" style="height:34px; width:34px; border-radius:8px; object-fit:contain; flex-shrink:0;">
+                <h2 style="font-size:17px; margin:0;">Bhavya<span>Diagnostics</span></h2>
+            </div>
             <div style="display: flex; align-items: center;">
                 <div class="user-profile-mini" onclick="switchTab('profile')">
                     <div class="greeting"><p style="margin:0;">Hello,</p><p class="name" id="userNameMobile">Loading...</p></div>
@@ -349,6 +349,11 @@
                 </div>
             </div>
         </header>
+
+        <div id="profileBanner" style="display:none; background: var(--warning-light); color: #b45309; padding: 11px 15px; font-size: 12.5px; font-weight: 600; text-align: center; border-radius: 12px; margin-bottom: 14px; border: 1px dashed #fcd34d;">
+            ⚠️ <strong>Profile Incomplete:</strong> Complete your address &amp; email anytime for faster home collection &amp; reports.
+            <button onclick="switchTab('profile')" style="background: #b45309; color: white; border: none; padding: 5px 12px; border-radius: 7px; margin-left: 8px; cursor: pointer; font-weight: bold; font-size: 12px;">Update</button>
+        </div>
 
         <div class="desktop-header">
             <div>
@@ -363,8 +368,9 @@
             </div>
         </div>
 
+        <!-- TAB 1: OVERVIEW -->
         <div id="overview" class="tab-content active">
-            
+
             <!-- PENDING VIP ENGLISH WARNING BANNER -->
             <div id="dashPendingVipWarning" class="dash-vip-warning">
                 <i class="fas fa-exclamation-triangle"></i>
@@ -380,7 +386,7 @@
                 <button class="global-search-btn" onclick="executeGlobalSearch()">Search</button>
                 <div id="dashSearchResults"></div>
             </div>
-            
+
             <div class="quick-actions-grid">
                 <button class="q-btn" onclick="window.location.href='../booking/booking.html'">
                     <div class="icon-circle" style="background:#e0e7ff; color:#4f46e5;"><i class="fas fa-microscope"></i></div><span>Book Test</span>
@@ -396,7 +402,7 @@
                 </button>
             </div>
 
-            <!-- VIP COMPLIMENTARY PACKAGES DETAILS & CLAIM SECTION (SPLIT: BLOOD & ECG/PFT/50+ BCA) -->
+            <!-- VIP COMPLIMENTARY PACKAGES DETAILS & CLAIM SECTION -->
             <div id="vipPackagesCard" class="vip-pkg-box">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                     <div>
@@ -437,8 +443,8 @@
                         </div>
                     </div>
                 </div>
-            </div> 
-            
+            </div>
+
             <div class="compact-cards-row">
                 <div class="compact-card card-wallet" onclick="switchTab('wallet')" style="cursor: pointer;">
                     <i class="fas fa-wallet cc-icon"></i>
@@ -446,7 +452,7 @@
                     <div class="cc-value">₹<span id="walletBal">0.00</span></div>
                     <button id="btn-withdraw" class="cc-action" style="display: inline-flex; align-items: center; gap: 5px;" onclick="event.stopPropagation(); window.location.href='../withdraw.html'"><i class="fas fa-university"></i> Withdraw / KYC</button>
                 </div>
-                
+
                 <div class="compact-card card-vip" onclick="handleVipCardClick()">
                     <i class="fas fa-crown cc-icon"></i>
                     <div class="cc-title">Current Plan <i class="fas fa-arrow-right" style="opacity:0.8;"></i></div>
@@ -471,10 +477,11 @@
                 <div class="section-title">Recent Activity</div>
                 <div id="recentActivityContainer">
                     <div class="skel-card skeleton-box"><div class="skel-icon skeleton-box"></div><div style="flex:1"><div class="skel-text skeleton-box"></div><div class="skel-text short skeleton-box"></div></div></div>
-                </div> 
+                </div>
             </div>
         </div>
 
+        <!-- TAB 2: BOOKINGS -->
         <div id="bookings" class="tab-content">
             <div class="data-box">
                 <div class="section-title">My Lab Tests &amp; Bookings</div>
@@ -494,6 +501,7 @@
             </div>
         </div>
 
+        <!-- TAB 3: REPORTS -->
         <div id="reports" class="tab-content">
             <div class="data-box">
                 <div class="section-title">
@@ -516,6 +524,7 @@
             </div>
         </div>
 
+        <!-- TAB 4: WALLET -->
         <div id="wallet" class="tab-content">
             <div class="withdraw-promo-box">
                 <div>
@@ -535,6 +544,7 @@
             </div>
         </div>
 
+        <!-- TAB 5: PROFILE -->
         <div id="profile" class="tab-content">
             <div class="data-box">
                 <div class="section-title" style="align-items: center;">
@@ -595,30 +605,50 @@
         <div style="display:flex; justify-content:space-between; background:white; border:1px solid var(--border); padding:10px 14px; border-radius:10px; margin-bottom:8px; align-items:center;" id="vd-mem1"></div>
         <div style="display:flex; justify-content:space-between; background:white; border:1px solid var(--border); padding:10px 14px; border-radius:10px; margin-bottom:8px; align-items:center;" id="vd-mem2"></div>
         <div style="display:none; justify-content:space-between; background:white; border:1px solid var(--border); padding:10px 14px; border-radius:10px; margin-bottom:8px; align-items:center;" id="vd-mem3"></div>
-        
+
         <button onclick="generateAndShowVipCard()" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); width: 100%; color: white; border: none; margin-top: 12px; font-weight: 800; padding: 13px; border-radius: 12px; cursor: pointer; font-size: 14.5px;">
             <i class="fas fa-id-card"></i> View &amp; Download VIP Card
         </button>
     </div>
 
-    <!-- TRIPLE PROTECTION RE-TEST REQUEST MODAL -->
+    <!-- TRIPLE PROTECTION RE-TEST REQUEST MODAL (MBBS DOCTOR RX + 48H + CONSENT) -->
     <div id="retestModal" class="modal-overlay">
         <button class="close-btn-modal" onclick="document.getElementById('retestModal').style.display='none'">✖</button>
-        <div style="text-align: center; margin-bottom: 14px;">
-            <div style="background: #eff6ff; width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 8px;"><i class="fas fa-shield-alt" style="font-size: 24px; color: var(--primary);"></i></div>
-            <h3 style="margin:0; color: var(--text-main); font-size: 18px;">Triple Protection Re-test</h3>
-            <p style="margin:4px 0 0; font-size: 12.5px; color: var(--text-light);">Order <strong id="rtOrderIdTxt" style="color:var(--primary);"></strong></p>
+        <div style="text-align: center; margin-bottom: 12px;">
+            <div style="background: #eff6ff; width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 8px;">
+                <i class="fas fa-shield-alt" style="font-size: 22px; color: var(--primary);"></i>
+            </div>
+            <h3 style="margin:0; color: var(--text-main); font-size: 17.5px;">Triple Protection Re-test</h3>
+            <p style="margin:4px 0 0; font-size: 12px; color: var(--text-light);">Order <strong id="rtOrderIdTxt" style="color:var(--primary);"></strong></p>
         </div>
         <input type="hidden" id="rtOrderIdHidden">
-        <div class="form-group">
-            <label style="font-size:12px; font-weight:700; color:var(--text-main);">Doubtful Test / Parameter Name *</label>
-            <input type="text" id="rtTestNameInput" class="input-box" placeholder="e.g. Thyroid TSH, HbA1c, Platelet Count">
+
+        <div style="background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:10px 12px; border-radius:10px; font-size:11.5px; line-height:1.5; margin-bottom:12px;">
+            <strong>Policy:</strong> Fresh-sample re-test requires an <b>MBBS/MD Doctor's written prescription</b> within <b>48 hours</b> of report upload. If lab error is found, re-test is <b>100% Free</b>; if results match, standard charges apply.
         </div>
-        <div class="form-group">
-            <label style="font-size:12px; font-weight:700; color:var(--text-main);">Reason / Doctor Observation *</label>
-            <textarea id="rtReasonInput" class="input-box" rows="3" placeholder="Explain why you want a re-check..." style="resize: none;"></textarea>
+
+        <div class="form-group" style="margin-top:8px;">
+            <label style="font-size:12px; font-weight:700; color:var(--text-main);">Doubtful Test / Parameter Name <span style="color:var(--danger);">*</span></label>
+            <input type="text" id="rtTestNameInput" class="input-box" placeholder="e.g. Thyroid TSH, HbA1c, CBC">
         </div>
-        <button id="btnSubmitRetest" onclick="submitRetestRequest()" style="background:var(--primary); width:100%; color:white; border:none; margin-top:16px; font-weight:800; padding:13px; border-radius:11px; cursor:pointer; font-size: 14px;">
+
+        <div class="form-group">
+            <label style="font-size:12px; font-weight:700; color:var(--text-main);">Upload MBBS/MD Doctor's Prescription <span style="color:var(--danger);">*</span></label>
+            <input type="file" id="rtDoctorRxFile" accept="image/*,application/pdf" class="input-box" style="padding:10px;">
+            <small style="font-size:11px; color:var(--text-light);">Upload a clear photo or PDF of the doctor's advice for repeat testing.</small>
+        </div>
+
+        <div class="form-group">
+            <label style="font-size:12px; font-weight:700; color:var(--text-main);">Doctor's Observation / Reason <span style="color:var(--danger);">*</span></label>
+            <textarea id="rtReasonInput" class="input-box" rows="2" placeholder="Explain symptoms or doctor's note..." style="resize: none;"></textarea>
+        </div>
+
+        <label style="display:flex; align-items:flex-start; gap:8px; font-size:11.5px; color:var(--text-light); margin-top:12px; cursor:pointer; line-height:1.45;">
+            <input type="checkbox" id="rtPolicyConsent" style="margin-top:3px; width:16px; height:16px; flex-shrink:0;">
+            <span>I agree that rapidly fluctuating tests (Sugar, Urine, Platelets) are eligible for stored-sample verification only, and standard charges apply if re-test values match the original report.</span>
+        </label>
+
+        <button id="btnSubmitRetest" onclick="submitRetestRequest()" style="background:var(--primary); width:100%; color:white; border:none; margin-top:14px; font-weight:800; padding:13px; border-radius:11px; cursor:pointer; font-size: 14px;">
             <i class="fas fa-sync-alt"></i> Submit Re-test Request
         </button>
     </div>
@@ -708,6 +738,7 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
     <script src="../custom-alert.js"></script>
     <script src="patient_dashboard.js"></script>
 </body>
