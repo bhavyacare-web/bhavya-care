@@ -19,7 +19,7 @@ const db = firebase.firestore();
 const storage = (typeof firebase.storage === "function") ? firebase.storage() : null;
 const GAS_URL = "https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec";
 
-// Fallback Owner Emails (ONLY used if NOT explicitly restricted in admin_roles!)
+// Fallback Owner Emails (ONLY used if NOT explicitly assigned a lower role in admin_roles!)
 const FALLBACK_SUPER_ADMIN_EMAILS = [
     "admin@bhavyadiagnostics.com",
     "contact@bhavyadiagnostics.com",
@@ -28,10 +28,10 @@ const FALLBACK_SUPER_ADMIN_EMAILS = [
 
 // STRICT Role Permissions Map
 const ROLE_PERMISSIONS = {
-    super_admin:   ["bookings", "retests", "patients", "promos", "withdrawals", "support", "pnl", "staff"],
+    super_admin:   ["bookings", "camp", "retests", "patients", "promos", "withdrawals", "support", "pnl", "staff"],
+    booking_staff: ["bookings", "camp", "retests", "support"],
     report_staff:  ["bookings", "retests"],
     phlebo_staff:  ["bookings"],
-    booking_staff: ["bookings", "retests", "support"],
     vip_staff:     ["patients"]
 };
 
@@ -50,8 +50,10 @@ let allRetestRequests = [];
 let allPromoCodes = [];
 let allExpenses = [];
 let allStaffList = [];
+let currentCampSettings = { active: false, area_name: "", camp_date: "", vip_1_price: 0, vip_2_price: 0 };
 
 let walkinSelectedItems = [];
+let currentModalReportUrls = [];
 let currentWithdrawSub = "kyc";
 let liveUnsubscribers = [];
 let initialBookingsLoaded = false;
@@ -109,6 +111,14 @@ function hasTabAccess(tabName) {
     return (ROLE_PERMISSIONS[currentStaff.role] || []).includes(tabName);
 }
 
+function canManageBookingReports() {
+    return currentStaff.role === "super_admin" || currentStaff.role === "booking_staff" || currentStaff.role === "report_staff";
+}
+
+function canManageSampleCollection() {
+    return currentStaff.role === "super_admin" || currentStaff.role === "booking_staff" || currentStaff.role === "phlebo_staff";
+}
+
 const EMAIL_SENDERS = {
     contact: "Bhavya Diagnostics <contact@bhavyadiagnostics.com>",
     booking: "Bhavya Diagnostics Booking <booking@bhavyadiagnostics.com>",
@@ -129,8 +139,21 @@ async function sendAutoEmail({ type = "contact", to, subject, html, replyTo = "c
 }
 
 // =======================================================
-// 2. STRICT AUTH & ROLE-BASED ACCESS (FIXED BUG #3)
+// 2. STRICT AUTH, PASSWORD TOGGLE & ROLE-BASED ACCESS
 // =======================================================
+function toggleGatePassword() {
+    const inp = document.getElementById("gatePassword");
+    const eye = document.getElementById("gatePassEye");
+    if (!inp) return;
+    if (inp.type === "password") {
+        inp.type = "text";
+        if (eye) { eye.classList.remove("fa-eye"); eye.classList.add("fa-eye-slash"); }
+    } else {
+        inp.type = "password";
+        if (eye) { eye.classList.remove("fa-eye-slash"); eye.classList.add("fa-eye"); }
+    }
+}
+
 function clearAllRealtimeListeners() {
     liveUnsubscribers.forEach(unsub => {
         try { if (typeof unsub === "function") unsub(); } catch (e) {}
@@ -154,7 +177,7 @@ firebase.auth().onAuthStateChanged(async (user) => {
     let role = "";
     let staffName = emailLower.split("@")[0];
 
-    // CHECK admin_roles FIRST so staff created with report_staff/phlebo_staff NEVER get super_admin override!
+    // Check admin_roles FIRST so explicit staff roles are always strictly enforced
     try {
         const roleDoc = await db.collection("admin_roles").doc(emailLower).get();
         if (roleDoc.exists) {
@@ -188,8 +211,15 @@ firebase.auth().onAuthStateChanged(async (user) => {
     if (!ROLE_PERMISSIONS[role]) role = "report_staff";
 
     currentStaff = { email: emailLower, name: staffName, role: role };
+    const roleLabelMap = {
+        super_admin: "SUPER ADMIN",
+        booking_staff: "BOOKING ADMIN",
+        report_staff: "REPORT TEAM",
+        phlebo_staff: "TECHNICIAN",
+        vip_staff: "VIP DESK"
+    };
     document.getElementById("loggedStaffEmail").innerText = `${staffName} (${emailLower})`;
-    document.getElementById("loggedStaffRole").innerText = role.replace("_", " ");
+    document.getElementById("loggedStaffRole").innerText = roleLabelMap[role] || role.replace("_", " ");
 
     applyRolePermissions(role);
     gate.style.display = "none";
@@ -205,7 +235,7 @@ async function handleGateLogin() {
     const btn = document.getElementById("btnGateLogin");
 
     if (!email || !pass) return showMsg("Please enter both Email and Password.", "Missing Credentials");
-    btn.innerText = "Signing In...";
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Signing In...';
     btn.disabled = true;
 
     try {
@@ -213,7 +243,7 @@ async function handleGateLogin() {
     } catch (err) {
         showMsg("Invalid Email or Password. Please try again.", "Login Failed");
     } finally {
-        btn.innerHTML = 'Sign In <i class="fas fa-arrow-right"></i>';
+        btn.innerHTML = '<span>Sign In to Dashboard</span><i class="fas fa-arrow-right"></i>';
         btn.disabled = false;
     }
 }
@@ -233,16 +263,14 @@ function applyRolePermissions(role) {
         btn.style.display = allowedTabs.includes(tabName) ? "inline-flex" : "none";
     });
 
-    // Hide Walk-in button for report_staff & vip_staff
     const walkinBtn = document.getElementById("btnOpenWalkin");
     if (walkinBtn) {
-        walkinBtn.style.display = (role === "super_admin" || role === "booking_staff" || role === "phlebo_staff") ? "inline-flex" : "none";
+        walkinBtn.style.display = canManageSampleCollection() ? "inline-flex" : "none";
     }
 
-    // Hide B2B Lab Cost input inside Report Modal for non-super-admins if desired (keep visible for super_admin & report_staff)
     const repLabWrap = document.getElementById("repLabCostWrap");
     if (repLabWrap) {
-        repLabWrap.style.display = (role === "super_admin" || role === "report_staff") ? "block" : "none";
+        repLabWrap.style.display = (role === "super_admin") ? "block" : "none";
     }
 
     if (allowedTabs.length > 0) switchMainTab(allowedTabs[0]);
@@ -264,13 +292,13 @@ function closeAllModals() {
 }
 
 // =======================================================
-// 3. LOAD SHEET RULES & SERVICES CATALOG (FOR WALK-IN & REVERT)
+// 3. LOAD SHEET RULES & SERVICES CATALOG (INCLUDING COLUMN T camp_price)
 // =======================================================
-async function loadSheetRulesAndCatalog() {
+async function loadSheetRulesAndCatalog(forceRefresh = false) {
     try {
         const res = await fetch(GAS_URL, {
             method: "POST",
-            body: JSON.stringify({ action: "getBookingData", user_id: "" })
+            body: JSON.stringify({ action: "getBookingData", user_id: "", forceRefresh: forceRefresh })
         });
         const json = await res.json();
         if (json.status === "success" && json.data) {
@@ -294,7 +322,7 @@ function getVipReferralRuleAmount() {
 }
 
 // =======================================================
-// 4. LIVE AUTO-REFRESH LISTENERS + WORKING REFRESH BUTTON (FIXED BUG #2)
+// 4. LIVE AUTO-REFRESH LISTENERS + REFRESH BUTTON
 // =======================================================
 function startRealtimeAdminListeners() {
     clearAllRealtimeListeners();
@@ -316,6 +344,7 @@ function startRealtimeAdminListeners() {
             });
             allBookings.sort((a, b) => b.tsMillis - a.tsMillis);
             renderBookingsTable();
+            if (allowed.includes("support")) renderPatientReviewsTable();
             if (allowed.includes("pnl")) calculateProfitAndLoss();
 
             if (initialBookingsLoaded && allBookings.length > prevCount) {
@@ -324,6 +353,14 @@ function startRealtimeAdminListeners() {
             initialBookingsLoaded = true;
         }, (err) => console.error("Bookings listener error:", err));
         liveUnsubscribers.push(unsub);
+    }
+
+    if (allowed.includes("camp")) {
+        const uCamp = db.collection("settings").doc("camp_mode").onSnapshot((doc) => {
+            currentCampSettings = doc.exists ? doc.data() : { active: false, area_name: "", camp_date: "", vip_1_price: 0, vip_2_price: 0 };
+            renderCampSettingsUI();
+        }, (err) => console.warn("Camp listener:", err.message));
+        liveUnsubscribers.push(uCamp);
     }
 
     if (allowed.includes("retests")) {
@@ -340,24 +377,29 @@ function startRealtimeAdminListeners() {
         liveUnsubscribers.push(unsub);
     }
 
-    if (allowed.includes("patients") || allowed.includes("pnl")) {
+    if (allowed.includes("patients") || allowed.includes("pnl") || allowed.includes("bookings")) {
         const uPat = db.collection("patients").onSnapshot((snap) => {
             allPatients = [];
             snap.forEach(doc => allPatients.push({ uid: doc.id, ...doc.data() }));
-            renderPatientsMasterTable();
-        });
-        const uVip = db.collection("vip_requests").onSnapshot((snap) => {
-            allVipRequests = [];
-            snap.forEach(doc => {
-                const d = doc.data();
-                const ts = getDateObj(d.created_at);
-                allVipRequests.push({ uid: doc.id, ...d, tsMillis: ts ? ts.getTime() : 0 });
-            });
-            allVipRequests.sort((a, b) => b.tsMillis - a.tsMillis);
-            renderVipTable();
-            if (allowed.includes("pnl")) calculateProfitAndLoss();
-        });
-        liveUnsubscribers.push(uPat, uVip);
+            if (allowed.includes("patients")) renderPatientsMasterTable();
+            if (allowed.includes("bookings")) renderBookingsTable();
+        }, (err) => console.warn("Patients listener:", err.message));
+        liveUnsubscribers.push(uPat);
+
+        if (allowed.includes("patients") || allowed.includes("pnl")) {
+            const uVip = db.collection("vip_requests").onSnapshot((snap) => {
+                allVipRequests = [];
+                snap.forEach(doc => {
+                    const d = doc.data();
+                    const ts = getDateObj(d.created_at);
+                    allVipRequests.push({ uid: doc.id, ...d, tsMillis: ts ? ts.getTime() : 0 });
+                });
+                allVipRequests.sort((a, b) => b.tsMillis - a.tsMillis);
+                if (allowed.includes("patients")) renderVipTable();
+                if (allowed.includes("pnl")) calculateProfitAndLoss();
+            }, (err) => console.warn("VIP listener:", err.message));
+            liveUnsubscribers.push(uVip);
+        }
     }
 
     if (allowed.includes("promos")) {
@@ -424,9 +466,9 @@ async function refreshAllAdminData(manualClick = false) {
     if (btn) btn.disabled = true;
 
     try {
-        await Promise.allSettled([loadSheetRulesAndCatalog()]);
+        await Promise.allSettled([loadSheetRulesAndCatalog(manualClick)]);
         startRealtimeAdminListeners();
-        if (manualClick) showAdminToast("✅ Live data refreshed!", "success");
+        if (manualClick) showAdminToast("✅ Live data & sheet prices refreshed!", "success");
     } catch (e) {
         if (manualClick) showAdminToast("Refresh encountered an error.", "error");
     } finally {
@@ -438,8 +480,116 @@ async function refreshAllAdminData(manualClick = false) {
 }
 
 // =======================================================
-// 5. BOOKINGS, TECHNICIAN SAMPLE COLLECTED & REPORT UPLOAD
+// 5. LIVE HEALTH CAMP CONTROL (COLUMN T RATES)
 // =======================================================
+function renderCampSettingsUI() {
+    const badge = document.getElementById("campStatusLiveBadge");
+    const areaEl = document.getElementById("campAreaInput");
+    const dateEl = document.getElementById("campDateInput");
+    const v1El = document.getElementById("campVip1Input");
+    const v2El = document.getElementById("campVip2Input");
+
+    const isActive = currentCampSettings && currentCampSettings.active === true;
+    if (badge) {
+        badge.className = isActive ? "badge b-completed" : "badge b-cancelled";
+        badge.innerText = isActive ? `CAMP LIVE • ${currentCampSettings.area_name || "ACTIVE"}` : "CAMP OFF";
+    }
+    if (areaEl && document.activeElement !== areaEl) areaEl.value = currentCampSettings.area_name || "";
+    if (dateEl && document.activeElement !== dateEl) dateEl.value = currentCampSettings.camp_date || "";
+    if (v1El && document.activeElement !== v1El) v1El.value = currentCampSettings.vip_1_price || "";
+    if (v2El && document.activeElement !== v2El) v2El.value = currentCampSettings.vip_2_price || "";
+}
+
+async function saveCampModeSettings(turnOn) {
+    if (!hasTabAccess("camp")) return;
+
+    const area = document.getElementById("campAreaInput").value.trim();
+    const campDate = document.getElementById("campDateInput").value.trim();
+    const vip1 = Number(document.getElementById("campVip1Input").value || 0);
+    const vip2 = Number(document.getElementById("campVip2Input").value || 0);
+
+    if (turnOn && !area) {
+        return showMsg("Please enter the Camp Area / Location Name before turning Camp ON.", "Area Name Required");
+    }
+
+    const btnOn = document.getElementById("btnTurnCampOn");
+    const btnOff = document.getElementById("btnTurnCampOff");
+    if (btnOn) btnOn.disabled = true;
+    if (btnOff) btnOff.disabled = true;
+
+    try {
+        await db.collection("settings").doc("camp_mode").set({
+            active: turnOn === true,
+            area_name: area,
+            camp_date: campDate,
+            vip_1_price: vip1,
+            vip_2_price: vip2,
+            updated_by: currentStaff.email,
+            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+
+        showAdminToast(
+            turnOn ? `🏕️ Health Camp LIVE at ${area}!` : "Health Camp turned OFF.",
+            turnOn ? "success" : "error"
+        );
+    } catch (err) {
+        showMsg("Error saving camp status: " + err.message, "Error");
+    } finally {
+        if (btnOn) btnOn.disabled = false;
+        if (btnOff) btnOff.disabled = false;
+    }
+}
+
+// =======================================================
+// 6. BOOKINGS, MULTIPLE LAB REPORTS, REVIEWS & VIP WARNING
+// =======================================================
+function getOrderReportUrls(order) {
+    if (!order) return [];
+    const urls = [];
+    const addUrl = (u) => {
+        const clean = String(u || "").trim();
+        if (clean && !urls.includes(clean)) urls.push(clean);
+    };
+    if (Array.isArray(order.report_pdf)) {
+        order.report_pdf.forEach(addUrl);
+    } else if (order.report_pdf) {
+        try {
+            const parsed = JSON.parse(order.report_pdf);
+            if (Array.isArray(parsed)) parsed.forEach(addUrl);
+            else addUrl(order.report_pdf);
+        } catch (e) {
+            addUrl(order.report_pdf);
+        }
+    }
+    if (order.report_url) addUrl(order.report_url);
+    return urls;
+}
+
+function renderStarsHtml(ratingVal) {
+    const r = Math.max(0, Math.min(5, Math.round(Number(ratingVal) || 0)));
+    if (!r) return "";
+    return "★".repeat(r) + "☆".repeat(5 - r);
+}
+
+function isUnapprovedVipBooking(booking) {
+    const st = String(booking.status || "").toLowerCase();
+    if (st.includes("cancel") || booking.reverted_to_basic) return false;
+
+    const tier = String(booking.pricing_tier || "").toLowerCase();
+    const bookedAtPendingVip = (booking.is_vip_pending_booking === true || tier === "pending");
+
+    // Also cross-check patient's live plan in Firestore if UID exists
+    if (booking.uid) {
+        const pat = allPatients.find(p => p.uid === booking.uid);
+        if (pat) {
+            const livePlan = String(pat.current_plan_status || pat.plan || "").toLowerCase();
+            if (livePlan === "vip") return false; // Already approved!
+            if (bookedAtPendingVip || tier === "vip") return true;
+        }
+    }
+    return bookedAtPendingVip;
+}
+
 function clearBookingFilters() {
     document.getElementById("bookingSearchInput").value = "";
     document.getElementById("bookingStatusFilter").value = "ALL";
@@ -481,14 +631,13 @@ function renderBookingsTable() {
     });
 
     if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:30px; color:#64748b;">No bookings found matching filters.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="empty-row-cell" style="text-align:center; padding:28px; color:#64748b;">No bookings found matching filters.</td></tr>`;
         return;
     }
 
-    const role = currentStaff.role;
-    const canUploadReport = (role === "super_admin" || role === "report_staff");
-    const canCollectSample = (role === "super_admin" || role === "phlebo_staff" || role === "booking_staff");
-    const canSeeB2B = (role === "super_admin");
+    const canUploadReport = canManageBookingReports();
+    const canCollectSample = canManageSampleCollection();
+    const canSeeB2B = (currentStaff.role === "super_admin");
 
     tbody.innerHTML = filtered.map(b => {
         const st = String(b.status || "Pending").toLowerCase();
@@ -516,92 +665,268 @@ function renderBookingsTable() {
 
         const cleanMobile = String(b.mobile || "").replace(/\D/g, "").slice(-10);
         const callBtn = cleanMobile.length === 10
-            ? `<a href="tel:${cleanMobile}" style="color:#059669; font-weight:800; text-decoration:none; margin-left:4px;"><i class="fas fa-phone-alt"></i> Call</a>`
+            ? ` <a href="tel:${cleanMobile}" style="color:#059669; font-weight:800; text-decoration:none; margin-left:6px;"><i class="fas fa-phone-alt"></i> Call</a>`
             : "";
 
         const mapUrl = b.map_link || (b.location_lat && b.location_lng ? `https://www.google.com/maps?q=${b.location_lat},${b.location_lng}` : "");
         const mapLinkHtml = mapUrl
-            ? `<br><a href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:4px; margin-top:4px; background:#eff6ff; color:#1d4ed8; padding:3px 8px; border-radius:6px; font-size:11px; font-weight:800; text-decoration:none; border:1px solid #bfdbfe;"><i class="fas fa-map-marker-alt"></i> Open Google Map</a>`
+            ? `<div style="margin-top:5px;"><a href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:5px; background:#eff6ff; color:#1d4ed8; padding:4px 9px; border-radius:7px; font-size:11.5px; font-weight:800; text-decoration:none; border:1px solid #bfdbfe;"><i class="fas fa-map-marker-alt"></i> Open Google Map</a></div>`
             : "";
 
         const sourceBadge = b.booking_source === "walkin"
-            ? `<span class="badge b-confirmed" style="margin-top:3px;">WALK-IN</span>`
-            : (b.booking_source === "camp" ? `<span class="badge b-sample" style="margin-top:3px;">HEALTH CAMP</span>` : "");
+            ? ` <span class="badge b-confirmed">WALK-IN</span>`
+            : (b.booking_source === "camp" ? ` <span class="badge b-sample">CAMP${b.camp_area ? " • " + escapeHtml(b.camp_area) : ""}</span>` : "");
 
-        const reportUrl = b.report_url || (Array.isArray(b.report_pdf) ? b.report_pdf[0] : b.report_pdf) || "";
-        const waReportMsg = reportUrl
-            ? `Namaste ${b.patient_name || "Patient"}, your diagnostic report for Order #${b.order_id || b.docId} from Bhavya Diagnostics Bahadurgarh is ready.\n\nDownload Report PDF: ${reportUrl}\n\nHelpline: 89501 12467`
+        const reportUrls = getOrderReportUrls(b);
+        const waLinksBlock = reportUrls.map((u, idx) => (reportUrls.length > 1 ? `Report ${idx + 1}: ${u}` : `Download Report PDF: ${u}`)).join("\n");
+        const waReportMsg = reportUrls.length > 0
+            ? `Namaste ${b.patient_name || "Patient"}, your diagnostic report${reportUrls.length > 1 ? "s" : ""} for Order #${b.order_id || b.docId} from Bhavya Diagnostics Bahadurgarh ${reportUrls.length > 1 ? "are" : "is"} ready.\n\n${waLinksBlock}\n\nHelpline: 89501 12467`
             : "";
-        const waShareBtn = (reportUrl && cleanMobile.length === 10)
-            ? `<a href="https://wa.me/91${cleanMobile}?text=${encodeURIComponent(waReportMsg)}" target="_blank" rel="noopener noreferrer" class="btn-act" style="background:#25D366; color:white; margin-top:4px;"><i class="fab fa-whatsapp"></i> Send on WhatsApp</a>`
+        const waShareBtn = (reportUrls.length > 0 && cleanMobile.length === 10)
+            ? `<a href="https://wa.me/91${cleanMobile}?text=${encodeURIComponent(waReportMsg)}" target="_blank" rel="noopener noreferrer" class="btn-act btn-wa"><i class="fab fa-whatsapp"></i> WhatsApp Report${reportUrls.length > 1 ? "s (" + reportUrls.length + ")" : ""}</a>`
             : "";
 
-        const reportLinkHtml = reportUrl
-            ? `<div style="margin-top:5px;"><a href="${escapeHtml(reportUrl)}" target="_blank" style="color:var(--success); font-weight:800; font-size:12px; text-decoration:none;"><i class="fas fa-file-pdf"></i> View PDF</a>${b.report_uploaded_by ? `<br><small style="color:#64748b;">By: ${escapeHtml(b.report_uploaded_by)}</small>` : ""}<br>${waShareBtn}</div>`
+        const reportLinkHtml = reportUrls.length > 0
+            ? `<div style="margin-top:5px; display:flex; flex-direction:column; gap:3px;">` +
+              reportUrls.map((u, i) => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" style="color:var(--success); font-weight:800; font-size:12px; text-decoration:none;"><i class="fas fa-file-pdf"></i> View Report ${reportUrls.length > 1 ? i + 1 : "PDF"}</a>`).join("") +
+              `${b.report_uploaded_by ? `<small style="color:#64748b;">By: ${escapeHtml(b.report_uploaded_by)}</small>` : ""}</div>`
+            : "";
+
+        const retestUrlHtml = b.retest_report_url
+            ? `<div style="margin-top:4px;"><a href="${escapeHtml(b.retest_report_url)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary); font-weight:800; font-size:12px; text-decoration:none;"><i class="fas fa-shield-alt"></i> View Re-test PDF</a></div>`
             : "";
 
         const collectedNote = b.sample_collected_by
-            ? `<div style="font-size:11px; color:#0369a1; font-weight:700; margin-top:4px;"><i class="fas fa-vial"></i> By: ${escapeHtml(b.sample_collected_by)}</div>`
+            ? `<div style="font-size:11.5px; color:#0369a1; font-weight:700; margin-top:4px;"><i class="fas fa-vial"></i> Collected By: ${escapeHtml(b.sample_collected_by)}</div>`
             : "";
 
         const paySt = String(b.payment_status || "DUE").toUpperCase();
         const payColor = paySt.includes("PAID") ? "var(--success)" : "var(--danger)";
 
-        // BUG #1 FIX: Show B2B Lab Cost ONLY AFTER Order is COMPLETED!
         const b2bLineHtml = canSeeB2B
             ? (isCompleted
                 ? `<br><small style="color:#b45309; font-weight:800;">B2B Lab Cost: ₹${Number(b.lab_cost || 0)}</small>`
                 : `<br><small style="color:#94a3b8; font-weight:600;">B2B Cost: On Completion</small>`)
             : "";
 
+        // Warning when patient booked at VIP rates while VIP application is still unapproved/pending
+        const vipWarnHtml = isUnapprovedVipBooking(b)
+            ? `<div class="vip-unapproved-warn"><i class="fas fa-exclamation-triangle"></i> Warning: Booked at VIP rates without VIP Approval (VIP Pending).</div>`
+            : "";
+
         const revertedTag = b.reverted_to_basic
             ? `<br><span style="font-size:10px; background:#fee2e2; color:#991b1b; padding:2px 6px; border-radius:4px; font-weight:800;">REVERTED TO BASIC</span>`
             : "";
 
-        let actionsHtml = "";
-        if (canCollectSample && !isCompleted && !isCancelled && !isSampleCollected) {
-            actionsHtml += `<button class="btn-act btn-sky" onclick="openSampleCollectModal('${escapeHtml(b.docId)}')"><i class="fas fa-vial"></i> Sample Collected</button><br>`;
-        }
-        if (canUploadReport && !isCancelled) {
-            actionsHtml += `<button class="btn-act btn-green" onclick="openReportUploadModal('${escapeHtml(b.docId)}')"><i class="fas fa-upload"></i> Upload Report</button><br>`;
-        }
+        let actionBtns = [];
         if (canCollectSample && st === "pending") {
-            actionsHtml += `<button class="btn-act btn-blue" onclick="updateOrderStatus('${escapeHtml(b.docId)}', 'Confirmed')">Confirm</button>`;
+            actionBtns.push(`<button class="btn-act btn-blue" onclick="updateOrderStatus('${escapeHtml(b.docId)}', 'Confirmed')"><i class="fas fa-check"></i> Confirm</button>`);
+        }
+        if (canCollectSample && !isCompleted && !isCancelled && !isSampleCollected) {
+            actionBtns.push(`<button class="btn-act btn-sky" onclick="openSampleCollectModal('${escapeHtml(b.docId)}')"><i class="fas fa-vial"></i> Sample Collected</button>`);
         }
         if (canCollectSample && !paySt.includes("PAID") && !isCancelled) {
-            actionsHtml += `<button class="btn-act btn-amber" onclick="markOrderPaid('${escapeHtml(b.docId)}')">Mark Paid</button>`;
+            actionBtns.push(`<button class="btn-act btn-amber" onclick="markOrderPaid('${escapeHtml(b.docId)}')"><i class="fas fa-rupee-sign"></i> Mark Paid</button>`);
         }
+        if (canUploadReport && !isCancelled) {
+            actionBtns.push(`<button class="btn-act btn-green" onclick="openReportUploadModal('${escapeHtml(b.docId)}')"><i class="fas fa-upload"></i> ${reportUrls.length > 0 ? "Add / Manage Reports" : "Upload Report"}</button>`);
+        }
+        if (waShareBtn) actionBtns.push(waShareBtn);
 
-        return `
+        const mainRowHtml = `
         <tr>
-            <td><strong>#${escapeHtml(b.order_id || b.docId)}</strong><br><small style="color:#64748b;">${formatDateDisplay(b.created_at)}</small><br>${sourceBadge}</td>
-            <td>
+            <td data-label="Order ID & Date"><strong>#${escapeHtml(b.order_id || b.docId)}</strong>${sourceBadge}<br><small style="color:#64748b;">${formatDateDisplay(b.created_at)}</small></td>
+            <td data-label="Patient & GPS">
                 <strong>${escapeHtml(b.patient_name || "Patient")}</strong><br>
                 <small>📞 ${escapeHtml(b.mobile || "-")}${callBtn}</small><br>
                 <small style="color:#64748b;">${escapeHtml(b.address || "")} ${escapeHtml(b.pincode || "")}</small>
                 ${mapLinkHtml}
             </td>
-            <td>${itemsHtml}</td>
-            <td>
-                <span class="badge b-confirmed">${escapeHtml(String(b.fulfillment || "home").toUpperCase())}</span><br>
+            <td data-label="Tests & Lab">${itemsHtml}</td>
+            <td data-label="Slot & Mode">
+                <span class="badge b-confirmed">${escapeHtml(String(b.fulfillment || "home").toUpperCase())}</span>
                 <small style="font-weight:700; display:block; margin-top:4px;">${escapeHtml(slotTxt)}</small>
             </td>
-            <td>
+            <td data-label="Billing">
                 <strong>Bill: ₹${Number(b.final_total || 0)}</strong>
-                <span style="font-size:10px; font-weight:800; color:${payColor}; margin-left:4px;">(${escapeHtml(paySt)})</span>
-                ${b2bLineHtml}${revertedTag}
+                <span style="font-size:10.5px; font-weight:800; color:${payColor}; margin-left:4px;">(${escapeHtml(paySt)})</span>
+                ${b2bLineHtml}${revertedTag}${vipWarnHtml}
             </td>
-            <td>
+            <td data-label="Status & Report">
                 <span class="badge ${badgeCls}">${escapeHtml(b.status || "Pending")}</span>
-                ${collectedNote}${reportLinkHtml}
+                ${collectedNote}${reportLinkHtml}${retestUrlHtml}
             </td>
-            <td>${actionsHtml || '<small style="color:#94a3b8;">No actions</small>'}</td>
+            <td data-label="Actions">
+                <div class="actions-wrap">${actionBtns.length ? actionBtns.join("") : '<small style="color:#94a3b8;">No actions</small>'}</div>
+            </td>
         </tr>`;
+
+        // Full-width Patient Review & Comment row directly BELOW this booking
+        const hasReview = Number(b.rating) > 0 || (b.feedback && String(b.feedback).trim() !== "");
+        const reviewSubRowHtml = hasReview
+            ? `<tr class="booking-review-subrow">
+                <td colspan="7">
+                    <div class="review-strip-inner">
+                        <div>
+                            <strong style="color:#d97706;"><i class="fas fa-star"></i> Patient Review (${Number(b.rating || 0)}/5): ${renderStarsHtml(b.rating)}</strong>
+                            ${b.feedback ? ` — <span style="font-weight:600;">"${escapeHtml(b.feedback)}"</span>` : ` <small style="color:#92400e;">(No written comment)</small>`}
+                        </div>
+                        <small style="color:#92400e; font-weight:700;">#${escapeHtml(b.order_id || b.docId)}</small>
+                    </div>
+                </td>
+               </tr>`
+            : "";
+
+        return mainRowHtml + reviewSubRowHtml;
     }).join("");
 }
 
-// Technician Sample Collected Modal & Submission
+function renderModalExistingReports() {
+    const wrap = document.getElementById("repExistingReportsWrap");
+    const listEl = document.getElementById("repExistingReportsList");
+    if (!wrap || !listEl) return;
+
+    if (currentModalReportUrls.length === 0) {
+        wrap.style.display = "none";
+        listEl.innerHTML = "";
+        return;
+    }
+
+    wrap.style.display = "block";
+    listEl.innerHTML = currentModalReportUrls.map((u, idx) => `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:5px; font-size:12px;">
+            <a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary); font-weight:700; text-decoration:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                <i class="fas fa-file-pdf" style="color:var(--danger);"></i> Report ${idx + 1} (View)
+            </a>
+            <button type="button" onclick="removeModalReportUrl(${idx})" style="border:none; background:#fee2e2; color:#dc2626; border-radius:6px; padding:3px 8px; font-size:11px; font-weight:800; cursor:pointer;">✖ Remove</button>
+        </div>
+    `).join("");
+}
+
+function removeModalReportUrl(index) {
+    currentModalReportUrls.splice(index, 1);
+    renderModalExistingReports();
+}
+
+function openReportUploadModal(docId) {
+    if (!canManageBookingReports()) {
+        return showMsg("Only Super Admin, Booking Admin, or Report Team can upload reports.", "Access Denied");
+    }
+    const order = allBookings.find(b => b.docId === docId);
+    if (!order) return;
+
+    currentModalReportUrls = getOrderReportUrls(order);
+
+    document.getElementById("repModalOrderDocId").value = docId;
+    document.getElementById("repModalOrderId").innerText = "#" + (order.order_id || docId);
+    document.getElementById("repModalPatientName").innerText = order.patient_name || "Patient";
+    document.getElementById("repPdfFileInput").value = "";
+    document.getElementById("repExternalUrlInput").value = "";
+    document.getElementById("repHandNoteInput").value = Array.isArray(order.hand_reports) ? order.hand_reports.join(", ") : (order.hand_reports || "");
+    document.getElementById("repLabCostInput").value = order.lab_cost || "";
+    renderModalExistingReports();
+    document.getElementById("reportUploadModal").classList.add("active");
+}
+
+async function submitOrderReport() {
+    if (!canManageBookingReports()) return;
+    const docId = document.getElementById("repModalOrderDocId").value;
+    const order = allBookings.find(b => b.docId === docId);
+    if (!order) return;
+
+    const fileInput = document.getElementById("repPdfFileInput");
+    const extraLink = document.getElementById("repExternalUrlInput").value.trim();
+    const handNote = document.getElementById("repHandNoteInput").value.trim();
+    const labCost = (currentStaff.role === "super_admin")
+        ? Number(document.getElementById("repLabCostInput").value || order.lab_cost || 0)
+        : Number(order.lab_cost || 0);
+
+    const hasNewFiles = fileInput && fileInput.files && fileInput.files.length > 0;
+    if (!hasNewFiles && !extraLink && currentModalReportUrls.length === 0 && !handNote) {
+        return showMsg("Please upload at least one Report PDF, paste a report link, or enter a physical report note.", "Missing Report");
+    }
+
+    const btn = document.getElementById("btnSubmitReport");
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading & Sending...';
+    btn.disabled = true;
+
+    try {
+        const finalUrls = [...currentModalReportUrls];
+
+        if (hasNewFiles) {
+            if (!storage) throw new Error("Storage service unavailable.");
+            for (let i = 0; i < fileInput.files.length; i++) {
+                const file = fileInput.files[i];
+                const safeName = `${order.order_id || docId}_${Date.now()}_${i + 1}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+                const storageRef = storage.ref().child(`reports/${safeName}`);
+                const uploadSnap = await storageRef.put(file);
+                const dlUrl = await uploadSnap.ref.getDownloadURL();
+                if (dlUrl && !finalUrls.includes(dlUrl)) finalUrls.push(dlUrl);
+            }
+        }
+
+        if (extraLink && !finalUrls.includes(extraLink)) {
+            finalUrls.push(extraLink);
+        }
+
+        const updateData = {
+            status: "Completed",
+            lab_cost: labCost,
+            report_url: finalUrls[0] || "",
+            report_pdf: finalUrls,
+            report_uploaded_by: `${currentStaff.name} (${currentStaff.email})`,
+            completed_at: order.completed_at || firebase.firestore.FieldValue.serverTimestamp(),
+            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        };
+
+        if (handNote) updateData.hand_reports = [handNote];
+
+        await db.collection("bookings").doc(docId).update(updateData);
+
+        const patientEmail = order.email || "";
+        const itemsList = (Array.isArray(order.cart_items) ? order.cart_items : []).map(i => i.service_name).join(", ") || "Diagnostic Tests";
+
+        if (patientEmail && patientEmail.includes("@")) {
+            const pdfButtonsHtml = finalUrls.map((u, idx) => `
+                <p style="margin:10px 0;">
+                    <a href="${escapeHtml(u)}" style="background:#10b981;color:white;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:bold;display:inline-block;">
+                        📄 Download Report ${finalUrls.length > 1 ? idx + 1 : ""} PDF
+                    </a>
+                </p>`).join("");
+
+            await sendAutoEmail({
+                type: "report",
+                replyTo: "report@bhavyadiagnostics.com",
+                to: patientEmail,
+                subject: `Your Diagnostic Report${finalUrls.length > 1 ? "s are" : " is"} Ready (#${order.order_id || docId}) - Bhavya Diagnostics`,
+                html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+                        <div style="background:#0056b3;color:white;padding:18px 24px;">
+                            <h2 style="margin:0;font-size:20px;">Bhavya Diagnostics — Digital Lab Report</h2>
+                            <p style="margin:4px 0 0;font-size:13px;">Order ID: <b>#${escapeHtml(order.order_id || docId)}</b></p>
+                        </div>
+                        <div style="padding:22px 24px;color:#1e293b;">
+                            <p>Dear <b>${escapeHtml(order.patient_name || "Patient")}</b>,</p>
+                            <p>Your diagnostic report${finalUrls.length > 1 ? "s" : ""} for <b>${escapeHtml(itemsList)}</b> ${finalUrls.length > 1 ? "are" : "is"} now ready.</p>
+                            ${pdfButtonsHtml}
+                            ${handNote ? `<p style="background:#fffbeb;padding:10px;border-radius:8px;color:#92400e;font-size:13px;"><b>Physical Report Note:</b> ${escapeHtml(handNote)}</p>` : ""}
+                            <p style="font-size:12px;color:#64748b;">Bhavya Diagnostics • Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh • Helpline: 89501 12467</p>
+                        </div>
+                       </div>`
+            });
+        }
+
+        closeAllModals();
+        showAdminToast(`✅ ${finalUrls.length} report PDF(s) saved & emailed!`, "success");
+    } catch (err) {
+        showMsg("Report Upload Error: " + err.message, "Upload Failed");
+    } finally {
+        btn.innerHTML = '<i class="fas fa-paper-plane"></i> Save Reports &amp; Email Patient';
+        btn.disabled = false;
+    }
+}
+
 function openSampleCollectModal(docId) {
+    if (!canManageSampleCollection()) return showMsg("You do not have permission for sample collection.", "Access Denied");
     const b = allBookings.find(x => x.docId === docId);
     if (!b) return;
     document.getElementById("scModalDocId").value = docId;
@@ -614,6 +939,7 @@ function openSampleCollectModal(docId) {
 }
 
 async function submitSampleCollected() {
+    if (!canManageSampleCollection()) return;
     const docId = document.getElementById("scModalDocId").value;
     const payVal = document.getElementById("scPaymentSelect").value;
     const note = document.getElementById("scNoteInput").value.trim();
@@ -644,7 +970,7 @@ async function submitSampleCollected() {
                 to: order.email,
                 subject: `Sample Collected (#${order.order_id || docId}) - Bhavya Diagnostics`,
                 html: `<p>Dear <b>${escapeHtml(order.patient_name || "Patient")}</b>,</p>
-                       <p>Your diagnostic sample for Order <b>#${escapeHtml(order.order_id || docId)}</b> has been safely collected by <b>${escapeHtml(currentStaff.name)}</b> and is being sent for lab processing.</p>
+                       <p>Your diagnostic sample for Order <b>#${escapeHtml(order.order_id || docId)}</b> has been safely collected by <b>${escapeHtml(currentStaff.name)}</b> and sent for lab processing.</p>
                        <p><b>Payment Status:</b> ${escapeHtml(payStatus)} (${escapeHtml(payMethod)})</p>
                        <p style="font-size:12px;color:#64748b;">You will receive your digital report on WhatsApp, Email &amp; Patient Dashboard shortly.</p>`
             });
@@ -661,6 +987,7 @@ async function submitSampleCollected() {
 }
 
 async function updateOrderStatus(docId, newStatus) {
+    if (!canManageSampleCollection()) return;
     await db.collection("bookings").doc(docId).update({
         status: newStatus,
         updated_by: currentStaff.name,
@@ -670,6 +997,7 @@ async function updateOrderStatus(docId, newStatus) {
 }
 
 async function markOrderPaid(docId) {
+    if (!canManageSampleCollection()) return;
     await db.collection("bookings").doc(docId).update({
         payment_status: "PAID",
         paid_marked_by: currentStaff.name,
@@ -678,106 +1006,11 @@ async function markOrderPaid(docId) {
     showAdminToast("Payment marked PAID", "success");
 }
 
-function openReportUploadModal(docId) {
-    if (currentStaff.role !== "super_admin" && currentStaff.role !== "report_staff") {
-        return showMsg("Only Report Team or Super Admin can upload reports.", "Access Denied");
-    }
-    const order = allBookings.find(b => b.docId === docId);
-    if (!order) return;
-
-    document.getElementById("repModalOrderDocId").value = docId;
-    document.getElementById("repModalOrderId").innerText = "#" + (order.order_id || docId);
-    document.getElementById("repModalPatientName").innerText = order.patient_name || "Patient";
-    document.getElementById("repPdfFileInput").value = "";
-    document.getElementById("repExternalUrlInput").value = order.report_url || "";
-    document.getElementById("repHandNoteInput").value = Array.isArray(order.hand_reports) ? order.hand_reports.join(", ") : (order.hand_reports || "");
-    document.getElementById("repLabCostInput").value = order.lab_cost || "";
-    document.getElementById("reportUploadModal").classList.add("active");
-}
-
-async function submitOrderReport() {
-    if (currentStaff.role !== "super_admin" && currentStaff.role !== "report_staff") return;
-    const docId = document.getElementById("repModalOrderDocId").value;
-    const order = allBookings.find(b => b.docId === docId);
-    if (!order) return;
-
-    const fileInput = document.getElementById("repPdfFileInput");
-    let finalReportUrl = document.getElementById("repExternalUrlInput").value.trim();
-    const handNote = document.getElementById("repHandNoteInput").value.trim();
-    const labCost = Number(document.getElementById("repLabCostInput").value || order.lab_cost || 0);
-
-    if ((!fileInput.files || fileInput.files.length === 0) && !finalReportUrl && !handNote) {
-        return showMsg("Please upload a Report PDF, paste a report link, or enter a physical report note.", "Missing Report");
-    }
-
-    const btn = document.getElementById("btnSubmitReport");
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading & Sending...';
-    btn.disabled = true;
-
-    try {
-        if (fileInput.files && fileInput.files.length > 0) {
-            if (!storage) throw new Error("Storage service unavailable.");
-            const file = fileInput.files[0];
-            const safeName = `${order.order_id || docId}_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-            const storageRef = storage.ref().child(`reports/${safeName}`);
-            const uploadSnap = await storageRef.put(file);
-            finalReportUrl = await uploadSnap.ref.getDownloadURL();
-        }
-
-        const updateData = {
-            status: "Completed",
-            lab_cost: labCost,
-            report_uploaded_by: `${currentStaff.name} (${currentStaff.email})`,
-            completed_at: firebase.firestore.FieldValue.serverTimestamp()
-        };
-
-        if (finalReportUrl) {
-            updateData.report_url = finalReportUrl;
-            updateData.report_pdf = [finalReportUrl];
-        }
-        if (handNote) updateData.hand_reports = [handNote];
-
-        await db.collection("bookings").doc(docId).update(updateData);
-
-        const patientEmail = order.email || "";
-        const itemsList = (Array.isArray(order.cart_items) ? order.cart_items : []).map(i => i.service_name).join(", ") || "Diagnostic Tests";
-
-        if (patientEmail && patientEmail.includes("@")) {
-            await sendAutoEmail({
-                type: "report",
-                replyTo: "report@bhavyadiagnostics.com",
-                to: patientEmail,
-                subject: `Your Diagnostic Report is Ready (#${order.order_id || docId}) - Bhavya Diagnostics`,
-                html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-                        <div style="background:#0056b3;color:white;padding:18px 24px;">
-                            <h2 style="margin:0;font-size:20px;">Bhavya Diagnostics — Digital Lab Report</h2>
-                            <p style="margin:4px 0 0;font-size:13px;">Order ID: <b>#${escapeHtml(order.order_id || docId)}</b></p>
-                        </div>
-                        <div style="padding:22px 24px;color:#1e293b;">
-                            <p>Dear <b>${escapeHtml(order.patient_name || "Patient")}</b>,</p>
-                            <p>Your diagnostic report for <b>${escapeHtml(itemsList)}</b> is now ready.</p>
-                            ${finalReportUrl ? `<p style="margin:20px 0;"><a href="${escapeHtml(finalReportUrl)}" style="background:#10b981;color:white;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:bold;display:inline-block;">📄 Download Report PDF</a></p>` : ""}
-                            ${handNote ? `<p style="background:#fffbeb;padding:10px;border-radius:8px;color:#92400e;font-size:13px;"><b>Physical Report Note:</b> ${escapeHtml(handNote)}</p>` : ""}
-                            <p style="font-size:12px;color:#64748b;">Bhavya Diagnostics • Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh • Helpline: 89501 12467</p>
-                        </div>
-                       </div>`
-            });
-        }
-
-        closeAllModals();
-        showAdminToast("✅ Report uploaded & emailed to patient!", "success");
-    } catch (err) {
-        showMsg("Report Upload Error: " + err.message, "Upload Failed");
-    } finally {
-        btn.innerHTML = '<i class="fas fa-paper-plane"></i> Save Report &amp; Email Patient';
-        btn.disabled = false;
-    }
-}
-
 // =======================================================
-// 6. WALK-IN / HEALTH CAMP QUICK ENTRY (NO OTP REQUIRED)
+// 7. WALK-IN / HEALTH CAMP QUICK ENTRY (USES COLUMN T camp_price FOR CAMP)
 // =======================================================
 function openWalkinModal() {
+    if (!canManageSampleCollection()) return;
     walkinSelectedItems = [];
     document.getElementById("wkName").value = "";
     document.getElementById("wkMobile").value = "";
@@ -792,6 +1025,7 @@ function openWalkinModal() {
 function searchWalkinServices() {
     const q = document.getElementById("wkTestSearch").value.toLowerCase().trim();
     const box = document.getElementById("wkSearchResults");
+    const isCampSource = document.getElementById("wkSource").value === "camp";
     if (!q || q.length < 2) { box.style.display = "none"; return; }
 
     const matches = allCatalogServices.filter(s => {
@@ -806,10 +1040,13 @@ function searchWalkinServices() {
     }
 
     box.innerHTML = matches.map(s => {
-        const price = Number(s.basic_price || s.service_price || 0);
+        const basicP = Number(s.basic_price || s.service_price || 0);
+        const campP = Number(s.camp_price || 0);
+        const appliedP = (isCampSource && campP > 0) ? campP : basicP;
         const sid = String(s.service_id).replace(/'/g, "\\'");
+        const campTag = (isCampSource && campP > 0) ? ` <span style="color:#059669; font-weight:800;">[Camp ₹${campP}]</span>` : "";
         return `<div class="walkin-res-row">
-                    <span><strong>${escapeHtml(s.service_name)}</strong> <small style="color:#64748b;">(₹${price})</small></span>
+                    <span><strong>${escapeHtml(s.service_name)}</strong> <small style="color:#64748b;">(₹${appliedP})</small>${campTag}</span>
                     <button type="button" class="btn-act btn-blue" onclick="addWalkinTest('${sid}')">+ Add</button>
                 </div>`;
     }).join("");
@@ -821,12 +1058,18 @@ function addWalkinTest(serviceId) {
     if (!svc) return;
     if (walkinSelectedItems.some(i => String(i.service_id) === String(serviceId))) return;
 
+    const isCampSource = document.getElementById("wkSource").value === "camp";
+    const basicP = Number(svc.basic_price || svc.service_price || 0);
+    const campP = Number(svc.camp_price || 0);
+    const appliedP = (isCampSource && campP > 0) ? campP : basicP;
+
     walkinSelectedItems.push({
         service_id: String(svc.service_id),
         service_name: svc.service_name,
-        price: Number(svc.basic_price || svc.service_price || 0),
-        basic_price: Number(svc.basic_price || svc.service_price || 0),
-        mrp_price: Number(svc.service_price || svc.basic_price || 0),
+        price: appliedP,
+        basic_price: basicP,
+        camp_price: campP,
+        mrp_price: Number(svc.service_price || basicP || 0),
         qty: 1,
         service_type: svc.service_type || "pathology",
         selected_lab_name: String(svc.labs || "Bhavya Diagnostics").split(",")[0].trim(),
@@ -866,6 +1109,7 @@ function renderWalkinSelected() {
 }
 
 async function submitWalkinBooking() {
+    if (!canManageSampleCollection()) return;
     const name = document.getElementById("wkName").value.trim();
     const mobile = document.getElementById("wkMobile").value.trim().replace(/\D/g, "");
     const email = document.getElementById("wkEmail").value.trim().toLowerCase();
@@ -890,16 +1134,18 @@ async function submitWalkinBooking() {
 
         const payStatus = paySel === "DUE" ? "DUE" : "PAID";
         const payMethod = paySel === "PAID_CASH" ? "Cash" : (paySel === "PAID_UPI" ? "UPI" : "Pending");
+        const campArea = (source === "camp" && currentCampSettings.area_name) ? currentCampSettings.area_name : "";
 
         await db.collection("bookings").doc(orderId).set({
             order_id: orderId,
             uid: "",
             user_id: source.toUpperCase(),
             booking_source: source,
+            camp_area: campArea,
             patient_name: name,
             mobile: mobile,
             email: email,
-            address: source === "camp" ? "Health Camp Entry" : "Walk-in Collection Center",
+            address: source === "camp" ? `Health Camp${campArea ? " (" + campArea + ")" : ""}` : "Walk-in Collection Center",
             city: "Bahadurgarh",
             pincode: "124507",
             cart_items: walkinSelectedItems,
@@ -928,7 +1174,7 @@ async function submitWalkinBooking() {
 }
 
 // =======================================================
-// 7. TRIPLE PROTECTION RE-TEST REQUESTS TAB
+// 8. TRIPLE PROTECTION RE-TEST REQUESTS
 // =======================================================
 function renderRetestsTable() {
     const tbody = document.getElementById("retestsTableBody");
@@ -945,55 +1191,203 @@ function renderRetestsTable() {
     const list = allRetestRequests.filter(r => filter === "all" || String(r.status || "pending").toLowerCase() === filter);
 
     if (list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:26px; color:#64748b;">No re-test requests found.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-row-cell" style="text-align:center; padding:26px; color:#64748b;">No re-test requests found.</td></tr>`;
         return;
     }
 
     tbody.innerHTML = list.map(r => {
         const st = String(r.status || "Pending").toLowerCase();
         const bCls = st === "completed" ? "b-completed" : (st === "rejected" ? "b-cancelled" : (st === "approved" ? "b-confirmed" : "b-pending"));
+
+        let rxViewHtml = `<span style="color:#94a3b8; font-size:11px;">No Rx attached</span>`;
+        if (r.doctor_rx_url) {
+            rxViewHtml = `<a href="${escapeHtml(r.doctor_rx_url)}" target="_blank" rel="noopener noreferrer" class="btn-act btn-gray" style="margin-bottom:4px;"><i class="fas fa-file-prescription"></i> View Doctor Rx</a>`;
+        } else if (r.doctor_rx_base64) {
+            rxViewHtml = `<button class="btn-act btn-gray" style="margin-bottom:4px;" onclick="viewRetestRxBase64('${escapeHtml(r.docId)}')"><i class="fas fa-image"></i> View Doctor Rx</button>`;
+        }
+
+        const cleanWa = String(r.mobile || "").replace(/\D/g, "").slice(-10);
+        const callBtn = cleanWa.length === 10
+            ? ` <a href="tel:${cleanWa}" style="color:#059669; font-weight:800; text-decoration:none; margin-left:6px;"><i class="fas fa-phone-alt"></i> Call</a>`
+            : "";
+
+        let retestPdfHtml = "";
+        let waRetestBtn = "";
+        if (r.retest_report_url) {
+            const waTxt = `Namaste ${r.patient_name || "Patient"}, your Triple Protection Verified Re-test Report for ${r.test_name || "Test"} (Order #${r.order_id}) is ready.\n\nDownload PDF: ${r.retest_report_url}\n\nBhavya Diagnostics Bahadurgarh (89501 12467)`;
+            retestPdfHtml = `<div style="margin-top:5px;"><a href="${escapeHtml(r.retest_report_url)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary); font-weight:800; font-size:12px; text-decoration:none;"><i class="fas fa-file-pdf"></i> View Re-test PDF</a></div>`;
+            if (cleanWa.length === 10) {
+                waRetestBtn = `<a href="https://wa.me/91${cleanWa}?text=${encodeURIComponent(waTxt)}" target="_blank" rel="noopener noreferrer" class="btn-act btn-wa"><i class="fab fa-whatsapp"></i> WhatsApp PDF</a>`;
+            }
+        }
+
+        let btns = [];
+        if (st === "pending") {
+            btns.push(`<button class="btn-act btn-blue" onclick="updateRetestStatus('${escapeHtml(r.docId)}', 'Approved')">Approve</button>`);
+        }
+        if (st !== "rejected") {
+            btns.push(`<button class="btn-act btn-green" onclick="openRetestReportModal('${escapeHtml(r.docId)}')"><i class="fas fa-upload"></i> Upload Re-test PDF</button>`);
+        }
+        if (st === "pending" || st === "approved") {
+            btns.push(`<button class="btn-act btn-red" onclick="updateRetestStatus('${escapeHtml(r.docId)}', 'Rejected')">Reject</button>`);
+        }
+        if (waRetestBtn) btns.push(waRetestBtn);
+
         return `
         <tr>
-            <td><strong>#${escapeHtml(r.order_id || "-")}</strong><br><small style="color:#64748b;">${formatDateDisplay(r.created_at)}</small></td>
-            <td><strong>${escapeHtml(r.patient_name || "Patient")}</strong><br><small>📞 ${escapeHtml(r.mobile || "-")}</small></td>
-            <td><strong>${escapeHtml(r.test_name || "-")}</strong></td>
-            <td style="max-width:260px;"><small>${escapeHtml(r.reason || "-")}</small></td>
-            <td><span class="badge ${bCls}">${escapeHtml(r.status || "Pending")}</span>${r.admin_remarks ? `<br><small style="color:#64748b;">${escapeHtml(r.admin_remarks)}</small>` : ""}</td>
-            <td>
-                ${st === "pending" ? `<button class="btn-act btn-blue" onclick="updateRetestStatus('${escapeHtml(r.docId)}', 'Approved')">Approve</button>` : ""}
-                ${st !== "completed" && st !== "rejected" ? `<button class="btn-act btn-green" onclick="updateRetestStatus('${escapeHtml(r.docId)}', 'Completed')">Complete</button>` : ""}
-                ${st === "pending" ? `<button class="btn-act btn-red" onclick="updateRetestStatus('${escapeHtml(r.docId)}', 'Rejected')">Reject</button>` : ""}
+            <td data-label="Order & Date"><strong>#${escapeHtml(r.order_id || "-")}</strong><br><small style="color:#64748b;">${formatDateDisplay(r.created_at)}</small></td>
+            <td data-label="Patient"><strong>${escapeHtml(r.patient_name || "Patient")}</strong><br><small>📞 ${escapeHtml(r.mobile || "-")}${callBtn}</small></td>
+            <td data-label="Doubtful Test"><strong>${escapeHtml(r.test_name || "-")}</strong></td>
+            <td data-label="Doctor Rx & Reason">${rxViewHtml}<br><small style="color:#475569;">${escapeHtml(r.reason || "-")}</small></td>
+            <td data-label="Status & Re-test PDF">
+                <span class="badge ${bCls}">${escapeHtml(r.status || "Pending")}</span>
+                ${r.admin_remarks ? `<br><small style="color:#64748b;"><b>Remarks:</b> ${escapeHtml(r.admin_remarks)}</small>` : ""}
+                ${retestPdfHtml}
             </td>
+            <td data-label="Actions"><div class="actions-wrap">${btns.join("") || '<small style="color:#94a3b8;">Done</small>'}</div></td>
         </tr>`;
     }).join("");
 }
 
+function viewRetestRxBase64(docId) {
+    const r = allRetestRequests.find(x => x.docId === docId);
+    if (!r || !r.doctor_rx_base64 || !String(r.doctor_rx_base64).startsWith("data:image/")) return;
+    const win = window.open("");
+    if (win) {
+        const img = win.document.createElement("img");
+        img.src = r.doctor_rx_base64;
+        img.style.maxWidth = "100%";
+        win.document.body.appendChild(img);
+    }
+}
+
 async function updateRetestStatus(docId, newStatus) {
+    if (!hasTabAccess("retests")) return;
     const req = allRetestRequests.find(r => r.docId === docId);
-    const remarks = prompt(`Enter remarks for marking Re-test Request as ${newStatus} (optional):`) || "";
+    if (!req) return;
+
+    const promptText = newStatus === "Rejected"
+        ? "Enter Rejection Reason (Mandatory — patient will see this exact reason on their dashboard):"
+        : "Enter approval / sample collection instructions for patient (visible on dashboard):";
+
+    const remarks = prompt(promptText);
+    if (remarks === null) return;
+
+    if (newStatus === "Rejected" && !remarks.trim()) {
+        return showMsg("Please enter a clear rejection reason so the patient can see it on their dashboard.", "Reason Required");
+    }
 
     await db.collection("retest_requests").doc(docId).update({
         status: newStatus,
-        admin_remarks: remarks,
+        admin_remarks: remarks.trim(),
         handled_by: currentStaff.name,
         updated_at: firebase.firestore.FieldValue.serverTimestamp()
     });
 
-    if (req && req.email && req.email.includes("@")) {
+    if (req.email && req.email.includes("@")) {
         await sendAutoEmail({
             type: "report",
             to: req.email,
             subject: `Triple Protection Re-test Update (#${req.order_id}) - ${newStatus}`,
             html: `<p>Dear <b>${escapeHtml(req.patient_name || "Patient")}</b>,</p>
-                   <p>Your Triple Protection re-test request for <b>${escapeHtml(req.test_name || "")}</b> (Order #${escapeHtml(req.order_id || "")}) has been updated to: <b>${escapeHtml(newStatus)}</b>.</p>
-                   ${remarks ? `<p><b>Team Remarks:</b> ${escapeHtml(remarks)}</p>` : ""}`
+                   <p>Your Triple Protection re-test request for <b>${escapeHtml(req.test_name || "")}</b> (Order #${escapeHtml(req.order_id || "")}) status is now: <b>${escapeHtml(newStatus)}</b>.</p>
+                   ${remarks.trim() ? `<p><b>Remarks / Reason:</b> ${escapeHtml(remarks.trim())}</p>` : ""}
+                   <p style="font-size:12px;color:#64748b;">Bhavya Diagnostics Bahadurgarh • Helpline: 89501 12467</p>`
         });
     }
-    showAdminToast(`Re-test marked ${newStatus}`, "success");
+    showAdminToast(`Re-test marked ${newStatus}`, newStatus === "Rejected" ? "error" : "success");
+}
+
+function openRetestReportModal(docId) {
+    if (!hasTabAccess("retests")) return;
+    const r = allRetestRequests.find(x => x.docId === docId);
+    if (!r) return;
+    document.getElementById("rtUpDocId").value = docId;
+    document.getElementById("rtUpOrderId").innerText = "#" + (r.order_id || "-");
+    document.getElementById("rtUpPatientName").innerText = r.patient_name || "Patient";
+    document.getElementById("rtUpTestName").innerText = r.test_name || "-";
+    document.getElementById("rtUpPdfFile").value = "";
+    document.getElementById("rtUpExternalUrl").value = r.retest_report_url || "";
+    document.getElementById("rtUpRemarks").value = r.admin_remarks || "Re-tested and verified under Triple Protection.";
+    document.getElementById("retestReportModal").classList.add("active");
+}
+
+async function submitRetestReport() {
+    if (!hasTabAccess("retests")) return;
+    const docId = document.getElementById("rtUpDocId").value;
+    const req = allRetestRequests.find(x => x.docId === docId);
+    if (!req) return;
+
+    const fileInput = document.getElementById("rtUpPdfFile");
+    let pdfUrl = document.getElementById("rtUpExternalUrl").value.trim();
+    const remarks = document.getElementById("rtUpRemarks").value.trim();
+
+    if ((!fileInput.files || fileInput.files.length === 0) && !pdfUrl) {
+        return showMsg("Please select a Re-test Report PDF file or paste a report link.", "Report Required");
+    }
+
+    const btn = document.getElementById("btnSubmitRetestPdf");
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading & Sending...';
+
+    try {
+        if (fileInput.files && fileInput.files.length > 0) {
+            if (!storage) throw new Error("Storage unavailable.");
+            const file = fileInput.files[0];
+            const safeName = `retest_${req.order_id}_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+            const snap = await storage.ref().child(`reports/${safeName}`).put(file);
+            pdfUrl = await snap.ref.getDownloadURL();
+        }
+
+        await db.collection("retest_requests").doc(docId).update({
+            status: "Completed",
+            retest_report_url: pdfUrl,
+            admin_remarks: remarks,
+            completed_by: currentStaff.name,
+            completed_at: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        if (req.order_id) {
+            await db.collection("bookings").doc(req.order_id).set({
+                retest_report_url: pdfUrl,
+                retest_completed_at: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
+        }
+
+        if (req.email && req.email.includes("@")) {
+            await sendAutoEmail({
+                type: "report",
+                replyTo: "report@bhavyadiagnostics.com",
+                to: req.email,
+                subject: `Verified Re-test Report Ready (#${req.order_id}) - Bhavya Diagnostics`,
+                html: `<div style="font-family:Arial,sans-serif;max-width:580px;margin:auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+                        <div style="background:#0056b3;color:white;padding:18px 22px;">
+                            <h2 style="margin:0;font-size:19px;">Triple Protection — Verified Re-test Report</h2>
+                            <p style="margin:4px 0 0;font-size:13px;">Order ID: <b>#${escapeHtml(req.order_id)}</b></p>
+                        </div>
+                        <div style="padding:20px 22px;color:#1e293b;">
+                            <p>Dear <b>${escapeHtml(req.patient_name || "Patient")}</b>,</p>
+                            <p>Your verified re-test report for <b>${escapeHtml(req.test_name || "Test")}</b> is ready.</p>
+                            <p style="margin:18px 0;"><a href="${escapeHtml(pdfUrl)}" style="background:#2563eb;color:white;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:bold;display:inline-block;">📄 Download Verified Re-test PDF</a></p>
+                            ${remarks ? `<p style="background:#f8fafc;padding:10px;border-radius:8px;font-size:13px;"><b>Lab Remarks:</b> ${escapeHtml(remarks)}</p>` : ""}
+                            <p style="font-size:12px;color:#64748b;">Bhavya Diagnostics Bahadurgarh • Helpline: 89501 12467</p>
+                        </div>
+                       </div>`
+            });
+        }
+
+        closeAllModals();
+        showAdminToast("✅ Verified Re-test Report uploaded & emailed!", "success");
+    } catch (err) {
+        showMsg("Error uploading re-test PDF: " + err.message, "Upload Failed");
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-paper-plane"></i> Upload Re-test PDF &amp; Email Patient';
+    }
 }
 
 // =======================================================
-// 8. PATIENTS & VIP APPROVALS + AUTO-REVERT TO BASIC RATES
+// 9. PATIENTS & VIP APPROVALS + AUTO-REVERT TO BASIC RATES
 // =======================================================
 function switchPatientSubTab(sub) {
     document.getElementById("subtab-vip").classList.toggle("active", sub === "vip");
@@ -1010,7 +1404,7 @@ function renderVipTable() {
     const list = allVipRequests.filter(v => filter === "all" || String(v.status || "pending").toLowerCase() === filter);
 
     if (list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:24px; color:#64748b;">No VIP applications found.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="empty-row-cell" style="text-align:center; padding:24px; color:#64748b;">No VIP applications found.</td></tr>`;
         return;
     }
 
@@ -1024,9 +1418,9 @@ function renderVipTable() {
 
         let actBtn = "";
         if (st === "pending") {
-            actBtn = `<button class="btn-act btn-blue" onclick="openVipReviewModal('${escapeHtml(v.uid)}')">Review / Approve</button>`;
+            actBtn = `<button class="btn-act btn-blue btn-full" onclick="openVipReviewModal('${escapeHtml(v.uid)}')">Review / Approve</button>`;
         } else if (st === "active") {
-            actBtn = `<button class="btn-act btn-red" onclick="openVipReviewModal('${escapeHtml(v.uid)}')">Unapprove / Revert</button>`;
+            actBtn = `<button class="btn-act btn-red btn-full" onclick="openVipReviewModal('${escapeHtml(v.uid)}')">Unapprove / Revert</button>`;
         } else {
             actBtn = `<small style="color:#64748b;">${escapeHtml(v.admin_remarks || "Rejected")}</small>`;
         }
@@ -1035,22 +1429,27 @@ function renderVipTable() {
 
         return `
         <tr>
-            <td><strong>${escapeHtml(v.user_id || v.uid.slice(0, 8))}</strong></td>
-            <td><strong>${escapeHtml(v.patient_name || "-")}</strong> <span class="badge b-confirmed">${mCount}M</span><br><small>Members: ${escapeHtml(members)}</small></td>
-            <td><small>${codeInfo}</small></td>
-            <td><strong>${escapeHtml(v.payment_mode_label || String(v.payment_mode || "online").toUpperCase())}</strong><br><small>UTR: ${escapeHtml(v.payment_id || "-")}</small><br>${ssHtml}</td>
-            <td><strong style="color:var(--success);">₹${Number(v.amount_paid || 0)}</strong></td>
-            <td>${badge}<br><small style="color:#64748b;">${escapeHtml(validity)}</small></td>
-            <td>${actBtn}</td>
+            <td data-label="User ID"><strong>${escapeHtml(v.user_id || v.uid.slice(0, 8))}</strong></td>
+            <td data-label="Applicant & Plan"><strong>${escapeHtml(v.patient_name || "-")}</strong> <span class="badge b-confirmed">${mCount}M</span><br><small>Members: ${escapeHtml(members)}</small></td>
+            <td data-label="Code / Referrer"><small>${codeInfo}</small></td>
+            <td data-label="Payment"><strong>${escapeHtml(v.payment_mode_label || String(v.payment_mode || "online").toUpperCase())}</strong><br><small>UTR: ${escapeHtml(v.payment_id || "-")}</small><br>${ssHtml}</td>
+            <td data-label="Amount"><strong style="color:var(--success); font-size:15px;">₹${Number(v.amount_paid || 0)}</strong></td>
+            <td data-label="Status & Validity">${badge}<br><small style="color:#64748b;">${escapeHtml(validity)}</small></td>
+            <td data-label="Action"><div class="actions-wrap">${actBtn}</div></td>
         </tr>`;
     }).join("");
 }
 
 function viewBase64Image(uid) {
     const req = allVipRequests.find(v => v.uid === uid);
-    if (!req || !req.payment_screenshot) return;
+    if (!req || !req.payment_screenshot || !String(req.payment_screenshot).startsWith("data:image/")) return;
     const win = window.open("");
-    win.document.write(`<img src="${req.payment_screenshot}" style="max-width:100%;">`);
+    if (win) {
+        const img = win.document.createElement("img");
+        img.src = req.payment_screenshot;
+        img.style.maxWidth = "100%";
+        win.document.body.appendChild(img);
+    }
 }
 
 function openVipReviewModal(uid) {
@@ -1065,7 +1464,6 @@ function openVipReviewModal(uid) {
     document.getElementById("vipActionModal").classList.add("active");
 }
 
-// Auto-Revert Patient's Uncompleted VIP-Rate Bookings back to Standard Basic Rates
 async function revertPatientBookingsToBasic(uid, patientEmail, patientName) {
     const snap = await db.collection("bookings").where("uid", "==", uid).get();
     let revertedCount = 0;
@@ -1243,7 +1641,6 @@ async function processVipApproval(newStatus) {
 
             showAdminToast(`✅ VIP Approved! ₹${vipCashback} cashback credited.`, "success");
         } else {
-            // REJECT / UNAPPROVE -> Revert Patient Plan + Revert Pending Bookings to Basic Rates
             await patientRef.set({
                 current_plan_status: "basic",
                 plan: "basic",
@@ -1292,6 +1689,11 @@ function renderPatientsMasterTable() {
         return hay.includes(search);
     });
 
+    if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="empty-row-cell" style="text-align:center; padding:24px; color:#64748b;">No patients found.</td></tr>`;
+        return;
+    }
+
     const isSuperAdmin = currentStaff.role === "super_admin";
 
     tbody.innerHTML = list.map(p => {
@@ -1305,15 +1707,15 @@ function renderPatientsMasterTable() {
 
         return `
         <tr>
-            <td><img src="${avatar}" class="patient-avatar" alt="Pic"></td>
-            <td><strong>${escapeHtml(p.user_id || p.uid.slice(0, 8))}</strong></td>
-            <td><strong>${escapeHtml(name)}</strong><br><small>📞 ${escapeHtml(mobile)}</small><br><small style="color:#64748b;">${escapeHtml(p.email || "")}</small></td>
-            <td><small>${escapeHtml([p.address, p.city, p.pincode].filter(Boolean).join(", ") || "Not Provided")}</small></td>
-            <td><strong style="color:var(--success); font-size:14.5px;">₹${wallet}</strong></td>
-            <td><span class="badge ${plan === 'VIP' ? 'b-completed' : 'b-confirmed'}">${escapeHtml(plan)}</span></td>
-            <td><button class="btn-act ${wStatus === 'active' ? 'btn-green' : 'btn-red'}" ${!isSuperAdmin ? 'disabled' : ''} onclick="togglePatientField('${escapeHtml(p.uid)}', 'withdraw', '${wStatus}')">${wStatus.toUpperCase()}</button></td>
-            <td><button class="btn-act ${aStatus === 'active' ? 'btn-green' : 'btn-red'}" ${!isSuperAdmin ? 'disabled' : ''} onclick="togglePatientField('${escapeHtml(p.uid)}', 'status', '${aStatus}')">${aStatus.toUpperCase()}</button></td>
-            <td>${isSuperAdmin ? `<button class="btn-act btn-blue" onclick="openWalletAdjustModal('${escapeHtml(p.uid)}')"><i class="fas fa-wallet"></i> +/- Wallet</button>` : `<small style="color:#64748b;">View Only</small>`}</td>
+            <td data-label="Photo"><img src="${avatar}" class="patient-avatar" alt="Pic"></td>
+            <td data-label="User ID"><strong>${escapeHtml(p.user_id || p.uid.slice(0, 8))}</strong></td>
+            <td data-label="Name & Contact"><strong>${escapeHtml(name)}</strong><br><small>📞 ${escapeHtml(mobile)}</small><br><small style="color:#64748b;">${escapeHtml(p.email || "")}</small></td>
+            <td data-label="Address"><small>${escapeHtml([p.address, p.city, p.pincode].filter(Boolean).join(", ") || "Not Provided")}</small></td>
+            <td data-label="Wallet"><strong style="color:var(--success); font-size:15px;">₹${wallet}</strong></td>
+            <td data-label="Plan"><span class="badge ${plan === "VIP" ? "b-completed" : "b-confirmed"}">${escapeHtml(plan)}</span></td>
+            <td data-label="Withdraw Access"><button class="btn-act ${wStatus === "active" ? "btn-green" : "btn-red"}" ${!isSuperAdmin ? "disabled" : ""} onclick="togglePatientField('${escapeHtml(p.uid)}', 'withdraw', '${wStatus}')">${wStatus.toUpperCase()}</button></td>
+            <td data-label="Account Status"><button class="btn-act ${aStatus === "active" ? "btn-green" : "btn-red"}" ${!isSuperAdmin ? "disabled" : ""} onclick="togglePatientField('${escapeHtml(p.uid)}', 'status', '${aStatus}')">${aStatus.toUpperCase()}</button></td>
+            <td data-label="Manage">${isSuperAdmin ? `<button class="btn-act btn-blue" onclick="openWalletAdjustModal('${escapeHtml(p.uid)}')"><i class="fas fa-wallet"></i> +/- Wallet</button>` : `<small style="color:#64748b;">View Only</small>`}</td>
         </tr>`;
     }).join("");
 }
@@ -1371,14 +1773,14 @@ async function submitAdminWalletAdjustment() {
 }
 
 // =======================================================
-// 9. CAMP PROMO CODE MANAGER (SUPER ADMIN ONLY)
+// 10. PROMO CODE MANAGER (SUPER ADMIN ONLY)
 // =======================================================
 function renderPromoTable() {
     const tbody = document.getElementById("promoTableBody");
     if (!tbody) return;
 
     if (allPromoCodes.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:#64748b;">No camp promo codes created yet.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-row-cell" style="text-align:center; padding:24px; color:#64748b;">No promo codes created yet.</td></tr>`;
         return;
     }
 
@@ -1387,14 +1789,16 @@ function renderPromoTable() {
         const discTxt = p.discount_type === "percent" ? `${p.discount_value}% OFF` : `₹${p.discount_value} OFF`;
         return `
         <tr>
-            <td><strong style="color:var(--primary); letter-spacing:0.5px;">${escapeHtml(p.code)}</strong></td>
-            <td><span class="badge b-confirmed">${escapeHtml(String(p.apply_on || "all").toUpperCase())}</span></td>
-            <td><strong>${escapeHtml(discTxt)}</strong><br><small style="color:#64748b;">Min: ₹${Number(p.min_order || 0)}</small></td>
-            <td><strong>${Number(p.used_count || 0)}</strong></td>
-            <td><span class="badge ${isActive ? "b-completed" : "b-cancelled"}">${isActive ? "ACTIVE" : "INACTIVE"}</span></td>
-            <td>
-                <button class="btn-act ${isActive ? "btn-amber" : "btn-green"}" onclick="togglePromoStatus('${escapeHtml(p.code)}', '${isActive ? "inactive" : "active"}')">${isActive ? "Turn OFF" : "Turn ON"}</button>
-                <button class="btn-act btn-red" onclick="deletePromoCode('${escapeHtml(p.code)}')"><i class="fas fa-trash"></i></button>
+            <td data-label="Promo Code"><strong style="color:var(--primary); letter-spacing:0.5px;">${escapeHtml(p.code)}</strong></td>
+            <td data-label="Applies On"><span class="badge b-confirmed">${escapeHtml(String(p.apply_on || "all").toUpperCase())}</span></td>
+            <td data-label="Discount"><strong>${escapeHtml(discTxt)}</strong><br><small style="color:#64748b;">Min: ₹${Number(p.min_order || 0)}</small></td>
+            <td data-label="Times Used"><strong>${Number(p.used_count || 0)}</strong></td>
+            <td data-label="Status"><span class="badge ${isActive ? "b-completed" : "b-cancelled"}">${isActive ? "ACTIVE" : "INACTIVE"}</span></td>
+            <td data-label="Actions">
+                <div class="actions-wrap">
+                    <button class="btn-act ${isActive ? "btn-amber" : "btn-green"}" onclick="togglePromoStatus('${escapeHtml(p.code)}', '${isActive ? "inactive" : "active"}')">${isActive ? "Turn OFF" : "Turn ON"}</button>
+                    <button class="btn-act btn-red" onclick="deletePromoCode('${escapeHtml(p.code)}')"><i class="fas fa-trash"></i> Delete</button>
+                </div>
             </td>
         </tr>`;
     }).join("");
@@ -1441,7 +1845,7 @@ async function deletePromoCode(code) {
 }
 
 // =======================================================
-// 10. WALLET & WITHDRAWALS (SUPER ADMIN ONLY)
+// 11. WALLET & WITHDRAWALS (SUPER ADMIN ONLY)
 // =======================================================
 function switchWithdrawSubTab(sub) {
     currentWithdrawSub = sub;
@@ -1465,7 +1869,7 @@ function renderWithdrawalsTable() {
         });
 
         if (list.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:#64748b;">No KYC requests found.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" class="empty-row-cell" style="text-align:center; padding:24px; color:#64748b;">No KYC requests found.</td></tr>`;
             return;
         }
 
@@ -1474,12 +1878,12 @@ function renderWithdrawalsTable() {
             const isApproved = st.toLowerCase() === "approved";
             return `
             <tr>
-                <td>${formatDateDisplay(req.created_at || req.timestamp)}</td>
-                <td><strong>${escapeHtml(req.user_id || req.userId || "-")}</strong></td>
-                <td><strong>${escapeHtml(req.full_name || req.fullName || "-")}</strong><br><small>${escapeHtml(req.profession || "")}</small></td>
-                <td>UPI: <strong>${escapeHtml(req.upi_id || req.upiId || "-")}</strong><br><small>${req.user_image ? `<a href="${escapeHtml(req.user_image)}" target="_blank">Photo</a> | ` : ""}${req.prof_doc ? `<a href="${escapeHtml(req.prof_doc)}" target="_blank">Doc</a> | ` : ""}${req.qr_code ? `<a href="${escapeHtml(req.qr_code)}" target="_blank">QR</a>` : ""}</small></td>
-                <td><span class="badge ${isApproved ? "b-completed" : "b-pending"}">${escapeHtml(st)}</span></td>
-                <td>${isApproved ? "Approved ✅" : `<button class="btn-act btn-blue" onclick="approveKycProfile('${escapeHtml(req.docId)}', '${escapeHtml(req.uid || "")}')">Approve KYC</button>`}</td>
+                <td data-label="Date">${formatDateDisplay(req.created_at || req.timestamp)}</td>
+                <td data-label="User ID"><strong>${escapeHtml(req.user_id || req.userId || "-")}</strong></td>
+                <td data-label="Name & Profession"><strong>${escapeHtml(req.full_name || req.fullName || "-")}</strong><br><small>${escapeHtml(req.profession || "")}</small></td>
+                <td data-label="UPI & Documents">UPI: <strong>${escapeHtml(req.upi_id || req.upiId || "-")}</strong><br><small>${req.user_image ? `<a href="${escapeHtml(req.user_image)}" target="_blank">Photo</a> | ` : ""}${req.prof_doc ? `<a href="${escapeHtml(req.prof_doc)}" target="_blank">Doc</a> | ` : ""}${req.qr_code ? `<a href="${escapeHtml(req.qr_code)}" target="_blank">QR</a>` : ""}</small></td>
+                <td data-label="Status"><span class="badge ${isApproved ? "b-completed" : "b-pending"}">${escapeHtml(st)}</span></td>
+                <td data-label="Action">${isApproved ? "Approved ✅" : `<button class="btn-act btn-blue" onclick="approveKycProfile('${escapeHtml(req.docId)}', '${escapeHtml(req.uid || "")}')">Approve KYC</button>`}</td>
             </tr>`;
         }).join("");
     } else {
@@ -1491,7 +1895,7 @@ function renderWithdrawalsTable() {
         });
 
         if (list.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:24px; color:#64748b;">No payout requests found.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="8" class="empty-row-cell" style="text-align:center; padding:24px; color:#64748b;">No payout requests found.</td></tr>`;
             return;
         }
 
@@ -1500,14 +1904,14 @@ function renderWithdrawalsTable() {
             const isPaid = st.toLowerCase() === "paid";
             return `
             <tr>
-                <td>${formatDateDisplay(req.created_at || req.timestamp)}</td>
-                <td><strong>${escapeHtml(req.user_id || req.userId || "-")}</strong></td>
-                <td><strong>${escapeHtml(req.patient_name || req.patientName || "-")}</strong></td>
-                <td><strong style="color:var(--danger); font-size:14.5px;">₹${Number(req.amount || 0)}</strong></td>
-                <td><strong style="color:var(--primary);">${escapeHtml(req.upi_id || req.upiId || "-")}</strong></td>
-                <td>${escapeHtml(req.txn_id || req.remarks || "-")}</td>
-                <td><span class="badge ${isPaid ? "b-completed" : "b-pending"}">${escapeHtml(st)}</span></td>
-                <td>${isPaid ? "Paid ✅" : `<button class="btn-act btn-green" onclick="markPayoutPaid('${escapeHtml(req.docId)}')">Mark Paid</button>`}</td>
+                <td data-label="Date">${formatDateDisplay(req.created_at || req.timestamp)}</td>
+                <td data-label="User ID"><strong>${escapeHtml(req.user_id || req.userId || "-")}</strong></td>
+                <td data-label="Patient Name"><strong>${escapeHtml(req.patient_name || req.patientName || "-")}</strong></td>
+                <td data-label="Amount"><strong style="color:var(--danger); font-size:15px;">₹${Number(req.amount || 0)}</strong></td>
+                <td data-label="Pay To (UPI)"><strong style="color:var(--primary);">${escapeHtml(req.upi_id || req.upiId || "-")}</strong></td>
+                <td data-label="UTR / Remarks">${escapeHtml(req.txn_id || req.remarks || "-")}</td>
+                <td data-label="Status"><span class="badge ${isPaid ? "b-completed" : "b-pending"}">${escapeHtml(st)}</span></td>
+                <td data-label="Action">${isPaid ? "Paid ✅" : `<button class="btn-act btn-green" onclick="markPayoutPaid('${escapeHtml(req.docId)}')">Mark Paid</button>`}</td>
             </tr>`;
         }).join("");
     }
@@ -1547,13 +1951,20 @@ async function markPayoutPaid(docId) {
 }
 
 // =======================================================
-// 11. PRESCRIPTIONS & SUPPORT QUERIES
+// 12. PRESCRIPTIONS, SUPPORT QUERIES & PATIENT REVIEWS
 // =======================================================
 function switchSupportSubTab(sub) {
     document.getElementById("subtab-rx").classList.toggle("active", sub === "rx");
     document.getElementById("subtab-tickets").classList.toggle("active", sub === "tickets");
+    const revTab = document.getElementById("subtab-reviews");
+    if (revTab) revTab.classList.toggle("active", sub === "reviews");
+
     document.getElementById("subpanel-rx").style.display = sub === "rx" ? "block" : "none";
     document.getElementById("subpanel-tickets").style.display = sub === "tickets" ? "block" : "none";
+    const revPanel = document.getElementById("subpanel-reviews");
+    if (revPanel) revPanel.style.display = sub === "reviews" ? "block" : "none";
+
+    if (sub === "reviews") renderPatientReviewsTable();
 }
 
 function renderRxAndSupportTables() {
@@ -1562,19 +1973,19 @@ function renderRxAndSupportTables() {
 
     if (rxBody) {
         if (allPrescriptions.length === 0) {
-            rxBody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:#64748b;">No prescriptions uploaded yet.</td></tr>`;
+            rxBody.innerHTML = `<tr><td colspan="6" class="empty-row-cell" style="text-align:center; padding:24px; color:#64748b;">No prescriptions uploaded yet.</td></tr>`;
         } else {
             rxBody.innerHTML = allPrescriptions.map(r => {
                 const st = String(r.status || "Pending");
                 const fileUrl = r.prescription_url || r.file_url || "";
                 return `
                 <tr>
-                    <td><strong>${escapeHtml(r.prescription_id || r.docId)}</strong><br><small>${formatDateDisplay(r.created_at || r.upload_date)}</small></td>
-                    <td><strong>${escapeHtml(r.patient_name || r.user_id || "Guest")}</strong><br><small>📞 ${escapeHtml(r.mobile || r.mobile_number || "-")}</small></td>
-                    <td>${fileUrl ? `<a href="${escapeHtml(fileUrl)}" target="_blank" style="color:var(--primary); font-weight:700;">View Prescription</a>` : "N/A"}</td>
-                    <td><small>${escapeHtml(r.notes || r.patient_notes || "-")}</small></td>
-                    <td><span class="badge ${st.toLowerCase() === "completed" ? "b-completed" : "b-pending"}">${escapeHtml(st)}</span></td>
-                    <td>${st.toLowerCase() !== "completed" ? `<button class="btn-act btn-green" onclick="markRxCompleted('${escapeHtml(r.docId)}')">Mark Processed</button>` : "Done"}</td>
+                    <td data-label="RX ID & Date"><strong>${escapeHtml(r.prescription_id || r.docId)}</strong><br><small>${formatDateDisplay(r.created_at || r.upload_date)}</small></td>
+                    <td data-label="Patient"><strong>${escapeHtml(r.patient_name || r.user_id || "Guest")}</strong><br><small>📞 ${escapeHtml(r.mobile || r.mobile_number || "-")}</small></td>
+                    <td data-label="Prescription">${fileUrl ? `<a href="${escapeHtml(fileUrl)}" target="_blank" class="btn-act btn-gray">View Prescription</a>` : "N/A"}</td>
+                    <td data-label="Notes"><small>${escapeHtml(r.notes || r.patient_notes || "-")}</small></td>
+                    <td data-label="Status"><span class="badge ${st.toLowerCase() === "completed" ? "b-completed" : "b-pending"}">${escapeHtml(st)}</span></td>
+                    <td data-label="Action">${st.toLowerCase() !== "completed" ? `<button class="btn-act btn-green" onclick="markRxCompleted('${escapeHtml(r.docId)}')">Mark Processed</button>` : "Done"}</td>
                 </tr>`;
             }).join("");
         }
@@ -1582,22 +1993,60 @@ function renderRxAndSupportTables() {
 
     if (supBody) {
         if (allSupportQueries.length === 0) {
-            supBody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:#64748b;">No support tickets found.</td></tr>`;
+            supBody.innerHTML = `<tr><td colspan="6" class="empty-row-cell" style="text-align:center; padding:24px; color:#64748b;">No support tickets found.</td></tr>`;
         } else {
             supBody.innerHTML = allSupportQueries.map(q => {
                 const st = String(q.status || "Open");
                 return `
                 <tr>
-                    <td><strong>${escapeHtml(q.ticket_id || q.docId)}</strong><br><small>${formatDateDisplay(q.created_at || q.date)}</small></td>
-                    <td><strong>${escapeHtml(q.name || "-")}</strong><br><small>📞 ${escapeHtml(q.mobile || "-")}</small></td>
-                    <td><strong>${escapeHtml(q.issue_type || "-")}</strong><br><small>Order: ${escapeHtml(q.order_id || "N/A")}</small></td>
-                    <td style="max-width:250px;"><small>${escapeHtml(q.message || "-")}</small></td>
-                    <td><span class="badge ${st.toLowerCase() === "resolved" ? "b-completed" : "b-pending"}">${escapeHtml(st)}</span></td>
-                    <td>${st.toLowerCase() !== "resolved" ? `<button class="btn-act btn-green" onclick="resolveTicket('${escapeHtml(q.docId)}')">Mark Resolved</button>` : "Resolved"}</td>
+                    <td data-label="Ticket & Date"><strong>${escapeHtml(q.ticket_id || q.docId)}</strong><br><small>${formatDateDisplay(q.created_at || q.date)}</small></td>
+                    <td data-label="User Info"><strong>${escapeHtml(q.name || "-")}</strong><br><small>📞 ${escapeHtml(q.mobile || "-")}</small></td>
+                    <td data-label="Issue & Order"><strong>${escapeHtml(q.issue_type || "-")}</strong><br><small>Order: ${escapeHtml(q.order_id || "N/A")}</small></td>
+                    <td data-label="Message"><small>${escapeHtml(q.message || "-")}</small></td>
+                    <td data-label="Status"><span class="badge ${st.toLowerCase() === "resolved" ? "b-completed" : "b-pending"}">${escapeHtml(st)}</span></td>
+                    <td data-label="Action">${st.toLowerCase() !== "resolved" ? `<button class="btn-act btn-green" onclick="resolveTicket('${escapeHtml(q.docId)}')">Mark Resolved</button>` : "Resolved"}</td>
                 </tr>`;
             }).join("");
         }
     }
+}
+
+function renderPatientReviewsTable() {
+    const tbody = document.getElementById("reviewsTableBody");
+    const avgEl = document.getElementById("kpiAvgRating");
+    const totalEl = document.getElementById("kpiTotalReviews");
+    if (!tbody) return;
+
+    const reviewed = allBookings.filter(b => Number(b.rating) > 0);
+
+    if (totalEl) totalEl.innerText = reviewed.length;
+    if (avgEl) {
+        const avg = reviewed.length
+            ? (reviewed.reduce((s, b) => s + Number(b.rating || 0), 0) / reviewed.length).toFixed(1)
+            : "0.0";
+        avgEl.innerText = `${avg} ★`;
+    }
+
+    if (reviewed.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-row-cell" style="text-align:center; padding:26px; color:#64748b;">No patient reviews submitted yet.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = reviewed.map(b => {
+        const items = Array.isArray(b.cart_items) ? b.cart_items : [];
+        const testsStr = items.map(i => i.service_name || "Test").join(", ") || "Diagnostic Order";
+        const labsStr = [...new Set(items.map(i => i.selected_lab_name).filter(Boolean))].join(", ") || "Bhavya Diagnostics";
+        const revDate = formatDateDisplay(b.feedback_at || b.completed_at || b.created_at);
+
+        return `
+        <tr>
+            <td data-label="Order & Date"><strong>#${escapeHtml(b.order_id || b.docId)}</strong><br><small style="color:#64748b;">${revDate}</small></td>
+            <td data-label="Patient"><strong>${escapeHtml(b.patient_name || "Patient")}</strong><br><small>📞 ${escapeHtml(b.mobile || "-")}</small></td>
+            <td data-label="Tests & Lab"><div>${escapeHtml(testsStr)}</div><small style="color:var(--primary); font-weight:700;">${escapeHtml(labsStr)}</small></td>
+            <td data-label="Rating"><span style="color:#d97706; font-size:15px; font-weight:800;">${renderStarsHtml(b.rating)}</span><br><small style="font-weight:700;">${Number(b.rating)} / 5</small></td>
+            <td data-label="Comment">${b.feedback ? `<div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px; font-size:12.5px;">"${escapeHtml(b.feedback)}"</div>` : `<small style="color:#94a3b8;">No written comment</small>`}</td>
+        </tr>`;
+    }).join("");
 }
 
 async function markRxCompleted(docId) {
@@ -1611,7 +2060,7 @@ async function resolveTicket(docId) {
 }
 
 // =======================================================
-// 12. PROFIT & LOSS ACCOUNTING (BUG #1 FIXED: B2B ONLY ON COMPLETED!)
+// 13. PROFIT & LOSS ACCOUNTING (B2B ONLY ON COMPLETED)
 // =======================================================
 function toggleCustomPnlDates() {
     const period = document.getElementById("pnlPeriodFilter").value;
@@ -1650,13 +2099,8 @@ function calculateProfitAndLoss() {
         const isCompleted = st.includes("complete");
         const isPaid = String(b.payment_status || "").toUpperCase().includes("PAID");
 
-        if (isCompleted || isPaid) {
-            bookingRev += Number(b.final_total || 0);
-        }
-        // STRICT FIX: B2B Lab Cost counted ONLY after booking is COMPLETED!
-        if (isCompleted) {
-            totalLabCost += Number(b.lab_cost || 0);
-        }
+        if (isCompleted || isPaid) bookingRev += Number(b.final_total || 0);
+        if (isCompleted) totalLabCost += Number(b.lab_cost || 0);
     });
 
     let vipRev = 0;
@@ -1699,16 +2143,16 @@ function calculateProfitAndLoss() {
     const expBody = document.getElementById("expensesTableBody");
     if (expBody) {
         if (filteredExpenses.length === 0) {
-            expBody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:#64748b;">No expenses recorded for this period.</td></tr>`;
+            expBody.innerHTML = `<tr><td colspan="6" class="empty-row-cell" style="text-align:center; padding:24px; color:#64748b;">No expenses recorded for this period.</td></tr>`;
         } else {
             expBody.innerHTML = filteredExpenses.map(e => `
                 <tr>
-                    <td><strong>${escapeHtml(e.date || "-")}</strong></td>
-                    <td><span class="badge b-confirmed">${escapeHtml(e.category || "Expense")}</span></td>
-                    <td>${escapeHtml(e.note || "-")}</td>
-                    <td><strong style="color:var(--danger);">₹${Number(e.amount || 0)}</strong></td>
-                    <td><small>${escapeHtml(e.added_by || "Admin")}</small></td>
-                    <td><button class="btn-act btn-red" onclick="deleteClinicExpense('${escapeHtml(e.docId)}')"><i class="fas fa-trash"></i></button></td>
+                    <td data-label="Date"><strong>${escapeHtml(e.date || "-")}</strong></td>
+                    <td data-label="Category"><span class="badge b-confirmed">${escapeHtml(e.category || "Expense")}</span></td>
+                    <td data-label="Description">${escapeHtml(e.note || "-")}</td>
+                    <td data-label="Amount"><strong style="color:var(--danger);">₹${Number(e.amount || 0)}</strong></td>
+                    <td data-label="Added By"><small>${escapeHtml(e.added_by || "Admin")}</small></td>
+                    <td data-label="Action"><button class="btn-act btn-red" onclick="deleteClinicExpense('${escapeHtml(e.docId)}')"><i class="fas fa-trash"></i> Delete</button></td>
                 </tr>`).join("");
         }
     }
@@ -1759,14 +2203,14 @@ async function deleteClinicExpense(docId) {
 }
 
 // =======================================================
-// 13. STAFF MANAGEMENT & 1-YEAR OLD DATA BACKUP + DELETE
+// 14. STAFF MANAGEMENT & 1-YEAR OLD DATA BACKUP + DELETE
 // =======================================================
 function renderStaffTable() {
     const tbody = document.getElementById("staffTableBody");
     if (!tbody) return;
 
     if (allStaffList.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:24px; color:#64748b;">No staff accounts created yet.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-row-cell" style="text-align:center; padding:24px; color:#64748b;">No staff accounts created yet.</td></tr>`;
         return;
     }
 
@@ -1774,19 +2218,19 @@ function renderStaffTable() {
         const st = String(s.status || "active").toLowerCase();
         return `
         <tr>
-            <td><strong>${escapeHtml(s.name || "-")}</strong></td>
-            <td>${escapeHtml(s.email)}</td>
-            <td>
-                <select class="input-ctrl" style="padding:5px 8px; font-size:12px;" onchange="changeStaffRole('${escapeHtml(s.email)}', this.value)">
+            <td data-label="Name"><strong>${escapeHtml(s.name || "-")}</strong></td>
+            <td data-label="Email">${escapeHtml(s.email)}</td>
+            <td data-label="Role">
+                <select class="input-ctrl" style="padding:6px 8px; font-size:12px; width:100%;" onchange="changeStaffRole('${escapeHtml(s.email)}', this.value)">
+                    <option value="booking_staff" ${s.role === "booking_staff" ? "selected" : ""}>Booking Admin (All Booking Actions)</option>
                     <option value="report_staff" ${s.role === "report_staff" ? "selected" : ""}>Report Team</option>
                     <option value="phlebo_staff" ${s.role === "phlebo_staff" ? "selected" : ""}>Technician / Phlebo</option>
-                    <option value="booking_staff" ${s.role === "booking_staff" ? "selected" : ""}>Booking Desk</option>
                     <option value="vip_staff" ${s.role === "vip_staff" ? "selected" : ""}>VIP Desk</option>
                     <option value="super_admin" ${s.role === "super_admin" ? "selected" : ""}>Super Admin</option>
                 </select>
             </td>
-            <td><span class="badge ${st === "active" ? "b-completed" : "b-cancelled"}">${escapeHtml(st)}</span></td>
-            <td>
+            <td data-label="Status"><span class="badge ${st === "active" ? "b-completed" : "b-cancelled"}">${escapeHtml(st)}</span></td>
+            <td data-label="Action">
                 <button class="btn-act ${st === "active" ? "btn-red" : "btn-green"}" onclick="toggleStaffStatus('${escapeHtml(s.email)}', '${st}')">
                     ${st === "active" ? "Deactivate" : "Activate"}
                 </button>
@@ -1866,9 +2310,6 @@ async function toggleStaffStatus(email, curStatus) {
     showAdminToast(`${email} set to ${next.toUpperCase()}`, "success");
 }
 
-// =======================================================
-// 1-YEAR OLD DATA CSV BACKUP & BATCH DELETE (SUPER ADMIN)
-// =======================================================
 function getOneYearCutoffMillis() {
     const d = new Date();
     d.setDate(d.getDate() - 365);
@@ -1904,7 +2345,6 @@ async function backupAndDeleteOldRecords() {
         return showMsg("No bookings or prescriptions older than 365 days found.", "Already Clean");
     }
 
-    // Step 1: Download CSV Backup BEFORE deleting anything
     const csvRows = [
         ["Order ID", "Date", "Patient Name", "Mobile", "Tests", "Status", "Payment Status", "Final Total (INR)", "B2B Lab Cost (INR)"]
     ];
@@ -1939,7 +2379,6 @@ async function backupAndDeleteOldRecords() {
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Deleting Old Data...';
 
     try {
-        // Delete associated report PDFs from Storage safely
         if (storage) {
             for (const b of oldBookings) {
                 const urls = Array.isArray(b.report_pdf) ? b.report_pdf : (b.report_url ? [b.report_url] : []);
@@ -1951,7 +2390,6 @@ async function backupAndDeleteOldRecords() {
             }
         }
 
-        // Batch delete in chunks of 450 (Firestore limit is 500 per batch)
         const targets = [
             ...oldBookings.map(b => db.collection("bookings").doc(b.docId)),
             ...oldRx.map(r => db.collection("prescriptions").doc(r.docId))
@@ -1969,6 +2407,6 @@ async function backupAndDeleteOldRecords() {
         showMsg("Cleanup error: " + err.message, "Error");
     } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-download"></i> Download CSV Backup &amp; Delete 1-Year Old Data';
+        btn.innerHTML = '<i class="fas fa-download"></i> Download CSV Backup &amp; Delete Old Data';
     }
 }
