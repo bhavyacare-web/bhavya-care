@@ -20,59 +20,146 @@
             --border: #e2e8f0;
         }
         * { box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
-        body { margin: 0; padding: 0; background: var(--bg-color); color: var(--text-main); }
+        body { margin: 0; padding: 0; background: var(--bg-color); color: var(--text-main); overflow-x: hidden; }
 
-        /* LOGIN GATE OVERLAY */
-        #adminLoginGate { position: fixed; inset: 0; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 18px; }
-        .login-card { background: white; width: 100%; max-width: 390px; border-radius: 22px; padding: 30px 24px; text-align: center; box-shadow: 0 25px 50px rgba(0,0,0,0.35); }
-        .login-card img { height: 54px; border-radius: 10px; margin-bottom: 12px; }
+        /* ===================================================== */
+        /* ✨ PREMIUM ADMIN & STAFF LOGIN GATE                   */
+        /* ===================================================== */
+        #adminLoginGate {
+            position: fixed; inset: 0;
+            background: radial-gradient(circle at top right, #1e3a8a 0%, #0f172a 55%, #020617 100%);
+            z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 18px;
+        }
+        .login-card {
+            background: #ffffff; width: 100%; max-width: 410px; border-radius: 24px;
+            padding: 0 0 26px; text-align: center; overflow: hidden;
+            box-shadow: 0 28px 60px rgba(0, 0, 0, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            animation: cardFadeIn 0.3s ease-out;
+        }
+        @keyframes cardFadeIn {
+            from { opacity: 0; transform: translateY(14px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .login-top-banner {
+            background: linear-gradient(135deg, #0056b3 0%, #0284c7 60%, #10b981 100%);
+            padding: 24px 22px 34px; color: white; position: relative;
+        }
+        .login-top-banner h2 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.3px; }
+        .login-top-banner p { margin: 5px 0 0; font-size: 12px; opacity: 0.92; font-weight: 500; }
+        .login-logo-ring {
+            width: 68px; height: 68px; border-radius: 18px; background: #ffffff;
+            padding: 5px; margin: -34px auto 12px; position: relative; z-index: 2;
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16); border: 2px solid #e0f2fe;
+        }
+        .login-logo-ring img { width: 100%; height: 100%; object-fit: contain; border-radius: 13px; display: block; }
+        .login-body { padding: 0 24px; }
+        .login-roles-strip {
+            display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; margin-bottom: 18px;
+        }
+        .login-roles-strip span {
+            font-size: 10px; font-weight: 700; background: #f1f5f9; color: #475569;
+            padding: 3px 8px; border-radius: 999px; border: 1px solid #e2e8f0;
+        }
+        .auth-field { position: relative; margin-bottom: 12px; text-align: left; }
+        .auth-field label { display: block; font-size: 11.5px; font-weight: 700; color: #334155; margin-bottom: 5px; }
+        .auth-input-wrap { position: relative; display: flex; align-items: center; }
+        .auth-input-wrap i.field-ico { position: absolute; left: 13px; color: #94a3b8; font-size: 14px; pointer-events: none; }
+        .auth-input-wrap input {
+            width: 100%; padding: 12px 38px 12px 38px; border: 1.5px solid #cbd5e1;
+            border-radius: 12px; font-size: 14px; font-weight: 600; color: #0f172a;
+            background: #f8fafc; outline: none; transition: 0.2s;
+        }
+        .auth-input-wrap input:focus { border-color: var(--primary); background: #ffffff; box-shadow: 0 0 0 3px var(--primary-light); }
+        .toggle-pass-btn {
+            position: absolute; right: 11px; background: none; border: none; color: #64748b;
+            cursor: pointer; font-size: 14px; padding: 4px;
+        }
+        .btn-gate-submit {
+            width: 100%; border: none; padding: 13.5px; border-radius: 12px;
+            background: linear-gradient(135deg, #0056b3 0%, #1d4ed8 100%);
+            color: #ffffff; font-size: 15px; font-weight: 800; cursor: pointer;
+            box-shadow: 0 8px 20px rgba(0, 86, 179, 0.28); transition: 0.2s; margin-top: 4px;
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn-gate-submit:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.05); }
+        .btn-gate-submit:disabled { opacity: 0.7; cursor: not-allowed; }
+        .login-footer-links {
+            margin-top: 16px; padding-top: 14px; border-top: 1px dashed #e2e8f0;
+            display: flex; justify-content: space-between; align-items: center; font-size: 12px;
+        }
 
         /* NAVBAR */
-        .navbar { background: #ffffff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 12px rgba(0,0,0,0.05); position: sticky; top: 0; z-index: 100; border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 10px; }
-        .brand-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-        .brand-wrap img { height: 38px; border-radius: 8px; }
-        .brand-wrap h1 { font-size: 18px; font-weight: 800; margin: 0; color: var(--primary); }
+        .navbar { background: #ffffff; padding: 11px 18px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 12px rgba(0,0,0,0.05); position: sticky; top: 0; z-index: 100; border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 10px; }
+        .brand-wrap { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; min-width: 0; }
+        .brand-wrap img { height: 36px; width: 36px; border-radius: 8px; object-fit: contain; flex-shrink: 0; }
+        .brand-wrap h1 { font-size: 17px; font-weight: 800; margin: 0; color: var(--primary); line-height: 1.15; }
         .brand-wrap span { color: var(--success); }
-        .role-pill { background: var(--primary-light); color: var(--primary); font-size: 10.5px; font-weight: 800; padding: 4px 10px; border-radius: 20px; text-transform: uppercase; }
-        .live-pill { background: var(--success-soft); color: #065f46; font-size: 10.5px; font-weight: 800; padding: 4px 9px; border-radius: 20px; display: inline-flex; align-items: center; gap: 5px; }
+        .role-pill { background: var(--primary-light); color: var(--primary); font-size: 10px; font-weight: 800; padding: 3px 9px; border-radius: 20px; text-transform: uppercase; }
+        .live-pill { background: var(--success-soft); color: #065f46; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 20px; display: inline-flex; align-items: center; gap: 5px; }
         .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); animation: pulseDot 1.5s infinite; }
         @keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 
         .nav-right { display: flex; align-items: center; gap: 8px; }
-        .btn-sm { border: none; padding: 8px 13px; border-radius: 9px; font-weight: 700; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: 0.2s; }
+        .btn-sm { border: none; padding: 8px 12px; border-radius: 9px; font-weight: 700; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: 0.2s; }
         .btn-refresh { background: var(--primary-light); color: var(--primary); }
         .btn-logout { background: var(--danger-soft); color: var(--danger); }
 
         /* MAIN TABS BAR */
-        .main-tabs { background: #ffffff; padding: 9px 20px; display: flex; gap: 8px; overflow-x: auto; border-bottom: 1px solid var(--border); white-space: nowrap; -webkit-overflow-scrolling: touch; }
+        .main-tabs { background: #ffffff; padding: 9px 16px; display: flex; gap: 8px; overflow-x: auto; border-bottom: 1px solid var(--border); white-space: nowrap; -webkit-overflow-scrolling: touch; position: sticky; top: 58px; z-index: 90; }
         .main-tabs::-webkit-scrollbar { display: none; }
-        .main-tab-btn { background: #f8fafc; border: 1px solid var(--border); color: var(--text-muted); padding: 9px 15px; border-radius: 10px; font-weight: 700; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: 0.2s; flex: 0 0 auto; }
+        .main-tab-btn { background: #f8fafc; border: 1px solid var(--border); color: var(--text-muted); padding: 9px 14px; border-radius: 10px; font-weight: 700; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: 0.2s; flex: 0 0 auto; }
         .main-tab-btn.active { background: var(--primary); color: white; border-color: var(--primary); box-shadow: 0 4px 12px rgba(0,86,179,0.2); }
         .tab-count-badge { background: var(--danger); color: white; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 999px; display: none; }
 
-        .container { max-width: 1360px; margin: 18px auto; padding: 0 16px 60px; }
+        .container { max-width: 1360px; margin: 16px auto; padding: 0 14px 60px; }
         .section-panel { display: none; }
         .section-panel.active { display: block; }
 
         /* KPI SUMMARY CARDS */
-        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 18px; }
-        .kpi-card { background: white; padding: 18px; border-radius: 15px; border: 1px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,0.02); }
-        .kpi-label { font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 5px; }
-        .kpi-val { font-size: 24px; font-weight: 800; color: var(--text-main); }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 16px; }
+        .kpi-card { background: white; padding: 16px; border-radius: 15px; border: 1px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,0.02); }
+        .kpi-label { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 5px; }
+        .kpi-val { font-size: 23px; font-weight: 800; color: var(--text-main); }
         .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 4px; font-weight: 600; }
 
         /* TOOLBAR & FILTERS */
-        .toolbar { background: white; padding: 13px 16px; border-radius: 14px; border: 1px solid var(--border); margin-bottom: 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-        .input-ctrl { padding: 9px 12px; border: 1.5px solid var(--border); border-radius: 9px; font-size: 13px; font-weight: 600; outline: none; background: #f8fafc; color: var(--text-main); }
+        .toolbar { background: white; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border); margin-bottom: 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        .input-ctrl { padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 9px; font-size: 13px; font-weight: 600; outline: none; background: #f8fafc; color: var(--text-main); }
         .input-ctrl:focus { border-color: var(--primary); background: white; }
         .search-grow { flex: 1; min-width: 200px; }
 
-        /* TABLES */
+        /* DESKTOP TABLES */
         .table-card { background: white; border-radius: 15px; border: 1px solid var(--border); overflow-x: auto; box-shadow: 0 4px 15px rgba(0,0,0,0.03); }
-        table { width: 100%; border-collapse: collapse; min-width: 1020px; }
-        th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid #f1f5f9; font-size: 12.5px; vertical-align: middle; }
-        th { background: #f8fafc; color: var(--text-muted); font-weight: 800; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; border-bottom: 2px solid var(--border); }
-        tr:hover { background: #f8fafc; }
+        table.responsive-table { width: 100%; border-collapse: collapse; min-width: 980px; }
+        table.responsive-table th, table.responsive-table td { padding: 12px 14px; text-align: left; border-bottom: 1px solid #f1f5f9; font-size: 12.5px; vertical-align: middle; }
+        table.responsive-table th { background: #f8fafc; color: var(--text-muted); font-weight: 800; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; border-bottom: 2px solid var(--border); }
+        table.responsive-table tr:hover { background: #f8fafc; }
+
+        /* FULL-WIDTH PATIENT REVIEW ROW BELOW BOOKING */
+        tr.booking-review-subrow td {
+            background: #fffbeb;
+            border-bottom: 2px solid #cbd5e1;
+            padding: 9px 14px;
+            font-size: 12.5px;
+            color: #78350f;
+        }
+        .review-strip-inner {
+            display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+        }
+
+        /* UNAPPROVED VIP BOOKING WARNING BOX */
+        .vip-unapproved-warn {
+            margin-top: 6px;
+            background: #fef2f2;
+            border: 1.5px solid #ef4444;
+            color: #991b1b;
+            padding: 7px 9px;
+            border-radius: 8px;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1.4;
+        }
 
         /* BADGES & BUTTONS */
         .badge { padding: 4px 9px; border-radius: 20px; font-size: 10.5px; font-weight: 800; display: inline-block; text-transform: uppercase; }
@@ -82,48 +169,124 @@
         .b-completed { background: var(--success-soft); color: #065f46; }
         .b-cancelled { background: var(--danger-soft); color: #991b1b; }
 
-        .btn-act { border: none; padding: 7px 11px; border-radius: 8px; font-size: 11.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; margin: 2px; text-decoration: none; }
+        .btn-act { border: none; padding: 8px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; margin: 2px; text-decoration: none; }
         .btn-blue { background: var(--primary); color: white; }
         .btn-sky { background: #0284c7; color: white; }
         .btn-green { background: var(--success); color: white; }
         .btn-amber { background: var(--warning); color: #1e293b; }
         .btn-red { background: var(--danger); color: white; }
         .btn-gray { background: #e2e8f0; color: var(--text-main); }
+        .btn-wa { background: #25D366; color: white; }
+
+        .actions-wrap { display: flex; flex-wrap: wrap; gap: 5px; }
 
         .sub-tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
-        .sub-tab { background: white; border: 1px solid var(--border); padding: 8px 14px; border-radius: 8px; font-weight: 700; font-size: 12.5px; cursor: pointer; color: var(--text-muted); }
+        .sub-tab { background: white; border: 1px solid var(--border); padding: 9px 14px; border-radius: 9px; font-weight: 700; font-size: 12.5px; cursor: pointer; color: var(--text-muted); }
         .sub-tab.active { background: #0f172a; color: white; border-color: #0f172a; }
 
         /* MODALS */
-        .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 2000; align-items: center; justify-content: center; padding: 14px; backdrop-filter: blur(3px); }
+        .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 2000; align-items: center; justify-content: center; padding: 12px; backdrop-filter: blur(3px); }
         .modal-backdrop.active { display: flex; }
-        .modal-box { background: white; width: 100%; max-width: 560px; border-radius: 18px; padding: 22px; max-height: 90vh; overflow-y: auto; position: relative; box-shadow: 0 20px 50px rgba(0,0,0,0.25); }
+        .modal-box { background: white; width: 100%; max-width: 560px; border-radius: 18px; padding: 20px; max-height: 92vh; overflow-y: auto; position: relative; box-shadow: 0 20px 50px rgba(0,0,0,0.25); }
         .modal-close { position: absolute; right: 14px; top: 14px; border: none; background: #f1f5f9; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: 16px; color: var(--text-muted); }
         .form-label { display: block; font-size: 12px; font-weight: 700; color: var(--text-muted); margin: 11px 0 4px; }
-        .full-input { width: 100%; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 13.5px; font-weight: 600; outline: none; background: #f8fafc; }
+        .full-input { width: 100%; padding: 11px 12px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px; font-weight: 600; outline: none; background: #f8fafc; }
         .full-input:focus { border-color: var(--primary); background: #fff; }
 
-        .patient-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border); }
+        .patient-avatar { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border); }
 
         /* WALK-IN SEARCH RESULTS */
         .walkin-results { border: 1px solid var(--border); border-radius: 10px; max-height: 170px; overflow-y: auto; margin-top: 6px; display: none; background: #fff; }
-        .walkin-res-row { padding: 8px 12px; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; gap: 8px; }
+        .walkin-res-row { padding: 9px 12px; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; gap: 8px; }
         .walkin-selected-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-top: 10px; font-size: 12.5px; }
 
         /* ADMIN TOAST */
-        #adminToastBox { position: fixed; bottom: 20px; right: 20px; z-index: 99999; display: flex; flex-direction: column; gap: 8px; max-width: 340px; }
-        .admin-toast { background: #0f172a; color: #fff; padding: 12px 16px; border-radius: 11px; font-size: 13px; font-weight: 700; box-shadow: 0 10px 25px rgba(0,0,0,0.22); }
+        #adminToastBox { position: fixed; bottom: 18px; right: 16px; left: 16px; z-index: 99999; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+        .admin-toast { background: #0f172a; color: #fff; padding: 12px 16px; border-radius: 11px; font-size: 13px; font-weight: 700; box-shadow: 0 10px 25px rgba(0,0,0,0.22); max-width: 340px; }
         .admin-toast.success { background: #059669; }
         .admin-toast.error { background: #dc2626; }
 
-        @media (max-width: 640px) {
-            .navbar { padding: 10px 14px; }
-            .brand-wrap h1 { font-size: 16px; }
-            .main-tabs { padding: 8px 12px; }
-            .container { padding: 0 10px 50px; margin-top: 14px; }
-            .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
-            .kpi-card { padding: 14px; }
+        .two-col-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+        /* ===================================================== */
+        /* 📱 100% MOBILE-FRIENDLY CARD VIEW (<= 768px)          */
+        /* ===================================================== */
+        @media (max-width: 768px) {
+            .navbar { padding: 10px 12px; gap: 8px; }
+            .brand-wrap h1 { font-size: 15.5px; }
+            .nav-right { width: 100%; justify-content: space-between; }
+            .nav-right .btn-sm { flex: 1; justify-content: center; padding: 9px 10px; }
+
+            .main-tabs { position: static; padding: 8px 10px; }
+            .main-tab-btn { padding: 9px 13px; font-size: 12px; }
+
+            .container { padding: 0 10px 55px; margin-top: 12px; }
+            .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 9px; margin-bottom: 12px; }
+            .kpi-card { padding: 13px; border-radius: 13px; }
             .kpi-val { font-size: 20px; }
+
+            .toolbar { padding: 11px; gap: 8px; }
+            .toolbar .input-ctrl, .toolbar .search-grow { width: 100%; min-width: 100%; }
+            .toolbar .btn-act { flex: 1; justify-content: center; padding: 10px 12px; }
+            #btnOpenWalkin { width: 100%; margin-left: 0 !important; padding: 11px 14px !important; font-size: 13px; }
+
+            .sub-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+            .sub-tab { flex: 1 1 30%; text-align: center; padding: 9px 8px; font-size: 12px; }
+
+            /* Transform wide tables into stacked mobile cards */
+            .table-card { background: transparent; border: none; box-shadow: none; overflow: visible; }
+            table.responsive-table { min-width: 0 !important; display: block; width: 100%; }
+            table.responsive-table thead { display: none; }
+            table.responsive-table tbody { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+            table.responsive-table tr {
+                display: block;
+                background: #ffffff;
+                border: 1px solid var(--border);
+                border-radius: 15px;
+                padding: 12px 13px;
+                box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+            }
+            table.responsive-table tr.booking-review-subrow {
+                margin-top: -8px;
+                border-top: none;
+                border-top-left-radius: 0;
+                border-top-right-radius: 0;
+                background: #fffbeb;
+                border-color: #fde68a;
+            }
+            table.responsive-table tr:hover { background: #ffffff; }
+            table.responsive-table tr.booking-review-subrow:hover { background: #fffbeb; }
+            table.responsive-table td {
+                display: block;
+                padding: 7px 0;
+                border-bottom: 1px dashed #e2e8f0;
+                font-size: 13px;
+                text-align: left;
+                width: 100%;
+                word-break: break-word;
+            }
+            table.responsive-table td:last-child { border-bottom: none; padding-bottom: 2px; }
+            table.responsive-table td::before {
+                content: attr(data-label);
+                display: block;
+                font-size: 10px;
+                font-weight: 800;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+                color: var(--text-muted);
+                margin-bottom: 3px;
+            }
+            table.responsive-table td.empty-row-cell::before,
+            table.responsive-table tr.booking-review-subrow td::before { display: none; }
+            table.responsive-table td.empty-row-cell { text-align: center !important; padding: 24px 12px !important; border: none; }
+
+            .actions-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 4px; }
+            .actions-wrap .btn-act { width: 100%; margin: 0; padding: 10px 8px; font-size: 12px; }
+            .actions-wrap .btn-full { grid-column: 1 / -1; }
+
+            .two-col-grid { grid-template-columns: 1fr; gap: 0; }
+            .modal-box { padding: 18px 15px; border-radius: 16px; }
+            #adminToastBox { align-items: center; }
         }
     </style>
 </head>
@@ -131,16 +294,55 @@
 
     <div id="adminToastBox"></div>
 
-    <!-- SECURE FIREBASE ADMIN / STAFF LOGIN GATE -->
+    <!-- =================================================== -->
+    <!-- ✨ PREMIUM ADMIN & STAFF LOGIN GATE ✨              -->
+    <!-- =================================================== -->
     <div id="adminLoginGate">
         <div class="login-card">
-            <img src="image/logo.jpeg" alt="Bhavya Diagnostics">
-            <h2 style="margin:0 0 6px; font-size:21px; color:#0f172a;">Admin &amp; Staff Portal</h2>
-            <p style="margin:0 0 18px; font-size:12.5px; color:#64748b;">Bhavya Diagnostics Bahadurgarh • Authorized Access Only</p>
-            <input type="email" id="gateEmail" class="full-input" placeholder="Staff / Admin Email" style="margin-bottom:11px;">
-            <input type="password" id="gatePassword" class="full-input" placeholder="Password" onkeypress="if(event.key==='Enter') handleGateLogin()" style="margin-bottom:15px;">
-            <button id="btnGateLogin" onclick="handleGateLogin()" class="btn-act btn-blue" style="width:100%; justify-content:center; padding:13px; font-size:14.5px;">Sign In <i class="fas fa-arrow-right"></i></button>
-            <p style="margin:14px 0 0; font-size:12px;"><a href="index.html" style="color:#64748b; text-decoration:none;">← Back to Website Home</a></p>
+            <div class="login-top-banner">
+                <h2>Bhavya Diagnostics</h2>
+                <p>Operations &amp; Admin Control Portal • Bahadurgarh</p>
+            </div>
+            <div class="login-logo-ring">
+                <img src="image/logo.jpeg" alt="Bhavya Diagnostics Logo">
+            </div>
+            <div class="login-body">
+                <div class="login-roles-strip">
+                    <span><i class="fas fa-shield-alt"></i> Super Admin</span>
+                    <span><i class="fas fa-calendar-check"></i> Booking Desk</span>
+                    <span><i class="fas fa-file-medical"></i> Report Team</span>
+                    <span><i class="fas fa-vial"></i> Technician</span>
+                </div>
+
+                <div class="auth-field">
+                    <label for="gateEmail">Authorized Email ID</label>
+                    <div class="auth-input-wrap">
+                        <i class="fas fa-envelope field-ico"></i>
+                        <input type="email" id="gateEmail" placeholder="name@bhavyadiagnostics.com" autocomplete="username">
+                    </div>
+                </div>
+
+                <div class="auth-field">
+                    <label for="gatePassword">Password</label>
+                    <div class="auth-input-wrap">
+                        <i class="fas fa-lock field-ico"></i>
+                        <input type="password" id="gatePassword" placeholder="Enter your password" autocomplete="current-password" onkeypress="if(event.key==='Enter') handleGateLogin()">
+                        <button type="button" class="toggle-pass-btn" onclick="toggleGatePassword()" aria-label="Show or Hide Password">
+                            <i id="gatePassEye" class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button id="btnGateLogin" onclick="handleGateLogin()" class="btn-gate-submit">
+                    <span>Sign In to Dashboard</span>
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+
+                <div class="login-footer-links">
+                    <a href="index.html" style="color:#475569; text-decoration:none; font-weight:700;"><i class="fas fa-arrow-left"></i> Back to Home</a>
+                    <span style="color:#10b981; font-weight:700;"><i class="fas fa-lock"></i> Role-Protected</span>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -165,11 +367,12 @@
         <!-- STRICT ROLE-CONTROLLED NAVIGATION TABS -->
         <nav class="main-tabs" id="adminMainTabs">
             <button class="main-tab-btn active" data-tab="bookings" onclick="switchMainTab('bookings')"><i class="fas fa-microscope"></i> Bookings &amp; Collection</button>
+            <button class="main-tab-btn" data-tab="camp" onclick="switchMainTab('camp')"><i class="fas fa-campground"></i> Health Camp</button>
             <button class="main-tab-btn" data-tab="retests" onclick="switchMainTab('retests')"><i class="fas fa-shield-alt"></i> Re-test Requests <span id="retestCountBadge" class="tab-count-badge">0</span></button>
             <button class="main-tab-btn" data-tab="patients" onclick="switchMainTab('patients')"><i class="fas fa-crown"></i> Patients &amp; VIP</button>
-            <button class="main-tab-btn" data-tab="promos" onclick="switchMainTab('promos')"><i class="fas fa-tags"></i> Camp Promo Codes</button>
+            <button class="main-tab-btn" data-tab="promos" onclick="switchMainTab('promos')"><i class="fas fa-tags"></i> Promo Codes</button>
             <button class="main-tab-btn" data-tab="withdrawals" onclick="switchMainTab('withdrawals')"><i class="fas fa-wallet"></i> Wallet &amp; Withdrawals</button>
-            <button class="main-tab-btn" data-tab="support" onclick="switchMainTab('support')"><i class="fas fa-file-prescription"></i> Prescriptions &amp; Support</button>
+            <button class="main-tab-btn" data-tab="support" onclick="switchMainTab('support')"><i class="fas fa-file-prescription"></i> Prescriptions, Support &amp; Reviews</button>
             <button class="main-tab-btn" data-tab="pnl" onclick="switchMainTab('pnl')"><i class="fas fa-chart-line"></i> Profit &amp; Loss</button>
             <button class="main-tab-btn" data-tab="staff" onclick="switchMainTab('staff')"><i class="fas fa-user-lock"></i> Staff &amp; Cleanup</button>
         </nav>
@@ -203,7 +406,7 @@
                 </div>
 
                 <div class="table-card">
-                    <table>
+                    <table class="responsive-table">
                         <thead>
                             <tr>
                                 <th>Order ID &amp; Date</th>
@@ -216,14 +419,61 @@
                             </tr>
                         </thead>
                         <tbody id="bookingsTableBody">
-                            <tr><td colspan="7" style="text-align:center; padding:30px;">Loading live bookings...</td></tr>
+                            <tr><td colspan="7" class="empty-row-cell" style="text-align:center; padding:30px;">Loading live bookings...</td></tr>
                         </tbody>
                     </table>
                 </div>
             </section>
 
             <!-- =================================================== -->
-            <!-- TAB 2: TRIPLE PROTECTION RE-TEST REQUESTS           -->
+            <!-- TAB 2: LIVE HEALTH CAMP CONTROL (COLUMN T RATES)    -->
+            <!-- =================================================== -->
+            <section id="panel-camp" class="section-panel">
+                <div style="max-width: 680px; margin: 0 auto;">
+                    <div class="kpi-card" style="border: 1.5px solid #a7f3d0;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--border);">
+                            <div>
+                                <h3 style="margin:0; color:#065f46; font-size:18px;"><i class="fas fa-campground"></i> Live Health Camp Booking Control</h3>
+                                <p style="margin:4px 0 0; font-size:12.5px; color:var(--text-muted);">Uses Column <strong>T (<code>camp_price</code>)</strong> from your Google Sheet <code>services</code> tab.</p>
+                            </div>
+                            <span id="campStatusLiveBadge" class="badge b-cancelled" style="font-size:12px; padding:6px 12px;">CAMP OFF</span>
+                        </div>
+
+                        <label class="form-label">Camp Area / Location Name *</label>
+                        <input type="text" id="campAreaInput" class="full-input" placeholder="e.g. Sector-6 Park, Bahadurgarh">
+
+                        <label class="form-label">Camp Date &amp; Timing (Shown on Home &amp; Booking Page)</label>
+                        <input type="text" id="campDateInput" class="full-input" placeholder="e.g. Sunday, 30 Nov • 7:00 AM – 12:00 PM">
+
+                        <div class="two-col-grid">
+                            <div>
+                                <label class="form-label">VIP Plan Camp Price — 1 Member (₹) (Optional)</label>
+                                <input type="number" id="campVip1Input" class="full-input" placeholder="e.g. 1500 (Leave 0 for default)">
+                            </div>
+                            <div>
+                                <label class="form-label">VIP Plan Camp Price — 2 Members (₹) (Optional)</label>
+                                <input type="number" id="campVip2Input" class="full-input" placeholder="e.g. 2800 (Leave 0 for default)">
+                            </div>
+                        </div>
+
+                        <div style="background:#f0fdf4; border:1px solid #bbf7d0; padding:11px 13px; border-radius:10px; font-size:12px; color:#166534; margin-top:14px; line-height:1.5;">
+                            <strong>How it works:</strong> Turning Camp <strong>ON</strong> immediately shows the <em>Health Camp Booking</em> card on the website Home Page. Patients will see <strong>MRP, Basic Rate, VIP Rate &amp; Camp Price</strong> side-by-side. Turning it <strong>OFF</strong> removes the camp option immediately.
+                        </div>
+
+                        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;">
+                            <button id="btnTurnCampOn" onclick="saveCampModeSettings(true)" class="btn-act btn-green" style="flex:2; padding:13px; margin:0; font-size:14px;">
+                                <i class="fas fa-broadcast-tower"></i> Save &amp; Turn Camp ON
+                            </button>
+                            <button id="btnTurnCampOff" onclick="saveCampModeSettings(false)" class="btn-act btn-red" style="flex:1; padding:13px; margin:0; font-size:14px;">
+                                <i class="fas fa-power-off"></i> Turn Camp OFF
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =================================================== -->
+            <!-- TAB 3: TRIPLE PROTECTION RE-TEST REQUESTS           -->
             <!-- =================================================== -->
             <section id="panel-retests" class="section-panel">
                 <div class="toolbar">
@@ -237,15 +487,15 @@
                     </select>
                 </div>
                 <div class="table-card">
-                    <table>
+                    <table class="responsive-table">
                         <thead>
                             <tr>
                                 <th>Date &amp; Order ID</th>
                                 <th>Patient &amp; Mobile</th>
                                 <th>Doubtful Test</th>
-                                <th>Patient Reason</th>
-                                <th>Status &amp; Remarks</th>
-                                <th>Action</th>
+                                <th>Doctor Rx &amp; Reason</th>
+                                <th>Status &amp; Re-test PDF</th>
+                                <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody id="retestsTableBody"></tbody>
@@ -254,12 +504,12 @@
             </section>
 
             <!-- =================================================== -->
-            <!-- TAB 3: PATIENTS & VIP MEMBERSHIP APPROVALS          -->
+            <!-- TAB 4: PATIENTS & VIP MEMBERSHIP APPROVALS          -->
             <!-- =================================================== -->
             <section id="panel-patients" class="section-panel">
                 <div class="sub-tabs">
                     <button class="sub-tab active" id="subtab-vip" onclick="switchPatientSubTab('vip')">👑 VIP Applications</button>
-                    <button class="sub-tab" id="subtab-allpatients" onclick="switchPatientSubTab('allpatients')">👥 All Registered Patients</button>
+                    <button class="sub-tab" id="subtab-allpatients" onclick="switchPatientSubTab('allpatients')">👥 All Patients</button>
                 </div>
 
                 <div id="subpanel-vip">
@@ -272,7 +522,7 @@
                         </select>
                     </div>
                     <div class="table-card">
-                        <table>
+                        <table class="responsive-table">
                             <thead>
                                 <tr>
                                     <th>User ID</th>
@@ -294,7 +544,7 @@
                         <input type="text" id="patientMasterSearch" class="input-ctrl search-grow" placeholder="🔍 Search Patient by Name, User ID, or Mobile..." onkeyup="renderPatientsMasterTable()">
                     </div>
                     <div class="table-card">
-                        <table>
+                        <table class="responsive-table">
                             <thead>
                                 <tr>
                                     <th>Photo</th>
@@ -315,16 +565,16 @@
             </section>
 
             <!-- =================================================== -->
-            <!-- TAB 4: CAMP PROMO CODE MANAGER (SUPER ADMIN)        -->
+            <!-- TAB 5: PROMO CODE MANAGER (SUPER ADMIN)             -->
             <!-- =================================================== -->
             <section id="panel-promos" class="section-panel">
-                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap:18px;">
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap:16px;">
                     <div class="kpi-card">
-                        <h3 style="margin-top:0; color:var(--primary); font-size:16.5px;"><i class="fas fa-tags"></i> Create / Update Camp Promo Code</h3>
-                        <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">Offer instant camp discounts on VIP Plans, Blood Tests, or both. Turn OFF anytime after the camp.</p>
+                        <h3 style="margin-top:0; color:var(--primary); font-size:16px;"><i class="fas fa-tags"></i> Create / Update Promo Code</h3>
+                        <p style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Optional promo codes for VIP Plans or Lab Tests. Turn OFF anytime.</p>
 
                         <label class="form-label">Promo Code (No Spaces) *</label>
-                        <input type="text" id="promoCodeInput" class="full-input" placeholder="e.g. CAMP500 or MORNING20" oninput="this.value=this.value.toUpperCase().replace(/\s+/g,'')">
+                        <input type="text" id="promoCodeInput" class="full-input" placeholder="e.g. CAMP500 or HEALTH20" oninput="this.value=this.value.toUpperCase().replace(/\s+/g,'')">
 
                         <label class="form-label">Apply On</label>
                         <select id="promoApplyOn" class="full-input">
@@ -333,7 +583,7 @@
                             <option value="tests">Only Lab Tests / Packages</option>
                         </select>
 
-                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                        <div class="two-col-grid">
                             <div>
                                 <label class="form-label">Discount Type</label>
                                 <select id="promoDiscType" class="full-input">
@@ -350,14 +600,14 @@
                         <label class="form-label">Minimum Order Amount (₹)</label>
                         <input type="number" id="promoMinOrder" class="full-input" value="0" placeholder="0">
 
-                        <button id="btnSavePromo" onclick="savePromoCode()" class="btn-act btn-green" style="width:100%; justify-content:center; padding:12px; margin-top:15px; font-size:14px;">
+                        <button id="btnSavePromo" onclick="savePromoCode()" class="btn-act btn-green" style="width:100%; padding:12px; margin:14px 0 0; font-size:14px;">
                             <i class="fas fa-save"></i> Save &amp; Activate Promo Code
                         </button>
                     </div>
 
                     <div class="table-card">
-                        <div style="padding:14px 16px; border-bottom:1px solid var(--border); font-weight:800; font-size:14.5px;">Active &amp; Past Camp Promo Codes</div>
-                        <table style="min-width: 580px;">
+                        <div style="padding:14px 16px; border-bottom:1px solid var(--border); font-weight:800; font-size:14.5px; background:#fff; border-radius:14px 14px 0 0;">Active &amp; Past Promo Codes</div>
+                        <table class="responsive-table" style="min-width: 560px;">
                             <thead>
                                 <tr>
                                     <th>Code</th>
@@ -375,12 +625,12 @@
             </section>
 
             <!-- =================================================== -->
-            <!-- TAB 5: WALLET & WITHDRAWALS (SUPER ADMIN ONLY)      -->
+            <!-- TAB 6: WALLET & WITHDRAWALS (SUPER ADMIN ONLY)      -->
             <!-- =================================================== -->
             <section id="panel-withdrawals" class="section-panel">
                 <div class="sub-tabs">
-                    <button class="sub-tab active" id="subtab-kyc" onclick="switchWithdrawSubTab('kyc')">1. KYC Profile Approvals</button>
-                    <button class="sub-tab" id="subtab-payouts" onclick="switchWithdrawSubTab('payouts')">2. Money Payout Requests</button>
+                    <button class="sub-tab active" id="subtab-kyc" onclick="switchWithdrawSubTab('kyc')">1. KYC Approvals</button>
+                    <button class="sub-tab" id="subtab-payouts" onclick="switchWithdrawSubTab('payouts')">2. Payout Requests</button>
                 </div>
 
                 <div class="toolbar">
@@ -392,7 +642,7 @@
                 </div>
 
                 <div class="table-card">
-                    <table>
+                    <table class="responsive-table">
                         <thead id="withdrawTableHead"></thead>
                         <tbody id="withdrawTableBody"></tbody>
                     </table>
@@ -400,16 +650,17 @@
             </section>
 
             <!-- =================================================== -->
-            <!-- TAB 6: PRESCRIPTIONS & SUPPORT QUERIES              -->
+            <!-- TAB 7: PRESCRIPTIONS, SUPPORT & PATIENT REVIEWS     -->
             <!-- =================================================== -->
             <section id="panel-support" class="section-panel">
                 <div class="sub-tabs">
-                    <button class="sub-tab active" id="subtab-rx" onclick="switchSupportSubTab('rx')">📄 Uploaded Prescriptions</button>
+                    <button class="sub-tab active" id="subtab-rx" onclick="switchSupportSubTab('rx')">📄 Prescriptions</button>
                     <button class="sub-tab" id="subtab-tickets" onclick="switchSupportSubTab('tickets')">🎧 Support Queries</button>
+                    <button class="sub-tab" id="subtab-reviews" onclick="switchSupportSubTab('reviews')">⭐ Patient Reviews</button>
                 </div>
 
                 <div id="subpanel-rx" class="table-card">
-                    <table>
+                    <table class="responsive-table">
                         <thead>
                             <tr>
                                 <th>RX ID &amp; Date</th>
@@ -425,7 +676,7 @@
                 </div>
 
                 <div id="subpanel-tickets" class="table-card" style="display:none;">
-                    <table>
+                    <table class="responsive-table">
                         <thead>
                             <tr>
                                 <th>Ticket ID &amp; Date</th>
@@ -439,10 +690,37 @@
                         <tbody id="supportTableBody"></tbody>
                     </table>
                 </div>
+
+                <div id="subpanel-reviews" style="display:none;">
+                    <div class="kpi-grid" style="margin-bottom:14px;">
+                        <div class="kpi-card" style="border-left:4px solid var(--warning);">
+                            <div class="kpi-label">Average Rating</div>
+                            <div class="kpi-val" style="color:#d97706;" id="kpiAvgRating">0.0 ★</div>
+                        </div>
+                        <div class="kpi-card" style="border-left:4px solid var(--primary);">
+                            <div class="kpi-label">Total Patient Reviews</div>
+                            <div class="kpi-val" id="kpiTotalReviews">0</div>
+                        </div>
+                    </div>
+                    <div class="table-card">
+                        <table class="responsive-table">
+                            <thead>
+                                <tr>
+                                    <th>Date &amp; Order ID</th>
+                                    <th>Patient &amp; Mobile</th>
+                                    <th>Booked Tests &amp; Lab</th>
+                                    <th>Star Rating</th>
+                                    <th>Patient Comment</th>
+                                </tr>
+                            </thead>
+                            <tbody id="reviewsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
             </section>
 
             <!-- =================================================== -->
-            <!-- TAB 7: PROFIT & LOSS ACCOUNTING (SUPER ADMIN ONLY)  -->
+            <!-- TAB 8: PROFIT & LOSS ACCOUNTING (SUPER ADMIN ONLY)  -->
             <!-- =================================================== -->
             <section id="panel-pnl" class="section-panel">
                 <div class="toolbar">
@@ -460,19 +738,19 @@
 
                 <div class="kpi-grid">
                     <div class="kpi-card" style="border-left: 4px solid var(--primary);">
-                        <div class="kpi-label">Total Revenue (Bookings + VIP)</div>
+                        <div class="kpi-label">Total Revenue</div>
                         <div class="kpi-val" style="color:var(--primary);">₹<span id="pnlRevenue">0</span></div>
                         <div class="kpi-sub" id="pnlRevenueBreakup">Bookings: ₹0 | VIP: ₹0</div>
                     </div>
                     <div class="kpi-card" style="border-left: 4px solid var(--warning);">
-                        <div class="kpi-label">B2B Lab Cost (Completed Only)</div>
+                        <div class="kpi-label">B2B Lab Cost (Completed)</div>
                         <div class="kpi-val" style="color:#b45309;">₹<span id="pnlLabCost">0</span></div>
-                        <div class="kpi-sub">Counted only after Order Completed</div>
+                        <div class="kpi-sub">Counted only after Completed</div>
                     </div>
                     <div class="kpi-card" style="border-left: 4px solid #8b5cf6;">
-                        <div class="kpi-label">Clinic &amp; Daily Expenses</div>
+                        <div class="kpi-label">Clinic Expenses</div>
                         <div class="kpi-val" style="color:#6d28d9;">₹<span id="pnlExpenses">0</span></div>
-                        <div class="kpi-sub">Collection, Vials, Rent, Staff, Ads</div>
+                        <div class="kpi-sub">Collection, Vials, Rent, Staff</div>
                     </div>
                     <div class="kpi-card" id="pnlNetCard" style="border-left: 4px solid var(--success); background: #f0fdf4;">
                         <div class="kpi-label">Net Profit / Loss</div>
@@ -482,8 +760,8 @@
                 </div>
 
                 <div class="table-card">
-                    <div style="padding:14px 16px; border-bottom:1px solid var(--border); font-weight:800; font-size:14.5px;">Daily Expenses Ledger</div>
-                    <table>
+                    <div style="padding:14px 16px; border-bottom:1px solid var(--border); font-weight:800; font-size:14.5px; background:#fff; border-radius:14px 14px 0 0;">Daily Expenses Ledger</div>
+                    <table class="responsive-table" style="min-width:640px;">
                         <thead>
                             <tr>
                                 <th>Date</th>
@@ -500,40 +778,40 @@
             </section>
 
             <!-- =================================================== -->
-            <!-- TAB 8: STAFF & 1-YEAR DATA CLEANUP (SUPER ADMIN)    -->
+            <!-- TAB 9: STAFF & 1-YEAR DATA CLEANUP (SUPER ADMIN)    -->
             <!-- =================================================== -->
             <section id="panel-staff" class="section-panel">
-                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap:18px; margin-bottom:20px;">
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap:16px; margin-bottom:18px;">
                     <div class="kpi-card">
-                        <h3 style="margin-top:0; color:var(--primary); font-size:16.5px;"><i class="fas fa-user-plus"></i> Create Staff / Member Login</h3>
-                        <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">Strict role-based permissions: staff only see their assigned module.</p>
+                        <h3 style="margin-top:0; color:var(--primary); font-size:16px;"><i class="fas fa-user-plus"></i> Create Staff / Member Login</h3>
+                        <p style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Strict role-based permissions: staff only see their assigned module.</p>
 
                         <label class="form-label">Staff Member Name</label>
-                        <input type="text" id="newStaffName" class="full-input" placeholder="e.g. Rohit (Technician)">
+                        <input type="text" id="newStaffName" class="full-input" placeholder="e.g. Rohit (Booking Admin)">
 
                         <label class="form-label">Login Email ID</label>
-                        <input type="email" id="newStaffEmail" class="full-input" placeholder="e.g. phlebo1@bhavyadiagnostics.com">
+                        <input type="email" id="newStaffEmail" class="full-input" placeholder="e.g. desk1@bhavyadiagnostics.com">
 
                         <label class="form-label">Password (Min 6 characters)</label>
                         <input type="text" id="newStaffPass" class="full-input" placeholder="e.g. Staff@2026">
 
                         <label class="form-label">Access Role</label>
                         <select id="newStaffRole" class="full-input">
-                            <option value="report_staff">Report Team (ONLY Bookings &amp; Report Upload + Re-tests)</option>
+                            <option value="booking_staff">Booking Admin (Confirm, Sample Collect, Report Upload, WhatsApp, Walk-in, Camp, Re-tests &amp; Support)</option>
+                            <option value="report_staff">Report Team (ONLY Report Upload, WhatsApp Share &amp; Re-tests)</option>
                             <option value="phlebo_staff">Technician / Phlebo (ONLY Sample Collection, GPS &amp; Walk-in)</option>
-                            <option value="booking_staff">Booking Desk (Bookings, Walk-in, Prescriptions &amp; Support)</option>
                             <option value="vip_staff">VIP Desk (ONLY Patients &amp; VIP Applications)</option>
-                            <option value="super_admin">Super Admin (Full Access + P&amp;L + Wallet + Staff)</option>
+                            <option value="super_admin">Super Admin (Full Access + P&amp;L + Wallet + Staff + Cleanup)</option>
                         </select>
 
-                        <button id="btnCreateStaff" onclick="createStaffAccount()" class="btn-act btn-green" style="width:100%; justify-content:center; padding:12px; margin-top:15px; font-size:14px;">
+                        <button id="btnCreateStaff" onclick="createStaffAccount()" class="btn-act btn-green" style="width:100%; padding:12px; margin:14px 0 0; font-size:14px;">
                             <i class="fas fa-key"></i> Create / Update Staff Account
                         </button>
                     </div>
 
                     <div class="table-card">
-                        <div style="padding:14px 16px; border-bottom:1px solid var(--border); font-weight:800; font-size:14.5px;">Authorized Team Members &amp; Roles</div>
-                        <table style="min-width: 560px;">
+                        <div style="padding:14px 16px; border-bottom:1px solid var(--border); font-weight:800; font-size:14.5px; background:#fff; border-radius:14px 14px 0 0;">Authorized Team Members &amp; Roles</div>
+                        <table class="responsive-table" style="min-width: 560px;">
                             <thead>
                                 <tr>
                                     <th>Name</th>
@@ -550,14 +828,14 @@
 
                 <!-- 1-YEAR OLD DATA BACKUP & CLEANUP CARD (SUPER ADMIN ONLY) -->
                 <div class="kpi-card" style="border: 1.5px solid #fecaca; background: #fffafb;">
-                    <h3 style="margin:0 0 6px; color:#991b1b; font-size:16.5px;"><i class="fas fa-broom"></i> 1-Year Old Data Backup &amp; Cleanup</h3>
-                    <p style="font-size:12.5px; color:#7f1d1d; margin:0 0 14px; line-height:1.5;">
-                        Keep Firebase fast and within free storage limits. Clicking below scans all <strong>Bookings &amp; Prescriptions older than 365 days</strong>, automatically downloads a <strong>CSV Excel Backup</strong> to your computer first, and then deletes those old database entries &amp; PDF reports.
+                    <h3 style="margin:0 0 6px; color:#991b1b; font-size:16px;"><i class="fas fa-broom"></i> 1-Year Old Data Backup &amp; Cleanup</h3>
+                    <p style="font-size:12.5px; color:#7f1d1d; margin:0 0 12px; line-height:1.5;">
+                        Keep Firebase fast and within free storage limits. Clicking below scans all <strong>Bookings &amp; Prescriptions older than 365 days</strong>, automatically downloads a <strong>CSV Excel Backup</strong> first, and then deletes those old entries &amp; PDF reports.
                     </p>
                     <div id="cleanupStatusText" style="font-size:13px; font-weight:700; color:var(--text-main); margin-bottom:12px;">Click "Scan 1-Year Old Records" to check eligible data.</div>
                     <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                        <button class="btn-act btn-blue" style="padding:10px 16px;" onclick="scanOldRecords()"><i class="fas fa-search"></i> Scan 1-Year Old Records</button>
-                        <button id="btnBackupAndDeleteOld" class="btn-act btn-red" style="padding:10px 16px;" onclick="backupAndDeleteOldRecords()"><i class="fas fa-download"></i> Download CSV Backup &amp; Delete 1-Year Old Data</button>
+                        <button class="btn-act btn-blue" style="padding:10px 15px;" onclick="scanOldRecords()"><i class="fas fa-search"></i> Scan 1-Year Old Records</button>
+                        <button id="btnBackupAndDeleteOld" class="btn-act btn-red" style="padding:10px 15px;" onclick="backupAndDeleteOldRecords()"><i class="fas fa-download"></i> Download CSV Backup &amp; Delete Old Data</button>
                     </div>
                 </div>
             </section>
@@ -566,37 +844,43 @@
     </div>
 
     <!-- =================================================== -->
-    <!-- MODAL 1: UPLOAD REPORT PDF & AUTO-EMAIL PATIENT     -->
+    <!-- MODAL 1: MULTIPLE LAB REPORT PDF UPLOAD & EMAIL     -->
     <!-- =================================================== -->
     <div class="modal-backdrop" id="reportUploadModal">
         <div class="modal-box">
             <button class="modal-close" onclick="closeAllModals()">&times;</button>
-            <h3 style="margin-top:0; color:var(--primary);"><i class="fas fa-file-medical"></i> Upload &amp; Send Diagnostic Report</h3>
-            <p style="font-size:13px; color:var(--text-muted); margin-bottom:12px;">
+            <h3 style="margin-top:0; color:var(--primary); font-size:17px;"><i class="fas fa-file-medical"></i> Upload &amp; Send Diagnostic Reports</h3>
+            <p style="font-size:13px; color:var(--text-muted); margin-bottom:10px;">
                 Order: <strong id="repModalOrderId">-</strong> | Patient: <strong id="repModalPatientName">-</strong>
             </p>
             <input type="hidden" id="repModalOrderDocId">
 
-            <label class="form-label">1. Upload Report PDF File (Stored in Firebase Storage)</label>
-            <input type="file" id="repPdfFileInput" accept="application/pdf,image/*" class="full-input">
+            <div id="repExistingReportsWrap" style="display:none; background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-bottom:10px;">
+                <div style="font-size:11.5px; font-weight:800; color:var(--text-main); margin-bottom:6px;"><i class="fas fa-paperclip"></i> Already Uploaded Reports (Will Be Kept):</div>
+                <div id="repExistingReportsList"></div>
+            </div>
 
-            <label class="form-label">2. Or Paste Partner Lab Report Link (Optional)</label>
+            <label class="form-label">1. Upload One or More Report PDFs (Lab 1 / Lab 2 — Adds to Existing List)</label>
+            <input type="file" id="repPdfFileInput" accept="application/pdf,image/*" multiple class="full-input">
+            <small style="font-size:11px; color:var(--text-muted);">Select 2+ PDFs together, or upload Lab 1 now and Lab 2 later — existing reports stay preserved.</small>
+
+            <label class="form-label">2. Or Add Partner Lab Report Link (Optional)</label>
             <input type="url" id="repExternalUrlInput" class="full-input" placeholder="https://...">
 
             <label class="form-label">3. Physical / In-Hand Reports Note (Optional)</label>
             <input type="text" id="repHandNoteInput" class="full-input" placeholder="e.g. ECG Graph / X-Ray Film collected at center">
 
             <div id="repLabCostWrap">
-                <label class="form-label">4. B2B Partner Lab Cost (₹) — Counted in P&amp;L on Completion</label>
+                <label class="form-label">4. B2B Partner Lab Cost (₹) — Super Admin P&amp;L</label>
                 <input type="number" id="repLabCostInput" class="full-input" placeholder="e.g. 250">
             </div>
 
             <div style="background:#f0fdf4; border:1px solid #bbf7d0; padding:10px 12px; border-radius:10px; font-size:12px; color:#166534; margin-top:12px;">
-                <i class="fas fa-envelope"></i> Saving marks order <strong>Completed</strong> and automatically emails the report via <strong>report@bhavyadiagnostics.com</strong>.
+                <i class="fas fa-envelope"></i> Saving marks order <strong>Completed</strong> and emails all attached report PDFs via <strong>report@bhavyadiagnostics.com</strong>.
             </div>
 
-            <button id="btnSubmitReport" onclick="submitOrderReport()" class="btn-act btn-green" style="width:100%; justify-content:center; padding:13px; margin-top:14px; font-size:14.5px;">
-                <i class="fas fa-paper-plane"></i> Save Report &amp; Email Patient
+            <button id="btnSubmitReport" onclick="submitOrderReport()" class="btn-act btn-green" style="width:100%; padding:13px; margin:14px 0 0; font-size:14.5px;">
+                <i class="fas fa-paper-plane"></i> Save Reports &amp; Email Patient
             </button>
         </div>
     </div>
@@ -607,8 +891,8 @@
     <div class="modal-backdrop" id="sampleCollectModal">
         <div class="modal-box" style="max-width:430px;">
             <button class="modal-close" onclick="closeAllModals()">&times;</button>
-            <h3 style="margin-top:0; color:#0284c7;"><i class="fas fa-vial"></i> Confirm Sample Collected</h3>
-            <p style="font-size:13px; color:var(--text-muted); margin-bottom:12px;">
+            <h3 style="margin-top:0; color:#0284c7; font-size:17px;"><i class="fas fa-vial"></i> Confirm Sample Collected</h3>
+            <p style="font-size:13px; color:var(--text-muted); margin-bottom:10px;">
                 Order: <strong id="scModalOrderId">-</strong> | Patient: <strong id="scModalPatientName">-</strong><br>
                 Payable Amount: <strong style="color:var(--success);">₹<span id="scModalAmount">0</span></strong>
             </p>
@@ -624,7 +908,7 @@
             <label class="form-label">Barcode / Vial / Technician Note (Optional)</label>
             <input type="text" id="scNoteInput" class="full-input" placeholder="e.g. Fasting EDTA + Serum vials collected">
 
-            <button id="btnConfirmSample" onclick="submitSampleCollected()" class="btn-act btn-sky" style="width:100%; justify-content:center; padding:13px; margin-top:16px; font-size:14.5px;">
+            <button id="btnConfirmSample" onclick="submitSampleCollected()" class="btn-act btn-sky" style="width:100%; padding:13px; margin:16px 0 0; font-size:14.5px;">
                 <i class="fas fa-check-circle"></i> Mark Sample Collected
             </button>
         </div>
@@ -636,21 +920,21 @@
     <div class="modal-backdrop" id="walkinModal">
         <div class="modal-box">
             <button class="modal-close" onclick="closeAllModals()">&times;</button>
-            <h3 style="margin-top:0; color:var(--success);"><i class="fas fa-walking"></i> Walk-in / Health Camp Entry</h3>
-            <p style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Direct patient entry without OTP. Reports auto-link if the patient logs in later with the same mobile number.</p>
+            <h3 style="margin-top:0; color:var(--success); font-size:17px;"><i class="fas fa-walking"></i> Walk-in / Health Camp Entry</h3>
+            <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">Direct entry without OTP. Reports auto-link if patient logs in later with same mobile.</p>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div class="two-col-grid">
                 <div>
                     <label class="form-label">Patient Name *</label>
                     <input type="text" id="wkName" class="full-input" placeholder="Full Name">
                 </div>
                 <div>
                     <label class="form-label">Mobile Number (10 digits)</label>
-                    <input type="tel" id="wkMobile" maxlength="10" class="full-input" placeholder="Optional for WhatsApp">
+                    <input type="tel" inputmode="numeric" id="wkMobile" maxlength="10" class="full-input" placeholder="For WhatsApp & Auto-Link">
                 </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div class="two-col-grid">
                 <div>
                     <label class="form-label">Entry Source</label>
                     <select id="wkSource" class="full-input">
@@ -672,7 +956,7 @@
                 <span style="color:#64748b;">No tests added yet.</span>
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px;">
+            <div class="two-col-grid" style="margin-top:4px;">
                 <div>
                     <label class="form-label">Camp / Manual Discount (₹)</label>
                     <input type="number" id="wkDiscount" class="full-input" value="0" oninput="renderWalkinSelected()">
@@ -692,7 +976,7 @@
                 <strong style="font-size:20px; color:#059669;">₹<span id="wkFinalTotal">0</span></strong>
             </div>
 
-            <button id="btnSaveWalkin" onclick="submitWalkinBooking()" class="btn-act btn-green" style="width:100%; justify-content:center; padding:13px; margin-top:14px; font-size:14.5px;">
+            <button id="btnSaveWalkin" onclick="submitWalkinBooking()" class="btn-act btn-green" style="width:100%; padding:13px; margin:14px 0 0; font-size:14.5px;">
                 <i class="fas fa-check"></i> Save Walk-in / Camp Entry
             </button>
         </div>
@@ -704,7 +988,7 @@
     <div class="modal-backdrop" id="vipActionModal">
         <div class="modal-box" style="max-width:450px;">
             <button class="modal-close" onclick="closeAllModals()">&times;</button>
-            <h3 style="margin-top:0; color:var(--primary);"><i class="fas fa-crown" style="color:var(--warning);"></i> Review VIP Application</h3>
+            <h3 style="margin-top:0; color:var(--primary); font-size:17px;"><i class="fas fa-crown" style="color:var(--warning);"></i> Review VIP Application</h3>
             <p style="font-size:13px; color:var(--text-muted);">Applicant: <strong id="vipModalApplicant">-</strong></p>
             <input type="hidden" id="vipModalUid">
 
@@ -718,8 +1002,8 @@
             <textarea id="vipModalRemarks" rows="3" class="full-input" placeholder="e.g. Payment verified / Payment not received"></textarea>
 
             <div style="display:flex; gap:10px; margin-top:14px;">
-                <button id="btnApproveVip" onclick="processVipApproval('active')" class="btn-act btn-green" style="flex:1; justify-content:center; padding:12px;">Approve VIP</button>
-                <button id="btnRejectVip" onclick="processVipApproval('rejected')" class="btn-act btn-red" style="flex:1; justify-content:center; padding:12px;">Reject / Unapprove</button>
+                <button id="btnApproveVip" onclick="processVipApproval('active')" class="btn-act btn-green" style="flex:1; padding:12px; margin:0;">Approve VIP</button>
+                <button id="btnRejectVip" onclick="processVipApproval('rejected')" class="btn-act btn-red" style="flex:1; padding:12px; margin:0;">Reject / Unapprove</button>
             </div>
         </div>
     </div>
@@ -730,7 +1014,7 @@
     <div class="modal-backdrop" id="walletModal">
         <div class="modal-box" style="max-width:420px;">
             <button class="modal-close" onclick="closeAllModals()">&times;</button>
-            <h3 style="margin-top:0; color:var(--primary);">Adjust Patient Wallet</h3>
+            <h3 style="margin-top:0; color:var(--primary); font-size:17px;">Adjust Patient Wallet</h3>
             <p style="font-size:13px; color:var(--text-muted);">Patient: <strong id="walModalPatientName">-</strong> | Current: ₹<strong id="walModalCurrentBal">0</strong></p>
             <input type="hidden" id="walModalUid">
 
@@ -746,7 +1030,7 @@
             <label class="form-label">Reason</label>
             <input type="text" id="walModalReason" class="full-input" placeholder="e.g. Refund / Promotional Bonus">
 
-            <button id="btnSaveWalletAdj" onclick="submitAdminWalletAdjustment()" class="btn-act btn-blue" style="width:100%; justify-content:center; padding:13px; margin-top:16px;">Update Wallet</button>
+            <button id="btnSaveWalletAdj" onclick="submitAdminWalletAdjustment()" class="btn-act btn-blue" style="width:100%; padding:13px; margin:16px 0 0;">Update Wallet</button>
         </div>
     </div>
 
@@ -756,7 +1040,7 @@
     <div class="modal-backdrop" id="expenseModal">
         <div class="modal-box" style="max-width:430px;">
             <button class="modal-close" onclick="closeAllModals()">&times;</button>
-            <h3 style="margin-top:0; color:var(--primary);"><i class="fas fa-receipt"></i> Add Clinic / Daily Expense</h3>
+            <h3 style="margin-top:0; color:var(--primary); font-size:17px;"><i class="fas fa-receipt"></i> Add Clinic / Daily Expense</h3>
 
             <label class="form-label">Date</label>
             <input type="date" id="expDateInput" class="full-input">
@@ -777,7 +1061,39 @@
             <label class="form-label">Notes / Details</label>
             <input type="text" id="expNoteInput" class="full-input" placeholder="e.g. Vacutainer tubes & needles">
 
-            <button id="btnSaveExpense" onclick="saveClinicExpense()" class="btn-act btn-green" style="width:100%; justify-content:center; padding:13px; margin-top:16px;">Save Expense</button>
+            <button id="btnSaveExpense" onclick="saveClinicExpense()" class="btn-act btn-green" style="width:100%; padding:13px; margin:16px 0 0;">Save Expense</button>
+        </div>
+    </div>
+
+    <!-- =================================================== -->
+    <!-- MODAL 7: UPLOAD RE-TEST / VERIFIED REPORT PDF       -->
+    <!-- =================================================== -->
+    <div class="modal-backdrop" id="retestReportModal">
+        <div class="modal-box" style="max-width:480px;">
+            <button class="modal-close" onclick="closeAllModals()">&times;</button>
+            <h3 style="margin-top:0; color:var(--primary); font-size:17px;"><i class="fas fa-shield-alt"></i> Upload Verified Re-test Report</h3>
+            <p style="font-size:13px; color:var(--text-muted); margin-bottom:10px;">
+                Order: <strong id="rtUpOrderId">-</strong> | Patient: <strong id="rtUpPatientName">-</strong><br>
+                Test: <strong id="rtUpTestName">-</strong>
+            </p>
+            <input type="hidden" id="rtUpDocId">
+
+            <label class="form-label">1. Upload Re-test Report PDF (Firebase Storage)</label>
+            <input type="file" id="rtUpPdfFile" accept="application/pdf,image/*" class="full-input">
+
+            <label class="form-label">2. Or Paste Report Link (Optional)</label>
+            <input type="url" id="rtUpExternalUrl" class="full-input" placeholder="https://...">
+
+            <label class="form-label">3. Lab / Pathologist Verification Remarks</label>
+            <textarea id="rtUpRemarks" rows="2" class="full-input" placeholder="e.g. Re-tested on fresh sample and verified by MD Pathologist"></textarea>
+
+            <div style="background:#eff6ff; border:1px solid #bfdbfe; padding:9px 12px; border-radius:9px; font-size:11.5px; color:#1e40af; margin-top:12px;">
+                Original report stays preserved. This verified re-test PDF appears as a separate download button on the patient's dashboard without creating duplicate P&amp;L revenue.
+            </div>
+
+            <button id="btnSubmitRetestPdf" onclick="submitRetestReport()" class="btn-act btn-green" style="width:100%; padding:13px; margin:14px 0 0; font-size:14px;">
+                <i class="fas fa-paper-plane"></i> Upload Re-test PDF &amp; Email Patient
+            </button>
         </div>
     </div>
 
