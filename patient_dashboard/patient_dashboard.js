@@ -31,23 +31,28 @@ let currentAuthUser = null;
 let currentPatientDoc = null;
 let globalBookingsData = [];
 let globalCompletedReports = [];
+let globalSupportTickets = [];
 let dashAllServices = [];
 let dashCurrentSubCat = "all";
 let dashPageCart = [];
 
-// Live listener unsubscribers (Auto-Refresh without page reload)
+// Live listener unsubscribers (Auto-Refresh without reload)
 let unsubPatient = null;
 let unsubWallet = null;
 let unsubBookingsUid = null;
 let unsubBookingsMobile = null;
 let unsubRetests = null;
+let unsubTicketsUid = null;
+let unsubTicketsMobile = null;
 
 let bookingsByUidMap = new Map();
 let bookingsByMobileMap = new Map();
 let retestByOrderMap = new Map();
+let ticketsByUidMap = new Map();
+let ticketsByMobileMap = new Map();
 
 // =======================================================
-// SECURITY & FORMATTING HELPERS
+// SECURITY, AVATAR & FORMATTING HELPERS
 // =======================================================
 function escapeHtml(str) {
     return String(str || "")
@@ -56,6 +61,25 @@ function escapeHtml(str) {
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
+}
+
+function normalizeOrderId(id) {
+    return String(id || "").replace(/^#/, "").trim().toUpperCase();
+}
+
+// Local SVG Data-URI avatar (100% CORS-safe for html2canvas VIP ID Card download!)
+function createLocalAvatarSvg(name) {
+    const clean = String(name || "P").trim();
+    const parts = clean.split(/\s+/).filter(Boolean);
+    const initials = parts.length >= 2
+        ? (parts[0][0] + parts[1][0]).toUpperCase()
+        : (clean.slice(0, 2) || "BD").toUpperCase();
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0056b3"/><stop offset="100%" stop-color="#10b981"/></linearGradient></defs>
+        <rect width="120" height="120" rx="24" fill="url(#g)"/>
+        <text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="44" font-weight="800">${initials}</text>
+    </svg>`;
+    return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
 }
 
 function dashFormatText(text) {
@@ -174,6 +198,11 @@ function showToast(message, type = "success") {
 // INITIALIZATION & AUTH STATE
 // ==========================================
 document.addEventListener("DOMContentLoaded", () => {
+    const defaultAv = createLocalAvatarSvg("User");
+    document.querySelectorAll(".profile-img").forEach(img => { if (!img.getAttribute("src")) img.src = defaultAv; });
+    const editPrev = document.getElementById("editProfilePreview");
+    if (editPrev && !editPrev.getAttribute("src")) editPrev.src = defaultAv;
+
     try {
         let storedCart = localStorage.getItem("bhavyaCart");
         if (storedCart) dashPageCart = JSON.parse(storedCart);
@@ -207,11 +236,9 @@ function initAuthAndDashboard() {
 }
 
 function stopRealtimeListeners() {
-    try { if (unsubPatient) unsubPatient(); } catch (e) {}
-    try { if (unsubWallet) unsubWallet(); } catch (e) {}
-    try { if (unsubBookingsUid) unsubBookingsUid(); } catch (e) {}
-    try { if (unsubBookingsMobile) unsubBookingsMobile(); } catch (e) {}
-    try { if (unsubRetests) unsubRetests(); } catch (e) {}
+    [unsubPatient, unsubWallet, unsubBookingsUid, unsubBookingsMobile, unsubRetests, unsubTicketsUid, unsubTicketsMobile].forEach(fn => {
+        try { if (typeof fn === "function") fn(); } catch (e) {}
+    });
 }
 
 async function logoutDashboard() {
@@ -398,7 +425,7 @@ function startRealtimeDashboard(user) {
     stopRealtimeListeners();
 
     const patientRef = db.collection("patients").doc(user.uid);
-    let mobileListenerStarted = false;
+    let mobileListenersStarted = false;
 
     // 1. Real-time Patient Document Listener
     unsubPatient = patientRef.onSnapshot(async (docSnap) => {
@@ -507,7 +534,7 @@ function startRealtimeDashboard(user) {
             const banner = document.getElementById("profileBanner");
             const profileImages = document.querySelectorAll(".profile-img");
             const editPreview = document.getElementById("editProfilePreview");
-            const fallbackUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(pName)}&background=e6f0fa&color=0056b3&bold=true`;
+            const fallbackUrl = createLocalAvatarSvg(pName);
 
             safeSetValue("infoEmail", patient.email || "");
             safeSetValue("infoAddress", patient.address || "");
@@ -533,9 +560,9 @@ function startRealtimeDashboard(user) {
                 renderDashboardPackages(dashCurrentSubCat);
             }
 
-            if (!mobileListenerStarted && pMobile) {
-                mobileListenerStarted = true;
-                startMobileLinkedBookingsListener(pMobile);
+            if (!mobileListenersStarted && pMobile) {
+                mobileListenersStarted = true;
+                startMobileLinkedListeners(pMobile);
             }
         } catch (err) {
             console.error("Patient snapshot error:", err);
@@ -584,7 +611,7 @@ function startRealtimeDashboard(user) {
         mergeAndRenderAllBookings();
     });
 
-    // 4. Real-time Re-test Requests Listener (Pending / Approved / Rejected + Reason / Completed)
+    // 4. Real-time Re-test Requests Listener (Normalized order_id key!)
     unsubRetests = db.collection("retest_requests").where("uid", "==", user.uid).onSnapshot((snap) => {
         retestByOrderMap.clear();
         const docs = [];
@@ -594,29 +621,46 @@ function startRealtimeDashboard(user) {
         });
         docs.sort((a, b) => a.ts - b.ts);
         docs.forEach(r => {
-            if (r.order_id) retestByOrderMap.set(String(r.order_id), r);
+            const normKey = normalizeOrderId(r.order_id);
+            if (normKey) retestByOrderMap.set(normKey, r);
         });
         renderBookingCards(globalBookingsData);
         renderFilteredReports(globalCompletedReports);
     }, (err) => console.warn("Retest listener skipped:", err.message));
+
+    // 5. Real-time Support Tickets Listener (UID)
+    unsubTicketsUid = db.collection("support_queries").where("uid", "==", user.uid).onSnapshot((snap) => {
+        ticketsByUidMap.clear();
+        snap.forEach(doc => {
+            ticketsByUidMap.set(doc.id, normalizeSupportTicketDoc(doc.id, doc.data()));
+        });
+        mergeAndRenderSupportTickets();
+    }, (err) => console.warn("Support tickets UID listener:", err.message));
 }
 
-// Auto-Link Walk-in & Camp Bookings/Reports by 10-digit Mobile Number
-function startMobileLinkedBookingsListener(rawMobile) {
+// Auto-Link Walk-in Bookings + Help Tickets by Patient's 10-digit Mobile Number
+function startMobileLinkedListeners(rawMobile) {
     if (!db || !rawMobile) return;
     const digits10 = String(rawMobile).replace(/\D/g, "").slice(-10);
     if (digits10.length !== 10) return;
 
     const variants = [digits10, "+91" + digits10, "91" + digits10];
+
     unsubBookingsMobile = db.collection("bookings").where("mobile", "in", variants).onSnapshot((snap) => {
         bookingsByMobileMap.clear();
         snap.forEach(doc => {
             bookingsByMobileMap.set(doc.id, normalizeBookingDoc(doc.id, doc.data()));
         });
         mergeAndRenderAllBookings();
-    }, (err) => {
-        console.warn("Mobile auto-link skipped:", err.message);
-    });
+    }, (err) => console.warn("Mobile bookings auto-link:", err.message));
+
+    unsubTicketsMobile = db.collection("support_queries").where("mobile", "in", variants).onSnapshot((snap) => {
+        ticketsByMobileMap.clear();
+        snap.forEach(doc => {
+            ticketsByMobileMap.set(doc.id, normalizeSupportTicketDoc(doc.id, doc.data()));
+        });
+        mergeAndRenderSupportTickets();
+    }, (err) => console.warn("Mobile tickets auto-link:", err.message));
 }
 
 function mergeAndRenderAllBookings() {
@@ -638,7 +682,82 @@ function mergeAndRenderAllBookings() {
 }
 
 // =======================================================
-// VIP PACKAGE DETAILS & SPLIT CLAIM CARDS
+// SUPPORT / HELP TICKETS HISTORY ON DASHBOARD
+// =======================================================
+function normalizeSupportTicketDoc(docId, d) {
+    return {
+        docId: docId,
+        ticket_id: d.ticket_id || docId,
+        issue_type: d.issue_type || "General Support",
+        order_id: d.order_id || "",
+        message: d.message || "",
+        status: String(d.status || "Open").trim(),
+        admin_reply: d.admin_reply || d.admin_remarks || "",
+        date: formatFirestoreDate(d.created_at || d.date),
+        ts: getTimestampMillis(d.created_at || d.date)
+    };
+}
+
+function mergeAndRenderSupportTickets() {
+    const merged = new Map();
+    ticketsByMobileMap.forEach((val, key) => merged.set(key, val));
+    ticketsByUidMap.forEach((val, key) => merged.set(key, val));
+
+    const list = Array.from(merged.values());
+    list.sort((a, b) => b.ts - a.ts);
+    globalSupportTickets = list;
+
+    const openCount = list.filter(t => String(t.status).toLowerCase() !== "resolved").length;
+    ["desktopTicketBadge", "mobileTicketBadge"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.innerText = openCount;
+            el.style.display = openCount > 0 ? "inline-block" : "none";
+        }
+    });
+
+    renderSupportTicketsList();
+    updateRecentActivity();
+}
+
+function renderSupportTicketsList() {
+    const container = document.getElementById("supportTicketsContainer");
+    if (!container) return;
+
+    if (globalSupportTickets.length === 0) {
+        container.innerHTML = `<div style="text-align:center; padding:34px; color:#94a3b8; font-weight:600; background:#f8fafc; border-radius:14px; border:1px dashed #cbd5e1;">
+            <i class="fas fa-headset" style="font-size:28px; margin-bottom:8px; color:#cbd5e1;"></i>
+            <p style="margin:0 0 12px;">You have not raised any help tickets yet.</p>
+            <a href="../contact.html" style="display:inline-block; background:var(--primary); color:#fff; padding:9px 18px; border-radius:9px; font-size:12.5px; font-weight:800; text-decoration:none;">Raise a Support Ticket</a>
+        </div>`;
+        return;
+    }
+
+    container.innerHTML = globalSupportTickets.map(t => {
+        const isResolved = String(t.status || "").toLowerCase() === "resolved";
+        const badgeCls = isResolved ? "status-success" : "status-warning";
+        return `
+        <div style="background:#ffffff; border:1px solid var(--border); border-left:4px solid ${isResolved ? "var(--success)" : "#e11d48"}; border-radius:14px; padding:15px; margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:8px;">
+                <div>
+                    <div style="font-size:10px; color:var(--text-light); font-weight:700; text-transform:uppercase;">Ticket ID</div>
+                    <strong style="font-size:13.5px; color:var(--text-main);">#${escapeHtml(t.ticket_id)}</strong>
+                    ${t.order_id ? `<span style="margin-left:6px; font-size:11px; background:#eff6ff; color:var(--primary); padding:2px 7px; border-radius:5px; font-weight:700;">Order #${escapeHtml(t.order_id)}</span>` : ""}
+                </div>
+                <div style="text-align:right;">
+                    <span class="status-badge ${badgeCls}">${escapeHtml(t.status)}</span><br>
+                    <small style="font-size:10.5px; color:var(--text-light); font-weight:600;">${escapeHtml(t.date)}</small>
+                </div>
+            </div>
+            <div style="font-size:12.5px; font-weight:800; color:var(--primary); margin-bottom:4px;">${escapeHtml(t.issue_type)}</div>
+            <div style="font-size:12.5px; color:#334155; background:#f8fafc; padding:10px 12px; border-radius:9px; border:1px solid #e2e8f0; line-height:1.5;">${escapeHtml(t.message || "-")}</div>
+            ${t.admin_reply ? `<div style="margin-top:8px; font-size:12px; color:#065f46; background:#ecfdf5; border:1px solid #a7f3d0; padding:8px 11px; border-radius:8px;"><strong>Support Response:</strong> ${escapeHtml(t.admin_reply)}</div>` : ""}
+        </div>`;
+    }).join("");
+}
+
+// =======================================================
+// VIP PACKAGE DETAILS & MEMBER-WISE CLAIM CARDS
 // =======================================================
 function renderVipPackagesSection(patient, pName, pUserId) {
     const cardBox = document.getElementById("vipPackagesCard");
@@ -646,16 +765,19 @@ function renderVipPackagesSection(patient, pName, pUserId) {
     const validityMini = document.getElementById("vipValidityMini");
 
     const vd = patient.vip_details || {};
-    const membersArr = Array.isArray(patient.vipMembers) ? patient.vipMembers : [];
+    const membersArr = (Array.isArray(patient.vipMembers) && patient.vipMembers.length > 0)
+        ? patient.vipMembers
+        : [pName];
     const memberCount = Number(patient.vip_member_count || vd.member_count || membersArr.length || 1);
+    const activeMembers = membersArr.slice(0, memberCount);
 
-    const bloodRem = (patient.vip_blood_pkg_remaining !== undefined)
-        ? Number(patient.vip_blood_pkg_remaining)
-        : (patient.vip_blood_pkg_claimed || patient.vip_package_claimed ? 0 : memberCount);
+    const bloodClaimedBy = Array.isArray(patient.vip_blood_claimed_by) ? patient.vip_blood_claimed_by : [];
+    const ecgClaimedBy = Array.isArray(patient.vip_ecg_pft_claimed_by) ? patient.vip_ecg_pft_claimed_by : [];
+    const bloodLower = bloodClaimedBy.map(m => String(m).trim().toLowerCase());
+    const ecgLower = ecgClaimedBy.map(m => String(m).trim().toLowerCase());
 
-    const ecgPftRem = (patient.vip_ecg_pft_pkg_remaining !== undefined)
-        ? Number(patient.vip_ecg_pft_pkg_remaining)
-        : (patient.vip_ecg_pft_pkg_claimed ? 0 : memberCount);
+    const bloodRem = Math.max(0, activeMembers.length - bloodLower.length);
+    const ecgRem = Math.max(0, activeMembers.length - ecgLower.length);
 
     safeSetText("vd-plan-type", memberCount >= 2 ? `${memberCount} Members Family Plan` : "1 Member Individual Plan");
     safeSetText("vd-start", vd.start_date || vd.vip_start_date || (isUserVip ? "Active" : "Pending"));
@@ -664,14 +786,14 @@ function renderVipPackagesSection(patient, pName, pUserId) {
     const pkgStatusBox = document.getElementById("vd-pkg-status");
     if (pkgStatusBox) {
         pkgStatusBox.innerHTML = `
-            <div><strong>1. VIP Blood Health Package:</strong> ${bloodRem > 0 ? `<span style="color:#059669;">${bloodRem} Available (₹0)</span>` : `<span style="color:#64748b;">Claimed ✓</span>`}</div>
-            <div><strong>2. ECG + PFT + 50+ Body Parameters (Bhavya Diagnostics):</strong> ${ecgPftRem > 0 ? `<span style="color:#059669;">${ecgPftRem} Available (₹0)</span>` : `<span style="color:#64748b;">Claimed ✓</span>`}</div>
+            <div><strong>1. VIP Blood Health Package:</strong> ${bloodRem > 0 ? `<span style="color:#059669;">${bloodRem} of ${activeMembers.length} Available (₹0)</span>` : `<span style="color:#64748b;">All Claimed ✓</span>`}</div>
+            <div><strong>2. ECG + PFT + 50+ Body Parameters:</strong> ${ecgRem > 0 ? `<span style="color:#059669;">${ecgRem} of ${activeMembers.length} Available (₹0)</span>` : `<span style="color:#64748b;">All Claimed ✓</span>`}</div>
         `;
     }
 
-    const m1Name = vd.member1_name || vd.member_1_name || membersArr[0] || pName;
-    const m2Name = vd.member2_name || vd.member_2_name || membersArr[1] || "";
-    const m3Name = vd.member3_name || vd.member_3_name || membersArr[2] || "";
+    const m1Name = vd.member1_name || vd.member_1_name || activeMembers[0] || pName;
+    const m2Name = vd.member2_name || vd.member_2_name || activeMembers[1] || "";
+    const m3Name = vd.member3_name || vd.member_3_name || activeMembers[2] || "";
 
     const mem1 = document.getElementById("vd-mem1");
     if (mem1) mem1.innerHTML = `<span><strong>${escapeHtml(m1Name)}</strong> <small style="color:#888;">(Self)</small></span><span style="font-size:11px; background:#e6f0fa; color:#0056b3; padding:3px 8px; border-radius:4px; font-weight:bold;">${escapeHtml(vd.member1_id || pUserId + "_M1")}</span>`;
@@ -704,13 +826,16 @@ function renderVipPackagesSection(patient, pName, pUserId) {
         validityMini.innerText = `${memberCount} Member Plan${endStr ? " • Valid till " + endStr : ""} • Up to 50% OFF on Tests`;
     }
 
-    const bloodBtnHtml = bloodRem > 0
-        ? `<button class="vip-pkg-claim-btn" style="background:#f59e0b; color:#0f172a;" onclick="claimSplitVipPackage('VIP-FREE-001')"><i class="fas fa-vials"></i> Claim Now (${bloodRem} left)</button>`
-        : `<button class="vip-pkg-claim-btn" style="background:#334155; color:#94a3b8;" disabled><i class="fas fa-check-circle"></i> Already Claimed</button>`;
-
-    const ecgBtnHtml = ecgPftRem > 0
-        ? `<button class="vip-pkg-claim-btn" style="background:#38bdf8; color:#0f172a;" onclick="claimSplitVipPackage('VIP-FREE-002')"><i class="fas fa-heartbeat"></i> Claim Now (${ecgPftRem} left)</button>`
-        : `<button class="vip-pkg-claim-btn" style="background:#334155; color:#94a3b8;" disabled><i class="fas fa-check-circle"></i> Already Claimed</button>`;
+    const buildMemberRows = (pkgId, claimedListLower, btnBg) => {
+        return activeMembers.map(memberName => {
+            const isClaimed = claimedListLower.includes(String(memberName).trim().toLowerCase());
+            const safeM = String(memberName).replace(/'/g, "\\'");
+            const btnHtml = isClaimed
+                ? `<span style="color:#34d399; font-size:11px; font-weight:800;"><i class="fas fa-check-circle"></i> Claimed</span>`
+                : `<button class="vip-pkg-claim-btn" style="background:${btnBg}; color:#0f172a;" onclick="claimSplitVipPackage('${pkgId}', '${safeM}')">Claim Now</button>`;
+            return `<div class="vip-member-row"><span style="font-weight:700; color:#f8fafc;">${escapeHtml(memberName)}</span>${btnHtml}</div>`;
+        }).join("");
+    };
 
     grid.innerHTML = `
         <div class="vip-pkg-item">
@@ -721,7 +846,7 @@ function renderVipPackagesSection(patient, pName, pUserId) {
                 </h5>
                 <p>Complete NABL Blood Checkup (CBC, LFT, KFT, Lipid, Thyroid, HbA1c, Vitamin D3 &amp; B12, Urine) with Free Home Collection.</p>
             </div>
-            ${bloodBtnHtml}
+            <div>${buildMemberRows("VIP-FREE-001", bloodLower, "#f59e0b")}</div>
         </div>
         <div class="vip-pkg-item">
             <div>
@@ -731,17 +856,17 @@ function renderVipPackagesSection(patient, pName, pUserId) {
                 </h5>
                 <p>Heart ECG, Lung Function Test (PFT) &amp; 50+ Body Composition Analysis directly at Bhavya Diagnostics Center.</p>
             </div>
-            ${ecgBtnHtml}
+            <div>${buildMemberRows("VIP-FREE-002", ecgLower, "#38bdf8")}</div>
         </div>
     `;
 }
 
-function claimSplitVipPackage(pkgId) {
+function claimSplitVipPackage(pkgId, memberName = "") {
     const id = String(pkgId || "VIP-FREE-001").toUpperCase();
     let cart = JSON.parse(localStorage.getItem("bhavyaCart")) || [];
-    let exists = cart.find(item => String(item.service_id).toUpperCase() === id);
+    let existingIdx = cart.findIndex(item => String(item.service_id).toUpperCase() === id);
 
-    if (!exists) {
+    if (existingIdx === -1) {
         const liveSvc = dashAllServices.find(s => String(s.service_id).toUpperCase() === id);
         const defaultName = id === "VIP-FREE-002"
             ? "VIP Package: ECG + PFT + 50+ Body Parameters"
@@ -754,13 +879,18 @@ function claimSplitVipPackage(pkgId) {
             basic_price: liveSvc ? dashFormatPrice(liveSvc.basic_price) : (id === "VIP-FREE-002" ? 700 : 4000),
             vip_price: 0,
             qty: 1,
+            vip_target_member: memberName,
             service_type: liveSvc ? liveSvc.service_type : (id === "VIP-FREE-002" ? "ecg" : "profile"),
             labs: liveSvc ? (liveSvc.labs || "") : (id === "VIP-FREE-002" ? "Bhavya Diagnostics" : ""),
             lab_cost: liveSvc ? (Number(liveSvc.lab_cost) || 0) : 0
         });
-        localStorage.setItem("bhavyaCart", JSON.stringify(cart));
+    } else if (memberName) {
+        cart[existingIdx].vip_target_member = memberName;
     }
-    window.location.href = "../booking/booking.html?view=cart";
+
+    localStorage.setItem("bhavyaCart", JSON.stringify(cart));
+    const memberQuery = memberName ? `&member=${encodeURIComponent(memberName)}` : "";
+    window.location.href = `../booking/booking.html?view=cart${memberQuery}`;
 }
 
 function handleVipCardClick() {
@@ -790,7 +920,7 @@ if (fileInput) {
                 canvas.width = 200;
                 canvas.height = img.height * scaleSize;
                 canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-                const compressedBase64 = canvas.toDataURL("image/jpeg", 0.6);
+                const compressedBase64 = canvas.toDataURL("image/jpeg", 0.65);
                 document.getElementById("editProfilePreview").src = compressedBase64;
                 document.getElementById("infoImageBase64").value = compressedBase64;
             };
@@ -862,7 +992,7 @@ async function savePatientProfile() {
 }
 
 // =======================================================
-// BOOKINGS, REPORTS & TRIPLE PROTECTION RE-TEST
+// BOOKINGS, REPORTS & TRIPLE PROTECTION RE-TEST (FIXED!)
 // =======================================================
 function normalizeBookingDoc(docId, d) {
     const items = Array.isArray(d.cart_items) ? d.cart_items : [];
@@ -901,6 +1031,7 @@ function normalizeBookingDoc(docId, d) {
         reverted_to_basic: !!d.reverted_to_basic,
         report_pdf: d.report_pdf || d.report_urls || d.report_url || "",
         retest_report_url: d.retest_report_url || "",
+        retest_status: d.retest_status || "",
         hand_reports: d.hand_reports || "",
         rating: d.rating || ""
     };
@@ -918,13 +1049,13 @@ function parseReportUrls(rawVal) {
     return [str];
 }
 
-// Re-test Status Box / 48-Hour Button Builder (Prevents Duplicate Form & Shows Live Reason)
+// Re-test Status Box / 48-Hour Button Builder (STRICTLY PREVENTS DUPLICATE FORM)
 function buildRetestStatusOrBtnHtml(bk) {
-    const orderId = String(bk.order_id || "");
-    const rt = retestByOrderMap.get(orderId);
+    const normId = normalizeOrderId(bk.order_id);
+    const rt = retestByOrderMap.get(normId);
     const retestPdf = (rt && rt.retest_report_url) || bk.retest_report_url || "";
 
-    // 1. Verified Re-test Report Ready / Completed
+    // 1. Completed / Verified Re-test Report Ready
     if (retestPdf || (rt && String(rt.status || "").toLowerCase() === "completed")) {
         return `
         <div style="margin-top:10px; padding:11px 12px; background:#eff6ff; border:1.5px solid #3b82f6; border-radius:10px;">
@@ -937,17 +1068,17 @@ function buildRetestStatusOrBtnHtml(bk) {
         </div>`;
     }
 
-    // 2. Request Already Submitted -> Pending / Approved / Rejected (With Reason)
-    if (rt) {
-        const st = String(rt.status || "Pending").toLowerCase();
+    // 2. Request Already Submitted -> Pending / Approved / Rejected (Reason Shown Directly)
+    if (rt || bk.retest_status) {
+        const st = String((rt && rt.status) || bk.retest_status || "Pending").toLowerCase();
 
         if (st === "rejected") {
             return `
             <div style="margin-top:10px; padding:11px 12px; background:#fef2f2; border:1.5px solid #ef4444; border-radius:10px; font-size:12px; color:#991b1b; line-height:1.5;">
                 <div style="font-weight:800; margin-bottom:3px;"><i class="fas fa-times-circle"></i> Re-test Request Rejected</div>
-                <div><strong>Test:</strong> ${escapeHtml(rt.test_name || "-")}</div>
+                ${rt && rt.test_name ? `<div><strong>Test:</strong> ${escapeHtml(rt.test_name)}</div>` : ""}
                 <div style="margin-top:4px; background:#ffffff; padding:7px 9px; border-radius:7px; border:1px solid #fecaca;">
-                    <strong>Reason:</strong> ${escapeHtml(rt.admin_remarks || "Request did not meet Triple Protection re-test criteria.")}
+                    <strong>Reason:</strong> ${escapeHtml((rt && rt.admin_remarks) || "Request did not meet Triple Protection re-test criteria.")}
                 </div>
             </div>`;
         }
@@ -955,16 +1086,16 @@ function buildRetestStatusOrBtnHtml(bk) {
         if (st === "approved") {
             return `
             <div style="margin-top:10px; padding:11px 12px; background:#ecfdf5; border:1.5px solid #10b981; border-radius:10px; font-size:12px; color:#065f46; line-height:1.5;">
-                <div style="font-weight:800; margin-bottom:3px;"><i class="fas fa-check-circle"></i> Re-test Approved / Scheduled</div>
-                <div><strong>Test:</strong> ${escapeHtml(rt.test_name || "-")}</div>
-                ${rt.admin_remarks ? `<div style="margin-top:4px; background:#ffffff; padding:7px 9px; border-radius:7px; border:1px solid #a7f3d0;"><strong>Lab Note:</strong> ${escapeHtml(rt.admin_remarks)}</div>` : ""}
+                <div style="font-weight:800; margin-bottom:3px;"><i class="fas fa-check-circle"></i> Re-test Approved / Confirmed</div>
+                ${rt && rt.test_name ? `<div><strong>Test:</strong> ${escapeHtml(rt.test_name)}</div>` : ""}
+                ${rt && rt.admin_remarks ? `<div style="margin-top:4px; background:#ffffff; padding:7px 9px; border-radius:7px; border:1px solid #a7f3d0;"><strong>Lab Note:</strong> ${escapeHtml(rt.admin_remarks)}</div>` : ""}
             </div>`;
         }
 
         return `
         <div style="margin-top:10px; padding:10px 12px; background:#fffbeb; border:1.5px solid #f59e0b; border-radius:10px; font-size:12px; color:#92400e; line-height:1.5;">
             <div style="font-weight:800;"><i class="fas fa-hourglass-half"></i> Re-test Request Pending Review</div>
-            <div><strong>Test:</strong> ${escapeHtml(rt.test_name || "-")} • Our quality team is verifying your doctor's prescription.</div>
+            <div>${rt && rt.test_name ? `<strong>Test:</strong> ${escapeHtml(rt.test_name)} • ` : ""}Our quality team is verifying your doctor's prescription.</div>
         </div>`;
     }
 
@@ -974,7 +1105,7 @@ function buildRetestStatusOrBtnHtml(bk) {
         return `<div style="margin-top:8px; font-size:11px; color:#64748b; text-align:center; font-weight:600;"><i class="fas fa-lock"></i> Triple Protection 48-hour re-test window closed.</div>`;
     }
 
-    return `<button onclick="openRetestModal('${escapeHtml(orderId)}')" style="margin-top:8px; width:100%; background:#ffffff; color:var(--primary); border:1.5px solid var(--primary); padding:9px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;"><i class="fas fa-shield-alt"></i> Doubtful Result? Request Re-test (48h)</button>`;
+    return `<button onclick="openRetestModal('${escapeHtml(bk.order_id)}')" style="margin-top:8px; width:100%; background:#ffffff; color:var(--primary); border:1.5px solid var(--primary); padding:9px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;"><i class="fas fa-shield-alt"></i> Doubtful Result? Request Re-test (48h)</button>`;
 }
 
 function clearBookingFilters() {
@@ -1102,12 +1233,13 @@ function renderBookingCards(bookings) {
 }
 
 function openRetestModal(orderId) {
-    if (retestByOrderMap.has(String(orderId))) {
+    const normId = normalizeOrderId(orderId);
+    if (retestByOrderMap.has(normId)) {
         showToast("Re-test request already submitted for this order.", "info");
         return;
     }
-    document.getElementById("rtOrderIdHidden").value = orderId;
-    document.getElementById("rtOrderIdTxt").innerText = "#" + orderId;
+    document.getElementById("rtOrderIdHidden").value = normId;
+    document.getElementById("rtOrderIdTxt").innerText = "#" + normId;
     document.getElementById("rtTestNameInput").value = "";
     document.getElementById("rtReasonInput").value = "";
     const rxEl = document.getElementById("rtDoctorRxFile");
@@ -1140,14 +1272,14 @@ function compressRxImageToBase64(file) {
 }
 
 async function submitRetestRequest() {
-    const orderId = document.getElementById("rtOrderIdHidden").value;
+    const orderId = normalizeOrderId(document.getElementById("rtOrderIdHidden").value);
     const testName = document.getElementById("rtTestNameInput").value.trim();
     const reason = document.getElementById("rtReasonInput").value.trim();
     const rxFileInput = document.getElementById("rtDoctorRxFile");
     const consentCb = document.getElementById("rtPolicyConsent");
     const btn = document.getElementById("btnSubmitRetest");
 
-    if (retestByOrderMap.has(String(orderId))) {
+    if (retestByOrderMap.has(orderId)) {
         showToast("You have already submitted a re-test request for this order.", "error");
         document.getElementById("retestModal").style.display = "none";
         return;
@@ -1193,11 +1325,12 @@ async function submitRetestRequest() {
             }
         }
 
-        const pName = (currentPatientDoc && (currentPatientDoc.name || currentPatientDoc.patient_name)) || "Patient";
+        const matchedBooking = globalBookingsData.find(b => normalizeOrderId(b.order_id) === orderId);
+        const pName = (currentPatientDoc && (currentPatientDoc.name || currentPatientDoc.patient_name)) || (matchedBooking && matchedBooking.patient_name) || "Patient";
         const pMobile = (currentPatientDoc && (currentPatientDoc.mobile || currentPatientDoc.mobile_number)) || currentAuthUser.phoneNumber || "";
-        const pEmail = (currentPatientDoc && currentPatientDoc.email) || "";
+        const pEmail = (currentPatientDoc && currentPatientDoc.email) || (matchedBooking && matchedBooking.email) || "";
 
-        await db.collection("retest_requests").add({
+        const newReqPayload = {
             order_id: orderId,
             uid: currentAuthUser.uid,
             user_id: (currentPatientDoc && currentPatientDoc.user_id) || currentAuthUser.uid,
@@ -1213,8 +1346,19 @@ async function submitRetestRequest() {
             admin_remarks: "",
             retest_report_url: "",
             created_at: firebase.firestore.FieldValue.serverTimestamp()
-        });
+        };
 
+        const docRef = await db.collection("retest_requests").add(newReqPayload);
+
+        // Also mark retest_status on booking doc so it stays locked even before listener sync
+        db.collection("bookings").doc(orderId).set({ retest_status: "Pending" }, { merge: true }).catch(() => {});
+
+        // Immediately update local map & re-render so form NEVER shows again!
+        retestByOrderMap.set(orderId, { docId: docRef.id, ...newReqPayload, ts: Date.now() });
+        renderBookingCards(globalBookingsData);
+        renderFilteredReports(globalCompletedReports);
+
+        // Admin alert email
         await sendAutoEmail({
             type: "report",
             to: ["contact@bhavyadiagnostics.com", "report@bhavyadiagnostics.com"],
@@ -1230,6 +1374,19 @@ async function submitRetestRequest() {
                     </ul>
                    </div>`
         });
+
+        // Patient confirmation email
+        if (pEmail && pEmail.includes("@")) {
+            await sendAutoEmail({
+                type: "report",
+                to: pEmail,
+                subject: `Re-test Request Received (#${orderId}) - Bhavya Diagnostics`,
+                html: `<p>Dear <b>${escapeHtml(pName)}</b>,</p>
+                       <p>We have received your Triple Protection Re-test Request for <b>${escapeHtml(testName)}</b> (Order #${escapeHtml(orderId)}). Status is currently <b>Pending Review</b>.</p>
+                       <p>Our quality team will review your doctor's prescription and update you via Email &amp; Patient Dashboard.</p>
+                       <p style="font-size:12px;color:#64748b;">Bhavya Diagnostics Bahadurgarh • Helpline: 89501 12467</p>`
+            });
+        }
 
         document.getElementById("retestModal").style.display = "none";
         showToast("Re-test request submitted! Status is now Pending Review.", "success");
@@ -1274,23 +1431,56 @@ async function submitCancelOrder() {
             cancelled_at: firebase.firestore.FieldValue.serverTimestamp()
         });
 
-        const walletUsedAmt = Number(oData.wallet_used || 0);
-        if (walletUsedAmt > 0) {
-            const patientRef = db.collection("patients").doc(currentAuthUser.uid);
-            const pSnap = await patientRef.get();
-            if (pSnap.exists) {
-                const curBal = Number(pSnap.data().current_wallet_balance ?? pSnap.data().wallet_balance ?? 0);
-                const newBal = curBal + walletUsedAmt;
-                await patientRef.update({ current_wallet_balance: newBal, wallet_balance: newBal });
+        // Refund wallet + Restore Member-Wise VIP Free Package quota if applicable
+        const patientRef = db.collection("patients").doc(currentAuthUser.uid);
+        const pSnap = await patientRef.get();
+        if (pSnap.exists) {
+            const pData = pSnap.data();
+            const updates = {};
+
+            const walletUsedAmt = Number(oData.wallet_used || 0);
+            if (walletUsedAmt > 0) {
+                const curBal = Number(pData.current_wallet_balance ?? pData.wallet_balance ?? 0);
+                updates.current_wallet_balance = curBal + walletUsedAmt;
+                updates.wallet_balance = curBal + walletUsedAmt;
+
                 await db.collection("wallet_transactions").add({
                     uid: currentAuthUser.uid,
-                    user_id: pSnap.data().user_id || currentAuthUser.uid,
+                    user_id: pData.user_id || currentAuthUser.uid,
                     type: "credit",
                     amount: walletUsedAmt,
                     description: `Refund: Cancelled Order ${orderId}`,
                     reference: orderId,
                     created_at: firebase.firestore.FieldValue.serverTimestamp()
                 });
+            }
+
+            // Restore member-wise VIP package quota if order had VIP-FREE-001 or VIP-FREE-002
+            const items = Array.isArray(oData.cart_items) ? oData.cart_items : [];
+            const membersTotal = Number(pData.vip_member_count || (Array.isArray(pData.vipMembers) ? pData.vipMembers.length : 1) || 1);
+
+            items.forEach(item => {
+                const sid = String(item.service_id || "").toUpperCase();
+                const targetM = String(item.vip_target_member || oData.patient_name || "").trim().toLowerCase();
+                if (sid === "VIP-FREE-001" && Array.isArray(pData.vip_blood_claimed_by)) {
+                    const updatedList = pData.vip_blood_claimed_by.filter(m => String(m).trim().toLowerCase() !== targetM);
+                    updates.vip_blood_claimed_by = updatedList;
+                    updates.vip_blood_pkg_remaining = Math.max(0, membersTotal - updatedList.length);
+                    updates.vip_blood_pkg_claimed = false;
+                    updates.vip_blood_pkg_status = "pending";
+                    updates.vip_package_claimed = false;
+                }
+                if (sid === "VIP-FREE-002" && Array.isArray(pData.vip_ecg_pft_claimed_by)) {
+                    const updatedList = pData.vip_ecg_pft_claimed_by.filter(m => String(m).trim().toLowerCase() !== targetM);
+                    updates.vip_ecg_pft_claimed_by = updatedList;
+                    updates.vip_ecg_pft_pkg_remaining = Math.max(0, membersTotal - updatedList.length);
+                    updates.vip_ecg_pft_pkg_claimed = false;
+                    updates.vip_ecg_pft_pkg_status = "pending";
+                }
+            });
+
+            if (Object.keys(updates).length > 0) {
+                await patientRef.update(updates);
             }
         }
 
@@ -1380,7 +1570,9 @@ function renderFilteredReports(bookings) {
 }
 
 function updateRecentActivity() {
-    let allActivity = globalBookingsData.slice(0, 4).map(bk => {
+    let combined = [];
+
+    globalBookingsData.forEach(bk => {
         let safeStatus = bk.status;
         let badgeClass = "status-warning";
         let statusText = "Pending";
@@ -1392,20 +1584,39 @@ function updateRecentActivity() {
         let testSummary = (bk.cart_items || []).map(i => i.service_name || i.test_name || "Lab Test").join(", ") || "Diagnostic Booking";
         if (testSummary.length > 34) testSummary = testSummary.substring(0, 34) + "...";
 
-        return `<div class="list-item">
+        combined.push({
+            ts: bk.timestamp,
+            html: `<div class="list-item" style="cursor:pointer;" onclick="switchTab('bookings')">
                     <div class="list-info" style="display:flex; gap:12px; align-items:center;">
                         <div style="background:var(--primary-light); padding:10px; border-radius:11px; display:flex; justify-content:center; align-items:center; width:42px; height:42px;"><i class="fas fa-microscope" style="color:var(--primary); font-size:18px;"></i></div>
                         <div><h5 style="font-size:13px; margin-bottom:3px; font-weight:800;">${escapeHtml(testSummary)}</h5><p style="color:var(--text-light); font-weight:600; font-size:11px;"><i class="far fa-clock"></i> ${escapeHtml(bk.slot !== "As Scheduled" ? bk.slot : bk.date)}</p></div>
                     </div>
                     <div style="text-align:right; flex-shrink:0;"><span class="status-badge ${badgeClass}" style="font-size:9px;">${statusText}</span><div style="font-size:10px; color:#94a3b8; font-weight:700;">#${escapeHtml(bk.order_id)}</div></div>
-                </div>`;
+                </div>`
+        });
     });
+
+    globalSupportTickets.forEach(t => {
+        const isRes = String(t.status || "").toLowerCase() === "resolved";
+        combined.push({
+            ts: t.ts,
+            html: `<div class="list-item" style="cursor:pointer;" onclick="switchTab('tickets')">
+                    <div class="list-info" style="display:flex; gap:12px; align-items:center;">
+                        <div style="background:#ffe4e6; padding:10px; border-radius:11px; display:flex; justify-content:center; align-items:center; width:42px; height:42px;"><i class="fas fa-headset" style="color:#e11d48; font-size:17px;"></i></div>
+                        <div><h5 style="font-size:13px; margin-bottom:3px; font-weight:800;">Help Ticket: ${escapeHtml(t.issue_type)}</h5><p style="color:var(--text-light); font-weight:600; font-size:11px;"><i class="far fa-clock"></i> ${escapeHtml(t.date)}</p></div>
+                    </div>
+                    <div style="text-align:right; flex-shrink:0;"><span class="status-badge ${isRes ? "status-success" : "status-warning"}" style="font-size:9px;">${escapeHtml(t.status)}</span><div style="font-size:10px; color:#94a3b8; font-weight:700;">#${escapeHtml(t.ticket_id)}</div></div>
+                </div>`
+        });
+    });
+
+    combined.sort((a, b) => b.ts - a.ts);
 
     const rcContainer = document.getElementById("recentActivityContainer");
     if (rcContainer) {
-        rcContainer.innerHTML = allActivity.length > 0
-            ? allActivity.join("")
-            : `<div style="text-align: center; padding: 28px; color: #94a3b8; font-weight:600;"><i class="fas fa-history" style="font-size:26px; margin-bottom:8px;"></i><br>No recent bookings yet.</div>`;
+        rcContainer.innerHTML = combined.length > 0
+            ? combined.slice(0, 5).map(x => x.html).join("")
+            : `<div style="text-align: center; padding: 28px; color: #94a3b8; font-weight:600;"><i class="fas fa-history" style="font-size:26px; margin-bottom:8px;"></i><br>No recent activity yet.</div>`;
     }
 }
 
@@ -1692,32 +1903,43 @@ window.copyDashReferralCode = function () {
 };
 
 // =======================================================
-// PREMIUM VIP CARD LOGIC
+// PROFESSIONAL VIP PRIVILEGE ID CARD (WITH BHAVYA LOGO)
 // =======================================================
 function generateAndShowVipCard() {
     document.getElementById("vip-details-modal").style.display = "none";
 
-    const name = localStorage.getItem("bhavya_name") || "VIP Patient";
-    const id = localStorage.getItem("bhavya_user_id") || "---";
-    const photoSrc = document.getElementById("editProfilePreview").src;
-    const refCode = document.getElementById("refCodeDisplay").innerText;
+    const pData = currentPatientDoc || {};
+    const vd = pData.vip_details || {};
+    const name = pData.name || pData.patient_name || localStorage.getItem("bhavya_name") || "VIP Member";
+    const id = pData.user_id || localStorage.getItem("bhavya_user_id") || "---";
+    const mobile = pData.mobile || pData.mobile_number || localStorage.getItem("bhavya_mobile") || "";
+    const refCode = pData.referral_code || id || "NONE";
+
+    const photoSrc = (pData.image && String(pData.image).startsWith("data:image"))
+        ? pData.image
+        : createLocalAvatarSvg(name);
 
     document.getElementById("vc-name").innerText = name;
-    document.getElementById("vc-id").innerText = "ID: " + id;
+    document.getElementById("vc-id").innerText = "MEMBER ID: " + id;
+    document.getElementById("vc-phone").innerText = mobile ? ("📞 " + mobile) : "Bhavya VIP Member";
     document.getElementById("vc-photo").src = photoSrc;
-    document.getElementById("vc-ref").innerText = (refCode === "Loading.." || refCode === "N/A") ? "NONE" : refCode;
+    document.getElementById("vc-ref").innerText = refCode;
 
-    document.getElementById("vc-start").innerText = document.getElementById("vd-start").innerText;
-    document.getElementById("vc-end").innerText = document.getElementById("vd-end").innerText;
+    document.getElementById("vc-start").innerText = vd.start_date || vd.vip_start_date || document.getElementById("vd-start").innerText || "Active";
+    document.getElementById("vc-end").innerText = vd.end_date || vd.vip_end_date || document.getElementById("vd-end").innerText || "Active";
 
-    let memHtml = "";
-    let mem1 = document.getElementById("vd-mem1").innerText;
-    let mem2 = document.getElementById("vd-mem2").innerText;
-    let mem3 = document.getElementById("vd-mem3").innerText;
+    const membersArr = (Array.isArray(pData.vipMembers) && pData.vipMembers.length > 0) ? pData.vipMembers : [name];
+    const mCount = Number(pData.vip_member_count || vd.member_count || membersArr.length || 1);
+    const activeMembers = membersArr.slice(0, mCount);
 
-    if (mem1) memHtml += `<p>${escapeHtml(mem1.split("\n")[0])} <span>(Self)</span></p>`;
-    if (mem2 && document.getElementById("vd-mem2").style.display !== "none") memHtml += `<p>${escapeHtml(mem2.split("\n")[0])} <span>(Member)</span></p>`;
-    if (mem3 && document.getElementById("vd-mem3").style.display !== "none") memHtml += `<p>${escapeHtml(mem3.split("\n")[0])} <span>(Member)</span></p>`;
+    const planBadge = document.getElementById("vc-plan-badge");
+    if (planBadge) planBadge.innerText = mCount >= 2 ? `${mCount} MEMBERS PLAN` : "1 MEMBER PLAN";
+
+    const memHtml = activeMembers.map((m, idx) => {
+        const subId = idx === 0 ? (vd.member1_id || `${id}_M1`) : (vd.member2_id || `${id}_M${idx + 1}`);
+        const tag = idx === 0 ? "Primary" : "Family";
+        return `<p><span>${escapeHtml(m)} <small style="color:#94a3b8; font-weight:600;">(${tag})</small></span><span>${escapeHtml(subId)}</span></p>`;
+    }).join("");
 
     document.getElementById("vc-members-container").innerHTML = memHtml;
     document.getElementById("vipCardModal").classList.add("active");
@@ -1729,27 +1951,28 @@ function closeVipCardModal() {
 
 function downloadVipCard() {
     const cardElement = document.getElementById("vipCardElement");
-    const name = localStorage.getItem("bhavya_name") || "Patient";
-    const btn = document.querySelector(".btn-card-action:not(.close)");
+    const name = localStorage.getItem("bhavya_name") || "VIP_Member";
+    const btn = document.getElementById("btnDownloadVipCard");
 
     let originalText = btn.innerHTML;
-    btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Saving...`;
+    btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Generating HD Card...`;
     btn.disabled = true;
 
-    html2canvas(cardElement, { scale: 3, backgroundColor: null, useCORS: true }).then(canvas => {
+    html2canvas(cardElement, { scale: 3, backgroundColor: null, useCORS: true, logging: false }).then(canvas => {
         let link = document.createElement("a");
-        link.download = `BhavyaDiagnostics_VIP_Card_${name.replace(/\s+/g, "_")}.png`;
+        link.download = `BhavyaDiagnostics_VIP_ID_Card_${name.replace(/\s+/g, "_")}.png`;
         link.href = canvas.toDataURL("image/png");
         link.click();
 
-        btn.innerHTML = `<i class="fas fa-check"></i> Saved!`;
+        btn.innerHTML = `<i class="fas fa-check"></i> Downloaded!`;
         setTimeout(() => {
             btn.innerHTML = originalText;
             btn.disabled = false;
-            showToast("VIP Card Downloaded!", "success");
+            showToast("VIP ID Card downloaded successfully!", "success");
         }, 1800);
-    }).catch(() => {
-        showToast("Error saving card.", "error");
+    }).catch((err) => {
+        console.error("Card download error:", err);
+        showToast("Could not download card. Please try again.", "error");
         btn.innerHTML = originalText;
         btn.disabled = false;
     });
