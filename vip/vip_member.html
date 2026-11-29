@@ -4,299 +4,393 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <title>Bhavya VIP Membership | Bhavya Diagnostics Bahadurgarh</title>
-    <meta name="description" content="Activate Bhavya VIP Membership at Bhavya Diagnostics Bahadurgarh — Up to 50% OFF on NABL lab blood tests, Platinum Full Body Package, ECG, PFT &amp; 50+ Body Parameters.">
-    <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="Join Bhavya VIP Membership in Bahadurgarh for up to 50% OFF on 700+ NABL lab tests, complimentary Platinum Blood Health Package, ECG, PFT & 50+ Body Parameters for 1 or 2 family members.">
+    <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://www.bhavyadiagnostics.com/vip/vip_member.html">
     <link rel="icon" href="../image/logo.jpeg" type="image/jpeg">
     <link rel="apple-touch-icon" href="../image/logo.jpeg">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
     <style>
         :root {
-            --primary: #0056b3; --primary-light: #e6f0fa;
-            --success: #10b981; --success-light: #d1fae5;
-            --warning: #f59e0b; --warning-light: #fef3c7;
-            --danger: #ef4444; --danger-light: #fee2e2;
-            --bg-color: #f4f7fb; --card-bg: #ffffff;
-            --text-main: #0f172a; --text-light: #64748b;
+            --primary: #0056b3; --primary-light: #e6f0fa; --primary-dark: #004085;
+            --navy: #0f172a; --navy-light: #1e293b;
+            --gold: #f59e0b; --gold-bright: #facc15; --gold-soft: #fef3c7;
+            --success: #10b981; --success-soft: #d1fae5;
+            --danger: #ef4444; --danger-soft: #fee2e2;
+            --bg-color: #f1f5f9; --card-bg: #ffffff;
+            --text-main: #0f172a; --text-muted: #64748b;
             --border: #e2e8f0;
         }
         * { box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
-        body { background-color: var(--bg-color); margin: 0; padding: 0; display: flex; flex-direction: column; min-height: 100vh; color: var(--text-main); }
+        body { margin: 0; padding: 0 0 60px; background: var(--bg-color); color: var(--text-main); overflow-x: clip; }
 
-        .header { background: var(--card-bg); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,0.05); position: sticky; top: 0; z-index: 100; border-bottom: 1px solid var(--border); }
-        .back-btn { color: var(--text-main); font-size: 14px; text-decoration: none; display: inline-flex; align-items: center; gap: 7px; font-weight: 700; background: #f1f5f9; padding: 8px 13px; border-radius: 10px; }
-        .back-btn:hover { color: var(--primary); background: var(--primary-light); }
+        /* HEADER */
+        .top-header {
+            background: #ffffff; padding: 12px 18px; display: flex; justify-content: space-between;
+            align-items: center; gap: 10px; border-bottom: 1px solid var(--border);
+            position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 10px rgba(15,23,42,0.05);
+        }
+        .brand-link { display: flex; align-items: center; gap: 9px; text-decoration: none; }
+        .brand-link img { height: 38px; width: 38px; border-radius: 9px; object-fit: contain; }
+        .brand-link h2 { margin: 0; font-size: 18px; font-weight: 800; color: var(--primary); }
+        .brand-link span { color: var(--success); }
+        .btn-back {
+            background: var(--primary-light); color: var(--primary); border: none;
+            padding: 8px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 800;
+            cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+        }
 
-        .main-content { padding: 16px; flex-grow: 1; max-width: 560px; width: 100%; margin: 0 auto; padding-bottom: 50px; }
-        .card { background: var(--card-bg); padding: 20px; border-radius: 18px; box-shadow: 0 4px 16px rgba(15,23,42,0.04); margin-bottom: 16px; border: 1px solid var(--border); }
-        .input-box { width: 100%; padding: 13px 14px; margin-top: 6px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px; font-weight: 600; outline: none; background: #f8fafc; color: var(--text-main); transition: 0.2s; }
-        .input-box:focus { border-color: var(--primary); background: #ffffff; box-shadow: 0 0 0 3px var(--primary-light); }
-        .input-box[readonly] { background: #e2e8f0; color: var(--text-light); cursor: not-allowed; }
-        .form-group { margin-bottom: 14px; }
+        /* LIVE HEALTH CAMP BANNER */
+        #vipCampBanner {
+            display: none;
+            background: linear-gradient(135deg, #065f46 0%, #059669 100%);
+            color: #ffffff; padding: 13px 16px; text-align: center;
+            border-bottom: 2px solid #34d399;
+        }
+        .camp-live-tag {
+            display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.18);
+            padding: 3px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+            text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 5px;
+        }
+        .camp-dot { width: 7px; height: 7px; border-radius: 50%; background: #fde047; animation: pulseCamp 1.4s infinite; }
+        @keyframes pulseCamp { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 
-        /* 1 vs 2 Member Plan Selector Cards */
-        .plan-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+        .container { max-width: 760px; margin: 18px auto; padding: 0 14px; }
+
+        /* HERO BANNER */
+        .vip-hero {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #172554 100%);
+            color: #ffffff; border-radius: 22px; padding: 24px 22px; margin-bottom: 18px;
+            border: 1.5px solid rgba(250, 204, 21, 0.35); box-shadow: 0 16px 34px rgba(15,23,42,0.18);
+            text-align: center;
+        }
+        .vip-hero h1 { margin: 8px 0 6px; font-size: 24px; font-weight: 900; }
+        .vip-hero h1 span { color: var(--gold-bright); }
+        .vip-hero p { margin: 0 0 16px; font-size: 13px; color: #cbd5e1; line-height: 1.55; }
+        .perks-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; text-align: left; }
+        .perk-pill {
+            background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+            padding: 9px 11px; border-radius: 11px; font-size: 12px; font-weight: 700;
+            display: flex; align-items: center; gap: 7px; color: #f8fafc;
+        }
+        .perk-pill i { color: var(--gold-bright); flex-shrink: 0; }
+
+        /* CARDS */
+        .section-card {
+            background: var(--card-bg); border-radius: 18px; padding: 20px; margin-bottom: 16px;
+            border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(15,23,42,0.04);
+        }
+        .card-heading {
+            margin: 0 0 14px; font-size: 15.5px; font-weight: 800; color: var(--text-main);
+            display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+        }
+
+        /* PLAN SELECTION CARDS */
+        .plan-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
         .plan-option {
-            position: relative; border: 2px solid var(--border); border-radius: 14px; padding: 14px 12px;
-            background: #f8fafc; cursor: pointer; transition: 0.2s; text-align: center;
+            border: 2px solid var(--border); border-radius: 16px; padding: 16px 14px;
+            cursor: pointer; transition: 0.2s; background: #f8fafc; position: relative;
+            display: flex; flex-direction: column; justify-content: space-between;
         }
-        .plan-option input { position: absolute; opacity: 0; pointer-events: none; }
-        .plan-option.selected { border-color: var(--primary); background: #eff6ff; box-shadow: 0 6px 16px rgba(0,86,179,0.12); }
-        .plan-badge { display: inline-block; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px; margin-bottom: 6px; text-transform: uppercase; }
-        .plan-title { font-size: 14px; font-weight: 800; color: var(--text-main); margin: 0 0 4px; }
-        .plan-price { font-size: 22px; font-weight: 900; color: var(--primary); margin: 0; }
-        .plan-sub { font-size: 11px; color: var(--text-light); margin-top: 4px; font-weight: 600; }
-
-        /* Payment Radio Options (3 Clean Mobile-Friendly Options) */
-        .radio-group { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
-        .radio-option {
-            display: flex; align-items: flex-start; gap: 10px; padding: 13px 14px;
-            border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer;
-            background: #f8fafc; transition: 0.2s;
+        .plan-option:hover { border-color: #93c5fd; }
+        .plan-option.selected {
+            border-color: var(--primary); background: #eff6ff;
+            box-shadow: 0 8px 20px rgba(0, 86, 179, 0.14);
         }
-        .radio-option input { margin-top: 3px; accent-color: var(--primary); width: 16px; height: 16px; }
-        .radio-option:has(input:checked) { border-color: var(--primary); background: var(--primary-light); }
-        .radio-title { font-size: 13.5px; font-weight: 800; color: var(--text-main); display: block; }
-        .radio-desc { font-size: 11.5px; color: var(--text-light); font-weight: 500; display: block; margin-top: 2px; }
-
-        /* Pending VIP English Warning Box */
-        .vip-warning-box {
-            background: #fffbeb; border: 1.5px solid #f59e0b; color: #92400e;
-            border-radius: 12px; padding: 13px 14px; font-size: 12.5px; line-height: 1.5;
-            margin-bottom: 16px; text-align: left; display: flex; gap: 10px; align-items: flex-start;
+        .plan-option.camp-active.selected {
+            border-color: var(--success); background: #ecfdf5;
+            box-shadow: 0 8px 20px rgba(16, 185, 129, 0.16);
         }
-        .vip-warning-box i { color: #d97706; font-size: 17px; margin-top: 2px; flex-shrink: 0; }
+        .plan-tag {
+            position: absolute; top: -10px; right: 12px; background: var(--gold);
+            color: #0f172a; font-size: 10px; font-weight: 900; padding: 3px 9px;
+            border-radius: 999px; text-transform: uppercase;
+        }
+        .plan-tag.camp { background: #059669; color: #ffffff; }
+        .plan-name { font-size: 14.5px; font-weight: 800; color: var(--text-main); margin: 0 0 4px; }
+        .plan-sub { font-size: 11.5px; color: var(--text-muted); margin: 0 0 10px; font-weight: 600; line-height: 1.4; }
+        .plan-mrp { font-size: 12px; color: #94a3b8; font-weight: 700; text-decoration: line-through; min-height: 16px; }
+        .plan-price { font-size: 24px; font-weight: 900; color: var(--primary); line-height: 1.15; }
+        .plan-option.camp-active .plan-price { color: #059669; }
+        .plan-save { font-size: 11px; font-weight: 800; color: #059669; margin-top: 4px; }
 
-        .btn-primary { background: var(--primary); color: white; border: none; padding: 15px; width: 100%; border-radius: 12px; font-size: 15px; font-weight: 800; cursor: pointer; transition: 0.25s; box-shadow: 0 4px 12px rgba(0, 86, 179, 0.2); }
-        .btn-primary:hover:not(:disabled) { background: #004494; transform: translateY(-1px); }
-        .btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
+        /* FORM CONTROLS */
+        .form-label { display: block; font-size: 12px; font-weight: 700; color: var(--text-muted); margin: 12px 0 5px; }
+        .form-input {
+            width: 100%; padding: 12px 13px; border: 1.5px solid var(--border); border-radius: 11px;
+            font-size: 14px; font-weight: 600; background: #f8fafc; color: var(--text-main); outline: none;
+        }
+        .form-input:focus { border-color: var(--primary); background: #ffffff; box-shadow: 0 0 0 3px var(--primary-light); }
+        .form-input[readonly] { background: #e2e8f0; color: #475569; cursor: not-allowed; }
 
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .inline-row { display: flex; gap: 8px; align-items: center; }
+        .btn-inline {
+            background: var(--primary); color: #ffffff; border: none; padding: 12px 16px;
+            border-radius: 11px; font-weight: 800; font-size: 13px; cursor: pointer; white-space: nowrap;
+        }
+        .btn-inline.remove { background: var(--danger-soft); color: var(--danger); }
 
-        #vip-form-container, #vip-pending-container, #vip-active-container, #vip-rejected-container, #vip-pincode-container { display: none; }
+        /* PAYMENT MODE CARDS */
+        .pay-option {
+            display: flex; align-items: flex-start; gap: 11px; padding: 13px;
+            border: 1.5px solid var(--border); border-radius: 13px; margin-bottom: 10px;
+            cursor: pointer; background: #ffffff; transition: 0.2s;
+        }
+        .pay-option.selected { border-color: var(--primary); background: #eff6ff; }
+        .pay-option.camp-pay.selected { border-color: var(--success); background: #ecfdf5; }
+        .pay-option input[type="radio"] { margin-top: 3px; width: 17px; height: 17px; accent-color: var(--primary); flex-shrink: 0; }
+        .pay-title { font-size: 13.5px; font-weight: 800; color: var(--text-main); display: block; }
+        .pay-desc { font-size: 11.5px; color: var(--text-muted); display: block; margin-top: 2px; line-height: 1.4; }
 
-        @media (max-width: 420px) {
-            .main-content { padding: 12px; }
-            .card { padding: 16px; border-radius: 16px; }
-            .plan-price { font-size: 20px; }
+        #onlineUpiBox {
+            display: none; background: #f8fafc; border: 1.5px dashed #93c5fd;
+            border-radius: 13px; padding: 14px; margin: 10px 0 12px;
+        }
+
+        /* SUMMARY & SUBMIT */
+        .bill-row { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--text-muted); font-weight: 600; margin-bottom: 8px; }
+        .bill-total {
+            display: flex; justify-content: space-between; font-size: 17px; font-weight: 900;
+            color: var(--text-main); border-top: 1.5px dashed var(--border); padding-top: 12px; margin-top: 10px;
+        }
+        .btn-submit-vip {
+            width: 100%; border: none; padding: 15px; border-radius: 13px; margin-top: 16px;
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: #ffffff; font-size: 15.5px; font-weight: 900; cursor: pointer;
+            box-shadow: 0 8px 22px rgba(245, 158, 11, 0.35); transition: 0.2s;
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn-submit-vip:disabled { opacity: 0.65; cursor: not-allowed; }
+
+        /* STATUS SCREEN (ALREADY ACTIVE OR PENDING) */
+        #vipStatusScreen { display: none; text-align: center; }
+        .status-icon-circle {
+            width: 68px; height: 68px; border-radius: 50%; margin: 0 auto 12px;
+            display: flex; align-items: center; justify-content: center; font-size: 30px;
+        }
+
+        .status-msg { font-size: 12px; font-weight: 700; margin-top: 6px; }
+
+        @media (max-width: 600px) {
+            .plan-grid { grid-template-columns: 1fr; }
+            .perks-row { grid-template-columns: 1fr; }
+            .vip-hero h1 { font-size: 20px; }
+            .section-card { padding: 16px; }
         }
     </style>
 </head>
 <body>
 
-    <header class="header">
-        <a href="../patient_dashboard/patient_dashboard.html" class="back-btn"><i class="fas fa-arrow-left"></i> Dashboard</a>
-        <h1 style="margin: 0; font-size: 16.5px; font-weight: 800; color: var(--primary);">Bhavya <span style="color: var(--warning);">VIP Plan</span></h1>
+    <header class="top-header">
+        <a href="../index.html" class="brand-link">
+            <img src="../image/logo.jpeg" alt="Bhavya Diagnostics Logo">
+            <h2>Bhavya <span>Diagnostics</span></h2>
+        </a>
+        <a href="../patient_dashboard/patient_dashboard.html" class="btn-back">
+            <i class="fas fa-arrow-left"></i> Dashboard
+        </a>
     </header>
 
-    <main class="main-content">
-        <!-- LOADING STATE -->
-        <div id="vip-loading-container" style="text-align: center; padding: 70px 20px;">
-            <div style="width: 46px; height: 46px; border: 5px solid var(--primary-light); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.9s linear infinite; margin: 0 auto 15px;"></div>
-            <p style="font-size: 14px; font-weight: 700; color: var(--text-light);">Checking your VIP membership status...</p>
-        </div>
+    <!-- LIVE HEALTH CAMP VIP OFFER BANNER (AUTOMATICALLY SYNCED WITH ADMIN) -->
+    <div id="vipCampBanner">
+        <div class="camp-live-tag"><span class="camp-dot"></span> Special Health Camp VIP Offer Live</div>
+        <div id="vipCampBannerTitle" style="font-size:15px; font-weight:800;">Special Camp VIP Rates Active!</div>
+        <div id="vipCampBannerSub" style="font-size:12px; opacity:0.92; margin-top:2px;">Limited-time discounted VIP membership rates for camp visitors.</div>
+    </div>
 
-        <!-- STEP 1: PINCODE AVAILABILITY -->
-        <div id="vip-pincode-container">
-            <div class="card" style="text-align: center;">
-                <div style="background: var(--primary-light); width: 62px; height: 62px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px;">
-                    <i class="fas fa-map-marker-alt" style="font-size: 25px; color: var(--primary);"></i>
-                </div>
-                <h2 style="margin:0; font-size: 19px; color: var(--text-main);">Check VIP Availability</h2>
-                <p style="font-size:13px; color:var(--text-light); margin:6px 0 18px;">Enter your 6-digit area pincode to unlock Bhavya VIP Membership</p>
-                
-                <div class="form-group">
-                    <input type="tel" inputmode="numeric" maxlength="6" id="checkPincodeInput" class="input-box" placeholder="e.g. 124507" style="text-align: center; font-size: 18px; letter-spacing: 3px;">
-                </div>
-                <button id="btnCheckPincode" class="btn-primary" style="margin-top:6px;" onclick="verifyPincodeAndProceed()">Check &amp; Proceed <i class="fas fa-arrow-right"></i></button>
+    <main class="container">
+
+        <!-- HERO -->
+        <section class="vip-hero">
+            <span style="background:rgba(250,204,21,0.18); color:#fde047; border:1px solid rgba(250,204,21,0.4); font-size:11px; font-weight:800; padding:4px 12px; border-radius:999px; text-transform:uppercase;">
+                <i class="fas fa-crown"></i> Bhavya VIP Membership
+            </span>
+            <h1>Save Up to <span>50% All Year</span> + Free Full Body Packages</h1>
+            <p>Each covered family member gets 1 Complimentary Platinum Blood Package (80+ Tests) &amp; 1 ECG + PFT + 50+ Body Composition Analysis, plus VIP rates for 1 full year.</p>
+            <div class="perks-row">
+                <div class="perk-pill"><i class="fas fa-vials"></i> 1 Free Blood Package / Member</div>
+                <div class="perk-pill"><i class="fas fa-heartbeat"></i> 1 Free ECG + PFT + 50+ BCA / Member</div>
+                <div class="perk-pill"><i class="fas fa-home"></i> Free Home Sample Collection</div>
+                <div class="perk-pill"><i class="fas fa-wallet"></i> Activation Wallet Cashback</div>
             </div>
-        </div>
+        </section>
 
-        <!-- STATUS: UNDER REVIEW / PENDING -->
-        <div id="vip-pending-container" style="text-align: center; padding: 10px 0;">
-            <div class="card" style="border-color: #fed7aa; background: #fff7ed;">
-                <i class="fas fa-hourglass-half" style="font-size: 48px; color: #ea580c; margin-bottom: 14px;"></i>
-                <h2 style="margin: 0 0 8px 0; color: #9a3412; font-size: 19px;">VIP Application Under Review</h2>
-                <p style="font-size: 13px; color: #c2410c; line-height: 1.55; margin: 0 0 14px 0;">
-                    Your application has been submitted. You can start booking tests at VIP rates immediately.
-                </p>
-
-                <div class="vip-warning-box">
-                    <i class="fas fa-exclamation-triangle"></i>
-                    <div>
-                        <strong>Important Notice:</strong> Your VIP Membership is not active yet. If your VIP Membership is not activated before or at sample collection time, your booking prices will be automatically converted to <strong>Standard Basic rates</strong>.
-                    </div>
-                </div>
-
-                <div id="pendingSummaryBox" style="background: #ffffff; border-radius: 12px; padding: 14px; text-align: left; font-size: 13px; border: 1px solid #ffedd5; margin-bottom: 18px;"></div>
-                <button onclick="window.location.href='../booking/booking.html'" class="btn-primary" style="background: var(--success); margin-bottom: 10px;">
-                    Book Tests at VIP Rates <i class="fas fa-microscope"></i>
-                </button>
-                <button onclick="window.location.href='../patient_dashboard/patient_dashboard.html'" class="btn-primary" style="background: #475569;">
-                    Go to Dashboard
-                </button>
+        <!-- EXISTING STATUS SCREEN (ACTIVE OR PENDING) -->
+        <section id="vipStatusScreen" class="section-card">
+            <div id="vsIconCircle" class="status-icon-circle" style="background:var(--gold-soft); color:#d97706;">
+                <i class="fas fa-hourglass-half"></i>
             </div>
-        </div>
+            <h2 id="vsTitle" style="margin:0 0 8px; font-size:20px; font-weight:900;">Checking VIP Status...</h2>
+            <p id="vsMessage" style="margin:0 0 16px; font-size:13.5px; color:var(--text-muted); line-height:1.6;"></p>
+            <div id="vsDetailsBox" style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:14px; text-align:left; font-size:13px; line-height:1.7; margin-bottom:18px;"></div>
+            <a href="../patient_dashboard/patient_dashboard.html" class="btn-submit-vip" style="text-decoration:none; background:var(--primary); box-shadow:none;">
+                <i class="fas fa-home"></i> Go to Patient Dashboard
+            </a>
+        </section>
 
-        <!-- STATUS: ACTIVE -->
-        <div id="vip-active-container" style="text-align: center;">
-            <div class="card" style="background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border: 1px solid #6ee7b7;">
-                <i class="fas fa-crown" style="font-size: 50px; color: #059669; margin-bottom: 10px;"></i>
-                <h2 style="color: #065f46; margin: 0; font-size: 21px;">VIP Membership Active</h2>
-                <p style="font-size: 13px; color: #047857; margin: 6px 0 0 0;">Enjoy up to 50% OFF on lab tests, Free Blood Package &amp; ECG/PFT/50+ BCA.</p>
-                <div style="background: white; border-radius: 12px; padding: 16px; margin-top: 18px; text-align: left; border: 1px solid #a7f3d0;">
-                    <p style="margin: 0 0 10px 0; font-size: 13px;"><strong>Plan:</strong> <span id="activePlanType" style="float:right; font-weight:800; color: var(--primary);">-</span></p>
-                    <p style="margin: 0 0 10px 0; font-size: 13px;"><strong>Start Date:</strong> <span id="activeStartDate" style="float:right; font-weight:800;">-</span></p>
-                    <p style="margin: 0 0 10px 0; font-size: 13px;"><strong>Valid Till:</strong> <span id="activeEndDate" style="float:right; font-weight:800; color: var(--danger);">-</span></p>
-                    <p style="margin: 0; font-size: 13px;"><strong>Covered Members:</strong> <span id="activeMembersList" style="float:right; font-weight:700; color: var(--text-main);">-</span></p>
-                </div>
-            </div>
-            <button onclick="window.location.href='../patient_dashboard/patient_dashboard.html'" class="btn-primary">Go to Dashboard &amp; Claim VIP Packages</button>
-        </div>
+        <!-- MAIN VIP APPLICATION FORM -->
+        <div id="vipFormContainer">
 
-        <!-- STATUS: REJECTED -->
-        <div id="vip-rejected-container" style="text-align: center; padding: 10px 0;">
-            <div class="card" style="border-color: #fecaca;">
-                <i class="fas fa-times-circle" style="font-size: 50px; color: var(--danger); margin-bottom: 12px;"></i>
-                <h2 style="color: var(--danger); margin: 0; font-size: 20px;">Application Rejected</h2>
-                <div style="background: var(--danger-light); color: #991b1b; padding: 14px; border-radius: 10px; margin-top: 16px; text-align: left; font-size: 13px;">
-                    <strong>Admin Remarks:</strong> <br><span id="rejectedRemarks"></span>
-                </div>
-                <button onclick="showVipPincodeCheck()" class="btn-primary" style="margin-top: 20px;">Re-Apply for VIP Plan</button>
-            </div>
-        </div>
-
-        <!-- STEP 2: VIP APPLICATION FORM -->
-        <div id="vip-form-container">
-            <div class="card" style="text-align: center; background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: white; border: none;">
-                <i class="fas fa-crown" style="font-size: 36px; color: var(--warning); margin-bottom: 8px;"></i>
-                <h2 style="margin: 0; color: #facc15; font-size: 19px;">Bhavya Diagnostics VIP</h2>
-                <p style="margin: 6px 0 0 0; font-size: 12px; color: #cbd5e1; line-height: 1.5;">
-                    Includes Blood Health Package + ECG, PFT &amp; 50+ Body Parameters • Up to 50% OFF on Tests • Free Home Collection
-                </p>
-            </div>
-
-            <!-- PLAN SELECTOR: 1 MEMBER VS 2 MEMBERS -->
-            <div class="card">
-                <h3 style="margin: 0 0 4px 0; font-size: 15px;"><i class="fas fa-users" style="color: var(--primary); margin-right: 6px;"></i> Select VIP Membership Plan</h3>
-                <p style="margin: 0 0 10px; font-size: 12px; color: var(--text-light);">Choose individual or 2-member family coverage</p>
-
+            <!-- STEP 1: SELECT PLAN -->
+            <section class="section-card">
+                <h3 class="card-heading">
+                    <span>1. Choose Your VIP Plan</span>
+                    <span id="campBadgeSmall" style="display:none; background:#d1fae5; color:#065f46; font-size:11px; padding:4px 9px; border-radius:999px; font-weight:800;"><i class="fas fa-campground"></i> Camp Rate Applied</span>
+                </h3>
                 <div class="plan-grid">
-                    <label class="plan-option selected" id="planCard1" onclick="selectMemberPlan(1)">
-                        <input type="radio" name="memberPlan" value="1" checked>
-                        <span class="plan-badge" style="background:#e0f2fe; color:#0284c7;">Individual</span>
-                        <div class="plan-title">1 Member</div>
-                        <div class="plan-price">₹<span id="price1Member">2000</span></div>
-                        <div class="plan-sub">Self Coverage</div>
-                    </label>
-                    <label class="plan-option" id="planCard2" onclick="selectMemberPlan(2)">
-                        <input type="radio" name="memberPlan" value="2">
-                        <span class="plan-badge" style="background:#fef3c7; color:#b45309;">Best Value</span>
-                        <div class="plan-title">2 Members</div>
-                        <div class="plan-price">₹<span id="price2Member">3600</span></div>
-                        <div class="plan-sub">Self + 1 Family Member</div>
-                    </label>
-                </div>
-
-                <div style="margin-top: 16px; border-top: 1px dashed var(--border); padding-top: 14px;">
-                    <div class="form-group" style="margin-bottom: 12px;">
-                        <label style="font-size:12px; font-weight:700; color: var(--text-light);">Member 1 Full Name (Primary / Self) <span style="color:var(--danger);">*</span></label>
-                        <input type="text" id="mem1Name" class="input-box" placeholder="Enter Primary Member Full Name">
-                    </div>
-                    <div class="form-group" id="member2Group" style="display: none; margin-bottom: 0;">
-                        <label style="font-size:12px; font-weight:700; color: var(--text-light);">Member 2 Full Name <span style="color:var(--danger);">*</span></label>
-                        <input type="text" id="mem2Name" class="input-box" placeholder="Enter Family Member 2 Full Name">
-                    </div>
-                </div>
-            </div>
-
-            <!-- CAMP PROMO CODE OR REFERRAL CODE -->
-            <div class="card" style="background:#f8fafc;">
-                <label style="font-size:12.5px; font-weight:800; color: var(--text-main);">Have a Camp Promo Code or Referral Code?</label>
-                <div style="display:flex; gap:8px; margin-top:8px;">
-                    <input type="text" id="refCodeInput" class="input-box" placeholder="e.g. CAMP500 or DHE8888" style="margin-top:0; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
-                    <button id="btn-apply-ref" type="button" onclick="verifyCode()" style="background:var(--text-main); color:white; border:none; border-radius:10px; padding:0 18px; font-weight:800; cursor:pointer; white-space:nowrap;">Apply</button>
-                    <button id="btn-remove-ref" type="button" onclick="removeAppliedCode()" style="display:none; background:#fee2e2; color:#dc2626; border:1px solid #fecaca; border-radius:10px; padding:0 14px; font-weight:800; cursor:pointer;">Remove</button>
-                </div>
-                <small id="refMsg" style="display:none; font-weight:700; margin-top:8px; font-size: 12px;"></small>
-            </div>
-
-            <!-- PAYMENT METHOD (3 OPTIONS) -->
-            <div class="card">
-                <h3 style="margin: 0 0 6px 0; font-size: 15px;"><i class="fas fa-wallet" style="color: var(--primary); margin-right: 6px;"></i> Payment Method</h3>
-                <div class="radio-group">
-                    <label class="radio-option">
-                        <input type="radio" name="payMode" value="online" onchange="togglePaymentMode()" checked>
+                    <div id="planCard1" class="plan-option selected" onclick="selectVipPlan(1)">
+                        <span id="planTag1" class="plan-tag">Individual</span>
                         <div>
-                            <span class="radio-title">Online UPI (Instant Verification)</span>
-                            <span class="radio-desc">Pay via GPay, PhonePe or Paytm &amp; upload screenshot</span>
+                            <h4 class="plan-name">1 Member VIP Plan</h4>
+                            <p class="plan-sub">Valid 1 Year • 1 Blood Package + 1 ECG/PFT/BCA</p>
                         </div>
-                    </label>
-                    <label class="radio-option">
-                        <input type="radio" name="payMode" value="pay_on_collection" onchange="togglePaymentMode()">
                         <div>
-                            <span class="radio-title">Payment on Collection Time</span>
-                            <span class="radio-desc">Pay Cash or UPI directly to our technician during home sample collection</span>
+                            <div id="plan1Mrp" class="plan-mrp"></div>
+                            <div id="plan1Price" class="plan-price">₹2,000</div>
+                            <div id="plan1Save" class="plan-save">1 Year Full Benefits</div>
                         </div>
-                    </label>
-                    <label class="radio-option">
-                        <input type="radio" name="payMode" value="cash_center" onchange="togglePaymentMode()">
+                    </div>
+
+                    <div id="planCard2" class="plan-option" onclick="selectVipPlan(2)">
+                        <span id="planTag2" class="plan-tag">Best Value</span>
                         <div>
-                            <span class="radio-title">Cash at Center</span>
-                            <span class="radio-desc">Pay at Bhavya Diagnostics, Main Jhajjar Road, Bahadurgarh</span>
+                            <h4 class="plan-name">2 Members Family Plan</h4>
+                            <p class="plan-sub">Valid 1 Year • 2 Blood Packages + 2 ECG/PFT/BCA</p>
                         </div>
-                    </label>
-                </div>
-
-                <div id="online-pay-section" style="margin-top: 16px; border-top: 1px dashed var(--border); padding-top: 16px;">
-                    <div style="text-align: center; margin-bottom: 14px; background: var(--primary-light); padding: 14px; border-radius: 12px;">
-                        <p style="font-size: 12.5px; font-weight: 800; color: var(--primary); margin: 0 0 8px 0;">Pay directly using GPay, PhonePe or Paytm</p>
-                        <button type="button" onclick="payViaUPI()" style="background: var(--success); color: white; border: none; padding: 11px 20px; border-radius: 10px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px;">
-                            <i class="fas fa-mobile-alt"></i> Pay ₹<span id="upiBtnAmt">2000</span> via UPI App
-                        </button>
-                        <p style="font-size: 12px; color: var(--text-main); margin: 10px 0 0 0;">
-                            UPI ID: <strong>8950112467@ptsbi</strong>
-                            <button type="button" onclick="copyUpiId()" style="background:white; border:1px solid #cbd5e1; border-radius:6px; padding:2px 8px; font-size:11px; font-weight:700; cursor:pointer; margin-left:6px;">Copy</button>
-                        </p>
+                        <div>
+                            <div id="plan2Mrp" class="plan-mrp"></div>
+                            <div id="plan2Price" class="plan-price">₹3,600</div>
+                            <div id="plan2Save" class="plan-save">Ideal for Couples / Parents</div>
+                        </div>
                     </div>
-                    <div class="form-group">
-                        <label style="font-size:12px; font-weight:700;">Transaction UTR / Reference ID (Optional)</label>
-                        <input type="text" id="payId" class="input-box" placeholder="e.g. 12-digit UTR number">
+                </div>
+            </section>
+
+            <!-- STEP 2: MEMBER DETAILS & PINCODE -->
+            <section class="section-card">
+                <h3 class="card-heading">2. Covered Member Details &amp; Area</h3>
+
+                <label class="form-label">Service Pincode (Bahadurgarh &amp; Nearby) *</label>
+                <div class="inline-row">
+                    <input type="tel" inputmode="numeric" maxlength="6" id="vipPincode" class="form-input" placeholder="e.g. 124507">
+                    <button type="button" id="btnCheckPin" class="btn-inline" onclick="verifyVipPincode()">Check</button>
+                </div>
+                <div id="pinStatusMsg" class="status-msg"></div>
+
+                <label class="form-label">Primary Member Name (Member 1 — Self) *</label>
+                <input type="text" id="member1Name" class="form-input" placeholder="Full Name of Member 1">
+
+                <div id="member2Wrap" style="display:none;">
+                    <label class="form-label">Family Member Name (Member 2) *</label>
+                    <input type="text" id="member2Name" class="form-input" placeholder="Full Name of Member 2 (Spouse / Parent)">
+                </div>
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                    <div>
+                        <label class="form-label">Mobile Number *</label>
+                        <input type="tel" id="vipMobile" class="form-input" readonly>
                     </div>
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label style="font-size:12px; font-weight:700;">Upload Payment Screenshot <span style="color:var(--danger);">*</span></label>
-                        <input type="file" id="payScreenshot" accept="image/*" class="input-box">
+                    <div>
+                        <label class="form-label">Email (For VIP Receipt &amp; Card)</label>
+                        <input type="email" id="vipEmail" class="form-input" placeholder="name@gmail.com">
                     </div>
-                    <input type="hidden" id="payScreenshotBase64" value="">
                 </div>
-            </div>
 
-            <!-- ENGLISH WARNING FOR PENDING ACTIVATION -->
-            <div class="vip-warning-box">
-                <i class="fas fa-info-circle"></i>
-                <div>
-                    <strong>Note:</strong> You can book tests at VIP prices immediately after submitting. However, if your VIP Membership is not activated before or at sample collection time, your booking prices will be converted to <strong>Standard Basic rates</strong>.
+                <label class="form-label">Complete Address *</label>
+                <input type="text" id="vipAddress" class="form-input" placeholder="House No, Street, Sector / Colony, Bahadurgarh">
+            </section>
+
+            <!-- STEP 3: PROMO OR REFERRAL CODE -->
+            <section class="section-card" id="vipCodeSection">
+                <h3 class="card-heading">3. Promo Code or Referral Code (Optional)</h3>
+
+                <div id="campNoStackNote" style="display:none; background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:11px 13px; border-radius:11px; font-size:12.5px; font-weight:700;">
+                    <i class="fas fa-check-circle"></i> Special Health Camp VIP Price is already applied! Extra promo or referral discounts cannot be combined with camp rates.
                 </div>
-            </div>
 
-            <div class="card" style="display:flex; justify-content: space-between; align-items: center; background: var(--success-light); border-color: #6ee7b7;">
-                <div>
-                    <span style="font-size: 14.5px; font-weight: 800; color: #065f46; display:block;">Total Payable</span>
-                    <small id="discountSummaryLine" style="font-size: 11.5px; color: #047857; font-weight: 700;"></small>
+                <div id="vipCodeInputWrap">
+                    <div class="inline-row">
+                        <input type="text" id="vipCodeInput" class="form-input" placeholder="Enter Promo or Referral Code" style="text-transform:uppercase;" oninput="this.value=this.value.toUpperCase().replace(/\s+/g,'')">
+                        <button type="button" id="btnApplyVipCode" class="btn-inline" onclick="applyVipPromoOrRef()">Apply</button>
+                        <button type="button" id="btnRemoveVipCode" class="btn-inline remove" style="display:none;" onclick="removeVipCode()">Remove</button>
+                    </div>
+                    <div id="vipCodeMsg" class="status-msg"></div>
                 </div>
-                <span style="font-size: 24px; font-weight:900; color:#047857;">₹<span id="finalPayable">2000</span></span>
-            </div>
+            </section>
 
-            <label style="display:flex; align-items:flex-start; gap:10px; font-size:12px; color:var(--text-light); margin-bottom:16px; cursor:pointer; line-height:1.45;">
-                <input type="checkbox" id="vipConsentCheckbox" checked style="margin-top:3px; width:16px; height:16px; cursor:pointer;">
-                <span>I agree to the Bhavya Diagnostics VIP Membership <a href="../terms.html" target="_blank" rel="noopener noreferrer" style="color:var(--primary); font-weight:700;">Terms &amp; Conditions</a> and <a href="../privacy.html" target="_blank" rel="noopener noreferrer" style="color:var(--primary); font-weight:700;">Privacy Policy</a>.</span>
-            </label>
+            <!-- STEP 4: PAYMENT MODE & FINAL SUMMARY -->
+            <section class="section-card">
+                <h3 class="card-heading">4. Payment Method &amp; Summary</h3>
 
-            <button id="btn-submit" class="btn-primary" onclick="submitVIP()">Submit VIP Application <i class="fas fa-arrow-right"></i></button>
+                <!-- CAMP DESK PAYMENT OPTION (SHOWN WHEN CAMP IS LIVE) -->
+                <label class="pay-option camp-pay" id="payOptCamp" style="display:none;" onclick="selectPayMode('camp_desk')">
+                    <input type="radio" name="vipPayMode" value="camp_desk" id="radioCampDesk">
+                    <div>
+                        <span class="pay-title" style="color:#065f46;"><i class="fas fa-campground"></i> Pay at Health Camp Desk (Cash / UPI)</span>
+                        <span class="pay-desc" id="payCampDeskDesc">Pay directly to our Bhavya Diagnostics representative at the Health Camp for instant VIP approval.</span>
+                    </div>
+                </label>
+
+                <label class="pay-option selected" id="payOptOnline" onclick="selectPayMode('online_upi')">
+                    <input type="radio" name="vipPayMode" value="online_upi" id="radioOnlineUpi" checked>
+                    <div>
+                        <span class="pay-title"><i class="fas fa-qrcode" style="color:var(--primary);"></i> Pay Now via UPI (PhonePe / GPay / Paytm)</span>
+                        <span class="pay-desc">Transfer to Bhavya Diagnostics (<strong>89501 12467</strong>) and upload payment screenshot or UTR for quick activation.</span>
+                    </div>
+                </label>
+
+                <div id="onlineUpiBox" style="display:block;">
+                    <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:10px 12px; font-size:12.5px; color:#1e40af; margin-bottom:10px; line-height:1.5;">
+                        <strong>Pay via UPI / PhonePe / GPay / Paytm:</strong> <span style="font-size:14px; font-weight:900;">89501 12467</span><br>
+                        <small>Bhavya Diagnostics • Main Jhajjar Road, Bahadurgarh</small>
+                    </div>
+                    <label class="form-label" style="margin-top:4px;">UPI Transaction ID / UTR Number *</label>
+                    <input type="text" id="vipUtrInput" class="form-input" placeholder="Enter 12-digit UTR / Transaction ID">
+
+                    <label class="form-label">Upload Payment Screenshot (Recommended)</label>
+                    <input type="file" id="vipSsFile" accept="image/*" class="form-input" style="padding:9px;">
+                </div>
+
+                <label class="pay-option" id="payOptCenter" onclick="selectPayMode('center_cash')">
+                    <input type="radio" name="vipPayMode" value="center_cash" id="radioCenterCash">
+                    <div>
+                        <span class="pay-title"><i class="fas fa-hospital" style="color:var(--success);"></i> Pay at Center / Home Collection (Cash / UPI)</span>
+                        <span class="pay-desc">Pay during your first sample collection or at Bhavya Diagnostics Center, Main Jhajjar Road, Bahadurgarh.</span>
+                    </div>
+                </label>
+
+                <div style="background:#f8fafc; border:1.5px dashed #cbd5e1; border-radius:13px; padding:15px; margin-top:14px;">
+                    <div class="bill-row">
+                        <span>Selected Plan:</span>
+                        <strong id="sumPlanLabel" style="color:var(--text-main);">1 Member VIP Plan</strong>
+                    </div>
+                    <div class="bill-row">
+                        <span>Standard Plan Fee:</span>
+                        <span id="sumBasePrice">₹2,000</span>
+                    </div>
+                    <div class="bill-row" id="sumDiscountRow" style="display:none; color:#059669; font-weight:800;">
+                        <span id="sumDiscountLabel">Discount:</span>
+                        <span id="sumDiscountVal">-₹0</span>
+                    </div>
+                    <div class="bill-total">
+                        <span>Total Payable:</span>
+                        <span style="color:var(--primary);">₹<span id="sumFinalPayable">2000</span></span>
+                    </div>
+                </div>
+
+                <div style="background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:10px 12px; border-radius:10px; font-size:11.5px; line-height:1.5; margin-top:12px;">
+                    <strong>Important:</strong> After submitting, your account status becomes <b>VIP Pending</b> until payment is verified by Admin. If you book tests before VIP activation and payment is not confirmed, booking prices revert to Standard Basic rates.
+                </div>
+
+                <button id="btnSubmitVipApp" class="btn-submit-vip" onclick="submitVipApplication()">
+                    <i class="fas fa-crown"></i> Submit VIP Membership Application
+                </button>
+            </section>
         </div>
+
     </main>
 
     <!-- Firebase SDKs -->
