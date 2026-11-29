@@ -18,14 +18,16 @@
     </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-    
+
     <!-- LOCAL & DIAGNOSTIC SEO META TAGS -->
     <title>Bhavya Diagnostics Bahadurgarh | NABL Lab Blood Tests, Full Body Checkup, ECG &amp; PFT</title>
     <meta name="description" content="Bhavya Diagnostics, Main Jhajjar Road, Bahadurgarh — Book 700+ NABL certified lab tests (CBC, Thyroid, LFT, KFT, HbA1c, Vitamin D3/B12), Full Body Health Packages starting ₹199, ECG, PFT &amp; Bhavya VIP Membership with free home sample collection. Call/WhatsApp 89501 12467.">
     <meta name="keywords" content="Bhavya Diagnostics, Bhavya Diagnostics Bahadurgarh, blood test lab in Bahadurgarh, NABL lab Bahadurgarh, full body checkup Bahadurgarh, free home sample collection Bahadurgarh, Arogya Health Package 199, Gold Health Package 699, Platinum Health Package 1199, Bhavya VIP Membership, ECG test Bahadurgarh, PFT test Bahadurgarh, CBC LFT KFT Lipid Thyroid HbA1c Vitamin D3 Vitamin B12 test near Main Jhajjar Road Bahadurgarh">
     <meta name="author" content="Bhavya Diagnostics">
     <meta name="robots" content="index, follow, max-image-preview:large">
+    <meta name="theme-color" content="#0056b3">
     <link rel="canonical" href="https://www.bhavyadiagnostics.com/">
+    <link rel="manifest" href="manifest.json">
     <link rel="icon" href="image/logo.jpeg" type="image/jpeg">
     <link rel="apple-touch-icon" href="image/logo.jpeg">
 
@@ -85,10 +87,10 @@
       "description": "Bhavya Diagnostics in Bahadurgarh offers 700+ NABL accredited partner lab blood tests, Triple Protection accuracy cross-checking, Free Home Sample Collection, Full Body Health Packages, ECG, PFT, and 50+ Body Composition Analysis."
     }
     </script>
-    
+
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    
+
     <!-- Firebase App, Auth & Firestore SDKs -->
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
@@ -102,7 +104,7 @@
             --warning: #f59e0b; --danger: #ef4444;
             --bg-color: #f8fafc; --text-main: #0f172a; --text-muted: #64748b;
         }
-        
+
         /* PREVENT HORIZONTAL SCROLL */
         html, body { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; background-color: var(--bg-color); color: var(--text-main); overflow-x: clip; width: 100%; max-width: 100%; -webkit-tap-highlight-color: transparent; }
         *, *::before, *::after { box-sizing: inherit; }
@@ -117,7 +119,7 @@
         .logo img { height: 52px; border-radius: 8px; object-fit: contain; display: block; }
         .logo-text { color: #0056b3; font-size: 24px; font-weight: 800; margin: 0; letter-spacing: -0.5px; }
         .logo-text span { color: #10b981; }
-        
+
         .nav-actions { display: flex; align-items: center; gap: 12px; }
         .nav-btn { border: none; padding: 10px 20px; border-radius: 10px; font-weight: 800; font-size: 14px; cursor: pointer; transition: 0.25s; color: white; display: inline-flex; align-items: center; gap: 6px; }
         .login-btn { background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); box-shadow: 0 4px 12px rgba(37,99,235,0.25); }
@@ -126,7 +128,7 @@
         #user-menu-container { display: none; }
         .user-profile-btn { background: #eff6ff; color: var(--primary); border: 1px solid #bfdbfe; padding: 8px 15px; border-radius: 20px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: 0.2s; }
         .user-profile-btn:hover { background: #dbeafe; }
-        
+
         .dropdown { position: relative; display: inline-block; }
         .dropbtn { background-color: #f8fafc; color: #334155; font-size: 20px; border: 1px solid #e2e8f0; width: 38px; height: 38px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: bold; }
         .dropbtn:hover { color: var(--primary); border-color: #bfdbfe; }
@@ -241,10 +243,43 @@
         .stat-num { font-size: 24px; font-weight: 800; color: #0f172a; }
         .stat-text { font-size: 11.5px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
 
-        .search-container { max-width: 800px; margin: 0 auto 22px; background: white; padding: 7px; border-radius: 18px; box-shadow: 0 10px 28px rgba(37, 99, 235, 0.13); display: flex; align-items: center; border: 1.5px solid #cbd5e1; position: relative; }
+        .search-container { max-width: 800px; margin: 0 auto 14px; background: white; padding: 7px; border-radius: 18px; box-shadow: 0 10px 28px rgba(37, 99, 235, 0.13); display: flex; align-items: center; border: 1.5px solid #cbd5e1; position: relative; }
         .search-container i.fa-search { color: #94a3b8; font-size: 18px; margin-left: 14px; }
         .search-container input { flex: 1; border: none; padding: 14px 12px; font-size: 15.5px; outline: none; font-weight: 500; color: var(--text-main); background: transparent; min-width: 0; }
         .search-btn { background: var(--primary); color: white; border: none; padding: 13px 24px; border-radius: 13px; font-weight: 700; cursor: pointer; transition: 0.2s; font-size: 14.5px; white-space: nowrap; }
+
+        /* HEALTH / ORGAN QUICK CHIPS STRIP */
+        .health-chips-strip {
+            max-width: 800px;
+            margin: 0 auto 18px;
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .health-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #ffffff;
+            color: #1e293b;
+            border: 1px solid #cbd5e1;
+            padding: 7px 13px;
+            border-radius: 999px;
+            font-size: 12.5px;
+            font-weight: 700;
+            text-decoration: none;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+            transition: 0.2s;
+            white-space: nowrap;
+            flex: 0 0 auto;
+        }
+        .health-chip:hover {
+            border-color: var(--primary);
+            background: #eff6ff;
+            color: var(--primary);
+            transform: translateY(-1px);
+        }
 
         /* QUICK ACTIONS */
         .hero-quick-actions { display: flex; justify-content: center; gap: 14px; margin: 0 auto; max-width: 800px; flex-wrap: wrap; }
@@ -257,7 +292,7 @@
         .btn-more-services { display: inline-flex; align-items: center; gap: 8px; background: var(--text-main); color: white; padding: 14px 32px; border-radius: 12px; font-weight: 800; font-size: 15px; text-decoration: none; transition: 0.25s; margin-top: 18px; box-shadow: 0 6px 16px rgba(15,23,42,0.18); }
         .btn-more-services:hover { background: var(--primary); }
 
-        /* ✨ LIVE HEALTH CAMP BOOKING CARD (CONTROLLED BY ADMIN ON/OFF) ✨ */
+        /* LIVE HEALTH CAMP BOOKING CARD (CONTROLLED BY ADMIN ON/OFF) */
         .camp-live-card {
             display: none;
             max-width: 820px;
@@ -381,7 +416,7 @@
 
         .slider-wrapper { max-width: 1020px; margin: 0 auto; overflow-x: auto; display: flex; gap: 20px; padding: 12px 10px 26px; cursor: grab; -webkit-overflow-scrolling: touch; }
         .slider-wrapper::-webkit-scrollbar { display: none; }
-        
+
         .pkg-card { min-width: 330px; background: #ffffff; border-radius: 20px; padding: 22px; box-shadow: 0 8px 25px rgba(0,0,0,0.06); border: 1px solid #cbd5e1; display: flex; flex-direction: column; gap: 12px; transition: 0.3s; user-select: none; }
         .pkg-card:hover { transform: translateY(-4px); box-shadow: 0 14px 32px rgba(37,99,235,0.12); border-color: #93c5fd; }
         .pkg-header-row { display: flex; justify-content: space-between; align-items: center; }
@@ -404,7 +439,7 @@
         .pkg-basic-badge { font-size: 10px; font-weight: 800; background: #e0f2fe; color: #0284c7; padding: 3px 8px; border-radius: 6px; }
         .pkg-vip-pill { background: #ffffff; color: #475569; font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 12px; display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; border: 1px solid #cbd5e1; width: max-content; cursor: pointer; transition: 0.25s; text-decoration: none; }
         .pkg-vip-pill:hover { background: #fef3c7; border-color: #f59e0b; color: #d97706; }
-        
+
         .btn-add-cart { background: white; color: var(--primary); border: 2px solid var(--primary); padding: 10px 22px; border-radius: 10px; font-size: 14.5px; font-weight: 800; cursor: pointer; transition: 0.2s; height: max-content; }
         .btn-add-cart:hover { background: var(--primary-light); }
         .qty-control { display: flex; align-items: center; background: white; border: 2px solid var(--primary); border-radius: 10px; overflow: hidden; height: max-content; }
@@ -448,7 +483,7 @@
         .footer-col a { color: #94a3b8; text-decoration: none; display: flex; align-items: center; gap: 8px; margin-bottom: 11px; transition: 0.2s; font-weight: 500; font-size: 13.5px; }
         .footer-col a:hover { color: #ffffff; transform: translateX(4px); }
         .footer-contact-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
-        .footer-chip { background: #1e293b; color: #e2e8f0 !important; padding: 8px 13px; border-radius: 10px; font-size: 12.5px !important; font-weight: 700 !important; margin-bottom: 0 !important; border: 1px solid #334155; }
+        .footer-chip { background: #1e293b; color: #e2e8f0 !important; padding: 8px 13px; border-radius: 10px; font-size: 12.5px !important; font-weight: 700 !important; margin-bottom: 0 !important; border: 1px solid #334155; cursor: pointer; }
         .footer-chip:hover { background: #2563eb; border-color: #2563eb; transform: none !important; }
         .footer-bottom { max-width: 1080px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 12.5px; color: #64748b; }
 
@@ -479,15 +514,26 @@
             .hs-dots { bottom: 6px; padding: 3px 6px; }
             .hs-dot { width: 6px; height: 6px; }
             .hs-dot.active { width: 14px; }
-            
+
             .trust-stats-bar { gap: 12px; margin-top: 18px; padding-top: 18px; justify-content: space-around; }
             .stat-num { font-size: 18px; }
             .stat-text { font-size: 9.5px; }
 
-            .search-container { padding: 5px; border-radius: 14px; margin: 0 auto 14px; }
+            .search-container { padding: 5px; border-radius: 14px; margin: 0 auto 12px; }
             .search-container input { padding: 10px 8px; font-size: 13.5px; }
             .search-container i.fa-search { font-size: 15px; margin-left: 10px; }
             .search-btn { padding: 10px 16px; font-size: 12.5px; border-radius: 10px; }
+
+            .health-chips-strip {
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                justify-content: flex-start;
+                padding: 2px 2px 6px;
+                margin-bottom: 12px;
+                -webkit-overflow-scrolling: touch;
+            }
+            .health-chips-strip::-webkit-scrollbar { display: none; }
+            .health-chip { font-size: 11.5px; padding: 6px 12px; }
 
             .hero-quick-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
             .btn-quick { flex-direction: column; text-align: center; padding: 11px 6px; font-size: 10.5px; gap: 5px; border-radius: 12px; }
@@ -530,10 +576,10 @@
             .section-packages .section-heading { margin-bottom: 8px; }
             .section-packages .section-heading h2 { font-size: 19px; margin-bottom: 0; }
             .section-packages .section-heading p { display: none; }
-            
+
             .home-cat-nav { margin: 0 auto 10px; padding: 4px 0; gap: 8px; justify-content: flex-start; }
             .home-cat-btn { padding: 6px 15px; font-size: 12px; background: #f1f5f9; border: 1px solid #e2e8f0; }
-            
+
             .slider-wrapper {
                 margin-left: -10px; margin-right: -10px; padding-left: 10px; padding-right: 10px; width: calc(100% + 20px);
                 scroll-snap-type: x mandatory; padding-bottom: 14px; gap: 14px;
@@ -566,10 +612,10 @@
             }
             .reviews-wrapper::-webkit-scrollbar { display: none; }
             .review-card { min-width: 280px; flex: 0 0 auto; padding: 18px; }
-            
+
             .about-box { padding: 24px 16px; border-radius: 16px; }
             .about-box h2 { font-size: 20px; }
-            
+
             .footer { padding: 36px 18px 20px; }
             .footer-grid { grid-template-columns: 1fr; gap: 26px; }
             .footer-bottom { flex-direction: column; text-align: center; }
@@ -587,10 +633,10 @@
             <img src="image/logo.jpeg" alt="Bhavya Diagnostics Logo - Bahadurgarh">
             <h2 class="logo-text">Bhavya <span>Diagnostics</span></h2>
         </a>
-        
+
         <div class="nav-actions">
             <button id="nav-login-btn" class="nav-btn login-btn" onclick="openPatientLogin()"><i class="fas fa-user"></i> Login</button>
-            
+
             <div class="dropdown">
                 <button id="main-menu-btn" class="dropbtn" onclick="toggleMenu()" aria-label="Menu">⋮</button>
                 <div id="user-menu-container">
@@ -600,6 +646,7 @@
                     <a href="#" id="menu-dashboard" onclick="goToDashboard()" style="display: none;"><i class="fas fa-chart-line" style="color: var(--secondary); width: 20px;"></i> My Dashboard</a>
                     <a href="booking/booking.html"><i class="fas fa-microscope" style="color: var(--primary); width: 20px;"></i> Book Lab Tests</a>
                     <a href="prescription.html"><i class="fas fa-upload" style="color: #7c3aed; width: 20px;"></i> Upload Prescription</a>
+                    <a href="#" id="menu-install-app" onclick="triggerPwaInstall(event)" style="display: none; color: #059669;"><i class="fas fa-mobile-alt" style="width: 20px;"></i> Install Bhavya App</a>
                     <a href="about.html"><i class="fas fa-info-circle" style="color: #64748b; width: 20px;"></i> About Us</a>
                     <a href="contact.html"><i class="fas fa-headset" style="color: #64748b; width: 20px;"></i> Help &amp; Support</a>
                     <hr>
@@ -659,7 +706,7 @@
         </div>
     </div>
 
-    <!-- SECTION 1: HEADER IMAGE SLIDER, SEARCH BAR & QUICK ACTIONS -->
+    <!-- SECTION 1: HEADER IMAGE SLIDER, SEARCH BAR, HEALTH CHIPS & QUICK ACTIONS -->
     <section class="section-hero">
         <div class="header-slider-wrap" id="headerSliderWrap">
             <div class="header-slider-track" id="headerSliderTrack">
@@ -667,13 +714,13 @@
                     <img src="image/Bhavya%20Diagnostics%20Fever%20Profile%20Banner.png" alt="Bhavya Diagnostics Fever Profile Banner Bahadurgarh">
                 </a>
                 <a href="booking/booking.html?search=fever" class="header-slide">
-                    <img src="image/Bhavya%20Diagnostics%20Fever%20Profile.png" alt="Bhavya Diagnostics Fever Profile Test Package Bahadurgarh">
+                    <img src="image/Bhavya%20Diagnostics%20Fever%20Profile.png" loading="lazy" alt="Bhavya Diagnostics Fever Profile Test Package Bahadurgarh">
                 </a>
                 <a href="booking/booking.html" class="header-slide">
-                    <img src="image/POSTER%201.png" alt="Bhavya Diagnostics Health Checkup Special Offers Bahadurgarh">
+                    <img src="image/POSTER%201.png" loading="lazy" alt="Bhavya Diagnostics Health Checkup Special Offers Bahadurgarh">
                 </a>
                 <a href="booking/booking.html?search=senior" class="header-slide">
-                    <img src="image/Senior%20Citizen%20Health%20Checkup%20Package.png" alt="Senior Citizen Health Checkup Package Bhavya Diagnostics Bahadurgarh">
+                    <img src="image/Senior%20Citizen%20Health%20Checkup%20Package.png" loading="lazy" alt="Senior Citizen Health Checkup Package Bhavya Diagnostics Bahadurgarh">
                 </a>
             </div>
             <button class="hs-arrow hs-prev" onclick="moveHeaderSlide(-1)" aria-label="Previous Banner"><i class="fas fa-chevron-left"></i></button>
@@ -683,9 +730,21 @@
 
         <div class="search-container">
             <i class="fas fa-search"></i>
-            <input type="text" id="globalSearchInput" placeholder="Search CBC, Thyroid, Vitamin D3, Full Body Packages..." onkeyup="liveHomeSearch()" onfocus="liveHomeSearch()">
+            <input type="text" id="globalSearchInput" placeholder="Search CBC, Thyroid, Vitamin D3, Full Body Packages..." onkeyup="liveHomeSearch()" onfocus="liveHomeSearch()" onkeypress="if(event.key==='Enter') executeHomeSearch()">
             <button class="search-btn" onclick="executeHomeSearch()">Search</button>
             <div id="homeSearchResults" style="display:none; position:absolute; top:110%; left:0; width:100%; background:white; border-radius:16px; box-shadow:0 15px 40px rgba(0,0,0,0.15); border:1px solid #e2e8f0; z-index:1000; max-height:350px; overflow-y:auto; text-align:left;"></div>
+        </div>
+
+        <!-- POPULAR ORGAN & HEALTH CONDITION QUICK CHIPS -->
+        <div class="health-chips-strip" aria-label="Popular Health Categories">
+            <a href="booking/booking.html?search=full%20body" class="health-chip">🩺 Full Body</a>
+            <a href="booking/booking.html?search=fever" class="health-chip">🌡️ Fever</a>
+            <a href="booking/booking.html?search=thyroid" class="health-chip">🦋 Thyroid</a>
+            <a href="booking/booking.html?search=diabetes" class="health-chip">🩸 Diabetes</a>
+            <a href="booking/booking.html?search=vitamin" class="health-chip">☀️ Vitamins</a>
+            <a href="booking/booking.html?search=lipid" class="health-chip">❤️ Heart / Lipid</a>
+            <a href="booking/booking.html?search=liver" class="health-chip">🧪 Liver (LFT)</a>
+            <a href="booking/booking.html?search=kidney" class="health-chip">💧 Kidney (KFT)</a>
         </div>
 
         <div class="hero-quick-actions">
@@ -845,7 +904,7 @@
             <h2>What Our Patients Say</h2>
             <p>Trusted by thousands of families in Bahadurgarh &amp; nearby areas.</p>
         </div>
-        
+
         <div class="reviews-wrapper" id="reviewsSlider">
             <div class="review-card">
                 <div class="review-stars"><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i></div>
@@ -901,9 +960,10 @@
                 <div class="footer-contact-row">
                     <a href="tel:8950112467" class="footer-chip"><i class="fas fa-phone-alt"></i> 89501 12467</a>
                     <a href="https://wa.me/918950112467" target="_blank" rel="noopener noreferrer" class="footer-chip"><i class="fab fa-whatsapp"></i> WhatsApp</a>
+                    <a href="#" id="footerInstallAppBtn" onclick="triggerPwaInstall(event)" class="footer-chip" style="display:none; background:#059669; border-color:#10b981;"><i class="fas fa-download"></i> Install App</a>
                 </div>
             </div>
-            
+
             <div class="footer-col">
                 <h3>Services</h3>
                 <a href="booking/booking.html"><i class="fas fa-chevron-right" style="font-size:10px;"></i> Book Lab Tests</a>
@@ -942,7 +1002,7 @@
         <div style="background:white; padding:20px; border-radius:24px; width:92%; max-width:440px; position:relative; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,0.3); animation: slideUpToast 0.25s ease-out;">
             <button onclick="closeVipImageModal()" style="position:absolute; right:14px; top:14px; border:none; background:#f1f5f9; width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:15px; color:#64748b;"><i class="fas fa-times"></i></button>
             <h3 style="margin:0 0 14px; color:#0f172a; font-size:19px; font-weight:800;">Basic vs <span style="color:var(--warning);">Bhavya VIP Plan</span></h3>
-            <img src="image/BASIC AND VIP PLAN.jpg" alt="Basic vs VIP Plan Comparison" style="width:100%; border-radius:12px; margin-bottom:18px; border:1px solid #e2e8f0; display:block;">
+            <img src="image/BASIC AND VIP PLAN.jpg" loading="lazy" alt="Basic vs VIP Plan Comparison" style="width:100%; border-radius:12px; margin-bottom:18px; border:1px solid #e2e8f0; display:block;">
             <div style="display:flex; gap:10px; width:100%;">
                 <button onclick="closeVipImageModal()" style="flex:1; background:#f1f5f9; color:#64748b; border:none; padding:14px; border-radius:12px; font-weight:800; font-size:14px; cursor:pointer;">Skip</button>
                 <button onclick="handleVipBuyClick()" style="flex:2; background:linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color:white; border:none; padding:14px; border-radius:12px; font-weight:800; font-size:14.5px; cursor:pointer; box-shadow:0 6px 20px rgba(245, 158, 11, 0.4); display:flex; align-items:center; justify-content:center; gap:8px;">
@@ -968,6 +1028,40 @@
 
     <script>
         // =======================================================
+        // PWA SERVICE WORKER + INSTALL APP PROMPT
+        // =======================================================
+        let deferredPwaPrompt = null;
+
+        if ("serviceWorker" in navigator) {
+            window.addEventListener("load", () => {
+                navigator.serviceWorker.register("sw.js").catch(err => console.warn("SW registration skipped:", err));
+            });
+        }
+
+        window.addEventListener("beforeinstallprompt", (e) => {
+            e.preventDefault();
+            deferredPwaPrompt = e;
+            const menuBtn = document.getElementById("menu-install-app");
+            const footBtn = document.getElementById("footerInstallAppBtn");
+            if (menuBtn) menuBtn.style.display = "flex";
+            if (footBtn) footBtn.style.display = "inline-flex";
+        });
+
+        async function triggerPwaInstall(e) {
+            if (e) e.preventDefault();
+            if (!deferredPwaPrompt) return;
+            deferredPwaPrompt.prompt();
+            const choice = await deferredPwaPrompt.userChoice;
+            if (choice && choice.outcome === "accepted") {
+                const menuBtn = document.getElementById("menu-install-app");
+                const footBtn = document.getElementById("footerInstallAppBtn");
+                if (menuBtn) menuBtn.style.display = "none";
+                if (footBtn) footBtn.style.display = "none";
+            }
+            deferredPwaPrompt = null;
+        }
+
+        // =======================================================
         // LIVE HEALTH CAMP LISTENER (settings/camp_mode)
         // =======================================================
         function applyCampBannerUI(campData) {
@@ -989,7 +1083,6 @@
                 }
                 section.style.display = "block";
 
-                // Update VIP card badge if camp VIP price is set
                 const campVip1 = Number(campData.vip_1_price || 0);
                 if (campVip1 > 0 && vipPriceEl && vipSubEl) {
                     vipPriceEl.innerHTML = `₹${campVip1.toLocaleString("en-IN")} <span style="font-size:12px; color:#34d399; font-weight:800;">CAMP OFFER</span>`;
@@ -1160,7 +1253,7 @@
 
         function openVipImageModal() { document.getElementById('vipImageModal').style.display = 'flex'; }
         function closeVipImageModal() { document.getElementById('vipImageModal').style.display = 'none'; }
-        
+
         function openHomeInfoModal(serviceId) {
             const service = homeAllServices.find(s => s.service_id === serviceId);
             if (!service) return;
@@ -1249,7 +1342,7 @@
                     }
                 }
             }).catch(e => console.log("Silent fetch error", e));
-            
+
             updateHomeCartBadge();
         });
 
@@ -1300,7 +1393,7 @@
                 const cartItem = homePageCart.find(item => String(item.service_id) === String(pkg.service_id));
                 const inCart = !!cartItem;
                 const currentQty = cartItem ? cartItem.qty : 0;
-                
+
                 let actionBtnHtml = inCart
                     ? `<div class="qty-control"><button onclick="updateHomeQty('${s_id}', -1, ${price}, '${cleanName.replace(/'/g, "\\'")}', '${cleanType}')"><i class="fas fa-minus"></i></button><span class="qty-text">${currentQty}</span><button onclick="updateHomeQty('${s_id}', 1, ${price}, '${cleanName.replace(/'/g, "\\'")}', '${cleanType}')"><i class="fas fa-plus"></i></button></div>`
                     : `<button class="btn-add-cart" onclick="updateHomeQty('${s_id}', 1, ${price}, '${cleanName.replace(/'/g, "\\'")}', '${cleanType}')">ADD +</button>`;
@@ -1455,6 +1548,9 @@
                     service_id: id,
                     service_name: name,
                     price: price,
+                    mrp_price: svcObj ? homeFormatPrice(svcObj.service_price) : price,
+                    basic_price: svcObj ? homeFormatPrice(svcObj.basic_price || svcObj.service_price) : price,
+                    vip_price: svcObj ? homeFormatPrice(svcObj.vip_price || svcObj.basic_price || price) : price,
                     qty: 1,
                     service_type: type,
                     labs: svcObj ? (svcObj.labs || "") : "",
