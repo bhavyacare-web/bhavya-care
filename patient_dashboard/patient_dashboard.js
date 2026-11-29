@@ -23,7 +23,10 @@ try {
     console.error("Init error:", e);
 }
 
-const GOOGLE_SCRIPT_URL = "[https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec](https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec)";
+const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec";
+
+// Replace this with your direct Google Business Profile "Ask for Reviews" link (e.g. https://g.page/r/XXXXX/review)
+const GOOGLE_REVIEW_URL = "https://www.google.com/maps/search/?api=1&query=Bhavya+Diagnostics+Main+Jhajjar+Road+Bahadurgarh";
 
 let isUserVip = false;
 let currentPlanStatus = "basic";
@@ -35,6 +38,8 @@ let globalSupportTickets = [];
 let dashAllServices = [];
 let dashCurrentSubCat = "all";
 let dashPageCart = [];
+let currentPrintableBillHtml = "";
+let currentPrintableOrderId = "";
 
 // Profile GPS coordinates state
 let profileGeoData = { lat: "", lng: "", map_link: "" };
@@ -78,7 +83,7 @@ function createLocalAvatarSvg(name) {
     const initials = parts.length >= 2
         ? (parts[0][0] + parts[1][0]).toUpperCase()
         : (clean.slice(0, 2) || "BD").toUpperCase();
-    const svg = `<svg xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" width="120" height="120" viewBox="0 0 120 120">
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
         <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0056b3"/><stop offset="100%" stop-color="#10b981"/></linearGradient></defs>
         <rect width="120" height="120" rx="24" fill="url(#g)"/>
         <text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="44" font-weight="800">${initials}</text>
@@ -105,6 +110,18 @@ function generateCustomUserId(name, mobile) {
     return prefix + digits;
 }
 
+function syncPublicReferralCode(code, uid, userId) {
+    if (!db || !code || !uid) return;
+    const cleanCode = String(code).trim().toUpperCase();
+    if (!cleanCode) return;
+    db.collection("referral_codes").doc(cleanCode).set({
+        code: cleanCode,
+        uid: uid,
+        user_id: userId || cleanCode,
+        updated_at: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true }).catch(() => {});
+}
+
 function normalizeServiceType(t) {
     return String(t || "").trim().toLowerCase().replace(/\s+/g, "_");
 }
@@ -120,7 +137,7 @@ function isVipFreeServiceId(id) {
 }
 
 function isSurpriseService(s) {
-    return normalizeServiceType(s.service_type) === "surprise_package";
+    return normalizeServiceType(s.service_type) === "surprise_package" || String(s.service_id || "").startsWith("SURP-");
 }
 
 function clearAuthLocalStorage() {
@@ -206,6 +223,9 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll(".profile-img").forEach(img => { if (!img.getAttribute("src")) img.src = defaultAv; });
     const editPrev = document.getElementById("editProfilePreview");
     if (editPrev && !editPrev.getAttribute("src")) editPrev.src = defaultAv;
+
+    const gRevLink = document.getElementById("googleReviewLinkBtn");
+    if (gRevLink) gRevLink.href = GOOGLE_REVIEW_URL;
 
     try {
         let storedCart = localStorage.getItem("bhavyaCart");
@@ -520,6 +540,9 @@ function startRealtimeDashboard(user) {
                 patientRef.set({ user_id: pUserId, referral_code: pRefCode }, { merge: true }).catch(() => {});
             }
 
+            // Keep lightweight referral_codes/{CODE} synced for strict DPDP security rules
+            syncPublicReferralCode(pRefCode, user.uid, pUserId);
+
             const pWallet = Number(patient.current_wallet_balance ?? patient.wallet_balance ?? 0);
             const planRaw = String(patient.current_plan_status || patient.plan || "basic").toLowerCase().trim();
             currentPlanStatus = planRaw;
@@ -582,6 +605,8 @@ function startRealtimeDashboard(user) {
             const editPreview = document.getElementById("editProfilePreview");
             const fallbackUrl = createLocalAvatarSvg(pName);
 
+            safeSetValue("infoAge", patient.age || "");
+            safeSetValue("infoGender", patient.gender || "");
             safeSetValue("infoEmail", patient.email || "");
             safeSetValue("infoAddress", patient.address || "");
             safeSetValue("infoCity", patient.city || patient.city_village || "");
@@ -598,7 +623,7 @@ function startRealtimeDashboard(user) {
                 if (editPreview) editPreview.src = fallbackUrl;
             }
 
-            const isProfileComplete = !!(patient.address && (patient.city || patient.city_village) && patient.pincode);
+            const isProfileComplete = !!(patient.age && patient.gender && patient.address && (patient.city || patient.city_village) && patient.pincode);
             if (banner) banner.style.display = isProfileComplete ? "none" : "block";
 
             if (dashAllServices.length > 0) {
@@ -946,7 +971,7 @@ function handleVipCardClick() {
 }
 
 // =======================================================
-// PROFILE AUTOMATIC GPS LOCATION DETECTOR + MANUAL SAVE
+// PROFILE AUTOMATIC GPS LOCATION DETECTOR + AGE/GENDER SAVE
 // =======================================================
 function detectProfileLocation() {
     const btn = document.getElementById("btnProfileDetectLocation");
@@ -970,11 +995,11 @@ function detectProfileLocation() {
             profileGeoData = {
                 lat: lat,
                 lng: lng,
-                map_link: `[https://www.google.com/maps?q=$](https://www.google.com/maps?q=$){lat},${lng}`
+                map_link: `https://www.google.com/maps?q=${lat},${lng}`
             };
 
             try {
-                const res = await fetch(`[https://nominatim.openstreetmap.org/reverse?format=json&lat=$](https://nominatim.openstreetmap.org/reverse?format=json&lat=$){lat}&lon=${lng}&addressdetails=1`);
+                const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1`);
                 const data = await res.json();
                 const addr = data.address || {};
 
@@ -1042,11 +1067,19 @@ async function savePatientProfile() {
         return;
     }
 
+    const ageRaw = document.getElementById("infoAge") ? document.getElementById("infoAge").value.trim() : "";
+    const ageNum = ageRaw ? parseInt(ageRaw, 10) : "";
+    if (ageRaw && (isNaN(ageNum) || ageNum < 1 || ageNum > 120)) {
+        showToast("Please enter a valid Age between 1 and 120.", "error");
+        return;
+    }
+
     const btn = document.getElementById("btnSaveProfile");
     btn.innerText = "Saving Please Wait...";
     btn.disabled = true;
 
     try {
+        const gender = document.getElementById("infoGender") ? document.getElementById("infoGender").value.trim() : "";
         const email = document.getElementById("infoEmail").value.trim().toLowerCase();
         const address = document.getElementById("infoAddress").value.trim();
         const city = document.getElementById("infoCity").value.trim();
@@ -1056,6 +1089,8 @@ async function savePatientProfile() {
         const newImg = document.getElementById("infoImageBase64").value;
 
         const updatePayload = {
+            age: ageNum,
+            gender: gender,
             email: email,
             address: address,
             city: city,
@@ -1106,7 +1141,7 @@ async function savePatientProfile() {
 }
 
 // =======================================================
-// BOOKINGS, REPORTS & TRIPLE PROTECTION RE-TEST
+// BOOKINGS, PRINTABLE RECEIPT, BOOK AGAIN & RE-TEST
 // =======================================================
 function normalizeBookingDoc(docId, d) {
     const items = Array.isArray(d.cart_items) ? d.cart_items : [];
@@ -1131,10 +1166,23 @@ function normalizeBookingDoc(docId, d) {
         timestamp: createdTs,
         completed_at_ms: getTimestampMillis(d.completed_at || d.updated_at || d.created_at),
         patient_name: d.patient_name || "Patient",
+        patient_age: d.patient_age || "",
+        patient_gender: d.patient_gender || "",
         mobile: d.mobile || "",
         email: d.email || "",
         lab_id: labDisplay,
         cart_items: items,
+        subtotal: Number(d.subtotal ?? d.final_total ?? d.final_payable ?? 0),
+        total_mrp: Number(d.total_mrp ?? 0),
+        collection_charge: Number(d.collection_charge ?? 0),
+        wallet_used: Number(d.wallet_used ?? 0),
+        referral_discount: Number(d.referral_discount ?? 0),
+        promo_discount: Number(d.promo_discount ?? 0),
+        promo_code: d.promo_code || "",
+        total_discount: Number(d.total_discount ?? ((Number(d.wallet_used) || 0) + (Number(d.referral_discount) || 0) + (Number(d.promo_discount) || 0))),
+        pricing_tier: String(d.pricing_tier || "basic").toUpperCase(),
+        booking_source: String(d.booking_source || "online").toLowerCase(),
+        camp_area: d.camp_area || "",
         final_payable: Number(d.final_total ?? d.final_payable ?? 0),
         fulfillment: d.fulfillment || (items.some(i => i.fulfillment === "home") ? "home" : "center"),
         address: fullAddress || "Center / Camp Walk-in",
@@ -1275,25 +1323,45 @@ function renderBookingCards(bookings) {
         else if (safeStatus.includes("complete")) { badgeClass = "status-success"; statusText = "Completed"; isComplete = true; }
         else if (safeStatus.includes("cancel")) { badgeClass = "status-danger"; statusText = "Cancelled"; }
 
-        let modeDisplay = bk.fulfillment.includes("home") ? "Home Collection" : "Center Visit";
+        let modeDisplay = bk.booking_source === "camp"
+            ? `Health Camp${bk.camp_area ? " (" + bk.camp_area + ")" : ""}`
+            : (bk.fulfillment.includes("home") ? "Home Collection" : "Center Visit");
         let payStatus = (bk.payment_status.includes("complete") || bk.payment_status.includes("paid") || bk.payment_status.includes("verified")) ? "PAID" : "DUE";
         let payColor = payStatus === "PAID" ? "#059669" : "#dc2626";
         let payBg = payStatus === "PAID" ? "var(--success-light)" : "var(--danger-light)";
         let paymentBadge = `<span style="font-size:10px; padding:3px 8px; border-radius:6px; margin-left:8px; font-weight:800; background:${payBg}; color:${payColor};">${payStatus}</span>`;
 
+        const ageGenderStr = (bk.patient_age || bk.patient_gender)
+            ? ` (${[bk.patient_age ? bk.patient_age + " Yrs" : "", bk.patient_gender].filter(Boolean).join(" / ")})`
+            : "";
+
         let revertedNote = bk.reverted_to_basic
             ? `<div style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:8px 10px; border-radius:8px; font-size:11.5px; font-weight:700; margin-bottom:10px;"><i class="fas fa-info-circle"></i> Prices were converted to Standard Basic rates because VIP Membership was not approved.</div>`
             : "";
 
+        const hasRepeatableItems = items.some(it => {
+            const sid = String(it.service_id || "").toUpperCase();
+            return sid && !isVipFreeServiceId(sid) && !sid.startsWith("SURP-");
+        });
+
+        const safeOrderIdEsc = escapeHtml(bk.order_id);
+        let utilityRowHtml = `
+            <div class="booking-action-row" style="${hasRepeatableItems ? "" : "grid-template-columns:1fr;"}">
+                <button type="button" class="btn-bill-print" onclick="openBillPreview('${safeOrderIdEsc}')">
+                    <i class="fas fa-file-invoice"></i> Bill / Receipt
+                </button>
+                ${hasRepeatableItems ? `<button type="button" class="btn-book-again" onclick="bookAgainOrder('${safeOrderIdEsc}')"><i class="fas fa-redo-alt"></i> Book Again</button>` : ""}
+            </div>`;
+
         let cancelBtnHtml = (!isComplete && !safeStatus.includes("cancel") && !safeStatus.includes("sample"))
-            ? `<button onclick="openCancelModal('${escapeHtml(bk.order_id)}')" style="background:var(--danger-light); color:var(--danger); border:1px solid var(--danger); padding:10px; border-radius:10px; font-size:12px; font-weight:bold; cursor:pointer; margin-top:10px; width:100%;">Cancel This Booking</button>`
+            ? `<button onclick="openCancelModal('${safeOrderIdEsc}')" style="background:var(--danger-light); color:var(--danger); border:1px solid var(--danger); padding:10px; border-radius:10px; font-size:12px; font-weight:bold; cursor:pointer; margin-top:10px; width:100%;">Cancel This Booking</button>`
             : "";
 
         let rateBtnHtml = "";
         if (isComplete) {
             rateBtnHtml = (bk.rating && bk.rating !== "")
                 ? `<button disabled style="background:#f1f5f9; color:#94a3b8; border:1px solid #cbd5e1; padding:10px; border-radius:10px; font-size:12px; font-weight:bold; margin-top:10px; width:100%;"><i class="fas fa-check-circle" style="color:#10b981;"></i> Feedback Submitted (${escapeHtml(bk.rating)}★)</button>`
-                : `<button onclick="openFeedbackModal('${escapeHtml(bk.order_id)}')" style="background:var(--warning-light); color:#b45309; border:1px solid var(--warning); padding:10px; border-radius:10px; font-size:12px; font-weight:bold; cursor:pointer; margin-top:10px; width:100%;"><i class="fas fa-star"></i> Rate Lab Experience</button>`;
+                : `<button onclick="openFeedbackModal('${safeOrderIdEsc}')" style="background:var(--warning-light); color:#b45309; border:1px solid var(--warning); padding:10px; border-radius:10px; font-size:12px; font-weight:bold; cursor:pointer; margin-top:10px; width:100%;"><i class="fas fa-star"></i> Rate Lab Experience</button>`;
         }
 
         let onlinePdfArr = parseReportUrls(bk.report_pdf);
@@ -1316,7 +1384,7 @@ function renderBookingCards(bookings) {
             <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; border-bottom:1px solid #f1f5f9; padding-bottom:10px; gap:8px;">
                 <div>
                     <div style="font-size:10px; color:var(--text-light); font-weight:700; text-transform:uppercase;">Order ID</div>
-                    <strong style="color:var(--text-main); font-size:14px; font-weight:800;">#${escapeHtml(bk.order_id)}</strong>
+                    <strong style="color:var(--text-main); font-size:14px; font-weight:800;">#${safeOrderIdEsc}</strong>
                     <div style="margin-top:4px;"><strong style="font-size:12px; color:var(--primary);"><i class="fas fa-flask"></i> ${escapeHtml(bk.lab_id)}</strong></div>
                 </div>
                 <div style="text-align:right;">
@@ -1327,7 +1395,7 @@ function renderBookingCards(bookings) {
             ${revertedNote}
             <div style="margin-bottom:10px;"><h5 style="margin:0; color:var(--text-light); font-size:11px; font-weight:700; text-transform:uppercase;">Booked Tests</h5>${testsListHtml}</div>
             <div style="background:#f8fafc; padding:10px 12px; border-radius:10px; font-size:12px; color:var(--text-main); line-height:1.55; border:1px solid var(--border); margin-bottom:10px;">
-                <strong>Patient:</strong> ${escapeHtml(bk.patient_name)} • <strong>Mode:</strong> ${modeDisplay}<br>
+                <strong>Patient:</strong> ${escapeHtml(bk.patient_name)}${escapeHtml(ageGenderStr)} • <strong>Mode:</strong> ${escapeHtml(modeDisplay)}<br>
                 <strong>Address:</strong> ${escapeHtml(bk.address)}
                 ${bk.sample_collected_by ? `<br><strong style="color:#0369a1;">Sample Collected By:</strong> ${escapeHtml(bk.sample_collected_by)}` : ""}
             </div>
@@ -1336,10 +1404,196 @@ function renderBookingCards(bookings) {
                     <span>Total Payable:</span> <span>₹${bk.final_payable}${paymentBadge}</span>
                 </div>
             </div>
-            ${reportSectionHtml}${cancelBtnHtml}${rateBtnHtml}
+            ${utilityRowHtml}${reportSectionHtml}${cancelBtnHtml}${rateBtnHtml}
         </div>`;
     });
     container.innerHTML = cardsHtml;
+}
+
+// =======================================================
+// PRINTABLE DIAGNOSTIC BILL / PAYMENT RECEIPT
+// =======================================================
+function openBillPreview(orderId) {
+    const bk = globalBookingsData.find(b => normalizeOrderId(b.order_id) === normalizeOrderId(orderId));
+    if (!bk) {
+        showToast("Booking details not found.", "error");
+        return;
+    }
+
+    const payStatus = (bk.payment_status.includes("complete") || bk.payment_status.includes("paid") || bk.payment_status.includes("verified")) ? "PAID" : "PAYMENT DUE";
+    const payColor = payStatus === "PAID" ? "#059669" : "#dc2626";
+    const ageGenderTxt = [bk.patient_age ? `${bk.patient_age} Yrs` : "", bk.patient_gender || ""].filter(Boolean).join(" / ") || "N/A";
+    const modeTxt = bk.booking_source === "camp"
+        ? `Health Camp${bk.camp_area ? " (" + bk.camp_area + ")" : ""}`
+        : (bk.fulfillment.includes("home") ? "Home Sample Collection" : "Center Visit");
+
+    const items = Array.isArray(bk.cart_items) ? bk.cart_items : [];
+    const rowsHtml = items.map((item, idx) => {
+        const name = (typeof item === "object" && item !== null) ? (item.service_name || item.test_name || "Diagnostic Test") : String(item);
+        const qty = Number(item.qty || 1);
+        const unitPrice = Number(item.price || 0);
+        const lineTotal = unitPrice * qty;
+        const labLabel = item.selected_lab_name || bk.lab_id || "Bhavya Diagnostics";
+        return `
+            <tr>
+                <td style="padding:8px 6px; border-bottom:1px solid #e2e8f0; text-align:center;">${idx + 1}</td>
+                <td style="padding:8px 6px; border-bottom:1px solid #e2e8f0;">
+                    <strong>${escapeHtml(name)}</strong>
+                    <div style="font-size:10.5px; color:#64748b;">Lab: ${escapeHtml(labLabel)}</div>
+                </td>
+                <td style="padding:8px 6px; border-bottom:1px solid #e2e8f0; text-align:center;">${qty}</td>
+                <td style="padding:8px 6px; border-bottom:1px solid #e2e8f0; text-align:right; font-weight:700;">₹${lineTotal}</td>
+            </tr>`;
+    }).join("");
+
+    const billHtml = `
+        <div class="receipt-sheet" style="font-family:'Inter',Arial,sans-serif; color:#0f172a;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; border-bottom:2px solid #0056b3; padding-bottom:12px; margin-bottom:12px;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <img src="../image/logo.jpeg" alt="Bhavya Diagnostics" style="width:46px; height:46px; border-radius:8px; object-fit:contain; border:1px solid #cbd5e1;">
+                    <div>
+                        <div style="font-size:17px; font-weight:900; color:#0056b3; line-height:1.15;">BHAVYA DIAGNOSTICS</div>
+                        <div style="font-size:10.5px; color:#475569; margin-top:2px;">Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh (HR) – 124507</div>
+                        <div style="font-size:10.5px; color:#0f172a; font-weight:700;">Helpline: +91 89501 12467 &bull; bhavyadiagnostics.com</div>
+                    </div>
+                </div>
+                <div style="text-align:right;">
+                    <div style="font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase;">Receipt</div>
+                    <div style="font-size:13.5px; font-weight:900; color:#0f172a;">#${escapeHtml(bk.order_id)}</div>
+                    <span style="display:inline-block; margin-top:4px; padding:2px 8px; border-radius:6px; font-size:10px; font-weight:800; color:#fff; background:${payColor};">${payStatus}</span>
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:9px; padding:10px 12px; font-size:11.5px; line-height:1.55; margin-bottom:12px;">
+                <div>
+                    <div><strong>Patient Name:</strong> ${escapeHtml(bk.patient_name)}</div>
+                    <div><strong>Age / Gender:</strong> ${escapeHtml(ageGenderTxt)}</div>
+                    <div><strong>Mobile:</strong> ${escapeHtml(bk.mobile || "N/A")}</div>
+                    <div><strong>Address:</strong> ${escapeHtml(bk.address)}</div>
+                </div>
+                <div>
+                    <div><strong>Booking Date:</strong> ${escapeHtml(bk.date)}</div>
+                    <div><strong>Appointment:</strong> ${escapeHtml(bk.slot)}</div>
+                    <div><strong>Service Mode:</strong> ${escapeHtml(modeTxt)}</div>
+                    <div><strong>Rate Plan:</strong> ${escapeHtml(bk.pricing_tier)}</div>
+                </div>
+            </div>
+
+            <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:12px;">
+                <thead>
+                    <tr style="background:#eff6ff; color:#0056b3;">
+                        <th style="padding:7px 6px; text-align:center; width:34px;">#</th>
+                        <th style="padding:7px 6px; text-align:left;">Test / Health Package</th>
+                        <th style="padding:7px 6px; text-align:center; width:44px;">Qty</th>
+                        <th style="padding:7px 6px; text-align:right; width:74px;">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+            </table>
+
+            <div style="border-top:1.5px dashed #cbd5e1; padding-top:10px; font-size:12px; line-height:1.7;">
+                <div style="display:flex; justify-content:space-between;"><span>Subtotal:</span><strong>₹${bk.subtotal}</strong></div>
+                <div style="display:flex; justify-content:space-between;"><span>Home Collection Charge:</span><strong>${bk.collection_charge > 0 ? "₹" + bk.collection_charge : "FREE"}</strong></div>
+                ${bk.total_discount > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669;"><span>Total Discount (Wallet / Code${bk.promo_code ? " • " + escapeHtml(bk.promo_code) : ""}):</span><strong>-₹${bk.total_discount}</strong></div>` : ""}
+                <div style="display:flex; justify-content:space-between; font-size:15px; font-weight:900; color:#0056b3; border-top:1px solid #cbd5e1; margin-top:6px; padding-top:8px;">
+                    <span>Net Payable (${payStatus}):</span>
+                    <span>₹${bk.final_payable}</span>
+                </div>
+            </div>
+
+            <div style="margin-top:14px; padding-top:10px; border-top:1px solid #e2e8f0; font-size:10px; color:#64748b; text-align:center; line-height:1.5;">
+                This is a computer-generated diagnostic bill &amp; receipt from Bhavya Diagnostics, Bahadurgarh.<br>
+                Reports are strictly for clinical correlation by a qualified physician. Thank you for trusting Bhavya Diagnostics!
+            </div>
+        </div>`;
+
+    currentPrintableBillHtml = billHtml;
+    currentPrintableOrderId = bk.order_id;
+    document.getElementById("billPreviewBody").innerHTML = billHtml;
+    document.getElementById("billPreviewModal").style.display = "block";
+}
+
+function printCurrentBill() {
+    if (!currentPrintableBillHtml) return;
+    const win = window.open("", "_blank", "width=820,height=900");
+    if (!win) {
+        showToast("Please allow popups in your browser to print or save PDF.", "error");
+        return;
+    }
+    const absoluteLogo = new URL("../image/logo.jpeg", window.location.href).href;
+    const printableHtml = currentPrintableBillHtml.replace(/src="\.\.\/image\/logo\.jpeg"/g, `src="${absoluteLogo}"`);
+
+    win.document.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Bhavya Diagnostics Receipt #${escapeHtml(currentPrintableOrderId)}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    body { margin: 0; padding: 24px; background: #ffffff; font-family: 'Inter', Arial, sans-serif; }
+    .receipt-sheet { max-width: 720px; margin: 0 auto; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 22px; }
+    @media print {
+      body { padding: 0; }
+      .receipt-sheet { border: none; padding: 8px; }
+    }
+  </style>
+</head>
+<body>
+  ${printableHtml}
+  <script>
+    window.onload = function() { setTimeout(function(){ window.print(); }, 300); };
+  <\/script>
+</body>
+</html>`);
+    win.document.close();
+}
+
+// =======================================================
+// 1-CLICK "BOOK AGAIN" (REPEAT PREVIOUS TESTS)
+// =======================================================
+function bookAgainOrder(orderId) {
+    const bk = globalBookingsData.find(b => normalizeOrderId(b.order_id) === normalizeOrderId(orderId));
+    if (!bk || !Array.isArray(bk.cart_items)) {
+        showToast("No repeatable tests found in this booking.", "error");
+        return;
+    }
+
+    const isVip = (currentPlanStatus === "vip" || currentPlanStatus === "pending");
+    let newCart = [];
+
+    bk.cart_items.forEach(item => {
+        const sid = String(item.service_id || "").trim();
+        if (!sid || isVipFreeServiceId(sid) || sid.toUpperCase().startsWith("SURP-")) return;
+
+        const liveSvc = dashAllServices.find(s => String(s.service_id) === sid);
+        const unitBasic = liveSvc ? dashFormatPrice(liveSvc.basic_price || liveSvc.service_price) : Number(item.basic_price || item.price || 0);
+        const unitVip = liveSvc ? dashFormatPrice(liveSvc.vip_price || unitBasic) : Number(item.vip_price || unitBasic);
+        const unitMrp = liveSvc ? dashFormatPrice(liveSvc.service_price) : Number(item.mrp_price || unitBasic);
+        const appliedPrice = isVip ? unitVip : unitBasic;
+
+        newCart.push({
+            service_id: sid,
+            service_name: liveSvc ? dashFormatText(liveSvc.service_name) : (item.service_name || "Test"),
+            price: appliedPrice,
+            mrp_price: unitMrp,
+            basic_price: unitBasic,
+            vip_price: unitVip,
+            qty: Number(item.qty || 1),
+            service_type: liveSvc ? liveSvc.service_type : (item.service_type || "pathology"),
+            labs: liveSvc ? (liveSvc.labs || "") : (item.labs || ""),
+            lab_cost: liveSvc ? (Number(liveSvc.lab_cost) || 0) : (Number(item.lab_cost) || 0)
+        });
+    });
+
+    if (newCart.length === 0) {
+        showToast("No repeatable tests found in this booking.", "info");
+        return;
+    }
+
+    localStorage.setItem("bhavyaCart", JSON.stringify(newCart));
+    updateGlobalCartBadge();
+    showToast(`${newCart.length} test(s) loaded into your cart!`, "success");
+    window.location.href = "../booking/booking.html?view=cart";
 }
 
 function openRetestModal(orderId) {
@@ -1643,6 +1897,9 @@ function renderFilteredReports(bookings) {
 
         if (onlinePdfArr.length > 0 || handReportsArr.length > 0) {
             hasReports = true;
+            const ageGenderStr = (bk.patient_age || bk.patient_gender)
+                ? ` (${[bk.patient_age ? bk.patient_age + " Yrs" : "", bk.patient_gender].filter(Boolean).join(" / ")})`
+                : "";
             let linksHtml = "";
             onlinePdfArr.forEach((url, i) => {
                 linksHtml += `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="display:block; text-align:center; background:var(--success-light); color:#065f46; padding:11px; border-radius:10px; text-decoration:none; font-weight:800; font-size:12px; margin-top:8px; border:1px solid #a7f3d0;"><i class="fas fa-cloud-download-alt"></i> Download Original E-Report ${onlinePdfArr.length > 1 ? i + 1 : "PDF"}</a>`;
@@ -1650,6 +1907,7 @@ function renderFilteredReports(bookings) {
             if (handReportsArr.length > 0) {
                 linksHtml += `<div style="font-size:11px; color:#b45309; margin-top:10px; font-weight:700; text-transform:uppercase;">Collect Physically (In-Hand):</div><ul style="margin:4px 0; padding-left:20px; font-size:12px; color:#b45309; font-weight:600;">${handReportsArr.map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ul>`;
             }
+            linksHtml += `<button type="button" class="btn-bill-print" style="width:100%; margin-top:8px;" onclick="openBillPreview('${escapeHtml(bk.order_id)}')"><i class="fas fa-file-invoice"></i> View / Print Bill Receipt</button>`;
             linksHtml += buildRetestStatusOrBtnHtml(bk);
 
             reportsHtml += `
@@ -1659,7 +1917,7 @@ function renderFilteredReports(bookings) {
                     <span style="font-size:11px; color:var(--text-light); font-weight:700;">${escapeHtml(bk.date.split(" ")[0])}</span>
                 </div>
                 <div style="font-size:12px; color:var(--text-light); line-height:1.55; font-weight:500;">
-                    <strong>Patient:</strong> ${escapeHtml(bk.patient_name)} <br>
+                    <strong>Patient:</strong> ${escapeHtml(bk.patient_name)}${escapeHtml(ageGenderStr)} <br>
                     <strong>Lab:</strong> ${escapeHtml(bk.lab_id)}
                 </div>
                 ${linksHtml}
@@ -1725,7 +1983,7 @@ function updateRecentActivity() {
 }
 
 // =======================================================
-// RATING & FEEDBACK
+// RATING & FEEDBACK + 4★/5★ GOOGLE MAPS REVIEW REDIRECT
 // =======================================================
 let currentFeedbackOrderId = null;
 
@@ -1751,10 +2009,10 @@ function openFeedbackModal(orderId) {
 }
 
 async function submitFeedback() {
-    let rating = document.getElementById("fbRatingValue").value;
+    let rating = Number(document.getElementById("fbRatingValue").value || 0);
     let review = document.getElementById("fbReviewText").value.trim();
 
-    if (rating == 0) { showToast("Please select a star rating first!", "error"); return; }
+    if (rating === 0) { showToast("Please select a star rating first!", "error"); return; }
     if (!db || !currentAuthUser) return;
 
     const btn = document.getElementById("submitFeedbackBtn");
@@ -1763,7 +2021,7 @@ async function submitFeedback() {
 
     try {
         await db.collection("bookings").doc(currentFeedbackOrderId).update({
-            rating: Number(rating),
+            rating: rating,
             feedback: review,
             feedback_at: firebase.firestore.FieldValue.serverTimestamp()
         });
@@ -1775,8 +2033,16 @@ async function submitFeedback() {
             html: `<p><b>Order ID:</b> #${escapeHtml(currentFeedbackOrderId)}<br><b>Rating:</b> ${escapeHtml(rating)} / 5<br><b>Review:</b> ${escapeHtml(review || "No text review")}</p>`
         });
 
-        showToast("Thank you! Your feedback is saved.", "success");
         document.getElementById("feedbackModal").style.display = "none";
+        showToast("Thank you! Your feedback is saved.", "success");
+
+        // Trigger Google Maps Review popup on 4★ or 5★ ratings
+        if (rating >= 4) {
+            const gModal = document.getElementById("googleReviewModal");
+            const gLink = document.getElementById("googleReviewLinkBtn");
+            if (gLink) gLink.href = GOOGLE_REVIEW_URL;
+            if (gModal) gModal.style.display = "block";
+        }
     } catch (e) {
         showToast("Error submitting feedback: " + e.message, "error");
     } finally {
