@@ -27,21 +27,51 @@
         * { box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
 
         body { background-color: var(--bg-color); margin: 0; padding: 0; display: flex; flex-direction: column; height: 100vh; overflow: hidden; color: var(--text-main); }
-        .main-content { flex-grow: 1; overflow-y: auto; padding: 20px; padding-bottom: 92px; -webkit-overflow-scrolling: touch; }
+        .main-content { flex-grow: 1; overflow-y: auto; padding: 20px; padding-bottom: 96px; -webkit-overflow-scrolling: touch; }
 
         .tab-content { display: none; animation: slideUp 0.25s ease-out; }
         .tab-content.active { display: block; }
         @keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 
         /* HEADER */
-        .mobile-header { background: var(--card-bg); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,0.03); z-index: 100; position: sticky; top: 0; border-bottom: 1px solid var(--border); margin: -12px -12px 14px -12px; }
-        .brand h2 { margin: 0; font-size: 18px; color: var(--primary); font-weight: 800; letter-spacing: -0.4px; }
+        .mobile-header { background: var(--card-bg); padding: 11px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.03); z-index: 100; position: sticky; top: 0; border-bottom: 1px solid var(--border); margin: -12px -12px 14px -12px; }
+        .brand h2 { margin: 0; font-size: 16.5px; color: var(--primary); font-weight: 800; letter-spacing: -0.4px; }
         .brand span { color: var(--success); }
 
-        .user-profile-mini { display: flex; align-items: center; gap: 9px; cursor: pointer; }
-        .user-profile-mini .greeting { font-size: 11px; color: var(--text-light); text-align: right; font-weight: 500; }
-        .user-profile-mini .name { font-size: 14px; font-weight: 800; color: var(--text-main); margin: 0; }
-        .profile-img { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--primary-light); object-fit: cover; }
+        .user-profile-mini { display: flex; align-items: center; gap: 8px; cursor: pointer; min-width: 0; }
+        .user-profile-mini .greeting { font-size: 10.5px; color: var(--text-light); text-align: right; font-weight: 500; }
+        .user-profile-mini .name { font-size: 13px; font-weight: 800; color: var(--text-main); margin: 0; max-width: 95px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .profile-img { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--primary-light); object-fit: cover; flex-shrink: 0; }
+
+        .btn-logout-icon {
+            background: var(--danger-light); color: var(--danger); border: 1px solid #fecaca;
+            width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center;
+            justify-content: center; cursor: pointer; font-size: 15px; flex-shrink: 0;
+        }
+        .btn-logout-desktop {
+            background: var(--danger-light); color: var(--danger); border: 1px solid #fecaca;
+            padding: 9px 14px; border-radius: 12px; font-weight: 800; font-size: 13px;
+            cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+        }
+
+        /* LIVE HEALTH CAMP BANNER INSIDE DASHBOARD */
+        .dash-camp-card {
+            display: none;
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+            border: 1.5px solid #10b981;
+            border-radius: 16px;
+            padding: 14px 16px;
+            margin-bottom: 16px;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .dash-camp-btn {
+            background: #059669; color: #ffffff; border: none; padding: 9px 15px;
+            border-radius: 10px; font-size: 12.5px; font-weight: 800; text-decoration: none;
+            display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+        }
 
         /* PENDING VIP ENGLISH WARNING */
         .dash-vip-warning {
@@ -114,7 +144,7 @@
         }
         .vip-pkg-claim-btn:disabled { cursor: not-allowed; opacity: 0.75; }
 
-        /* EXCLUSIVE VIP SPECIAL OFFERS (discount_profile) */
+        /* EXCLUSIVE VIP SPECIAL OFFERS */
         .vip-offers-box {
             display: none;
             background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
@@ -122,12 +152,20 @@
             box-shadow: 0 6px 20px rgba(245, 158, 11, 0.12);
         }
 
-        /* PARTNER WITHDRAW BANNER IN WALLET TAB */
         .withdraw-promo-box { background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border: 1px solid #86efac; border-radius: 16px; padding: 18px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; }
         .withdraw-promo-btn { background: #059669; color: #ffffff; padding: 11px 18px; border-radius: 10px; font-weight: 800; font-size: 13px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(5, 150, 105, 0.25); }
 
         .data-box { background: var(--card-bg); padding: 18px; border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.03); margin-bottom: 18px; border: 1px solid var(--border); }
         .section-title { margin: 0 0 14px 0; color: var(--text-main); font-size: 15.5px; font-weight: 800; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+        /* GPS LOCATION DETECTOR BUTTON (PROFILE TAB) */
+        .gps-btn {
+            width: 100%; background: #eff6ff; color: var(--primary); border: 1.5px dashed #3b82f6;
+            padding: 12px 14px; border-radius: 12px; font-weight: 800; font-size: 13.5px;
+            cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s;
+            margin-top: 8px;
+        }
+        .gps-btn:hover:not(:disabled) { background: #dbeafe; }
 
         /* SKELETON LOADERS */
         .skeleton-box { background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%); background-size: 200% 100%; animation: loading 1.5s infinite; border-radius: 8px; }
@@ -149,12 +187,28 @@
         .status-danger { background: var(--danger-light); color: #991b1b; }
         .status-info { background: #e0f2fe; color: #0369a1; }
 
-        /* NAVIGATION */
-        .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card-bg); display: flex; justify-content: space-around; padding: 9px 5px 18px 5px; box-shadow: 0 -4px 20px rgba(0,0,0,0.06); z-index: 1000; border-top-left-radius: 20px; border-top-right-radius: 20px; }
-        .nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #94a3b8; text-decoration: none; font-size: 10px; font-weight: 700; gap: 4px; padding: 7px 12px; border-radius: 12px; transition: 0.25s; cursor: pointer; position: relative; }
-        .nav-item i { font-size: 19px; }
+        /* NAVIGATION (HOME, TESTS, REPORTS, HELP, MENU) */
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; right: 0; background: var(--card-bg);
+            display: flex; justify-content: space-around; align-items: center;
+            padding: 8px 4px 14px 4px; box-shadow: 0 -4px 20px rgba(0,0,0,0.07);
+            z-index: 1000; border-top-left-radius: 20px; border-top-right-radius: 20px;
+            border-top: 1px solid var(--border);
+        }
+        .nav-item {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            color: #64748b; text-decoration: none; font-size: 10px; font-weight: 700;
+            gap: 3px; padding: 6px 4px; border-radius: 12px; transition: 0.2s;
+            cursor: pointer; position: relative; flex: 1;
+        }
+        .nav-item i { font-size: 18px; }
         .nav-item.active { color: var(--primary); }
-        .nav-badge { background: var(--danger); color: #fff; font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px; margin-left: auto; display: none; }
+        .nav-badge {
+            background: var(--danger); color: #fff; font-size: 9px; font-weight: 800;
+            min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
+            display: none; align-items: center; justify-content: center;
+            position: absolute; top: 2px; right: 14%;
+        }
 
         /* PACKAGE CARDS SLIDER */
         .dash-cat-nav { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 12px; white-space: nowrap; -webkit-overflow-scrolling: touch; }
@@ -190,15 +244,20 @@
         @keyframes shimmerDash { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
         .dash-skel { background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%); background-size: 200% 100%; animation: shimmerDash 1.5s infinite; border-radius: 8px; }
 
-        /* FLOATING BUTTONS */
-        #floatingHelpBtn { position: fixed; bottom: 152px; right: 16px; background: #e11d48; color: white; height: 48px; padding: 0 16px; border-radius: 26px; display: flex; align-items: center; justify-content: center; font-size: 18px; box-shadow: 0 4px 15px rgba(225, 29, 72, 0.35); z-index: 1000; text-decoration: none; cursor: pointer; border: none; }
-        .help-text { font-size: 13.5px; font-weight: 800; margin-left: 7px; }
-        #floatingCartBtn { position: fixed; bottom: 88px; right: 16px; background: var(--primary); color: white; width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 4px 15px rgba(0, 86, 179, 0.38); cursor: pointer; z-index: 1000; }
+        /* FLOATING CART BUTTON ONLY */
+        #floatingCartBtn { position: fixed; bottom: 86px; right: 16px; background: var(--primary); color: white; width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 4px 15px rgba(0, 86, 179, 0.38); cursor: pointer; z-index: 1000; }
         #globalCartBadge { position: absolute; top: -2px; right: -2px; background: var(--danger); color: white; font-size: 11px; font-weight: 800; width: 21px; height: 21px; border-radius: 50%; display: none; align-items: center; justify-content: center; border: 2px solid white; }
 
         .input-box { width: 100%; padding: 13px; margin-top: 5px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px; outline: none; font-family: inherit; font-weight: 500; background: #f8fafc; }
         .input-box:focus { border-color: var(--primary); background: #ffffff; box-shadow: 0 0 0 3px var(--primary-light); }
-        .form-group { margin-top: 14px; }
+        .form-group { margin-top: 12px; }
+
+        /* SUBTLE LEGAL LINKS (PROFILE & MENU ONLY — NO FOOTER LOGO) */
+        .legal-inline-links {
+            margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border);
+            text-align: center; font-size: 12px; color: var(--text-light);
+        }
+        .legal-inline-links a { color: var(--primary); text-decoration: none; font-weight: 700; margin: 0 6px; }
 
         /* Filter Bar */
         .filter-bar { display: flex; gap: 10px; margin-bottom: 16px; background: #ffffff; padding: 12px; border-radius: 14px; border: 1px solid var(--border); align-items: center; }
@@ -213,11 +272,11 @@
         .modal-overlay { width: 92%; max-width: 430px; background: #ffffff; box-shadow: 0 24px 55px rgba(15,23,42,0.28), 0 0 0 100vmax rgba(15,23,42,0.55); border-radius: 22px; display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 2500; padding: 24px 20px; max-height: 88vh; overflow-y: auto; }
         .close-btn-modal { position: absolute; top: 14px; right: 14px; font-size: 17px; color: #64748b; cursor: pointer; border: none; background: #f1f5f9; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
 
-        .bottom-sheet { position: fixed; bottom: -100%; left: 0; width: 100%; background: #fff; border-radius: 26px 26px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,0.12); z-index: 2001; padding: 24px 20px 30px; transition: bottom 0.3s ease; }
+        .bottom-sheet { position: fixed; bottom: -100%; left: 0; width: 100%; max-height: 85vh; overflow-y: auto; background: #fff; border-radius: 26px 26px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,0.12); z-index: 2001; padding: 22px 20px 28px; transition: bottom 0.3s ease; }
         .bottom-sheet.active { bottom: 0; }
         .sheet-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); backdrop-filter: blur(2px); z-index: 2000; display: none; opacity: 0; transition: opacity 0.3s; }
         .sheet-backdrop.active { display: block; opacity: 1; }
-        .sheet-handle { width: 40px; height: 5px; background: #cbd5e1; border-radius: 5px; margin: 0 auto 20px auto; }
+        .sheet-handle { width: 40px; height: 5px; background: #cbd5e1; border-radius: 5px; margin: 0 auto 18px auto; }
 
         /* TOASTS */
         #toast-container { position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 8px; width: 92%; max-width: 400px; pointer-events: none; }
@@ -228,60 +287,33 @@
         @keyframes slideUpToast { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
         @keyframes fadeOutToast { from { opacity: 1; } to { opacity: 0; } }
 
-        /* ===================================================== */
-        /* ✨ PROFESSIONAL VIP PRIVILEGE ID CARD (WITH LOGO) ✨   */
-        /* ===================================================== */
+        /* PROFESSIONAL VIP PRIVILEGE ID CARD (WITH LOGO) */
         .vip-card-wrapper { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.88); z-index: 9999; align-items: center; justify-content: center; backdrop-filter: blur(6px); padding: 16px; overflow-y: auto; }
         .vip-card-wrapper.active { display: flex; }
         .vip-card-modal-inner { width: 100%; max-width: 400px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
         .premium-vip-card {
             width: 100%;
             background: linear-gradient(145deg, #0b1933 0%, #0f294d 55%, #091529 100%);
-            border-radius: 20px;
-            color: #ffffff;
-            position: relative;
-            overflow: hidden;
-            box-shadow: 0 24px 50px rgba(0,0,0,0.55);
-            border: 1.5px solid rgba(250, 204, 21, 0.55);
+            border-radius: 20px; color: #ffffff; position: relative; overflow: hidden;
+            box-shadow: 0 24px 50px rgba(0,0,0,0.55); border: 1.5px solid rgba(250, 204, 21, 0.55);
         }
-        .vip-card-gold-stripe {
-            height: 5px;
-            width: 100%;
-            background: linear-gradient(90deg, #f59e0b 0%, #fde047 50%, #10b981 100%);
-        }
+        .vip-card-gold-stripe { height: 5px; width: 100%; background: linear-gradient(90deg, #f59e0b 0%, #fde047 50%, #10b981 100%); }
         .vip-card-pad { padding: 18px 20px 14px; position: relative; z-index: 2; }
-        .vip-card-head {
-            display: flex; justify-content: space-between; align-items: center; gap: 10px;
-            padding-bottom: 13px; margin-bottom: 14px;
-            border-bottom: 1px solid rgba(255,255,255,0.14);
-        }
+        .vip-card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-bottom: 13px; margin-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.14); }
         .vip-brand-group { display: flex; align-items: center; gap: 10px; }
-        .vip-card-logo {
-            width: 44px; height: 44px; border-radius: 10px; object-fit: contain;
-            background: #ffffff; padding: 3px; border: 1.5px solid #facc15; flex-shrink: 0;
-        }
+        .vip-card-logo { width: 44px; height: 44px; border-radius: 10px; object-fit: contain; background: #ffffff; padding: 3px; border: 1.5px solid #facc15; flex-shrink: 0; }
         .vip-brand-title { font-size: 16.5px; font-weight: 900; margin: 0; color: #ffffff; letter-spacing: -0.2px; line-height: 1.15; }
         .vip-brand-title span { color: #34d399; }
         .vip-brand-sub { font-size: 9px; font-weight: 700; color: #cbd5e1; letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; display: block; }
-        .vip-priv-pill {
-            background: linear-gradient(135deg, #f59e0b 0%, #eab308 100%);
-            color: #0f172a; font-size: 9.5px; font-weight: 900; padding: 5px 9px;
-            border-radius: 8px; text-transform: uppercase; letter-spacing: 0.7px; white-space: nowrap;
-        }
+        .vip-priv-pill { background: linear-gradient(135deg, #f59e0b 0%, #eab308 100%); color: #0f172a; font-size: 9.5px; font-weight: 900; padding: 5px 9px; border-radius: 8px; text-transform: uppercase; letter-spacing: 0.7px; white-space: nowrap; }
         .patient-info-row { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
-        .patient-photo {
-            width: 64px; height: 64px; border-radius: 14px; object-fit: cover;
-            border: 2.5px solid #facc15; background: #1e293b; flex-shrink: 0;
-        }
+        .patient-photo { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; border: 2.5px solid #facc15; background: #1e293b; flex-shrink: 0; }
         .patient-details { min-width: 0; flex: 1; }
         .patient-details p { margin: 0; line-height: 1.38; }
         .patient-name-card { font-size: 16.5px; font-weight: 900; color: #fde047; text-transform: uppercase; letter-spacing: 0.4px; word-break: break-word; }
         .patient-id-card { font-size: 11px; color: #e2e8f0; font-weight: 700; letter-spacing: 1.2px; margin-top: 2px !important; }
         .patient-phone-card { font-size: 11px; color: #93c5fd; font-weight: 600; margin-top: 2px !important; }
-        .members-list {
-            background: rgba(255,255,255,0.07); padding: 10px 12px; border-radius: 12px;
-            margin-bottom: 13px; border: 1px solid rgba(255,255,255,0.13);
-        }
+        .members-list { background: rgba(255,255,255,0.07); padding: 10px 12px; border-radius: 12px; margin-bottom: 13px; border: 1px solid rgba(255,255,255,0.13); }
         .members-list h5 { margin: 0 0 6px 0; font-size: 9.5px; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; display: flex; justify-content: space-between; }
         .members-list p { margin: 0 0 4px 0; font-size: 12px; font-weight: 700; color: #f8fafc; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
         .members-list p:last-child { margin-bottom: 0; }
@@ -291,18 +323,7 @@
         .footer-label { font-size: 8.5px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 700; }
         .footer-value { font-size: 11.5px; font-weight: 800; color: #f8fafc; }
         .ref-box { background: rgba(250, 204, 21, 0.14); border: 1px dashed #facc15; padding: 5px 11px; border-radius: 9px; text-align: center; }
-        .vip-card-bottom-bar {
-            background: rgba(2, 6, 23, 0.65);
-            border-top: 1px solid rgba(255,255,255,0.1);
-            padding: 9px 16px;
-            font-size: 9.5px;
-            color: #cbd5e1;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
+        .vip-card-bottom-bar { background: rgba(2, 6, 23, 0.65); border-top: 1px solid rgba(255,255,255,0.1); padding: 9px 16px; font-size: 9.5px; color: #cbd5e1; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
         .download-btn-wrapper { width: 100%; display: flex; justify-content: center; gap: 12px; }
         .btn-card-action { flex: 1; background: var(--primary); color: white; border: none; padding: 12px 16px; border-radius: 12px; font-weight: 800; font-size: 13.5px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; box-shadow: 0 8px 20px rgba(0,0,0,0.28); }
         .btn-card-action.close { background: #ef4444; flex: 0.6; }
@@ -315,18 +336,25 @@
             .mobile-only { display: none !important; }
             .desktop-only { display: flex; }
             .mobile-header { display: none; }
-            .bottom-nav { flex-direction: column; position: static; width: 258px; justify-content: flex-start; padding: 26px 14px; box-shadow: 2px 0 10px rgba(0,0,0,0.03); border-radius: 0; }
-            .nav-item { flex-direction: row; justify-content: flex-start; gap: 14px; font-size: 14px; padding: 13px 18px; margin-bottom: 5px; width: 100%; border-radius: 13px; }
+            .bottom-nav {
+                flex-direction: column; position: static; width: 258px; flex-shrink: 0;
+                overflow-y: auto; justify-content: flex-start; align-items: stretch;
+                padding: 24px 14px; box-shadow: 2px 0 10px rgba(0,0,0,0.03); border-radius: 0; border-top: none;
+            }
+            .nav-item {
+                flex-direction: row; justify-content: flex-start; gap: 14px; font-size: 14px;
+                padding: 13px 16px; margin-bottom: 5px; width: 100%; flex: none; border-radius: 13px;
+            }
             .nav-item.active { background: var(--primary-light); }
-            .main-content { padding: 34px; padding-bottom: 40px; }
+            .nav-badge { position: static; margin-left: auto; }
+            .main-content { padding: 32px; padding-bottom: 40px; }
             .desktop-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-            #floatingHelpBtn { bottom: 104px; right: 32px; height: 54px; padding: 0 20px; }
             #floatingCartBtn { bottom: 30px; right: 32px; width: 58px; height: 58px; font-size: 23px; }
         }
 
         @media (max-width: 768px) {
             .desktop-header { display: none; }
-            .main-content { padding: 12px; padding-bottom: 92px; }
+            .main-content { padding: 12px; padding-bottom: 96px; }
             .data-box { padding: 15px; margin-bottom: 14px; border-radius: 16px; }
             .quick-actions-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
             .q-btn { padding: 10px 4px; border-radius: 13px; gap: 5px; }
@@ -345,56 +373,56 @@
 </head>
 <body>
 
+    <!-- NAVIGATION: LOGO ONLY AT TOP (DESKTOP SIDEBAR TOP & MOBILE TOP HEADER), HELP INTEGRATED WITH HOME / TESTS / REPORTS -->
     <nav class="bottom-nav" id="sidebar" aria-label="Dashboard Navigation">
-        <div class="brand desktop-header" style="padding: 8px 14px 28px; display:flex; align-items:center; gap:10px;">
+        <div class="brand desktop-only" style="padding: 6px 10px 24px; align-items:center; gap:10px;">
             <img src="../image/logo.jpeg" alt="Bhavya Diagnostics Logo" style="height:38px; width:38px; border-radius:9px; object-fit:contain; flex-shrink:0;">
             <h2 style="font-size:18px; margin:0;">Bhavya<span>Diagnostics</span></h2>
         </div>
-        <a class="nav-item active" onclick="switchTab('overview', this)"><i class="fas fa-home"></i> <span>Home</span></a>
-        <a class="nav-item" onclick="switchTab('bookings', this)"><i class="fas fa-microscope"></i> <span>Tests</span></a>
-        <a class="nav-item" onclick="switchTab('reports', this)"><i class="fas fa-file-medical-alt"></i> <span>Reports</span></a>
 
-        <a class="nav-item mobile-only" onclick="toggleMobileMenu()"><i class="fas fa-layer-group"></i> <span>Menu</span></a>
+        <a class="nav-item active" data-tab="overview" onclick="switchTab('overview', this)"><i class="fas fa-home"></i> <span>Home</span></a>
+        <a class="nav-item" data-tab="bookings" onclick="switchTab('bookings', this)"><i class="fas fa-microscope"></i> <span>Tests</span></a>
+        <a class="nav-item" data-tab="reports" onclick="switchTab('reports', this)"><i class="fas fa-file-medical-alt"></i> <span>Reports</span></a>
+        <a class="nav-item" data-tab="tickets" onclick="switchTab('tickets', this)"><i class="fas fa-headset"></i> <span>Help</span> <span id="navTicketBadge" class="nav-badge">0</span></a>
 
-        <a class="nav-item desktop-only" onclick="switchTab('tickets', this)"><i class="fas fa-headset"></i> <span>Help Tickets</span> <span id="desktopTicketBadge" class="nav-badge">0</span></a>
-        <a class="nav-item desktop-only" onclick="switchTab('wallet', this)"><i class="fas fa-wallet"></i> <span>Wallet &amp; Withdraw</span></a>
-        <a class="nav-item desktop-only" onclick="switchTab('profile', this)"><i class="fas fa-user-circle"></i> <span>Profile</span></a>
+        <a class="nav-item mobile-only" onclick="toggleMobileMenu()"><i class="fas fa-bars"></i> <span>Menu</span></a>
+
+        <a class="nav-item desktop-only" data-tab="wallet" onclick="switchTab('wallet', this)"><i class="fas fa-wallet"></i> <span>Wallet &amp; Withdraw</span></a>
+        <a class="nav-item desktop-only" data-tab="profile" onclick="switchTab('profile', this)"><i class="fas fa-user-circle"></i> <span>Profile</span></a>
         <a class="nav-item desktop-only" style="color: var(--danger); margin-top: auto;" onclick="logoutDashboard()"><i class="fas fa-sign-out-alt"></i> <span>Logout</span></a>
     </nav>
 
+    <!-- MOBILE MENU BOTTOM SHEET (INCLUDES LOGOUT & LEGAL LINKS) -->
     <div class="sheet-backdrop" id="menuBackdrop" onclick="toggleMobileMenu()"></div>
     <div class="bottom-sheet" id="mobileMenuSheet">
         <div class="sheet-handle"></div>
-        <h3 style="margin: 0 0 16px 0; color: var(--text-main); font-size: 17px; font-weight: 800;">More Options</h3>
+        <h3 style="margin: 0 0 14px 0; color: var(--text-main); font-size: 17px; font-weight: 800;">Account &amp; More</h3>
         <div style="display: grid; grid-template-columns: 1fr; gap: 10px;">
-            <button class="q-btn" style="border-color:#fecdd3; background:#fff1f2; flex-direction:row; padding:14px; justify-content: flex-start;" onclick="toggleMobileMenu(); switchTab('tickets')">
-                <div class="icon-circle" style="background:#ffe4e6; color:#e11d48; width: 34px; height: 34px;"><i class="fas fa-headset"></i></div>
-                <span style="font-size: 13.5px; color:#9f1239;">My Help &amp; Support Tickets</span>
-                <span id="mobileTicketBadge" class="nav-badge">0</span>
+            <button class="q-btn" style="border-color:#e2e8f0; flex-direction:row; padding:13px; justify-content: flex-start;" onclick="toggleMobileMenu(); switchTab('profile')">
+                <div class="icon-circle" style="background:#eff6ff; color:var(--primary); width: 34px; height: 34px;"><i class="fas fa-user"></i></div>
+                <span style="font-size: 13.5px;">My Profile &amp; Address (GPS)</span>
             </button>
-            <button class="q-btn" style="border-color:#bbf7d0; background:#f0fdf4; flex-direction:row; padding:14px; justify-content: flex-start;" onclick="toggleMobileMenu(); window.location.href='../withdraw.html'">
-                <div class="icon-circle" style="background:#d1fae5; color:#059669; width: 34px; height: 34px;"><i class="fas fa-university"></i></div>
-                <span style="font-size: 13.5px; color:#065f46;">Wallet &amp; Withdraw (Partner KYC)</span>
+            <button class="q-btn" style="border-color:#bbf7d0; background:#f0fdf4; flex-direction:row; padding:13px; justify-content: flex-start;" onclick="toggleMobileMenu(); switchTab('wallet')">
+                <div class="icon-circle" style="background:#d1fae5; color:#059669; width: 34px; height: 34px;"><i class="fas fa-wallet"></i></div>
+                <span style="font-size: 13.5px; color:#065f46;">Wallet &amp; Partner Withdrawal</span>
             </button>
-            <button class="q-btn" style="border-color:#fde68a; background:#fffbeb; flex-direction:row; padding:14px; justify-content: flex-start;" onclick="toggleMobileMenu(); handleVipCardClick()">
+            <button class="q-btn" style="border-color:#fde68a; background:#fffbeb; flex-direction:row; padding:13px; justify-content: flex-start;" onclick="toggleMobileMenu(); handleVipCardClick()">
                 <div class="icon-circle" style="background:#fef3c7; color:#d97706; width: 34px; height: 34px;"><i class="fas fa-crown"></i></div>
                 <span style="font-size: 13.5px; color:#92400e;">My VIP Card &amp; Plan Details</span>
             </button>
-            <button class="q-btn" style="border-color:#e2e8f0; flex-direction:row; padding:14px; justify-content: flex-start;" onclick="toggleMobileMenu(); switchTab('profile')">
-                <div class="icon-circle" style="background:#f1f5f9; color:#475569; width: 34px; height: 34px;"><i class="fas fa-user"></i></div>
-                <span style="font-size: 13.5px;">My Profile Info</span>
-            </button>
-            <button class="q-btn" style="border-color:#fecaca; flex-direction:row; padding:14px; justify-content: flex-start;" onclick="logoutDashboard()">
+            <button class="q-btn" style="border-color:#fecaca; background:#fef2f2; flex-direction:row; padding:13px; justify-content: flex-start;" onclick="toggleMobileMenu(); logoutDashboard()">
                 <div class="icon-circle" style="background:#fee2e2; color:#dc2626; width: 34px; height: 34px;"><i class="fas fa-sign-out-alt"></i></div>
-                <span style="color:#dc2626; font-size: 13.5px;">Logout Securely</span>
+                <span style="color:#dc2626; font-size: 13.5px; font-weight:800;">Logout Securely</span>
             </button>
+        </div>
+        <div class="legal-inline-links">
+            <a href="../privacy.html">Privacy Policy</a> &bull;
+            <a href="../terms.html">Terms</a> &bull;
+            <a href="../refund.html">Refund Policy</a>
         </div>
     </div>
 
-    <button type="button" id="floatingHelpBtn" onclick="switchTab('tickets')" aria-label="Help and Support Tickets">
-        <i class="fas fa-headset"></i><span class="help-text">Help</span>
-    </button>
-
+    <!-- FLOATING CART BUTTON -->
     <div id="floatingCartBtn" onclick="goToGlobalCart()" role="button" aria-label="View Cart">
         <i class="fas fa-shopping-cart"></i>
         <span id="globalCartBadge">0</span>
@@ -402,16 +430,20 @@
 
     <main class="main-content">
 
+        <!-- MOBILE TOP HEADER (LOGO AT TOP + DIRECT LOGOUT BUTTON) -->
         <header class="mobile-header">
-            <div class="brand" style="display:flex; align-items:center; gap:8px;">
+            <div class="brand" style="display:flex; align-items:center; gap:7px; min-width:0;">
                 <img src="../image/logo.jpeg" alt="Bhavya Diagnostics Logo" style="height:34px; width:34px; border-radius:8px; object-fit:contain; flex-shrink:0;">
-                <h2 style="font-size:17px; margin:0;">Bhavya<span>Diagnostics</span></h2>
+                <h2 style="font-size:16px; margin:0;">Bhavya<span>Diagnostics</span></h2>
             </div>
-            <div style="display: flex; align-items: center;">
+            <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
                 <div class="user-profile-mini" onclick="switchTab('profile')">
                     <div class="greeting"><p style="margin:0;">Hello,</p><p class="name" id="userNameMobile">Loading...</p></div>
                     <img src="" alt="Patient Profile" class="profile-img" id="mobileProfileImg">
                 </div>
+                <button type="button" class="btn-logout-icon" onclick="logoutDashboard()" title="Logout" aria-label="Logout">
+                    <i class="fas fa-sign-out-alt"></i>
+                </button>
             </div>
         </header>
 
@@ -420,21 +452,37 @@
             <button onclick="switchTab('profile')" style="background: #b45309; color: white; border: none; padding: 5px 12px; border-radius: 7px; margin-left: 8px; cursor: pointer; font-weight: bold; font-size: 12px;">Update</button>
         </div>
 
+        <!-- DESKTOP TOP HEADER (DIRECT LOGOUT BUTTON INCLUDED) -->
         <div class="desktop-header">
             <div>
                 <h1 style="margin: 0; font-size: 24px; color: var(--text-main); font-weight: 800;">Welcome back, <span id="userNameDesktop" style="color: var(--primary);">Patient</span>! 👋</h1>
                 <p style="margin: 4px 0 0 0; color: var(--text-light); font-weight: 500; font-size: 13.5px;">Bhavya Diagnostics Bahadurgarh • Live Health Dashboard</p>
             </div>
-            <div style="display: flex; align-items: center;">
+            <div style="display: flex; align-items: center; gap: 10px;">
                 <div class="user-profile-mini" style="background: white; padding: 6px 16px 6px 6px; border-radius: 30px; border: 1px solid var(--border);" onclick="switchTab('profile')">
                     <img src="" alt="Patient Profile" class="profile-img" id="desktopProfileImg">
                     <span style="font-weight: 700; color: var(--text-main); margin-left: 8px; font-size: 13.5px;" id="userIdDisplay">Loading...</span>
                 </div>
+                <button type="button" class="btn-logout-desktop" onclick="logoutDashboard()">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </button>
             </div>
         </div>
 
         <!-- TAB 1: OVERVIEW -->
         <div id="overview" class="tab-content active">
+
+            <!-- LIVE HEALTH CAMP BANNER (AUTO-SHOWS WHEN ADMIN TURNS CAMP ON) -->
+            <div id="dashCampCard" class="dash-camp-card">
+                <div style="flex:1; min-width:210px;">
+                    <div style="font-size:11px; font-weight:800; color:#065f46; text-transform:uppercase; letter-spacing:0.5px;">🏕️ Health Camp Live Now</div>
+                    <div id="dashCampTitle" style="font-size:15px; font-weight:800; color:#064e3b; margin-top:2px;">Special Camp Rates Active</div>
+                    <div id="dashCampSub" style="font-size:12px; color:#047857; font-weight:600; margin-top:2px;">Book directly at special Camp prices (compare MRP, Basic, VIP &amp; Camp Rate).</div>
+                </div>
+                <a href="../booking/booking.html?mode=camp" onclick="try{sessionStorage.setItem('bhavya_booking_mode','camp');}catch(e){}" class="dash-camp-btn">
+                    <i class="fas fa-campground"></i> Book Camp Tests <i class="fas fa-arrow-right"></i>
+                </a>
+            </div>
 
             <!-- PENDING VIP ENGLISH WARNING BANNER -->
             <div id="dashPendingVipWarning" class="dash-vip-warning">
@@ -460,7 +508,7 @@
                     <div class="icon-circle" style="background:#fef3c7; color:#d97706;"><i class="fas fa-file-upload"></i></div><span>Upload Rx</span>
                 </button>
                 <button class="q-btn" onclick="switchTab('tickets')">
-                    <div class="icon-circle" style="background:#ffe4e6; color:#e11d48;"><i class="fas fa-headset"></i></div><span>Help Tickets</span>
+                    <div class="icon-circle" style="background:#ffe4e6; color:#e11d48;"><i class="fas fa-headset"></i></div><span>Help</span>
                 </button>
                 <button class="q-btn" onclick="window.open('https://wa.me/918950112467', '_blank', 'noopener,noreferrer')">
                     <div class="icon-circle" style="background:#dcfce7; color:#25D366;"><i class="fab fa-whatsapp"></i></div><span>WhatsApp</span>
@@ -596,12 +644,15 @@
         <div id="tickets" class="tab-content">
             <div class="data-box">
                 <div class="section-title">
-                    <span><i class="fas fa-headset" style="color:#e11d48; margin-right:6px;"></i> My Help &amp; Support Tickets</span>
+                    <span><i class="fas fa-headset" style="color:#e11d48; margin-right:6px;"></i> Help &amp; Support Tickets</span>
                     <a href="../contact.html" style="background:var(--primary); color:#ffffff; padding:8px 14px; border-radius:9px; font-size:12px; font-weight:800; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
                         <i class="fas fa-plus"></i> Raise New Ticket
                     </a>
                 </div>
-                <p style="margin:0 0 14px; font-size:12.5px; color:var(--text-light);">Track all support queries and help tickets raised with Bhavya Diagnostics.</p>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+                    <a href="tel:8950112467" style="flex:1; min-width:130px; text-align:center; background:#eff6ff; color:var(--primary); border:1px solid #bfdbfe; padding:9px 12px; border-radius:10px; font-size:12.5px; font-weight:800; text-decoration:none;"><i class="fas fa-phone-alt"></i> Call 89501 12467</a>
+                    <a href="https://wa.me/918950112467" target="_blank" rel="noopener noreferrer" style="flex:1; min-width:130px; text-align:center; background:#ecfdf5; color:#059669; border:1px solid #a7f3d0; padding:9px 12px; border-radius:10px; font-size:12.5px; font-weight:800; text-decoration:none;"><i class="fab fa-whatsapp"></i> WhatsApp Support</a>
+                </div>
                 <div id="supportTicketsContainer">
                     <div class="skel-card skeleton-box" style="height:85px;"></div>
                 </div>
@@ -628,7 +679,7 @@
             </div>
         </div>
 
-        <!-- TAB 6: PROFILE -->
+        <!-- TAB 6: PROFILE (WITH AUTOMATIC GPS + MANUAL LOCATION DETECTOR, LOGOUT & LEGAL LINKS) -->
         <div id="profile" class="tab-content">
             <div class="data-box">
                 <div class="section-title" style="align-items: center;">
@@ -646,8 +697,18 @@
                         <div style="flex: 1; min-width: 120px;"><label style="font-size:11px; color:var(--text-light); font-weight:700;">Mobile Number</label><div style="font-weight:800; font-size:14px;" id="infoMobile">Loading...</div></div>
                     </div>
                 </div>
+
                 <h5 style="margin: 0 0 8px 0; color: var(--primary); font-size: 12px; text-transform: uppercase;">Personal &amp; Address Details</h5>
                 <div class="form-group"><input type="email" id="infoEmail" class="input-box" placeholder="Email Address (For Reports & Confirmations)"></div>
+
+                <!-- AUTOMATIC GPS LOCATION DETECTOR (OR TYPE MANUALLY BELOW) -->
+                <div class="form-group">
+                    <button type="button" id="btnProfileDetectLocation" class="gps-btn" onclick="detectProfileLocation()">
+                        <i class="fas fa-crosshairs"></i> Detect My Current Location (GPS)
+                    </button>
+                    <div id="profileLocationStatus" style="font-size:11.5px; margin-top:6px; font-weight:600; color:var(--text-light);">Auto-detect via GPS or enter your address manually below.</div>
+                </div>
+
                 <div class="form-group"><input type="text" id="infoAddress" class="input-box" placeholder="Full Address (House No, Street, Landmark)"></div>
                 <div style="display: flex; gap: 10px;">
                     <div class="form-group" style="flex: 1;"><input type="text" id="infoCity" class="input-box" placeholder="City / Village (e.g. Bahadurgarh)"></div>
@@ -657,8 +718,19 @@
                     <div class="form-group" style="flex: 1;"><input type="text" id="infoState" class="input-box" placeholder="State (e.g. Haryana)"></div>
                     <div class="form-group" style="flex: 1;"><input type="tel" inputmode="numeric" maxlength="6" id="infoPincode" class="input-box" placeholder="Pincode (e.g. 124507)"></div>
                 </div>
+
                 <input type="hidden" id="infoImageBase64" value="">
-                <button id="btnSaveProfile" style="background:var(--success); width:100%; color:white; border:none; margin-top:22px; font-weight:800; padding:14px; border-radius:12px; cursor:pointer; font-size: 15px;" onclick="savePatientProfile()">Save &amp; Update Profile</button>
+                <button id="btnSaveProfile" style="background:var(--success); width:100%; color:white; border:none; margin-top:20px; font-weight:800; padding:14px; border-radius:12px; cursor:pointer; font-size: 15px;" onclick="savePatientProfile()">Save &amp; Update Profile</button>
+
+                <button type="button" onclick="logoutDashboard()" style="background:var(--danger-light); color:var(--danger); border:1.5px solid #fecaca; width:100%; margin-top:12px; font-weight:800; padding:13px; border-radius:12px; cursor:pointer; font-size:14.5px; display:flex; align-items:center; justify-content:center; gap:8px;">
+                    <i class="fas fa-sign-out-alt"></i> Logout Securely
+                </button>
+
+                <div class="legal-inline-links">
+                    <a href="../privacy.html">Privacy Policy</a> &bull;
+                    <a href="../terms.html">Terms &amp; Conditions</a> &bull;
+                    <a href="../refund.html">Refund Policy</a>
+                </div>
             </div>
         </div>
     </main>
@@ -695,7 +767,7 @@
         </button>
     </div>
 
-    <!-- TRIPLE PROTECTION RE-TEST REQUEST MODAL (MBBS DOCTOR RX + 48H + CONSENT) -->
+    <!-- TRIPLE PROTECTION RE-TEST REQUEST MODAL -->
     <div id="retestModal" class="modal-overlay">
         <button class="close-btn-modal" onclick="document.getElementById('retestModal').style.display='none'">✖</button>
         <div style="text-align: center; margin-bottom: 12px;">
@@ -771,7 +843,7 @@
         </div>
     </div>
 
-    <!-- ✨ PROFESSIONAL VIP PRIVILEGE ID CARD MODAL (WITH BHAVYA DIAGNOSTICS LOGO) ✨ -->
+    <!-- PROFESSIONAL VIP PRIVILEGE ID CARD MODAL (WITH BHAVYA DIAGNOSTICS LOGO) -->
     <div id="vipCardModal" class="vip-card-wrapper">
         <div class="vip-card-modal-inner">
             <div id="vipCardElement" class="premium-vip-card">
