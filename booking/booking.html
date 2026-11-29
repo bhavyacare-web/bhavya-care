@@ -10,7 +10,9 @@
   <meta name="keywords" content="book blood test online Bahadurgarh, Bhavya Diagnostics booking, NABL lab test Bahadurgarh, full body checkup package Bahadurgarh, free home sample collection Bahadurgarh, CBC test price Bahadurgarh, thyroid test Bahadurgarh, HbA1c LFT KFT Lipid Profile Vitamin D3 Vitamin B12 test near Main Jhajjar Road Bahadurgarh, ECG test, PFT test">
   <meta name="author" content="Bhavya Diagnostics">
   <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="theme-color" content="#0056b3">
   <link rel="canonical" href="https://www.bhavyadiagnostics.com/booking/booking.html">
+  <link rel="manifest" href="../manifest.json">
   <link rel="icon" href="../image/logo.jpeg" type="image/jpeg">
   <link rel="apple-touch-icon" href="../image/logo.jpeg">
 
@@ -246,6 +248,7 @@
     .card-title { font-size: 17px; font-weight: 800; margin: 0 0 16px 0; display: flex; justify-content: space-between; align-items: center; color: var(--text-main); flex-wrap: wrap; gap: 8px; }
     .input-group { margin-bottom: 14px; }
     .input-label { font-size: 12.5px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; display: block; }
+    .grid-2-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
     /* GPS DETECT BUTTON */
     .gps-btn { width: 100%; background: #eff6ff; color: var(--primary); border: 1.5px dashed #3b82f6; padding: 12px 14px; border-radius: 12px; font-weight: 800; font-size: 13.5px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; }
@@ -433,18 +436,18 @@
             <div class="savings-sub-line" id="cartSavingsSub"></div>
           </div>
 
-          <!-- STEP 1: PATIENT DETAILS + GPS LOCATION DETECTOR -->
+          <!-- STEP 1: PATIENT DETAILS (WITH AGE, GENDER & GPS) -->
           <div class="checkout-card" id="step1-card">
             <div class="card-title">Patient Details <span id="vipBadge"></span></div>
 
             <div id="infoForm">
               <div id="checkoutFormSkeleton">
                 <div class="skel-loader skel-input"></div>
-                <div class="skel-loader skel-input"></div>
                 <div style="display: flex; gap: 10px;">
                   <div class="skel-loader skel-input" style="flex: 1;"></div>
                   <div class="skel-loader skel-input" style="flex: 1;"></div>
                 </div>
+                <div class="skel-loader skel-input"></div>
                 <div class="skel-loader skel-textarea"></div>
               </div>
 
@@ -454,6 +457,24 @@
                   <div id="nameInputBox"><input type="text" id="uName" class="form-input" placeholder="Who is the test for?"></div>
                   <small id="vipMemberQuotaHint" style="display:none; font-size:11.5px; color:#059669; font-weight:700; margin-top:4px;"></small>
                 </div>
+
+                <!-- AGE & GENDER FOR ACCURATE PATHOLOGY REFERENCE RANGES -->
+                <div class="grid-2-col">
+                  <div class="input-group">
+                    <label class="input-label" for="uAge">Age (Years) <span style="color:var(--danger)">*</span></label>
+                    <input type="number" id="uAge" min="1" max="120" inputmode="numeric" class="form-input" placeholder="e.g. 32">
+                  </div>
+                  <div class="input-group">
+                    <label class="input-label" for="uGender">Gender <span style="color:var(--danger)">*</span></label>
+                    <select id="uGender" class="form-input">
+                      <option value="">Select Gender</option>
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                </div>
+
                 <div class="input-group">
                   <label class="input-label">Mobile Number <span style="color:var(--danger)">*</span></label>
                   <input type="tel" id="uMobile" inputmode="numeric" class="form-input" maxlength="10" placeholder="10-digit Mobile Number">
@@ -471,7 +492,7 @@
                   <div id="locationStatusMsg" style="font-size:11.5px; margin-top:6px; font-weight:600; color:var(--text-muted);"></div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="grid-2-col">
                   <div class="input-group">
                     <label class="input-label">City / Locality <span style="color:var(--danger)">*</span></label>
                     <input type="text" id="uCity" class="form-input" placeholder="e.g. Bahadurgarh">
@@ -498,7 +519,8 @@
             <div id="infoSummary" style="display: none; background: var(--bg-color); padding: 14px; border-radius: 12px; border: 1px solid var(--border);">
               <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
                 <div style="font-size: 13.5px; line-height: 1.55;">
-                  <strong id="sumName" style="font-size: 15.5px; color: var(--text-main);"></strong><br>
+                  <strong id="sumName" style="font-size: 15.5px; color: var(--text-main);"></strong>
+                  <span id="sumAgeGender" style="font-size: 12px; color: var(--primary); font-weight: 800; margin-left: 6px;"></span><br>
                   <span id="sumMobile" style="color: var(--text-main); font-weight: 600;"></span><br>
                   <span id="sumEmail" style="color: var(--primary); font-weight: 600;"></span><br>
                   <span id="sumCityPin" style="color: var(--text-main); font-weight: 600;"></span><br>
