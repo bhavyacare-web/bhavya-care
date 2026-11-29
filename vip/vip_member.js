@@ -35,7 +35,7 @@ let selectedMemberCount = 1;
 let selectedPayMode = "online_upi";
 let isPincodeVerified = false;
 
-let appliedPromo = null; // { code, discount_type, discount_value, min_order }
+let appliedPromo = null;    // { code, discount_type, discount_value, min_order }
 let appliedReferral = null; // { code, referrer_uid, referrer_user_id, discount }
 let uploadedScreenshotBase64 = "";
 
@@ -59,6 +59,19 @@ function generateCustomUserId(name, mobile) {
     const prefix = (cleanName + "XXX").slice(0, 3);
     const digits = String(mobile || "").replace(/\D/g, "").slice(-4) || Math.floor(1000 + Math.random() * 9000);
     return prefix + digits;
+}
+
+// Keep lightweight referral_codes/{CODE} synced (DPDP-safe cross-user lookup)
+function syncPublicReferralCode(code, uid, userId) {
+    if (!db || !code || !uid) return;
+    const cleanCode = String(code).trim().toUpperCase();
+    if (!cleanCode) return;
+    db.collection("referral_codes").doc(cleanCode).set({
+        code: cleanCode,
+        uid: uid,
+        user_id: userId || cleanCode,
+        updated_at: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true }).catch(() => {});
 }
 
 async function sendAutoEmail({ to, subject, html }) {
@@ -111,6 +124,11 @@ function startPatientAndRequestListeners(user) {
         const pEmail = currentPatient.email || "";
         const pPin = currentPatient.pincode || "";
         const pAddr = currentPatient.address || "";
+
+        const shortId = generateCustomUserId(pName, pMobile);
+        const pUserId = (currentPatient.user_id && currentPatient.user_id.length <= 12) ? currentPatient.user_id : shortId;
+        const pRefCode = (currentPatient.referral_code && currentPatient.referral_code.length <= 12) ? currentPatient.referral_code : pUserId;
+        syncPublicReferralCode(pRefCode, user.uid, pUserId);
 
         // Prefill form fields cleanly (without overriding if user is typing)
         const m1El = document.getElementById("member1Name");
@@ -342,7 +360,7 @@ function selectPayMode(mode) {
 }
 
 // =======================================================
-// 4. PINCODE CHECK & PROMO / REFERRAL CODE
+// 4. PINCODE CHECK & DPDP-SAFE PROMO / REFERRAL CODE
 // =======================================================
 function verifyVipPincode(silent = false) {
     const pin = document.getElementById("vipPincode").value.trim().replace(/\D/g, "");
@@ -442,28 +460,28 @@ async function applyVipPromoOrRef() {
             return;
         }
 
-        // 2. Check Referral Code in patients collection
-        const myId = String((currentPatient && currentPatient.user_id) || localStorage.getItem("bhavya_user_id") || "").toUpperCase();
-        if (myId && code === myId) {
+        // 2. Check Referral Code via lightweight referral_codes/{CODE} collection (DPDP-safe)
+        const allowSelf = String(sheetRules.allow_self_referral || "FALSE").toUpperCase() === "TRUE";
+        const myId = String((currentPatient && (currentPatient.referral_code || currentPatient.user_id)) || localStorage.getItem("bhavya_user_id") || "").toUpperCase();
+        if (!allowSelf && myId && code === myId) {
             msg.style.color = "var(--danger)";
             msg.innerText = "You cannot use your own referral code.";
             return;
         }
 
-        const refSnap = await db.collection("patients").where("referral_code", "==", code).limit(1).get();
-        if (!refSnap.empty) {
-            const refDoc = refSnap.docs[0];
-            if (currentUser && refDoc.id === currentUser.uid) {
+        const refDocSnap = await db.collection("referral_codes").doc(code).get();
+        if (refDocSnap.exists) {
+            const refData = refDocSnap.data();
+            if (!allowSelf && currentUser && refData.uid === currentUser.uid) {
                 msg.style.color = "var(--danger)";
                 msg.innerText = "You cannot use your own referral code.";
                 return;
             }
-            const refData = refDoc.data();
             const refDisc = Number(sheetRules.vip_referral_discount || 200);
 
             appliedReferral = {
                 code: code,
-                referrer_uid: refDoc.id,
+                referrer_uid: refData.uid || "",
                 referrer_user_id: refData.user_id || code,
                 discount: refDisc
             };
@@ -658,6 +676,7 @@ async function submitVipApplication() {
         // 2. Update Patient Document (Member-Wise Lock arrays initialized!)
         await db.collection("patients").doc(currentUser.uid).set({
             user_id: userId,
+            referral_code: (currentPatient && currentPatient.referral_code) || userId,
             name: m1,
             patient_name: m1,
             email: email || (currentPatient && currentPatient.email) || "",
@@ -674,6 +693,8 @@ async function submitVipApplication() {
             vip_details: vipDetailsObj,
             updated_at: firebase.firestore.FieldValue.serverTimestamp()
         }, { merge: true });
+
+        syncPublicReferralCode((currentPatient && currentPatient.referral_code) || userId, currentUser.uid, userId);
 
         // 3. Increment Promo Code usage if applied
         if (!bill.isCampRateApplied && appliedPromo && appliedPromo.code) {
