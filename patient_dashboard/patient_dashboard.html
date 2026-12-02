@@ -9,8 +9,8 @@
     <meta name="theme-color" content="#0056b3">
     <link rel="canonical" href="https://www.bhavyadiagnostics.com/patient_dashboard/patient_dashboard.html">
     <link rel="manifest" href="../manifest.json">
-    <link rel="icon" href="../image/logo.jpeg" type="image/jpeg">
-    <link rel="apple-touch-icon" href="../image/logo.jpeg">
+    <link rel="icon" href="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" type="image/jpeg">
+    <link rel="apple-touch-icon" href="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -29,21 +29,23 @@
         * { box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
 
         body { background-color: var(--bg-color); margin: 0; padding: 0; display: flex; flex-direction: column; height: 100vh; overflow: hidden; color: var(--text-main); }
+        .dash-shell { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; width: 100%; }
         .main-content { flex-grow: 1; overflow-y: auto; padding: 20px; padding-bottom: 92px; -webkit-overflow-scrolling: touch; }
 
         .tab-content { display: none; animation: slideUp 0.25s ease-out; }
         .tab-content.active { display: block; }
         @keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 
-        /* HEADER */
-        .mobile-header { background: var(--card-bg); padding: 11px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.03); z-index: 100; position: sticky; top: 0; border-bottom: 1px solid var(--border); margin: -12px -12px 14px -12px; }
+        /* HEADER (BIGGER MOBILE LOGO) */
+        .mobile-header { background: var(--card-bg); padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.03); z-index: 100; position: sticky; top: 0; border-bottom: 1px solid var(--border); margin: -12px -12px 14px -12px; }
         .brand h2 { margin: 0; font-size: 17px; color: var(--primary); font-weight: 800; letter-spacing: -0.4px; white-space: nowrap; }
         .brand span { color: var(--success); }
+        .mobile-brand-logo { height: 44px; width: auto; border-radius: 9px; object-fit: contain; flex-shrink: 0; }
 
         .user-profile-mini { display: flex; align-items: center; gap: 8px; cursor: pointer; min-width: 0; }
         .user-profile-mini .greeting { font-size: 10.5px; color: var(--text-light); text-align: right; font-weight: 500; line-height: 1.2; }
-        .user-profile-mini .name { font-size: 13px; font-weight: 800; color: var(--text-main); margin: 0; max-width: 92px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .profile-img { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--primary-light); object-fit: cover; flex-shrink: 0; }
+        .user-profile-mini .name { font-size: 13px; font-weight: 800; color: var(--text-main); margin: 0; max-width: 90px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .profile-img { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--primary-light); object-fit: cover; flex-shrink: 0; }
 
         .btn-logout-icon {
             background: var(--danger-light); color: var(--danger); border: 1px solid #fecaca;
@@ -67,6 +69,21 @@
             background: #059669; color: #ffffff; text-decoration: none; padding: 10px 15px;
             border-radius: 10px; font-size: 12.5px; font-weight: 800; display: inline-flex;
             align-items: center; gap: 6px; white-space: nowrap;
+        }
+
+        /* DASHBOARD GET APP BANNER (PLACEMENT #2 OF 3 - AUTO-HIDES IN INSTALLED APP) */
+        .dash-get-app-card {
+            background: #ffffff; border: 1.5px solid #bfdbfe; border-radius: 16px;
+            padding: 13px 15px; margin-bottom: 16px; display: flex; align-items: center;
+            justify-content: space-between; gap: 12px; flex-wrap: wrap;
+            box-shadow: 0 4px 14px rgba(0, 86, 179, 0.06);
+        }
+        .dash-get-app-left { display: flex; align-items: center; gap: 11px; flex: 1; min-width: 200px; }
+        .dash-get-app-left img { width: 42px; height: 42px; border-radius: 10px; object-fit: cover; border: 1px solid #dbeafe; flex-shrink: 0; }
+        .btn-dash-get-app {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #ffffff; border: none;
+            padding: 9px 15px; border-radius: 10px; font-size: 12.5px; font-weight: 800;
+            cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
         }
 
         /* PENDING VIP ENGLISH WARNING */
@@ -140,7 +157,7 @@
         }
         .vip-pkg-claim-btn:disabled { cursor: not-allowed; opacity: 0.75; }
 
-        /* EXCLUSIVE VIP SPECIAL OFFERS (discount_profile) */
+        /* EXCLUSIVE VIP SPECIAL OFFERS */
         .vip-offers-box {
             display: none;
             background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
@@ -175,7 +192,7 @@
         .status-danger { background: var(--danger-light); color: #991b1b; }
         .status-info { background: #e0f2fe; color: #0369a1; }
 
-        /* NAVIGATION (HOME • TESTS • REPORTS • HELP • MENU) */
+        /* NAVIGATION */
         .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card-bg); display: flex; justify-content: space-around; padding: 8px 4px 16px 4px; box-shadow: 0 -4px 20px rgba(0,0,0,0.06); z-index: 1000; border-top-left-radius: 20px; border-top-right-radius: 20px; }
         .nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #94a3b8; text-decoration: none; font-size: 10px; font-weight: 700; gap: 4px; padding: 6px 6px; border-radius: 12px; transition: 0.25s; cursor: pointer; position: relative; flex: 1; }
         .nav-item i { font-size: 18px; }
@@ -225,27 +242,28 @@
         #floatingCartBtn { position: fixed; bottom: 88px; right: 16px; background: var(--primary); color: white; width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 4px 15px rgba(0, 86, 179, 0.38); cursor: pointer; z-index: 1000; }
         #globalCartBadge { position: absolute; top: -2px; right: -2px; background: var(--danger); color: white; font-size: 11px; font-weight: 800; width: 21px; height: 21px; border-radius: 50%; display: none; align-items: center; justify-content: center; border: 2px solid white; }
 
-        .input-box { width: 100%; padding: 13px; margin-top: 5px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px; outline: none; font-family: inherit; font-weight: 500; background: #f8fafc; color: var(--text-main); }
+        .input-box { width: 100%; padding: 12px 13px; margin-top: 5px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px; outline: none; font-family: inherit; font-weight: 600; background: #f8fafc; color: var(--text-main); }
         .input-box:focus { border-color: var(--primary); background: #ffffff; box-shadow: 0 0 0 3px var(--primary-light); }
         .form-group { margin-top: 12px; }
+        .field-mini-label { font-size: 11.5px; font-weight: 700; color: var(--text-light); display: flex; justify-content: space-between; align-items: center; }
+        .age-pill-badge { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
+
         .gps-btn { width: 100%; background: #eff6ff; color: var(--primary); border: 1.5px dashed #3b82f6; padding: 12px 14px; border-radius: 12px; font-weight: 800; font-size: 13.5px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; }
         .gps-btn:hover:not(:disabled) { background: #dbeafe; }
+
+        .btn-skip-profile {
+            background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;
+            padding: 7px 14px; border-radius: 9px; font-size: 12.5px; font-weight: 800;
+            cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+        }
 
         .legal-inline-links { text-align: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-light); }
         .legal-inline-links a { color: var(--primary); text-decoration: none; font-weight: 700; margin: 0 6px; }
 
-        /* BOOKING ACTION STRIP (BILL + BOOK AGAIN) */
+        /* BOOKING ACTION STRIP */
         .booking-action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-        .btn-bill-print {
-            background: #eff6ff; color: var(--primary); border: 1.5px solid #bfdbfe;
-            padding: 9px 10px; border-radius: 10px; font-size: 12px; font-weight: 800;
-            cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-        }
-        .btn-book-again {
-            background: #f0fdf4; color: #059669; border: 1.5px solid #a7f3d0;
-            padding: 9px 10px; border-radius: 10px; font-size: 12px; font-weight: 800;
-            cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-        }
+        .btn-bill-print { background: #eff6ff; color: var(--primary); border: 1.5px solid #bfdbfe; padding: 9px 10px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+        .btn-book-again { background: #f0fdf4; color: #059669; border: 1.5px solid #a7f3d0; padding: 9px 10px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 
         /* Filter Bar */
         .filter-bar { display: flex; gap: 10px; margin-bottom: 16px; background: #ffffff; padding: 12px; border-radius: 14px; border: 1px solid var(--border); align-items: center; }
@@ -320,7 +338,7 @@
         .desktop-only { display: none; }
 
         @media (min-width: 769px) {
-            body { flex-direction: row; }
+            .dash-shell { flex-direction: row; }
             .mobile-only { display: none !important; }
             .desktop-only { display: flex; }
             .mobile-header { display: none; }
@@ -354,10 +372,12 @@
 </head>
 <body>
 
-    <!-- SIDEBAR (DESKTOP) / BOTTOM NAV (MOBILE): HOME • TESTS • REPORTS • HELP • MENU -->
+  <div class="dash-shell">
+
+    <!-- SIDEBAR (DESKTOP) / BOTTOM NAV (MOBILE) -->
     <nav class="bottom-nav" id="sidebar" aria-label="Dashboard Navigation">
-        <div class="brand desktop-only" style="padding: 4px 12px 24px; align-items:center; gap:10px;">
-            <img src="../image/logo.jpeg" alt="Bhavya Diagnostics Logo" style="height:38px; width:38px; border-radius:9px; object-fit:contain; flex-shrink:0;">
+        <div class="brand desktop-only notranslate" style="padding: 4px 12px 24px; align-items:center; gap:10px;">
+            <img src="../image/logo.jpeg" alt="Bhavya Diagnostics Logo" style="height:44px; width:auto; border-radius:9px; object-fit:contain; flex-shrink:0;">
             <h2 style="font-size:18px; margin:0;">Bhavya<span>Diagnostics</span></h2>
         </div>
 
@@ -387,6 +407,10 @@
                 <div class="icon-circle" style="background:#fef3c7; color:#d97706; width: 34px; height: 34px;"><i class="fas fa-crown"></i></div>
                 <span style="font-size: 13.5px; color:#92400e;">My VIP Card &amp; Plan Details</span>
             </button>
+            <button class="q-btn bhavya-app-only-hide bhavya-get-app-btn" style="border-color:#bfdbfe; background:#eff6ff; flex-direction:row; padding:13px; justify-content: flex-start;" onclick="toggleMobileMenu(); bhavyaTriggerAppInstall(event)">
+                <div class="icon-circle" style="background:#dbeafe; color:#0056b3; width: 34px; height: 34px;"><i class="fas fa-download"></i></div>
+                <span style="font-size: 13.5px; color:#0056b3;">Get Bhavya Diagnostics App</span>
+            </button>
             <button class="q-btn" style="border-color:#e2e8f0; flex-direction:row; padding:13px; justify-content: flex-start;" onclick="toggleMobileMenu(); switchTab('profile')">
                 <div class="icon-circle" style="background:#f1f5f9; color:#475569; width: 34px; height: 34px;"><i class="fas fa-user"></i></div>
                 <span style="font-size: 13.5px;">My Profile Info</span>
@@ -411,15 +435,15 @@
 
     <main class="main-content">
 
-        <!-- MOBILE TOP HEADER (LOGO AT TOP + DIRECT LOGOUT BUTTON) -->
+        <!-- MOBILE TOP HEADER (BIGGER LOGO + DIRECT LOGOUT BUTTON) -->
         <header class="mobile-header">
-            <div class="brand" style="display:flex; align-items:center; gap:7px; min-width:0;">
-                <img src="../image/logo.jpeg" alt="Bhavya Diagnostics Logo" style="height:34px; width:34px; border-radius:8px; object-fit:contain; flex-shrink:0;">
-                <h2 style="font-size:16px; margin:0;">Bhavya<span>Diagnostics</span></h2>
+            <div class="brand notranslate" style="display:flex; align-items:center; gap:8px; min-width:0;">
+                <img src="../image/logo.jpeg" alt="Bhavya Diagnostics Logo" class="mobile-brand-logo">
+                <h2 style="font-size:17px; margin:0;">Bhavya<span>Diagnostics</span></h2>
             </div>
             <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
                 <div class="user-profile-mini" onclick="switchTab('profile')">
-                    <div class="greeting"><p style="margin:0;">Hello,</p><p class="name" id="userNameMobile">Loading...</p></div>
+                    <div class="greeting"><p style="margin:0;">Hello,</p><p class="name notranslate" id="userNameMobile">Loading...</p></div>
                     <img src="" alt="Patient Profile" class="profile-img" id="mobileProfileImg">
                 </div>
                 <button type="button" class="btn-logout-icon" onclick="logoutDashboard()" title="Logout" aria-label="Logout">
@@ -429,20 +453,20 @@
         </header>
 
         <div id="profileBanner" style="display:none; background: var(--warning-light); color: #b45309; padding: 11px 15px; font-size: 12.5px; font-weight: 600; text-align: center; border-radius: 12px; margin-bottom: 14px; border: 1px dashed #fcd34d;">
-            ⚠️ <strong>Profile Incomplete:</strong> Complete your age, gender, address &amp; email anytime for faster home collection &amp; accurate reports.
-            <button onclick="switchTab('profile')" style="background: #b45309; color: white; border: none; padding: 5px 12px; border-radius: 7px; margin-left: 8px; cursor: pointer; font-weight: bold; font-size: 12px;">Update</button>
+            ⚠️ <strong>Profile Incomplete:</strong> Complete your Date of Birth, Gender, Area &amp; Address for faster home collection &amp; accurate reports.
+            <button onclick="switchTab('profile')" style="background: #b45309; color: white; border: none; padding: 5px 12px; border-radius: 7px; margin-left: 8px; cursor: pointer; font-weight: bold; font-size: 12px;">Complete Now</button>
         </div>
 
-        <!-- DESKTOP TOP HEADER (DIRECT LOGOUT BUTTON INCLUDED) -->
+        <!-- DESKTOP TOP HEADER -->
         <div class="desktop-header">
             <div>
-                <h1 style="margin: 0; font-size: 24px; color: var(--text-main); font-weight: 800;">Welcome back, <span id="userNameDesktop" style="color: var(--primary);">Patient</span>! 👋</h1>
+                <h1 style="margin: 0; font-size: 24px; color: var(--text-main); font-weight: 800;">Welcome back, <span id="userNameDesktop" class="notranslate" style="color: var(--primary);">Patient</span>! 👋</h1>
                 <p style="margin: 4px 0 0 0; color: var(--text-light); font-weight: 500; font-size: 13.5px;">Bhavya Diagnostics Bahadurgarh • Live Health Dashboard</p>
             </div>
             <div style="display: flex; align-items: center; gap: 10px;">
                 <div class="user-profile-mini" style="background: white; padding: 6px 16px 6px 6px; border-radius: 30px; border: 1px solid var(--border);" onclick="switchTab('profile')">
                     <img src="" alt="Patient Profile" class="profile-img" id="desktopProfileImg">
-                    <span style="font-weight: 700; color: var(--text-main); margin-left: 8px; font-size: 13.5px;" id="userIdDisplay">Loading...</span>
+                    <span class="notranslate" style="font-weight: 700; color: var(--text-main); margin-left: 8px; font-size: 13.5px;" id="userIdDisplay">Loading...</span>
                 </div>
                 <button type="button" class="btn-logout-desktop" onclick="logoutDashboard()">
                     <i class="fas fa-sign-out-alt"></i> Logout
@@ -458,11 +482,25 @@
                 <div style="flex:1; min-width:210px;">
                     <div style="font-size:11px; font-weight:800; color:#065f46; text-transform:uppercase; letter-spacing:0.5px;">🏕️ Health Camp Live Now</div>
                     <div id="dashCampTitle" style="font-size:15px; font-weight:800; color:#064e3b; margin-top:2px;">Special Camp Rates Active</div>
-                    <div id="dashCampSub" style="font-size:12px; color:#047857; font-weight:600; margin-top:2px;">Book directly at special Camp prices (compare MRP, Basic, VIP &amp; Camp Rate).</div>
+                    <div id="dashCampSub" style="font-size:12px; color:#047857; font-weight:600; margin-top:2px;">Pre-book online &amp; pay at the Health Camp desk (no home collection for camp bookings).</div>
                 </div>
                 <a href="../booking/booking.html?mode=camp" onclick="try{sessionStorage.setItem('bhavya_booking_mode','camp');}catch(e){}" class="dash-camp-btn">
                     <i class="fas fa-campground"></i> Book Camp Tests <i class="fas fa-arrow-right"></i>
                 </a>
+            </div>
+
+            <!-- DASHBOARD GET APP BANNER (PLACEMENT #2 OF 3 — AUTO-HIDES IF ALREADY INSTALLED) -->
+            <div id="dashGetAppBanner" class="dash-get-app-card bhavya-app-only-hide">
+                <div class="dash-get-app-left">
+                    <img src="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" alt="Bhavya Diagnostics App">
+                    <div>
+                        <strong style="font-size:13.5px; color:#0f172a; display:block;">Get Bhavya Diagnostics App</strong>
+                        <span style="font-size:11.5px; color:#475569; font-weight:500;">Quick home-screen icon &amp; instant report alerts on your phone.</span>
+                    </div>
+                </div>
+                <button type="button" class="btn-dash-get-app bhavya-get-app-btn" onclick="bhavyaTriggerAppInstall(event)">
+                    <i class="fas fa-download"></i> Get App
+                </button>
             </div>
 
             <!-- PENDING VIP ENGLISH WARNING BANNER -->
@@ -473,10 +511,10 @@
                 </div>
             </div>
 
-            <!-- LIVE SEARCH BAR WITH DIRECT ADD BUTTON -->
+            <!-- LIVE FIRST-LETTER SMART SEARCH BAR -->
             <div class="global-search-box" id="dashSearchBoxWrap">
                 <i class="fas fa-search"></i>
-                <input type="search" id="globalTestSearch" aria-label="Search Lab Tests and Health Packages" placeholder="Search CBC, Thyroid, Vitamin D3, Full Body Packages..." onkeyup="handleDashLiveSearch()" onfocus="handleDashLiveSearch()" onkeypress="handleGlobalSearch(event)">
+                <input type="search" id="globalTestSearch" class="notranslate" aria-label="Search Lab Tests and Health Packages" placeholder="Search CBC, Thyroid, Vitamin D3, Full Body Packages..." onkeyup="handleDashLiveSearch()" onfocus="handleDashLiveSearch()" onkeypress="handleGlobalSearch(event)">
                 <button class="global-search-btn" onclick="executeGlobalSearch()">Search</button>
                 <div id="dashSearchResults"></div>
             </div>
@@ -510,7 +548,7 @@
                 <div class="vip-pkg-grid" id="vipPackagesGrid"></div>
             </div>
 
-            <!-- EXCLUSIVE VIP SPECIAL OFFERS (discount_profile) -->
+            <!-- EXCLUSIVE VIP SPECIAL OFFERS -->
             <div id="vipSpecialOffersSection" class="vip-offers-box">
                 <div class="section-title" style="margin-bottom: 10px; color: #92400e;">
                     <span><i class="fas fa-crown" style="color: #d97706; margin-right: 6px;"></i> Exclusive VIP Special Offers</span>
@@ -561,7 +599,7 @@
                     <p style="margin: 0; font-size: 11.5px; color: #4338ca; font-weight: 600;">Share code, earn rewards &amp; withdraw to UPI!</p>
                 </div>
                 <div style="display: flex; align-items: center; gap: 10px; background: white; padding: 8px 12px; border-radius: 10px; border: 1px dashed #818cf8;">
-                    <span id="refCodeDisplay" style="font-weight: 800; color: #4f46e5; font-size: 14px; letter-spacing: 1px;">Loading..</span>
+                    <span id="refCodeDisplay" class="notranslate" style="font-weight: 800; color: #4f46e5; font-size: 14px; letter-spacing: 1px;">Loading..</span>
                     <div style="height: 18px; width: 1px; background: #e2e8f0;"></div>
                     <i class="fas fa-copy" style="color: #6366f1; cursor: pointer; font-size: 16px;" onclick="copyDashReferralCode()"></i>
                 </div>
@@ -585,10 +623,10 @@
                 <div class="filter-bar">
                     <div class="search-wrapper">
                         <i class="fas fa-search search-icon"></i>
-                        <input type="text" id="searchBookingText" class="filter-input" placeholder="Search Lab, Order ID or Test Name..." onkeyup="filterMyBookings()">
+                        <input type="text" id="searchBookingText" class="filter-input notranslate" placeholder="Search Lab, Order ID or Test Name..." onkeyup="filterMyBookings()">
                     </div>
                     <div class="filter-actions">
-                        <input type="date" id="searchBookingDate" class="filter-input date-input" onchange="filterMyBookings()">
+                        <input type="date" id="searchBookingDate" class="filter-input date-input notranslate" onchange="filterMyBookings()">
                         <button class="filter-btn" onclick="clearBookingFilters()">Clear</button>
                     </div>
                 </div>
@@ -608,10 +646,10 @@
                 <div class="filter-bar">
                     <div class="search-wrapper">
                         <i class="fas fa-search search-icon"></i>
-                        <input type="text" id="searchReportText" class="filter-input" placeholder="Search Test, Order ID or Lab Name..." onkeyup="filterPatientReports()">
+                        <input type="text" id="searchReportText" class="filter-input notranslate" placeholder="Search Test, Order ID or Lab Name..." onkeyup="filterPatientReports()">
                     </div>
                     <div class="filter-actions">
-                        <input type="date" id="searchReportDate" class="filter-input date-input" onchange="filterPatientReports()">
+                        <input type="date" id="searchReportDate" class="filter-input date-input notranslate" onchange="filterPatientReports()">
                         <button class="filter-btn" onclick="clearReportFilters()">Clear</button>
                     </div>
                 </div>
@@ -660,32 +698,46 @@
             </div>
         </div>
 
-        <!-- TAB 6: PROFILE (WITH AGE/GENDER, AUTOMATIC GPS + MANUAL LOCATION, LOGOUT & LEGAL LINKS) -->
+        <!-- TAB 6: PROFILE (AUTO-OPENS IF INCOMPLETE WITH OPTIONAL SKIP BUTTON + DOB->AGE + ENGLISH GPS AREA) -->
         <div id="profile" class="tab-content">
             <div class="data-box">
                 <div class="section-title" style="align-items: center;">
-                    <span style="font-size: 19px;">My Profile Details</span>
-                    <button onclick="switchTab('overview')" style="background:none; border:none; color:var(--text-light); font-size:22px; cursor:pointer;"><i class="fas fa-times-circle"></i></button>
+                    <span style="font-size: 18px;">Complete Your Profile</span>
+                    <button type="button" id="btnSkipProfileTop" class="btn-skip-profile" onclick="skipProfileCompletion()">
+                        Skip for Now <i class="fas fa-arrow-right"></i>
+                    </button>
                 </div>
-                <div style="text-align: center; margin-bottom: 18px;">
-                    <img id="editProfilePreview" src="" alt="Profile Preview" style="width: 86px; height: 86px; border-radius: 50%; object-fit: cover; border: 4px solid var(--primary-light); margin-bottom: 8px;"><br>
+                <p style="margin: -6px 0 14px; font-size: 12.5px; color: var(--text-light); font-weight: 500;">
+                    Fill in your Date of Birth, Gender &amp; Area once so every future test booking is 1-tap fast.
+                </p>
+
+                <div style="text-align: center; margin-bottom: 16px;">
+                    <img id="editProfilePreview" src="" alt="Profile Preview" style="width: 84px; height: 84px; border-radius: 50%; object-fit: cover; border: 4px solid var(--primary-light); margin-bottom: 8px;"><br>
                     <input type="file" id="profileImageInput" accept="image/*" style="font-size: 12px; max-width: 220px;">
                 </div>
-                <div style="background: var(--bg-color); padding: 14px; border-radius: 12px; margin-bottom: 16px; border: 1px solid var(--border);">
-                    <h5 style="margin: 0 0 8px 0; color: var(--primary); font-size: 12px; text-transform: uppercase;">Account Details</h5>
+
+                <div style="background: var(--bg-color); padding: 13px; border-radius: 12px; margin-bottom: 14px; border: 1px solid var(--border);">
+                    <h5 style="margin: 0 0 8px 0; color: var(--primary); font-size: 11.5px; text-transform: uppercase;">Account Details</h5>
                     <div style="display: flex; flex-wrap: wrap; gap: 14px;">
-                        <div style="flex: 1; min-width: 120px;"><label style="font-size:11px; color:var(--text-light); font-weight:700;">Full Name</label><div style="font-weight:800; font-size:14px;" id="infoName">Loading...</div></div>
-                        <div style="flex: 1; min-width: 120px;"><label style="font-size:11px; color:var(--text-light); font-weight:700;">Mobile Number</label><div style="font-weight:800; font-size:14px;" id="infoMobile">Loading...</div></div>
+                        <div style="flex: 1; min-width: 120px;"><label style="font-size:11px; color:var(--text-light); font-weight:700;">Full Name</label><div class="notranslate" style="font-weight:800; font-size:14px;" id="infoName">Loading...</div></div>
+                        <div style="flex: 1; min-width: 120px;"><label style="font-size:11px; color:var(--text-light); font-weight:700;">Mobile Number</label><div class="notranslate" style="font-weight:800; font-size:14px;" id="infoMobile">Loading...</div></div>
                     </div>
                 </div>
 
-                <h5 style="margin: 0 0 8px 0; color: var(--primary); font-size: 12px; text-transform: uppercase;">Personal &amp; Address Details</h5>
+                <h5 style="margin: 0 0 8px 0; color: var(--primary); font-size: 11.5px; text-transform: uppercase;">Personal &amp; Address Details</h5>
 
+                <!-- DATE OF BIRTH (AUTO CONVERTS TO AGE IN YEARS) & GENDER -->
                 <div style="display: flex; gap: 10px;">
-                    <div class="form-group" style="flex: 1;">
-                        <input type="number" id="infoAge" min="1" max="120" inputmode="numeric" class="input-box" placeholder="Age (Years)">
+                    <div class="form-group" style="flex: 1.15;">
+                        <div class="field-mini-label">
+                            <span>Date of Birth</span>
+                            <span id="infoAgeDisplay" class="age-pill-badge" style="display:none;">0 Yrs</span>
+                        </div>
+                        <input type="date" id="infoDob" class="input-box notranslate" onchange="handleProfileDobChange()">
+                        <input type="hidden" id="infoAge" value="">
                     </div>
-                    <div class="form-group" style="flex: 1;">
+                    <div class="form-group" style="flex: 0.85;">
+                        <div class="field-mini-label"><span>Gender</span></div>
                         <select id="infoGender" class="input-box">
                             <option value="">Select Gender</option>
                             <option value="Male">Male</option>
@@ -695,30 +747,38 @@
                     </div>
                 </div>
 
-                <div class="form-group"><input type="email" id="infoEmail" class="input-box" placeholder="Email Address (For Reports & Confirmations)"></div>
+                <div class="form-group"><input type="email" id="infoEmail" class="input-box notranslate" placeholder="Email Address (For Digital Reports & Receipts)"></div>
 
-                <!-- AUTOMATIC GPS LOCATION DETECTOR (OR TYPE MANUALLY BELOW) -->
+                <!-- AUTOMATIC GPS LOCATION DETECTOR (ENGLISH ONLY + SECTOR / LOCAL AREA) -->
                 <div class="form-group">
                     <button type="button" id="btnProfileDetectLocation" class="gps-btn" onclick="detectProfileLocation()">
                         <i class="fas fa-crosshairs"></i> Detect My Current Location (GPS)
                     </button>
-                    <div id="profileLocationStatus" style="font-size:11.5px; margin-top:6px; font-weight:600; color:var(--text-light);">Auto-detect via GPS or enter your address manually below.</div>
+                    <div id="profileLocationStatus" style="font-size:11.5px; margin-top:6px; font-weight:600; color:var(--text-light);">Auto-detect via GPS (in English) or enter your Sector &amp; Address manually below.</div>
                 </div>
 
-                <div class="form-group"><input type="text" id="infoAddress" class="input-box" placeholder="Full Address (House No, Street, Landmark)"></div>
+                <div class="form-group">
+                    <input type="text" id="infoArea" class="input-box notranslate" placeholder="Sector / Colony / Local Area (e.g. Sector-6, Model Town, Line Par)">
+                </div>
+
+                <div class="form-group"><input type="text" id="infoAddress" class="input-box notranslate" placeholder="House No, Street & Landmark"></div>
                 <div style="display: flex; gap: 10px;">
-                    <div class="form-group" style="flex: 1;"><input type="text" id="infoCity" class="input-box" placeholder="City / Village (e.g. Bahadurgarh)"></div>
-                    <div class="form-group" style="flex: 1;"><input type="text" id="infoDistrict" class="input-box" placeholder="District (e.g. Jhajjar)"></div>
+                    <div class="form-group" style="flex: 1;"><input type="text" id="infoCity" class="input-box notranslate" placeholder="City / Town (e.g. Bahadurgarh)"></div>
+                    <div class="form-group" style="flex: 1;"><input type="text" id="infoDistrict" class="input-box notranslate" placeholder="District (e.g. Jhajjar)"></div>
                 </div>
                 <div style="display: flex; gap: 10px;">
-                    <div class="form-group" style="flex: 1;"><input type="text" id="infoState" class="input-box" placeholder="State (e.g. Haryana)"></div>
-                    <div class="form-group" style="flex: 1;"><input type="tel" inputmode="numeric" maxlength="6" id="infoPincode" class="input-box" placeholder="Pincode (e.g. 124507)"></div>
+                    <div class="form-group" style="flex: 1;"><input type="text" id="infoState" class="input-box notranslate" placeholder="State (e.g. Haryana)"></div>
+                    <div class="form-group" style="flex: 1;"><input type="tel" inputmode="numeric" maxlength="6" id="infoPincode" class="input-box notranslate" placeholder="Pincode (e.g. 124507)"></div>
                 </div>
 
                 <input type="hidden" id="infoImageBase64" value="">
-                <button id="btnSaveProfile" style="background:var(--success); width:100%; color:white; border:none; margin-top:20px; font-weight:800; padding:14px; border-radius:12px; cursor:pointer; font-size: 15px;" onclick="savePatientProfile()">Save &amp; Update Profile</button>
+                <button id="btnSaveProfile" style="background:var(--success); width:100%; color:white; border:none; margin-top:18px; font-weight:800; padding:14px; border-radius:12px; cursor:pointer; font-size: 15px;" onclick="savePatientProfile()">Save &amp; Update Profile</button>
 
-                <button type="button" onclick="logoutDashboard()" style="background:var(--danger-light); color:var(--danger); border:1.5px solid #fecaca; width:100%; margin-top:12px; font-weight:800; padding:13px; border-radius:12px; cursor:pointer; font-size:14.5px; display:flex; align-items:center; justify-content:center; gap:8px;">
+                <button type="button" id="btnSkipProfileBottom" onclick="skipProfileCompletion()" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; width:100%; margin-top:10px; font-weight:800; padding:12px; border-radius:12px; cursor:pointer; font-size:13.5px;">
+                    Skip for Now &amp; Go to Dashboard
+                </button>
+
+                <button type="button" onclick="logoutDashboard()" style="background:var(--danger-light); color:var(--danger); border:1.5px solid #fecaca; width:100%; margin-top:12px; font-weight:800; padding:13px; border-radius:12px; cursor:pointer; font-size:14px; display:flex; align-items:center; justify-content:center; gap:8px;">
                     <i class="fas fa-sign-out-alt"></i> Logout Securely
                 </button>
 
@@ -730,6 +790,7 @@
             </div>
         </div>
     </main>
+  </div>
 
     <!-- VIP DETAILS MODAL -->
     <div id="vip-details-modal" class="modal-overlay">
@@ -781,7 +842,7 @@
 
         <div class="form-group" style="margin-top:8px;">
             <label style="font-size:12px; font-weight:700; color:var(--text-main);">Doubtful Test / Parameter Name <span style="color:var(--danger);">*</span></label>
-            <input type="text" id="rtTestNameInput" class="input-box" placeholder="e.g. Thyroid TSH, HbA1c, CBC">
+            <input type="text" id="rtTestNameInput" class="input-box notranslate" placeholder="e.g. Thyroid TSH, HbA1c, CBC">
         </div>
 
         <div class="form-group">
@@ -839,7 +900,7 @@
         </div>
     </div>
 
-    <!-- GOOGLE MAPS REVIEW PROMPT (AUTO-SHOWN AFTER 4★ OR 5★ FEEDBACK) -->
+    <!-- GOOGLE MAPS REVIEW PROMPT -->
     <div class="modal-overlay" id="googleReviewModal" style="text-align: center;">
         <button class="close-btn-modal" onclick="document.getElementById('googleReviewModal').style.display='none'">✖</button>
         <div style="background:#fef3c7; width:60px; height:60px; border-radius:50%; display:flex; align-items:center; justify-content:center; margin:0 auto 12px;">
@@ -872,10 +933,10 @@
         </div>
     </div>
 
-    <!-- PROFESSIONAL VIP PRIVILEGE ID CARD MODAL (WITH BHAVYA DIAGNOSTICS LOGO) -->
+    <!-- PROFESSIONAL VIP PRIVILEGE ID CARD MODAL -->
     <div id="vipCardModal" class="vip-card-wrapper">
         <div class="vip-card-modal-inner">
-            <div id="vipCardElement" class="premium-vip-card">
+            <div id="vipCardElement" class="premium-vip-card notranslate">
                 <div class="vip-card-gold-stripe"></div>
                 <div class="vip-card-pad">
                     <div class="vip-card-head">
@@ -942,7 +1003,9 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="../custom-alert.js"></script>
+    <script src="../bhavya-utils.js"></script>
     <script src="patient_dashboard.js"></script>
 </body>
 </html>
