@@ -6,8 +6,8 @@
     <title>Admin &amp; Operations Panel | Bhavya Diagnostics Bahadurgarh</title>
     <meta name="robots" content="noindex, nofollow">
     <meta name="theme-color" content="#0056b3">
-    <link rel="icon" href="image/logo.jpeg" type="image/jpeg">
-    <link rel="apple-touch-icon" href="image/logo.jpeg">
+    <link rel="icon" href="image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" type="image/jpeg">
+    <link rel="apple-touch-icon" href="image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
@@ -50,8 +50,8 @@
         .login-top-banner h2 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.3px; }
         .login-top-banner p { margin: 5px 0 0; font-size: 12px; opacity: 0.92; font-weight: 500; }
         .login-logo-ring {
-            width: 68px; height: 68px; border-radius: 18px; background: #ffffff;
-            padding: 5px; margin: -34px auto 12px; position: relative; z-index: 2;
+            width: 72px; height: 72px; border-radius: 18px; background: #ffffff;
+            padding: 5px; margin: -36px auto 12px; position: relative; z-index: 2;
             box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16); border: 2px solid #e0f2fe;
         }
         .login-logo-ring img { width: 100%; height: 100%; object-fit: contain; border-radius: 13px; display: block; }
@@ -91,11 +91,11 @@
             display: flex; justify-content: space-between; align-items: center; font-size: 12px;
         }
 
-        /* NAVBAR */
+        /* NAVBAR (BIGGER MOBILE LOGO) */
         .navbar { background: #ffffff; padding: 11px 18px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 12px rgba(0,0,0,0.05); position: sticky; top: 0; z-index: 100; border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 10px; }
-        .brand-wrap { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; min-width: 0; }
-        .brand-wrap img { height: 36px; width: 36px; border-radius: 8px; object-fit: contain; flex-shrink: 0; }
-        .brand-wrap h1 { font-size: 17px; font-weight: 800; margin: 0; color: var(--primary); line-height: 1.15; }
+        .brand-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+        .brand-wrap img { height: 44px; width: auto; border-radius: 9px; object-fit: contain; flex-shrink: 0; }
+        .brand-wrap h1 { font-size: 17.5px; font-weight: 800; margin: 0; color: var(--primary); line-height: 1.15; }
         .brand-wrap span { color: var(--success); }
         .role-pill { background: var(--primary-light); color: var(--primary); font-size: 10px; font-weight: 800; padding: 3px 9px; border-radius: 20px; text-transform: uppercase; }
         .live-pill { background: var(--success-soft); color: #065f46; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 20px; display: inline-flex; align-items: center; gap: 5px; }
@@ -108,11 +108,12 @@
         .btn-logout { background: var(--danger-soft); color: var(--danger); }
 
         /* MAIN TABS BAR */
-        .main-tabs { background: #ffffff; padding: 9px 16px; display: flex; gap: 8px; overflow-x: auto; border-bottom: 1px solid var(--border); white-space: nowrap; -webkit-overflow-scrolling: touch; position: sticky; top: 58px; z-index: 90; }
+        .main-tabs { background: #ffffff; padding: 9px 16px; display: flex; gap: 8px; overflow-x: auto; border-bottom: 1px solid var(--border); white-space: nowrap; -webkit-overflow-scrolling: touch; position: sticky; top: 66px; z-index: 90; }
         .main-tabs::-webkit-scrollbar { display: none; }
         .main-tab-btn { background: #f8fafc; border: 1px solid var(--border); color: var(--text-muted); padding: 9px 14px; border-radius: 10px; font-weight: 700; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: 0.2s; flex: 0 0 auto; }
         .main-tab-btn.active { background: var(--primary); color: white; border-color: var(--primary); box-shadow: 0 4px 12px rgba(0,86,179,0.2); }
         .tab-count-badge { background: var(--danger); color: white; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 999px; display: none; }
+        .tab-count-badge.green { background: var(--success); }
 
         .container { max-width: 1360px; margin: 16px auto; padding: 0 14px 60px; }
         .section-panel { display: none; }
@@ -193,9 +194,10 @@
         .modal-backdrop.active { display: flex; }
         .modal-box { background: white; width: 100%; max-width: 560px; border-radius: 18px; padding: 20px; max-height: 92vh; overflow-y: auto; position: relative; box-shadow: 0 20px 50px rgba(0,0,0,0.25); }
         .modal-close { position: absolute; right: 14px; top: 14px; border: none; background: #f1f5f9; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: 16px; color: var(--text-muted); }
-        .form-label { display: block; font-size: 12px; font-weight: 700; color: var(--text-muted); margin: 11px 0 4px; }
+        .form-label { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; color: var(--text-muted); margin: 11px 0 4px; }
         .full-input { width: 100%; padding: 11px 12px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px; font-weight: 600; outline: none; background: #f8fafc; color: var(--text-main); }
         .full-input:focus { border-color: var(--primary); background: #fff; }
+        .age-pill { background: var(--primary-light); color: var(--primary); font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
 
         .patient-avatar { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border); }
 
@@ -217,7 +219,8 @@
         /* ===================================================== */
         @media (max-width: 768px) {
             .navbar { padding: 10px 12px; gap: 8px; }
-            .brand-wrap h1 { font-size: 15.5px; }
+            .brand-wrap img { height: 44px; }
+            .brand-wrap h1 { font-size: 16px; }
             .nav-right { width: 100%; justify-content: space-between; }
             .nav-right .btn-sm { flex: 1; justify-content: center; padding: 9px 10px; }
 
@@ -232,12 +235,11 @@
             .toolbar { padding: 11px; gap: 8px; }
             .toolbar .input-ctrl, .toolbar .search-grow { width: 100%; min-width: 100%; }
             .toolbar .btn-act { flex: 1; justify-content: center; padding: 10px 12px; }
-            #btnOpenWalkin { width: 100%; margin-left: 0 !important; padding: 11px 14px !important; font-size: 13px; }
+            #btnOpenWalkin, #btnOpenCampWalkin { width: 100%; margin-left: 0 !important; padding: 11px 14px !important; font-size: 13px; }
 
             .sub-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
             .sub-tab { flex: 1 1 30%; text-align: center; padding: 9px 8px; font-size: 12px; }
 
-            /* Transform wide tables into stacked mobile cards */
             .table-card { background: transparent; border: none; box-shadow: none; overflow: visible; }
             table.responsive-table { min-width: 0 !important; display: block; width: 100%; }
             table.responsive-table thead { display: none; }
@@ -371,10 +373,11 @@
         <!-- STRICT ROLE-CONTROLLED NAVIGATION TABS -->
         <nav class="main-tabs" id="adminMainTabs">
             <button class="main-tab-btn active" data-tab="bookings" onclick="switchMainTab('bookings')"><i class="fas fa-microscope"></i> Bookings &amp; Collection</button>
-            <button class="main-tab-btn" data-tab="camp" onclick="switchMainTab('camp')"><i class="fas fa-campground"></i> Health Camp</button>
+            <button class="main-tab-btn" data-tab="camp" onclick="switchMainTab('camp')"><i class="fas fa-campground"></i> Health Camp <span id="campCountBadge" class="tab-count-badge green">0</span></button>
             <button class="main-tab-btn" data-tab="retests" onclick="switchMainTab('retests')"><i class="fas fa-shield-alt"></i> Re-test Requests <span id="retestCountBadge" class="tab-count-badge">0</span></button>
             <button class="main-tab-btn" data-tab="patients" onclick="switchMainTab('patients')"><i class="fas fa-crown"></i> Patients &amp; VIP</button>
             <button class="main-tab-btn" data-tab="promos" onclick="switchMainTab('promos')"><i class="fas fa-tags"></i> Promo Codes</button>
+            <button class="main-tab-btn" data-tab="push" onclick="switchMainTab('push')"><i class="fas fa-bell"></i> Push Alerts</button>
             <button class="main-tab-btn" data-tab="withdrawals" onclick="switchMainTab('withdrawals')"><i class="fas fa-wallet"></i> Wallet &amp; Withdrawals</button>
             <button class="main-tab-btn" data-tab="support" onclick="switchMainTab('support')"><i class="fas fa-file-prescription"></i> Prescriptions, Support &amp; Reviews</button>
             <button class="main-tab-btn" data-tab="pnl" onclick="switchMainTab('pnl')"><i class="fas fa-chart-line"></i> Profit &amp; Loss</button>
@@ -384,11 +387,11 @@
         <main class="container">
 
             <!-- =================================================== -->
-            <!-- TAB 1: BOOKINGS, SAMPLE COLLECTION & REPORT UPLOAD  -->
+            <!-- TAB 1: REGULAR BOOKINGS & WALK-IN COLLECTION        -->
             <!-- =================================================== -->
             <section id="panel-bookings" class="section-panel active">
                 <div class="kpi-grid">
-                    <div class="kpi-card"><div class="kpi-label">Total Bookings</div><div class="kpi-val" id="kpiTotalOrders">0</div></div>
+                    <div class="kpi-card"><div class="kpi-label">Regular Bookings</div><div class="kpi-val" id="kpiTotalOrders">0</div></div>
                     <div class="kpi-card"><div class="kpi-label">Pending / Confirmed</div><div class="kpi-val" style="color:var(--warning);" id="kpiPendingOrders">0</div></div>
                     <div class="kpi-card"><div class="kpi-label">Sample Collected</div><div class="kpi-val" style="color:var(--info);" id="kpiCollectedOrders">0</div></div>
                     <div class="kpi-card"><div class="kpi-label">Completed &amp; Reported</div><div class="kpi-val" style="color:var(--success);" id="kpiCompletedOrders">0</div></div>
@@ -406,7 +409,7 @@
                     </select>
                     <input type="date" id="bookingDateFilter" class="input-ctrl" onchange="renderBookingsTable()">
                     <button class="btn-act btn-gray" onclick="clearBookingFilters()">Clear</button>
-                    <button id="btnOpenWalkin" class="btn-act btn-green" style="margin-left:auto; padding:9px 14px;" onclick="openWalkinModal()"><i class="fas fa-plus-circle"></i> Walk-in / Camp Entry</button>
+                    <button id="btnOpenWalkin" class="btn-act btn-green" style="margin-left:auto; padding:9px 14px;" onclick="openWalkinModal('walkin')"><i class="fas fa-plus-circle"></i> Walk-in Center Entry</button>
                 </div>
 
                 <div class="table-card">
@@ -430,49 +433,82 @@
             </section>
 
             <!-- =================================================== -->
-            <!-- TAB 2: LIVE HEALTH CAMP CONTROL (COLUMN T RATES)    -->
+            <!-- TAB 2: HEALTH CAMP CONTROL + SEPARATE CAMP ENTRIES  -->
             <!-- =================================================== -->
             <section id="panel-camp" class="section-panel">
-                <div style="max-width: 680px; margin: 0 auto;">
-                    <div class="kpi-card" style="border: 1.5px solid #a7f3d0;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--border);">
-                            <div>
-                                <h3 style="margin:0; color:#065f46; font-size:18px;"><i class="fas fa-campground"></i> Live Health Camp Booking Control</h3>
-                                <p style="margin:4px 0 0; font-size:12.5px; color:var(--text-muted);">Uses Column <strong>T (<code>camp_price</code>)</strong> from your Google Sheet <code>services</code> tab.</p>
-                            </div>
-                            <span id="campStatusLiveBadge" class="badge b-cancelled" style="font-size:12px; padding:6px 12px;">CAMP OFF</span>
+                <div class="kpi-card" style="border: 1.5px solid #a7f3d0; margin-bottom: 18px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--border);">
+                        <div>
+                            <h3 style="margin:0; color:#065f46; font-size:18px;"><i class="fas fa-campground"></i> Live Health Camp Control</h3>
+                            <p style="margin:4px 0 0; font-size:12.5px; color:var(--text-muted);">Uses Column <strong>T (<code>camp_price</code>)</strong> from Google Sheet. Main VIP card on Homepage stays unchanged; Camp VIP offers show only inside the Camp Card.</p>
                         </div>
+                        <span id="campStatusLiveBadge" class="badge b-cancelled" style="font-size:12px; padding:6px 12px;">CAMP OFF</span>
+                    </div>
 
-                        <label class="form-label">Camp Area / Location Name *</label>
-                        <input type="text" id="campAreaInput" class="full-input" placeholder="e.g. Sector-6 Park, Bahadurgarh">
-
-                        <label class="form-label">Camp Date &amp; Timing (Shown on Home &amp; Booking Page)</label>
-                        <input type="text" id="campDateInput" class="full-input" placeholder="e.g. Sunday, 30 Nov • 7:00 AM – 12:00 PM">
-
-                        <div class="two-col-grid">
-                            <div>
-                                <label class="form-label">VIP Plan Camp Price — 1 Member (₹) (Optional)</label>
-                                <input type="number" id="campVip1Input" class="full-input" placeholder="e.g. 1500 (Leave 0 for default)">
-                            </div>
-                            <div>
-                                <label class="form-label">VIP Plan Camp Price — 2 Members (₹) (Optional)</label>
-                                <input type="number" id="campVip2Input" class="full-input" placeholder="e.g. 2800 (Leave 0 for default)">
-                            </div>
+                    <div class="two-col-grid">
+                        <div>
+                            <label class="form-label">Camp Area / Location Name *</label>
+                            <input type="text" id="campAreaInput" class="full-input" placeholder="e.g. Sector-6 Park, Bahadurgarh">
                         </div>
-
-                        <div style="background:#f0fdf4; border:1px solid #bbf7d0; padding:11px 13px; border-radius:10px; font-size:12px; color:#166534; margin-top:14px; line-height:1.5;">
-                            <strong>How it works:</strong> Turning Camp <strong>ON</strong> immediately shows the <em>Health Camp Booking</em> card on the website Home Page. Patients will see <strong>MRP, Basic Rate, VIP Rate &amp; Camp Price</strong> side-by-side. Turning it <strong>OFF</strong> removes the camp option immediately.
-                        </div>
-
-                        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;">
-                            <button id="btnTurnCampOn" onclick="saveCampModeSettings(true)" class="btn-act btn-green" style="flex:2; padding:13px; margin:0; font-size:14px;">
-                                <i class="fas fa-broadcast-tower"></i> Save &amp; Turn Camp ON
-                            </button>
-                            <button id="btnTurnCampOff" onclick="saveCampModeSettings(false)" class="btn-act btn-red" style="flex:1; padding:13px; margin:0; font-size:14px;">
-                                <i class="fas fa-power-off"></i> Turn Camp OFF
-                            </button>
+                        <div>
+                            <label class="form-label">Camp Date &amp; Timing</label>
+                            <input type="text" id="campDateInput" class="full-input" placeholder="e.g. Sunday, 6 Dec • 7:00 AM – 12:00 PM">
                         </div>
                     </div>
+
+                    <div class="two-col-grid">
+                        <div>
+                            <label class="form-label">Camp VIP Offer — 1 Member (₹)</label>
+                            <input type="number" id="campVip1Input" class="full-input" placeholder="e.g. 1500 (0 to hide)">
+                        </div>
+                        <div>
+                            <label class="form-label">Camp VIP Offer — 2 Members (₹)</label>
+                            <input type="number" id="campVip2Input" class="full-input" placeholder="e.g. 2800 (0 to hide)">
+                        </div>
+                    </div>
+
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;">
+                        <button id="btnTurnCampOn" onclick="saveCampModeSettings(true)" class="btn-act btn-green" style="flex:2; padding:12px; margin:0; font-size:14px;">
+                            <i class="fas fa-broadcast-tower"></i> Save &amp; Turn Camp ON
+                        </button>
+                        <button id="btnTurnCampOff" onclick="saveCampModeSettings(false)" class="btn-act btn-red" style="flex:1; padding:12px; margin:0; font-size:14px;">
+                            <i class="fas fa-power-off"></i> Turn Camp OFF
+                        </button>
+                    </div>
+                </div>
+
+                <!-- DEDICATED HEALTH CAMP ENTRIES TABLE -->
+                <div class="toolbar">
+                    <strong style="font-size:14px; color:#065f46;"><i class="fas fa-clipboard-list"></i> Health Camp Bookings &amp; Walk-in Entries</strong>
+                    <input type="text" id="campSearchInput" class="input-ctrl search-grow" placeholder="🔍 Search Camp Order, Patient, Mobile, Area..." onkeyup="renderCampBookingsTable()">
+                    <select id="campStatusFilter" class="input-ctrl" onchange="renderCampBookingsTable()">
+                        <option value="ALL">All Status</option>
+                        <option value="pending">Pending Approval</option>
+                        <option value="confirmed">Approved / Confirmed</option>
+                        <option value="sample collected">Sample Collected</option>
+                        <option value="completed">Completed</option>
+                        <option value="cancelled">Cancelled</option>
+                    </select>
+                    <button id="btnOpenCampWalkin" class="btn-act btn-green" style="margin-left:auto; padding:9px 14px;" onclick="openWalkinModal('camp')"><i class="fas fa-user-plus"></i> Add Walk-in Camp Patient</button>
+                </div>
+
+                <div class="table-card">
+                    <table class="responsive-table">
+                        <thead>
+                            <tr>
+                                <th>Camp ID &amp; Date</th>
+                                <th>Patient &amp; Mobile</th>
+                                <th>Tests / Packages</th>
+                                <th>Camp Area &amp; Slot</th>
+                                <th>Billing (Pay at Camp)</th>
+                                <th>Status &amp; Report</th>
+                                <th>Approve / Cancel / Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="campBookingsTableBody">
+                            <tr><td colspan="7" class="empty-row-cell" style="text-align:center; padding:26px; color:#64748b;">No health camp entries yet.</td></tr>
+                        </tbody>
+                    </table>
                 </div>
             </section>
 
@@ -554,7 +590,7 @@
                                     <th>Photo</th>
                                     <th>User ID</th>
                                     <th>Name &amp; Contact</th>
-                                    <th>Address</th>
+                                    <th>Area &amp; Address</th>
                                     <th>Wallet (₹)</th>
                                     <th>Plan</th>
                                     <th>Withdraw</th>
@@ -629,7 +665,57 @@
             </section>
 
             <!-- =================================================== -->
-            <!-- TAB 6: WALLET & WITHDRAWALS (SUPER ADMIN ONLY)      -->
+            <!-- TAB 6: CLOSED-APP PUSH NOTIFICATIONS (FCM)          -->
+            <!-- =================================================== -->
+            <section id="panel-push" class="section-panel">
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:16px;">
+                    <div class="kpi-card">
+                        <h3 style="margin-top:0; color:var(--primary); font-size:16.5px;"><i class="fas fa-bell"></i> Send Promotional / Health Camp Push Alert</h3>
+                        <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px; line-height:1.5;">
+                            Reaches patients directly on their mobile lock screen even when the Bhavya Diagnostics App is closed (via Firebase Cloud Function).
+                        </p>
+
+                        <label class="form-label">Notification Title *</label>
+                        <input type="text" id="pushTitleInput" class="full-input" placeholder="e.g. Sunday Health Camp in Sector-6! 🩺">
+
+                        <label class="form-label">Notification Message *</label>
+                        <textarea id="pushBodyInput" rows="3" class="full-input" placeholder="e.g. Full Body Checkup starting ₹199 + Special VIP Offer at Sector-6 Park, Bahadurgarh. Pre-book now!"></textarea>
+
+                        <label class="form-label">Open Page When Clicked</label>
+                        <select id="pushUrlSelect" class="full-input">
+                            <option value="/index.html">Home Page</option>
+                            <option value="/booking/booking.html">Book Tests &amp; Packages</option>
+                            <option value="/booking/booking.html?mode=camp">Health Camp Booking</option>
+                            <option value="/vip/vip_member.html">VIP Membership Page</option>
+                            <option value="/patient_dashboard/patient_dashboard.html">Patient Dashboard</option>
+                        </select>
+
+                        <button id="btnSendBroadcastPush" onclick="sendBroadcastPushNotification()" class="btn-act btn-blue" style="width:100%; padding:13px; margin:15px 0 0; font-size:14px;">
+                            <i class="fas fa-paper-plane"></i> Send Push Notification to All App Users
+                        </button>
+                    </div>
+
+                    <div class="table-card">
+                        <div style="padding:14px 16px; border-bottom:1px solid var(--border); font-weight:800; font-size:14.5px; background:#fff; border-radius:14px 14px 0 0;">Recent Push Notifications Log</div>
+                        <table class="responsive-table" style="min-width: 520px;">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Target &amp; Type</th>
+                                    <th>Title &amp; Message</th>
+                                    <th>Status &amp; Delivered</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pushHistoryBody">
+                                <tr><td colspan="4" class="empty-row-cell" style="text-align:center; padding:24px; color:#64748b;">No push notifications sent yet.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =================================================== -->
+            <!-- TAB 7: WALLET & WITHDRAWALS (SUPER ADMIN ONLY)      -->
             <!-- =================================================== -->
             <section id="panel-withdrawals" class="section-panel">
                 <div class="sub-tabs">
@@ -654,7 +740,7 @@
             </section>
 
             <!-- =================================================== -->
-            <!-- TAB 7: PRESCRIPTIONS, SUPPORT & PATIENT REVIEWS     -->
+            <!-- TAB 8: PRESCRIPTIONS, SUPPORT & PATIENT REVIEWS     -->
             <!-- =================================================== -->
             <section id="panel-support" class="section-panel">
                 <div class="sub-tabs">
@@ -724,7 +810,7 @@
             </section>
 
             <!-- =================================================== -->
-            <!-- TAB 8: PROFIT & LOSS ACCOUNTING (SUPER ADMIN ONLY)  -->
+            <!-- TAB 9: PROFIT & LOSS ACCOUNTING (SUPER ADMIN ONLY)  -->
             <!-- =================================================== -->
             <section id="panel-pnl" class="section-panel">
                 <div class="toolbar">
@@ -782,7 +868,7 @@
             </section>
 
             <!-- =================================================== -->
-            <!-- TAB 9: STAFF & 1-YEAR DATA CLEANUP (SUPER ADMIN)    -->
+            <!-- TAB 10: STAFF & 1-YEAR DATA CLEANUP (SUPER ADMIN)   -->
             <!-- =================================================== -->
             <section id="panel-staff" class="section-panel">
                 <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap:16px; margin-bottom:18px;">
@@ -801,11 +887,11 @@
 
                         <label class="form-label">Access Role</label>
                         <select id="newStaffRole" class="full-input">
-                            <option value="booking_staff">Booking Admin (Confirm, Sample Collect, Report Upload, WhatsApp, Walk-in, Camp, Re-tests &amp; Support)</option>
+                            <option value="booking_staff">Booking Admin (Confirm, Sample Collect, Report Upload, Cancel, Camp, Re-tests &amp; Support)</option>
                             <option value="report_staff">Report Team (ONLY Report Upload, WhatsApp Share &amp; Re-tests)</option>
                             <option value="phlebo_staff">Technician / Phlebo (ONLY Sample Collection, GPS &amp; Walk-in)</option>
                             <option value="vip_staff">VIP Desk (ONLY Patients &amp; VIP Applications)</option>
-                            <option value="super_admin">Super Admin (Full Access + P&amp;L + Wallet + Staff + Cleanup)</option>
+                            <option value="super_admin">Super Admin (Full Access + P&amp;L + Push + Wallet + Staff + Cleanup)</option>
                         </select>
 
                         <button id="btnCreateStaff" onclick="createStaffAccount()" class="btn-act btn-green" style="width:100%; padding:12px; margin:14px 0 0; font-size:14px;">
@@ -830,7 +916,7 @@
                     </div>
                 </div>
 
-                <!-- 1-YEAR OLD DATA BACKUP & CLEANUP CARD (SUPER ADMIN ONLY) -->
+                <!-- 1-YEAR OLD DATA BACKUP & CLEANUP CARD -->
                 <div class="kpi-card" style="border: 1.5px solid #fecaca; background: #fffafb;">
                     <h3 style="margin:0 0 6px; color:#991b1b; font-size:16px;"><i class="fas fa-broom"></i> 1-Year Old Data Backup &amp; Cleanup</h3>
                     <p style="font-size:12.5px; color:#7f1d1d; margin:0 0 12px; line-height:1.5;">
@@ -864,7 +950,7 @@
                 <div id="repExistingReportsList"></div>
             </div>
 
-            <label class="form-label">1. Upload One or More Report PDFs (Lab 1 / Lab 2 — Adds to Existing List)</label>
+            <label class="form-label">1. Upload One or More Report PDFs (Adds to Existing List)</label>
             <input type="file" id="repPdfFileInput" accept="application/pdf,image/*" multiple class="full-input">
             <small style="font-size:11px; color:var(--text-muted);">Select 2+ PDFs together, or upload Lab 1 now and Lab 2 later — existing reports stay preserved.</small>
 
@@ -880,11 +966,11 @@
             </div>
 
             <div style="background:#f0fdf4; border:1px solid #bbf7d0; padding:10px 12px; border-radius:10px; font-size:12px; color:#166534; margin-top:12px;">
-                <i class="fas fa-envelope"></i> Saving marks order <strong>Completed</strong> and emails all attached report PDFs via <strong>report@bhavyadiagnostics.com</strong>.
+                <i class="fas fa-envelope"></i> Saving marks order <strong>Completed</strong>, credits any pending booking Referral Bonus, emails all report PDFs, and sends a closed-app <strong>Push Alert</strong>!
             </div>
 
             <button id="btnSubmitReport" onclick="submitOrderReport()" class="btn-act btn-green" style="width:100%; padding:13px; margin:14px 0 0; font-size:14.5px;">
-                <i class="fas fa-paper-plane"></i> Save Reports &amp; Email Patient
+                <i class="fas fa-paper-plane"></i> Save Reports &amp; Notify Patient
             </button>
         </div>
     </div>
@@ -919,13 +1005,13 @@
     </div>
 
     <!-- =================================================== -->
-    <!-- MODAL 3: WALK-IN / CAMP QUICK ENTRY (WITH AGE/GENDER)-->
+    <!-- MODAL 3: WALK-IN / CAMP ENTRY (WITH DOB -> AUTO AGE)-->
     <!-- =================================================== -->
     <div class="modal-backdrop" id="walkinModal">
         <div class="modal-box">
             <button class="modal-close" onclick="closeAllModals()">&times;</button>
             <h3 style="margin-top:0; color:var(--success); font-size:17px;"><i class="fas fa-walking"></i> Walk-in / Health Camp Entry</h3>
-            <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">Direct entry without OTP. Reports auto-link if patient logs in later with same mobile.</p>
+            <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">Direct entry without OTP. If patient registers later with this mobile number, all bookings &amp; reports auto-link to their dashboard.</p>
 
             <div class="two-col-grid">
                 <div>
@@ -940,8 +1026,12 @@
 
             <div class="two-col-grid">
                 <div>
-                    <label class="form-label">Age (Years) *</label>
-                    <input type="number" id="wkAge" min="1" max="120" inputmode="numeric" class="full-input" placeholder="e.g. 34">
+                    <label class="form-label">
+                        <span>Date of Birth *</span>
+                        <span id="wkAgeBadge" class="age-pill" style="display:none;">0 Yrs</span>
+                    </label>
+                    <input type="date" id="wkDob" class="full-input" onchange="handleWalkinDobChange()">
+                    <input type="hidden" id="wkAge" value="">
                 </div>
                 <div>
                     <label class="form-label">Gender *</label>
@@ -957,7 +1047,7 @@
             <div class="two-col-grid">
                 <div>
                     <label class="form-label">Entry Source</label>
-                    <select id="wkSource" class="full-input">
+                    <select id="wkSource" class="full-input" onchange="searchWalkinServices()">
                         <option value="walkin">Walk-in Center</option>
                         <option value="camp">Health Camp</option>
                     </select>
@@ -967,6 +1057,9 @@
                     <input type="email" id="wkEmail" class="full-input" placeholder="For PDF Report">
                 </div>
             </div>
+
+            <label class="form-label">Sector / Local Area (Optional)</label>
+            <input type="text" id="wkArea" class="full-input" placeholder="e.g. Sector-6, Model Town, Bahadurgarh">
 
             <label class="form-label">Search &amp; Add Tests / Packages *</label>
             <input type="text" id="wkTestSearch" class="full-input" placeholder="Type CBC, Thyroid, Package..." onkeyup="searchWalkinServices()">
@@ -1003,7 +1096,7 @@
     </div>
 
     <!-- =================================================== -->
-    <!-- MODAL 4: VIP APPROVAL / UNAPPROVE (AUTO-REVERT)     -->
+    <!-- MODAL 4: VIP APPROVAL / UNAPPROVE                   -->
     <!-- =================================================== -->
     <div class="modal-backdrop" id="vipActionModal">
         <div class="modal-box" style="max-width:450px;">
@@ -1014,6 +1107,9 @@
 
             <div id="vipModalScreenshotBox" style="margin:12px 0; text-align:center;"></div>
 
+            <div style="background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; padding:10px 12px; border-radius:9px; font-size:12px; margin-bottom:8px;">
+                <i class="fas fa-check-circle"></i> <strong>Approval Policy:</strong> ₹0 wallet cashback on VIP purchase. If a Referral Code was used, <strong>₹100</strong> is credited to the new VIP member's wallet and <strong>₹100</strong> to the referrer's wallet upon activation.
+            </div>
             <div style="background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:10px 12px; border-radius:9px; font-size:12px; margin-bottom:10px;">
                 <i class="fas fa-info-circle"></i> Clicking <strong>Reject / Unapprove</strong> will automatically revert this patient's uncompleted VIP-rate bookings back to <strong>Standard Basic rates</strong>.
             </div>
@@ -1029,7 +1125,32 @@
     </div>
 
     <!-- =================================================== -->
-    <!-- MODAL 5: PATIENT WALLET ADJUSTMENT (SUPER ADMIN)    -->
+    <!-- MODAL 5: ADMIN CANCEL BOOKING (REASON + AUTO EMAIL) -->
+    <!-- =================================================== -->
+    <div class="modal-backdrop" id="adminCancelModal">
+        <div class="modal-box" style="max-width:440px;">
+            <button class="modal-close" onclick="closeAllModals()">&times;</button>
+            <h3 style="margin-top:0; color:var(--danger); font-size:17px;"><i class="fas fa-ban"></i> Cancel Booking</h3>
+            <p style="font-size:13px; color:var(--text-muted); margin-bottom:10px;">
+                Order: <strong id="acModalOrderId">-</strong> | Patient: <strong id="acModalPatientName">-</strong>
+            </p>
+            <input type="hidden" id="acModalDocId">
+
+            <div style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:10px 12px; border-radius:10px; font-size:12px; line-height:1.5; margin-bottom:10px;">
+                <i class="fas fa-info-circle"></i> Cancelling automatically refunds any <strong>used Wallet balance</strong> &amp; restores complimentary VIP package quotas, sends a <strong>Cancellation Email</strong> with the reason below, and triggers a Push Notification.
+            </div>
+
+            <label class="form-label">Cancellation Reason (Mandatory — Sent to Patient) *</label>
+            <textarea id="acReasonInput" rows="3" class="full-input" placeholder="e.g. Patient did not visit camp / Sample slot unavailable / Duplicate booking"></textarea>
+
+            <button id="btnConfirmAdminCancel" onclick="submitAdminCancelBooking()" class="btn-act btn-red" style="width:100%; padding:13px; margin:14px 0 0; font-size:14px;">
+                <i class="fas fa-ban"></i> Confirm Cancellation &amp; Email Patient
+            </button>
+        </div>
+    </div>
+
+    <!-- =================================================== -->
+    <!-- MODAL 6: PATIENT WALLET ADJUSTMENT (SUPER ADMIN)    -->
     <!-- =================================================== -->
     <div class="modal-backdrop" id="walletModal">
         <div class="modal-box" style="max-width:420px;">
@@ -1055,7 +1176,7 @@
     </div>
 
     <!-- =================================================== -->
-    <!-- MODAL 6: ADD CLINIC EXPENSE (PROFIT & LOSS)         -->
+    <!-- MODAL 7: ADD CLINIC EXPENSE (PROFIT & LOSS)         -->
     <!-- =================================================== -->
     <div class="modal-backdrop" id="expenseModal">
         <div class="modal-box" style="max-width:430px;">
@@ -1086,7 +1207,7 @@
     </div>
 
     <!-- =================================================== -->
-    <!-- MODAL 7: UPLOAD RE-TEST / VERIFIED REPORT PDF       -->
+    <!-- MODAL 8: UPLOAD RE-TEST / VERIFIED REPORT PDF       -->
     <!-- =================================================== -->
     <div class="modal-backdrop" id="retestReportModal">
         <div class="modal-box" style="max-width:480px;">
@@ -1118,7 +1239,7 @@
     </div>
 
     <!-- =================================================== -->
-    <!-- MODAL 8: PRINTABLE DIAGNOSTIC BILL / RECEIPT        -->
+    <!-- MODAL 9: PRINTABLE DIAGNOSTIC BILL / RECEIPT        -->
     <!-- =================================================== -->
     <div class="modal-backdrop" id="adminBillPreviewModal">
         <div class="modal-box" style="max-width:600px;">
