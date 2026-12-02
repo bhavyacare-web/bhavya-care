@@ -7,8 +7,9 @@
     <meta name="description" content="Join Bhavya VIP Membership in Bahadurgarh for up to 50% OFF on 700+ NABL lab tests, complimentary Platinum Blood Health Package, ECG, PFT & 50+ Body Parameters for 1 or 2 family members.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://www.bhavyadiagnostics.com/vip/vip_member.html">
-    <link rel="icon" href="../image/logo.jpeg" type="image/jpeg">
-    <link rel="apple-touch-icon" href="../image/logo.jpeg">
+    <link rel="manifest" href="../manifest.json">
+    <link rel="icon" href="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" type="image/jpeg">
+    <link rel="apple-touch-icon" href="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -27,20 +28,21 @@
         * { box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
         body { margin: 0; padding: 0 0 60px; background: var(--bg-color); color: var(--text-main); overflow-x: clip; }
 
-        /* HEADER */
+        /* HEADER (BIGGER MOBILE LOGO) */
         .top-header {
-            background: #ffffff; padding: 12px 18px; display: flex; justify-content: space-between;
+            background: #ffffff; padding: 11px 16px; display: flex; justify-content: space-between;
             align-items: center; gap: 10px; border-bottom: 1px solid var(--border);
             position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 10px rgba(15,23,42,0.05);
         }
         .brand-link { display: flex; align-items: center; gap: 9px; text-decoration: none; }
-        .brand-link img { height: 38px; width: 38px; border-radius: 9px; object-fit: contain; }
+        .brand-link img { height: 44px; width: auto; border-radius: 9px; object-fit: contain; flex-shrink: 0; }
         .brand-link h2 { margin: 0; font-size: 18px; font-weight: 800; color: var(--primary); }
         .brand-link span { color: var(--success); }
         .btn-back {
             background: var(--primary-light); color: var(--primary); border: none;
             padding: 8px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 800;
             cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+            white-space: nowrap; flex-shrink: 0;
         }
 
         /* LIVE HEALTH CAMP BANNER */
@@ -133,6 +135,40 @@
         }
         .btn-inline.remove { background: var(--danger-soft); color: var(--danger); }
 
+        /* CENTER VISIT FALLBACK BOX WHEN PINCODE DOES NOT MATCH */
+        .vip-center-fallback {
+            display: none;
+            margin-top: 12px;
+            background: #fffbeb;
+            border: 1.5px solid #f59e0b;
+            border-radius: 14px;
+            padding: 14px;
+            color: #78350f;
+            font-size: 12.5px;
+            line-height: 1.55;
+        }
+        .vip-center-address-box {
+            margin-top: 10px;
+            background: #ffffff;
+            border: 1px solid #fcd34d;
+            border-radius: 11px;
+            padding: 11px 13px;
+            color: #0f172a;
+        }
+        .vip-center-choice {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 10px;
+            font-weight: 800;
+            color: #065f46;
+            background: #ecfdf5;
+            border: 1px solid #6ee7b7;
+            padding: 10px 12px;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+
         /* PAYMENT MODE CARDS */
         .pay-option {
             display: flex; align-items: flex-start; gap: 11px; padding: 13px;
@@ -165,7 +201,7 @@
         }
         .btn-submit-vip:disabled { opacity: 0.65; cursor: not-allowed; }
 
-        /* STATUS SCREEN (ALREADY ACTIVE OR PENDING) */
+        /* STATUS SCREEN */
         #vipStatusScreen { display: none; text-align: center; }
         .status-icon-circle {
             width: 68px; height: 68px; border-radius: 50%; margin: 0 auto 12px;
@@ -179,26 +215,28 @@
             .perks-row { grid-template-columns: 1fr; }
             .vip-hero h1 { font-size: 20px; }
             .section-card { padding: 16px; }
+            .brand-link img { height: 42px; }
+            .brand-link h2 { font-size: 16.5px; }
         }
     </style>
 </head>
 <body>
 
     <header class="top-header">
-        <a href="../index.html" class="brand-link">
+        <a href="../index.html" class="brand-link notranslate">
             <img src="../image/logo.jpeg" alt="Bhavya Diagnostics Logo">
             <h2>Bhavya <span>Diagnostics</span></h2>
         </a>
         <a href="../patient_dashboard/patient_dashboard.html" class="btn-back">
-            <i class="fas fa-arrow-left"></i> Dashboard
+            <i class="fas fa-arrow-left"></i> My Dashboard
         </a>
     </header>
 
-    <!-- LIVE HEALTH CAMP VIP OFFER BANNER (AUTOMATICALLY SYNCED WITH ADMIN) -->
+    <!-- LIVE HEALTH CAMP VIP OFFER BANNER -->
     <div id="vipCampBanner">
         <div class="camp-live-tag"><span class="camp-dot"></span> Special Health Camp VIP Offer Live</div>
         <div id="vipCampBannerTitle" style="font-size:15px; font-weight:800;">Special Camp VIP Rates Active!</div>
-        <div id="vipCampBannerSub" style="font-size:12px; opacity:0.92; margin-top:2px;">Limited-time discounted VIP membership rates for camp visitors.</div>
+        <div id="vipCampBannerSub" style="font-size:12px; opacity:0.92; margin-top:2px;">VIP membership will be activated only after visiting the camp.</div>
     </div>
 
     <main class="container">
@@ -214,7 +252,7 @@
                 <div class="perk-pill"><i class="fas fa-vials"></i> 1 Free Blood Package / Member</div>
                 <div class="perk-pill"><i class="fas fa-heartbeat"></i> 1 Free ECG + PFT + 50+ BCA / Member</div>
                 <div class="perk-pill"><i class="fas fa-home"></i> Free Home Sample Collection</div>
-                <div class="perk-pill"><i class="fas fa-wallet"></i> Activation Wallet Cashback</div>
+                <div class="perk-pill"><i class="fas fa-gift"></i> ₹100 Referral Wallet Reward</div>
             </div>
         </section>
 
@@ -227,7 +265,7 @@
             <p id="vsMessage" style="margin:0 0 16px; font-size:13.5px; color:var(--text-muted); line-height:1.6;"></p>
             <div id="vsDetailsBox" style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:14px; text-align:left; font-size:13px; line-height:1.7; margin-bottom:18px;"></div>
             <a href="../patient_dashboard/patient_dashboard.html" class="btn-submit-vip" style="text-decoration:none; background:var(--primary); box-shadow:none;">
-                <i class="fas fa-home"></i> Go to Patient Dashboard
+                <i class="fas fa-home"></i> Go to My Dashboard
             </a>
         </section>
 
@@ -275,45 +313,65 @@
 
                 <label class="form-label">Service Pincode (Bahadurgarh &amp; Nearby) *</label>
                 <div class="inline-row">
-                    <input type="tel" inputmode="numeric" maxlength="6" id="vipPincode" class="form-input" placeholder="e.g. 124507">
+                    <input type="tel" inputmode="numeric" maxlength="6" id="vipPincode" class="form-input notranslate" placeholder="e.g. 124507">
                     <button type="button" id="btnCheckPin" class="btn-inline" onclick="verifyVipPincode()">Check</button>
                 </div>
                 <div id="pinStatusMsg" class="status-msg"></div>
 
+                <!-- PINCODE MISMATCH CENTER VISIT FALLBACK & PROPER CENTER ADDRESS -->
+                <div id="vipCenterFallbackBox" class="vip-center-fallback">
+                    <div>
+                        <i class="fas fa-info-circle" style="color:#d97706;"></i>
+                        <strong>Home Collection Not Available for This Pincode:</strong> You can still join <strong>Bhavya VIP Membership</strong> and complete your package/sample collection by visiting our Diagnostic Center directly (just like our test &amp; package center-visit option).
+                    </div>
+
+                    <div class="vip-center-address-box notranslate">
+                        <div style="font-size:11px; font-weight:800; color:var(--primary); text-transform:uppercase; margin-bottom:3px;"><i class="fas fa-map-marker-alt"></i> Bhavya Diagnostics Collection Center</div>
+                        <div style="font-size:13px; font-weight:800; color:#0f172a;">Bhavya Diagnostics</div>
+                        <div style="font-size:12px; color:#334155;">Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Haryana – 124507</div>
+                        <div style="font-size:11.5px; color:#059669; font-weight:700; margin-top:3px;">Open Daily: 7:00 AM – 8:00 PM &bull; Helpline: +91 89501 12467</div>
+                    </div>
+
+                    <label class="vip-center-choice">
+                        <input type="checkbox" id="vipCenterVisitCheckbox" checked onchange="handleVipCenterVisitToggle()" style="width:17px; height:17px; accent-color:#059669;">
+                        <span>I will complete VIP / Package at Bhavya Diagnostics Center (No Home Collection)</span>
+                    </label>
+                </div>
+
                 <label class="form-label">Primary Member Name (Member 1 — Self) *</label>
-                <input type="text" id="member1Name" class="form-input" placeholder="Full Name of Member 1">
+                <input type="text" id="member1Name" class="form-input notranslate" placeholder="Full Name of Member 1">
 
                 <div id="member2Wrap" style="display:none;">
                     <label class="form-label">Family Member Name (Member 2) *</label>
-                    <input type="text" id="member2Name" class="form-input" placeholder="Full Name of Member 2 (Spouse / Parent)">
+                    <input type="text" id="member2Name" class="form-input notranslate" placeholder="Full Name of Member 2 (Spouse / Parent)">
                 </div>
 
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
                     <div>
                         <label class="form-label">Mobile Number *</label>
-                        <input type="tel" id="vipMobile" class="form-input" readonly>
+                        <input type="tel" id="vipMobile" class="form-input notranslate" readonly>
                     </div>
                     <div>
                         <label class="form-label">Email (For VIP Receipt &amp; Card)</label>
-                        <input type="email" id="vipEmail" class="form-input" placeholder="name@gmail.com">
+                        <input type="email" id="vipEmail" class="form-input notranslate" placeholder="name@gmail.com">
                     </div>
                 </div>
 
                 <label class="form-label">Complete Address *</label>
-                <input type="text" id="vipAddress" class="form-input" placeholder="House No, Street, Sector / Colony, Bahadurgarh">
+                <input type="text" id="vipAddress" class="form-input notranslate" placeholder="House No, Street, Sector / Colony, Bahadurgarh">
             </section>
 
-            <!-- STEP 3: PROMO OR REFERRAL CODE -->
+            <!-- STEP 3: PROMO OR REFERRAL CODE (₹100 WALLET REWARD ON COMPLETION) -->
             <section class="section-card" id="vipCodeSection">
                 <h3 class="card-heading">3. Promo Code or Referral Code (Optional)</h3>
 
                 <div id="campNoStackNote" style="display:none; background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:11px 13px; border-radius:11px; font-size:12.5px; font-weight:700;">
-                    <i class="fas fa-check-circle"></i> Special Health Camp VIP Price is already applied! Extra promo or referral discounts cannot be combined with camp rates.
+                    <i class="fas fa-check-circle"></i> Special Health Camp VIP Price is already applied! Extra promo or referral offers cannot be combined with camp rates. VIP membership will be activated only after visiting the camp.
                 </div>
 
                 <div id="vipCodeInputWrap">
                     <div class="inline-row">
-                        <input type="text" id="vipCodeInput" class="form-input" placeholder="Enter Promo or Referral Code" style="text-transform:uppercase;" oninput="this.value=this.value.toUpperCase().replace(/\s+/g,'')">
+                        <input type="text" id="vipCodeInput" class="form-input notranslate" placeholder="Enter Promo or Referral Code" style="text-transform:uppercase;" oninput="this.value=this.value.toUpperCase().replace(/\s+/g,'')">
                         <button type="button" id="btnApplyVipCode" class="btn-inline" onclick="applyVipPromoOrRef()">Apply</button>
                         <button type="button" id="btnRemoveVipCode" class="btn-inline remove" style="display:none;" onclick="removeVipCode()">Remove</button>
                     </div>
@@ -325,12 +383,11 @@
             <section class="section-card">
                 <h3 class="card-heading">4. Payment Method &amp; Summary</h3>
 
-                <!-- CAMP DESK PAYMENT OPTION (SHOWN WHEN CAMP IS LIVE) -->
                 <label class="pay-option camp-pay" id="payOptCamp" style="display:none;" onclick="selectPayMode('camp_desk')">
                     <input type="radio" name="vipPayMode" value="camp_desk" id="radioCampDesk">
                     <div>
                         <span class="pay-title" style="color:#065f46;"><i class="fas fa-campground"></i> Pay at Health Camp Desk (Cash / UPI)</span>
-                        <span class="pay-desc" id="payCampDeskDesc">Pay directly to our Bhavya Diagnostics representative at the Health Camp for instant VIP approval.</span>
+                        <span class="pay-desc" id="payCampDeskDesc">Pay directly at the Health Camp desk. VIP membership will be activated only after visiting the camp.</span>
                     </div>
                 </label>
 
@@ -344,11 +401,11 @@
 
                 <div id="onlineUpiBox" style="display:block;">
                     <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:10px 12px; font-size:12.5px; color:#1e40af; margin-bottom:10px; line-height:1.5;">
-                        <strong>Pay via UPI / PhonePe / GPay / Paytm:</strong> <span style="font-size:14px; font-weight:900;">89501 12467</span><br>
+                        <strong>Pay via UPI / PhonePe / GPay / Paytm:</strong> <span class="notranslate" style="font-size:14px; font-weight:900;">89501 12467</span><br>
                         <small>Bhavya Diagnostics • Main Jhajjar Road, Bahadurgarh</small>
                     </div>
                     <label class="form-label" style="margin-top:4px;">UPI Transaction ID / UTR Number *</label>
-                    <input type="text" id="vipUtrInput" class="form-input" placeholder="Enter 12-digit UTR / Transaction ID">
+                    <input type="text" id="vipUtrInput" class="form-input notranslate" placeholder="Enter 12-digit UTR / Transaction ID">
 
                     <label class="form-label">Upload Payment Screenshot (Recommended)</label>
                     <input type="file" id="vipSsFile" accept="image/*" class="form-input" style="padding:9px;">
@@ -357,8 +414,8 @@
                 <label class="pay-option" id="payOptCenter" onclick="selectPayMode('center_cash')">
                     <input type="radio" name="vipPayMode" value="center_cash" id="radioCenterCash">
                     <div>
-                        <span class="pay-title"><i class="fas fa-hospital" style="color:var(--success);"></i> Pay at Center / Home Collection (Cash / UPI)</span>
-                        <span class="pay-desc">Pay during your first sample collection or at Bhavya Diagnostics Center, Main Jhajjar Road, Bahadurgarh.</span>
+                        <span class="pay-title"><i class="fas fa-hospital" style="color:var(--success);"></i> Pay at Center / Collection (Cash / UPI)</span>
+                        <span class="pay-desc notranslate">Pay at Bhavya Diagnostics Center (Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh) or during collection.</span>
                     </div>
                 </label>
 
@@ -368,11 +425,15 @@
                         <strong id="sumPlanLabel" style="color:var(--text-main);">1 Member VIP Plan</strong>
                     </div>
                     <div class="bill-row">
+                        <span>Collection Mode:</span>
+                        <strong id="sumCollectionMode" style="color:var(--primary);">Home / Center Eligible</strong>
+                    </div>
+                    <div class="bill-row">
                         <span>Standard Plan Fee:</span>
                         <span id="sumBasePrice">₹2,000</span>
                     </div>
                     <div class="bill-row" id="sumDiscountRow" style="display:none; color:#059669; font-weight:800;">
-                        <span id="sumDiscountLabel">Discount:</span>
+                        <span id="sumDiscountLabel">Promo Discount:</span>
                         <span id="sumDiscountVal">-₹0</span>
                     </div>
                     <div class="bill-total">
@@ -397,7 +458,9 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="../custom-alert.js"></script>
+    <script src="../bhavya-utils.js"></script>
     <script src="vip_member.js"></script>
 </body>
 </html>
