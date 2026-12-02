@@ -8,7 +8,7 @@
 // 5. DOB -> Age, Pure English GPS Sector/Area, Smart Search & Health Chips
 // =======================================================
 
-const BHAVYA_FCM_VAPID_KEY = "PASTE_YOUR_FIREBASE_VAPID_KEY_HERE";
+const BHAVYA_FCM_VAPID_KEY = "BB2D0jF63Tawg6qaqG8GkFmTpN2N-o30cGk6tt2-RpZHqL8CkRKT2LbvR_GehaFCRiSDaSNmII5b7Hi4RbFy2Zo";
 const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
 
 (function () {
