@@ -40,11 +40,12 @@ let dashCurrentSubCat = "all";
 let dashPageCart = [];
 let currentPrintableBillHtml = "";
 let currentPrintableOrderId = "";
+let profilePromptHandled = false;
 
 // Profile GPS coordinates state
 let profileGeoData = { lat: "", lng: "", map_link: "" };
 
-// Live listener unsubscribers (Auto-Refresh without reload)
+// Live listener unsubscribers
 let unsubPatient = null;
 let unsubWallet = null;
 let unsubBookingsUid = null;
@@ -76,7 +77,6 @@ function normalizeOrderId(id) {
     return String(id || "").replace(/^#/, "").trim().toUpperCase();
 }
 
-// Local SVG Data-URI avatar (100% CORS-safe for html2canvas VIP ID Card download!)
 function createLocalAvatarSvg(name) {
     const clean = String(name || "P").trim();
     const parts = clean.split(/\s+/).filter(Boolean);
@@ -215,10 +215,66 @@ function showToast(message, type = "success") {
     setTimeout(() => { toast.remove(); }, 3000);
 }
 
+// =======================================================
+// DOB -> AUTO AGE CALCULATOR (YEARS)
+// =======================================================
+function handleProfileDobChange() {
+    const dobInput = document.getElementById("infoDob");
+    const ageHidden = document.getElementById("infoAge");
+    const ageBadge = document.getElementById("infoAgeDisplay");
+    if (!dobInput) return;
+
+    const dobVal = dobInput.value;
+    const calcAge = (typeof window.bhavyaCalcAgeFromDob === "function")
+        ? window.bhavyaCalcAgeFromDob(dobVal)
+        : "";
+
+    if (calcAge !== "" && calcAge >= 0 && calcAge <= 120) {
+        if (ageHidden) ageHidden.value = String(calcAge);
+        if (ageBadge) {
+            ageBadge.innerText = `${calcAge} Yrs`;
+            ageBadge.style.display = "inline-block";
+        }
+    } else {
+        if (ageHidden) ageHidden.value = "";
+        if (ageBadge) ageBadge.style.display = "none";
+    }
+}
+
+function setProfileDobAndAge(dobStr, fallbackAgeStr) {
+    const dobInput = document.getElementById("infoDob");
+    const ageHidden = document.getElementById("infoAge");
+    const ageBadge = document.getElementById("infoAgeDisplay");
+
+    if (dobInput && dobStr) {
+        dobInput.value = dobStr;
+        handleProfileDobChange();
+    } else if (fallbackAgeStr) {
+        if (dobInput) dobInput.value = "";
+        if (ageHidden) ageHidden.value = String(fallbackAgeStr);
+        if (ageBadge) {
+            ageBadge.innerText = `${fallbackAgeStr} Yrs`;
+            ageBadge.style.display = "inline-block";
+        }
+    } else {
+        if (dobInput) dobInput.value = "";
+        if (ageHidden) ageHidden.value = "";
+        if (ageBadge) ageBadge.style.display = "none";
+    }
+}
+
+function skipProfileCompletion() {
+    sessionStorage.setItem("bhavya_profile_skipped", "1");
+    switchTab("overview");
+}
+
 // ==========================================
 // INITIALIZATION & AUTH STATE
 // ==========================================
 document.addEventListener("DOMContentLoaded", () => {
+    const dobEl = document.getElementById("infoDob");
+    if (dobEl) dobEl.max = new Date().toISOString().split("T")[0];
+
     const defaultAv = createLocalAvatarSvg("User");
     document.querySelectorAll(".profile-img").forEach(img => { if (!img.getAttribute("src")) img.src = defaultAv; });
     const editPrev = document.getElementById("editProfilePreview");
@@ -249,8 +305,8 @@ function startLiveCampDashListener() {
             const timing = String(campData.camp_date || "").trim();
             if (title) title.innerText = `Health Camp Live at ${area}`;
             if (sub) sub.innerText = timing
-                ? `${timing} • Compare MRP, Basic, VIP & Special Camp Rates.`
-                : "Compare MRP, Basic, VIP & Special Camp Rates and book online.";
+                ? `${timing} • Pre-book online & pay at the Health Camp desk (no home collection for camp bookings).`
+                : "Pre-book online & pay at the Health Camp desk (no home collection for camp bookings).";
             card.style.display = "flex";
         } else {
             card.style.display = "none";
@@ -363,7 +419,7 @@ function switchTab(tabId, clickedEl) {
 }
 
 // =======================================================
-// LIVE DASHBOARD SEARCH BAR WITH DIRECT "ADD +" BUTTON
+// FIRST-LETTER SMART DASHBOARD SEARCH BAR
 // =======================================================
 function handleGlobalSearch(e) {
     if (e.key === "Enter") executeGlobalSearch();
@@ -431,7 +487,7 @@ function handleDashLiveSearch() {
         const keywords = ["cbc", "thyroid", "hba1c", "lipid", "lft", "kft", "vitamin d", "full body"];
         let popular = [];
         keywords.forEach(k => {
-            const m = pool.find(s => !popular.includes(s) && String(s.service_name || "").toLowerCase().includes(k));
+            const m = pool.find(s => !popular.includes(s) && String(s.service_name || "").toLowerCase().startsWith(k));
             if (m) popular.push(m);
         });
         popular = popular.slice(0, 6);
@@ -440,24 +496,24 @@ function handleDashLiveSearch() {
         html += `<div style="padding:8px 14px; background:#f8fafc; font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase;">🔥 Popular Tests &amp; Packages</div>`;
         popular.forEach(s => { html += renderSearchRow(s, isPkgType(s)); });
     } else {
-        const matches = pool.filter(s => {
-            const blob = `${s.service_name || ""} ${s.second_name || ""} ${s.service_category || ""} ${s.description || ""}`.toLowerCase();
-            return blob.includes(query);
-        });
-        const tests = matches.filter(s => !isPkgType(s)).slice(0, 5);
-        const pkgs = matches.filter(s => isPkgType(s)).slice(0, 5);
+        const ranked = (typeof window.bhavyaSmartSearch === "function")
+            ? window.bhavyaSmartSearch(pool, query)
+            : pool.filter(s => String(s.service_name || "").toLowerCase().startsWith(query));
+
+        const tests = ranked.filter(s => !isPkgType(s)).slice(0, 6);
+        const pkgs = ranked.filter(s => isPkgType(s)).slice(0, 5);
 
         if (tests.length === 0 && pkgs.length === 0) {
-            box.innerHTML = `<div style="padding:14px; text-align:center; color:#64748b; font-size:13px; font-weight:600;">No tests or packages found.</div>`;
+            box.innerHTML = `<div style="padding:14px; text-align:center; color:#64748b; font-size:13px; font-weight:600;">No tests or packages starting with "${escapeHtml(query)}".</div>`;
             box.style.display = "block";
             return;
         }
         if (tests.length > 0) {
-            html += `<div style="padding:7px 14px; background:#f8fafc; font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase;">🧪 Tests</div>`;
+            html += `<div style="padding:7px 14px; background:#f8fafc; font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase;">🧪 Matching Tests</div>`;
             tests.forEach(s => { html += renderSearchRow(s, false); });
         }
         if (pkgs.length > 0) {
-            html += `<div style="padding:7px 14px; background:#eff6ff; font-size:11px; font-weight:800; color:#2563eb; text-transform:uppercase;">📦 Packages</div>`;
+            html += `<div style="padding:7px 14px; background:#eff6ff; font-size:11px; font-weight:800; color:#2563eb; text-transform:uppercase;">📦 Matching Packages</div>`;
             pkgs.forEach(s => { html += renderSearchRow(s, true); });
         }
     }
@@ -476,7 +532,7 @@ document.addEventListener("click", (e) => {
 });
 
 // =======================================================
-// REAL-TIME FIRESTORE LISTENERS (AUTO-REFRESH)
+// REAL-TIME FIRESTORE LISTENERS (AUTO-REFRESH + PROFILE AUTO-OPEN)
 // =======================================================
 function startRealtimeDashboard(user) {
     if (!db || !user) return;
@@ -540,7 +596,6 @@ function startRealtimeDashboard(user) {
                 patientRef.set({ user_id: pUserId, referral_code: pRefCode }, { merge: true }).catch(() => {});
             }
 
-            // Keep lightweight referral_codes/{CODE} synced for strict DPDP security rules
             syncPublicReferralCode(pRefCode, user.uid, pUserId);
 
             const pWallet = Number(patient.current_wallet_balance ?? patient.wallet_balance ?? 0);
@@ -605,9 +660,10 @@ function startRealtimeDashboard(user) {
             const editPreview = document.getElementById("editProfilePreview");
             const fallbackUrl = createLocalAvatarSvg(pName);
 
-            safeSetValue("infoAge", patient.age || "");
+            setProfileDobAndAge(patient.dob || "", patient.age || "");
             safeSetValue("infoGender", patient.gender || "");
             safeSetValue("infoEmail", patient.email || "");
+            safeSetValue("infoArea", patient.area || "");
             safeSetValue("infoAddress", patient.address || "");
             safeSetValue("infoCity", patient.city || patient.city_village || "");
             safeSetValue("infoDistrict", patient.district || "");
@@ -623,8 +679,18 @@ function startRealtimeDashboard(user) {
                 if (editPreview) editPreview.src = fallbackUrl;
             }
 
-            const isProfileComplete = !!(patient.age && patient.gender && patient.address && (patient.city || patient.city_village) && patient.pincode);
+            const hasAgeOrDob = !!(patient.dob || patient.age);
+            const isProfileComplete = !!(hasAgeOrDob && patient.gender && patient.address && (patient.city || patient.city_village) && patient.pincode);
             if (banner) banner.style.display = isProfileComplete ? "none" : "block";
+
+            // Auto-open Profile tab on first load if profile is incomplete (with optional Skip button)
+            if (!profilePromptHandled) {
+                profilePromptHandled = true;
+                const alreadySkipped = sessionStorage.getItem("bhavya_profile_skipped") === "1";
+                if (!isProfileComplete && !alreadySkipped) {
+                    switchTab("profile");
+                }
+            }
 
             if (dashAllServices.length > 0) {
                 renderVipSpecialOffers();
@@ -682,7 +748,7 @@ function startRealtimeDashboard(user) {
         mergeAndRenderAllBookings();
     });
 
-    // 4. Real-time Re-test Requests Listener (Normalized order_id key!)
+    // 4. Real-time Re-test Requests Listener
     unsubRetests = db.collection("retest_requests").where("uid", "==", user.uid).onSnapshot((snap) => {
         retestByOrderMap.clear();
         const docs = [];
@@ -709,9 +775,11 @@ function startRealtimeDashboard(user) {
     }, (err) => console.warn("Support tickets UID listener:", err.message));
 }
 
-// Auto-Link Walk-in Bookings + Help Tickets by Patient's 10-digit Mobile Number
+// =======================================================
+// AUTO-LINK WALK-IN / CAMP BOOKINGS & TICKETS BY MOBILE NUMBER
+// =======================================================
 function startMobileLinkedListeners(rawMobile) {
-    if (!db || !rawMobile) return;
+    if (!db || !rawMobile || !currentAuthUser) return;
     const digits10 = String(rawMobile).replace(/\D/g, "").slice(-10);
     if (digits10.length !== 10) return;
 
@@ -720,7 +788,16 @@ function startMobileLinkedListeners(rawMobile) {
     unsubBookingsMobile = db.collection("bookings").where("mobile", "in", variants).onSnapshot((snap) => {
         bookingsByMobileMap.clear();
         snap.forEach(doc => {
-            bookingsByMobileMap.set(doc.id, normalizeBookingDoc(doc.id, doc.data()));
+            const rawData = doc.data();
+            bookingsByMobileMap.set(doc.id, normalizeBookingDoc(doc.id, rawData));
+
+            // Backfill patient UID onto walk-in / camp booking so history stays permanently linked
+            if (!rawData.uid && currentAuthUser && currentAuthUser.uid) {
+                db.collection("bookings").doc(doc.id).update({
+                    uid: currentAuthUser.uid,
+                    user_id: localStorage.getItem("bhavya_user_id") || rawData.user_id || "WALKIN"
+                }).catch(() => {});
+            }
         });
         mergeAndRenderAllBookings();
     }, (err) => console.warn("Mobile bookings auto-link:", err.message));
@@ -971,7 +1048,7 @@ function handleVipCardClick() {
 }
 
 // =======================================================
-// PROFILE AUTOMATIC GPS LOCATION DETECTOR + AGE/GENDER SAVE
+// ENGLISH-ONLY GPS LOCATION DETECTOR + DOB/GENDER SAVE
 // =======================================================
 function detectProfileLocation() {
     const btn = document.getElementById("btnProfileDetectLocation");
@@ -999,27 +1076,27 @@ function detectProfileLocation() {
             };
 
             try {
-                const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1`);
-                const data = await res.json();
-                const addr = data.address || {};
+                const geo = (typeof window.bhavyaReverseGeocodeEnglish === "function")
+                    ? await window.bhavyaReverseGeocodeEnglish(lat, lng)
+                    : null;
 
-                const city = addr.city || addr.town || addr.village || addr.suburb || "";
-                const district = addr.state_district || addr.county || "";
-                const state = addr.state || "";
-                const pincode = (addr.postcode || "").replace(/\D/g, "").slice(0, 6);
-                const fullAddress = data.display_name || "";
+                if (geo) {
+                    if (geo.area) safeSetValue("infoArea", geo.area);
+                    if (geo.fullAddress) safeSetValue("infoAddress", geo.fullAddress);
+                    if (geo.city) safeSetValue("infoCity", geo.city);
+                    if (geo.district) safeSetValue("infoDistrict", geo.district);
+                    if (geo.state) safeSetValue("infoState", geo.state);
+                    if (geo.pincode) safeSetValue("infoPincode", geo.pincode);
 
-                if (fullAddress) safeSetValue("infoAddress", fullAddress);
-                if (city) safeSetValue("infoCity", city);
-                if (district) safeSetValue("infoDistrict", district);
-                if (state) safeSetValue("infoState", state);
-                if (pincode) safeSetValue("infoPincode", pincode);
-
-                statusMsg.style.color = "var(--success)";
-                statusMsg.innerHTML = '<i class="fas fa-check-circle"></i> GPS location detected! You can edit House No. or Landmark manually before saving.';
+                    statusMsg.style.color = "var(--success)";
+                    statusMsg.innerHTML = '<i class="fas fa-check-circle"></i> GPS location detected in English! Verify Sector/Area and House No. before saving.';
+                } else {
+                    statusMsg.style.color = "var(--warning)";
+                    statusMsg.innerText = "GPS pin captured! Please verify Sector/Area, City & Pincode manually below.";
+                }
             } catch (e) {
                 statusMsg.style.color = "var(--warning)";
-                statusMsg.innerText = "GPS pin captured! Please verify City, State & Pincode manually below.";
+                statusMsg.innerText = "GPS pin captured! Please enter Sector/Area, City & Pincode manually below.";
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = '<i class="fas fa-check"></i> Location Detected (Re-detect)';
@@ -1067,10 +1144,13 @@ async function savePatientProfile() {
         return;
     }
 
+    const dobVal = document.getElementById("infoDob") ? document.getElementById("infoDob").value.trim() : "";
+    if (dobVal) handleProfileDobChange();
+
     const ageRaw = document.getElementById("infoAge") ? document.getElementById("infoAge").value.trim() : "";
-    const ageNum = ageRaw ? parseInt(ageRaw, 10) : "";
-    if (ageRaw && (isNaN(ageNum) || ageNum < 1 || ageNum > 120)) {
-        showToast("Please enter a valid Age between 1 and 120.", "error");
+    const ageNum = ageRaw !== "" ? parseInt(ageRaw, 10) : "";
+    if (ageRaw !== "" && (isNaN(ageNum) || ageNum < 0 || ageNum > 120)) {
+        showToast("Please enter a valid Date of Birth.", "error");
         return;
     }
 
@@ -1081,6 +1161,7 @@ async function savePatientProfile() {
     try {
         const gender = document.getElementById("infoGender") ? document.getElementById("infoGender").value.trim() : "";
         const email = document.getElementById("infoEmail").value.trim().toLowerCase();
+        const area = document.getElementById("infoArea") ? document.getElementById("infoArea").value.trim() : "";
         const address = document.getElementById("infoAddress").value.trim();
         const city = document.getElementById("infoCity").value.trim();
         const district = document.getElementById("infoDistrict").value.trim();
@@ -1089,9 +1170,11 @@ async function savePatientProfile() {
         const newImg = document.getElementById("infoImageBase64").value;
 
         const updatePayload = {
+            dob: dobVal,
             age: ageNum,
             gender: gender,
             email: email,
+            area: area,
             address: address,
             city: city,
             city_village: city,
@@ -1157,7 +1240,7 @@ function normalizeBookingDoc(docId, d) {
     }
     if (!slotDisplay) slotDisplay = "As Scheduled";
 
-    const fullAddress = [d.address, d.city, d.pincode].filter(Boolean).join(", ");
+    const fullAddress = [d.address, d.area, d.city, d.pincode].filter(Boolean).join(", ");
     const createdTs = getTimestampMillis(d.created_at || d.date);
 
     return {
@@ -1188,6 +1271,7 @@ function normalizeBookingDoc(docId, d) {
         address: fullAddress || "Center / Camp Walk-in",
         slot: slotDisplay,
         status: String(d.status || "Pending").toLowerCase(),
+        cancel_reason: d.cancel_reason || "",
         payment_status: String(d.payment_status || "DUE").toLowerCase(),
         sample_collected_by: d.sample_collected_by || "",
         reverted_to_basic: !!d.reverted_to_basic,
@@ -1335,6 +1419,10 @@ function renderBookingCards(bookings) {
             ? ` (${[bk.patient_age ? bk.patient_age + " Yrs" : "", bk.patient_gender].filter(Boolean).join(" / ")})`
             : "";
 
+        let cancelReasonNote = (safeStatus.includes("cancel") && bk.cancel_reason)
+            ? `<div style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:8px 10px; border-radius:8px; font-size:11.5px; font-weight:700; margin-bottom:10px;"><i class="fas fa-ban"></i> Cancellation Reason: ${escapeHtml(bk.cancel_reason)}</div>`
+            : "";
+
         let revertedNote = bk.reverted_to_basic
             ? `<div style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:8px 10px; border-radius:8px; font-size:11.5px; font-weight:700; margin-bottom:10px;"><i class="fas fa-info-circle"></i> Prices were converted to Standard Basic rates because VIP Membership was not approved.</div>`
             : "";
@@ -1384,7 +1472,7 @@ function renderBookingCards(bookings) {
             <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; border-bottom:1px solid #f1f5f9; padding-bottom:10px; gap:8px;">
                 <div>
                     <div style="font-size:10px; color:var(--text-light); font-weight:700; text-transform:uppercase;">Order ID</div>
-                    <strong style="color:var(--text-main); font-size:14px; font-weight:800;">#${safeOrderIdEsc}</strong>
+                    <strong class="notranslate" style="color:var(--text-main); font-size:14px; font-weight:800;">#${safeOrderIdEsc}</strong>
                     <div style="margin-top:4px;"><strong style="font-size:12px; color:var(--primary);"><i class="fas fa-flask"></i> ${escapeHtml(bk.lab_id)}</strong></div>
                 </div>
                 <div style="text-align:right;">
@@ -1392,7 +1480,7 @@ function renderBookingCards(bookings) {
                     <span style="font-size:11px; color:var(--text-light); font-weight:700;"><i class="far fa-calendar-alt"></i> ${escapeHtml(bk.slot)}</span>
                 </div>
             </div>
-            ${revertedNote}
+            ${cancelReasonNote}${revertedNote}
             <div style="margin-bottom:10px;"><h5 style="margin:0; color:var(--text-light); font-size:11px; font-weight:700; text-transform:uppercase;">Booked Tests</h5>${testsListHtml}</div>
             <div style="background:#f8fafc; padding:10px 12px; border-radius:10px; font-size:12px; color:var(--text-main); line-height:1.55; border:1px solid var(--border); margin-bottom:10px;">
                 <strong>Patient:</strong> ${escapeHtml(bk.patient_name)}${escapeHtml(ageGenderStr)} • <strong>Mode:</strong> ${escapeHtml(modeDisplay)}<br>
@@ -1788,6 +1876,7 @@ async function submitCancelOrder() {
         await orderRef.update({
             status: "Cancelled",
             cancel_reason: reason,
+            cancelled_by: "patient",
             cancelled_at: firebase.firestore.FieldValue.serverTimestamp()
         });
 
@@ -1850,7 +1939,7 @@ async function submitCancelOrder() {
             html: `<p>Booking <b>#${escapeHtml(orderId)}</b> (${escapeHtml(oData.patient_name || "")}) cancelled by patient.</p><p><b>Reason:</b> ${escapeHtml(reason)}</p>`
         });
 
-        showToast("Order cancelled successfully.", "success");
+        showToast("Order cancelled & wallet refunded.", "success");
         document.getElementById("cancel-order-modal").style.display = "none";
     } catch (e) {
         showToast("Error: " + e.message, "error");
@@ -1913,7 +2002,7 @@ function renderFilteredReports(bookings) {
             reportsHtml += `
             <div style="background:#fff; border:1px solid var(--border); border-left: 4px solid var(--success); border-radius:12px; padding:16px; margin-bottom:14px;">
                 <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
-                    <h5 style="margin:0; font-size:14px; color:var(--text-main); font-weight:800;"><i class="fas fa-file-medical" style="color:var(--success); margin-right:5px;"></i> Order #${escapeHtml(bk.order_id)}</h5>
+                    <h5 class="notranslate" style="margin:0; font-size:14px; color:var(--text-main); font-weight:800;"><i class="fas fa-file-medical" style="color:var(--success); margin-right:5px;"></i> Order #${escapeHtml(bk.order_id)}</h5>
                     <span style="font-size:11px; color:var(--text-light); font-weight:700;">${escapeHtml(bk.date.split(" ")[0])}</span>
                 </div>
                 <div style="font-size:12px; color:var(--text-light); line-height:1.55; font-weight:500;">
@@ -1953,7 +2042,7 @@ function updateRecentActivity() {
                         <div style="background:var(--primary-light); padding:10px; border-radius:11px; display:flex; justify-content:center; align-items:center; width:42px; height:42px;"><i class="fas fa-microscope" style="color:var(--primary); font-size:18px;"></i></div>
                         <div><h5 style="font-size:13px; margin-bottom:3px; font-weight:800;">${escapeHtml(testSummary)}</h5><p style="color:var(--text-light); font-weight:600; font-size:11px;"><i class="far fa-clock"></i> ${escapeHtml(bk.slot !== "As Scheduled" ? bk.slot : bk.date)}</p></div>
                     </div>
-                    <div style="text-align:right; flex-shrink:0;"><span class="status-badge ${badgeClass}" style="font-size:9px;">${statusText}</span><div style="font-size:10px; color:#94a3b8; font-weight:700;">#${escapeHtml(bk.order_id)}</div></div>
+                    <div style="text-align:right; flex-shrink:0;"><span class="status-badge ${badgeClass}" style="font-size:9px;">${statusText}</span><div class="notranslate" style="font-size:10px; color:#94a3b8; font-weight:700;">#${escapeHtml(bk.order_id)}</div></div>
                 </div>`
         });
     });
@@ -2036,7 +2125,6 @@ async function submitFeedback() {
         document.getElementById("feedbackModal").style.display = "none";
         showToast("Thank you! Your feedback is saved.", "success");
 
-        // Trigger Google Maps Review popup on 4★ or 5★ ratings
         if (rating >= 4) {
             const gModal = document.getElementById("googleReviewModal");
             const gLink = document.getElementById("googleReviewLinkBtn");
