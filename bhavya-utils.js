@@ -1,6 +1,6 @@
 // ============================================================================
 // BHAVYA DIAGNOSTICS - SHARED UTILITIES (bhavya-utils.js)
-// 1-Touch EN/HI • Senior Smart Zoom • PWA Get App • First-Letter Search
+// 1-Touch EN/HI • Senior Smart Zoom • Auto-Hide PWA Get App • First-Letter Search
 // DOB-to-Age • English-Only GPS Sector/Area • FCM Web Push Notifications
 // ============================================================================
 (function () {
@@ -11,6 +11,31 @@
   const BHAVYA_FCM_VAPID_KEY = window.BHAVYA_FCM_VAPID_KEY || "";
 
   let deferredInstallPrompt = null;
+
+  // Detect if running inside Installed PWA / TWA App OR already installed on this device
+  window.bhavyaIsAppRunningStandalone = function () {
+    return (
+      window.matchMedia("(display-mode: standalone)").matches ||
+      window.matchMedia("(display-mode: fullscreen)").matches ||
+      window.matchMedia("(display-mode: minimal-ui)").matches ||
+      window.navigator.standalone === true ||
+      document.referrer.includes("android-app://")
+    );
+  };
+
+  window.bhavyaIsAppInstalled = function () {
+    return window.bhavyaIsAppRunningStandalone() || localStorage.getItem("bhavya_pwa_installed") === "1";
+  };
+
+  function syncAppInstallVisibility() {
+    const installed = window.bhavyaIsAppInstalled();
+    if (document.body) {
+      document.body.classList.toggle("bhavya-app-installed", installed);
+    }
+    document.querySelectorAll(".bhavya-app-only-hide, .bhavya-get-app-btn, .get-app-home-banner").forEach((el) => {
+      el.style.display = installed ? "none" : "";
+    });
+  }
 
   // ==========================================================================
   // 1. GLOBAL UTILITY CSS (SENIOR ZOOM + TRANSLATE CLEANUP + INSTALL MODAL)
@@ -33,7 +58,19 @@
       body { top: 0px !important; }
       #google_translate_element { display: none !important; }
 
-      /* Compact Accessibility Bar (Language + Senior Zoom + Get App) */
+      /* Auto-hide all Get App buttons/banners inside installed App */
+      @media (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui) {
+        .bhavya-app-only-hide, .bhavya-get-app-btn, .get-app-home-banner {
+          display: none !important;
+        }
+      }
+      body.bhavya-app-installed .bhavya-app-only-hide,
+      body.bhavya-app-installed .bhavya-get-app-btn,
+      body.bhavya-app-installed .get-app-home-banner {
+        display: none !important;
+      }
+
+      /* Compact Accessibility Bar */
       .bhavya-access-bar {
         background: #0f172a;
         color: #f8fafc;
@@ -105,7 +142,7 @@
         color: #0f172a;
       }
 
-      /* Senior Smart Zoom Levels (100% Mobile-Friendly, Zero Horizontal Scroll) */
+      /* Senior Smart Zoom Levels (Mobile-Friendly, Zero Horizontal Scroll) */
       body.bhavya-zoom-1 { font-size: 115% !important; }
       body.bhavya-zoom-1 p, body.bhavya-zoom-1 span, body.bhavya-zoom-1 li,
       body.bhavya-zoom-1 a, body.bhavya-zoom-1 label, body.bhavya-zoom-1 td,
@@ -254,7 +291,7 @@
   }
 
   // ==========================================================================
-  // 3. SENIOR CITIZEN SMART ZOOM (MOBILE FRIENDLY)
+  // 3. SENIOR CITIZEN SMART ZOOM
   // ==========================================================================
   window.bhavyaSetZoomLevel = function (level) {
     const safeLevel = [0, 1, 2].includes(Number(level)) ? Number(level) : 0;
@@ -269,7 +306,7 @@
   };
 
   // ==========================================================================
-  // 4. PWA SERVICE WORKER + UNIVERSAL "GET APP" BUTTON
+  // 4. PWA SERVICE WORKER + AUTO-HIDE "GET APP"
   // ==========================================================================
   function registerServiceWorker() {
     if ("serviceWorker" in navigator) {
@@ -279,20 +316,20 @@
     }
   }
 
+  // If browser offers install prompt, user doesn't currently have the app installed -> show Get App again
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
-    document.querySelectorAll(".bhavya-get-app-btn").forEach((el) => {
-      el.style.display = "inline-flex";
-    });
+    if (!window.bhavyaIsAppRunningStandalone()) {
+      localStorage.removeItem("bhavya_pwa_installed");
+      syncAppInstallVisibility();
+    }
   });
 
   window.addEventListener("appinstalled", () => {
     deferredInstallPrompt = null;
     localStorage.setItem("bhavya_pwa_installed", "1");
-    document.querySelectorAll(".bhavya-get-app-btn").forEach((el) => {
-      el.innerHTML = '<i class="fas fa-check-circle"></i> App Installed';
-    });
+    syncAppInstallVisibility();
   });
 
   function ensureInstallModal() {
@@ -314,11 +351,8 @@
   window.bhavyaTriggerAppInstall = async function (e) {
     if (e && typeof e.preventDefault === "function") e.preventDefault();
 
-    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
-    if (isStandalone) {
-      if (typeof window.bhavyaAlert === "function") {
-        window.bhavyaAlert("You are already using the Bhavya Diagnostics App!", "App Active");
-      }
+    if (window.bhavyaIsAppRunningStandalone()) {
+      syncAppInstallVisibility();
       return;
     }
 
@@ -327,6 +361,8 @@
       const choice = await deferredInstallPrompt.userChoice;
       if (choice && choice.outcome === "accepted") {
         deferredInstallPrompt = null;
+        localStorage.setItem("bhavya_pwa_installed", "1");
+        syncAppInstallVisibility();
       }
       return;
     }
@@ -352,9 +388,7 @@
     const today = new Date();
     let age = today.getFullYear() - dob.getFullYear();
     const m = today.getMonth() - dob.getMonth();
-    if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
-      age--;
-    }
+    if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
     if (age < 0 || age > 120) return "";
     return age;
   };
@@ -402,213 +436,4 @@
   };
 
   // ==========================================================================
-  // 7. FIRST-LETTER PREFIX SMART SEARCH + HEALTH CHIPS FILTER
-  // ==========================================================================
-  function escapeRegex(str) {
-    return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  }
-
-  function hasWordStartingWith(text, token) {
-    if (!text || !token) return false;
-    const regex = new RegExp(`(^|[\\s,/\\-\\(\\)&+])${escapeRegex(token)}`, "i");
-    return regex.test(String(text));
-  }
-
-  window.bhavyaSmartSearch = function (services, rawQuery) {
-    const query = String(rawQuery || "").toLowerCase().trim();
-    if (!query || !Array.isArray(services)) return [];
-    const tokens = query.split(/\s+/).filter(Boolean);
-
-    const isPkgType = (s) => {
-      const t = String(s.service_type || "").toLowerCase().trim();
-      return t === "profile" || t === "package" || t === "discount_profile";
-    };
-
-    const scored = [];
-
-    services.forEach((s) => {
-      const sid = String(s.service_id || "").toUpperCase();
-      const sType = String(s.service_type || "").toLowerCase().trim();
-      if (sid === "VIP-FREE-001" || sid === "VIP-FREE-002" || sid.startsWith("SURP-") || sType === "surprise_package") return;
-
-      const name = String(s.service_name || "").toLowerCase().trim();
-      const second = String(s.second_name || "").toLowerCase().trim();
-      const cat = String(s.service_category || "").toLowerCase().trim();
-      const desc = String(s.description || "").toLowerCase().trim();
-
-      let score = 0;
-
-      // Priority 1: Service name starts directly with full query
-      if (name.startsWith(query)) {
-        score = 100;
-      }
-      // Priority 2: Every typed token matches start of a word in service_name
-      else if (tokens.every((t) => hasWordStartingWith(name, t))) {
-        score = 85;
-      }
-      // Priority 3: Every typed token matches start of a word in second_name (aliases)
-      else if (second && tokens.every((t) => hasWordStartingWith(second, t))) {
-        score = 72;
-      }
-      // Priority 4: Every typed token matches start of a word in name + second_name combined
-      else if (tokens.every((t) => hasWordStartingWith(name + " " + second, t))) {
-        score = 62;
-      }
-      // Priority 5: Category starts with token(s)
-      else if (cat && tokens.every((t) => hasWordStartingWith(cat, t))) {
-        score = 50;
-      }
-      // Priority 6: Packages whose description contains a word starting with the full query (length >= 3)
-      else if (isPkgType(s) && query.length >= 3 && tokens.every((t) => hasWordStartingWith(desc, t))) {
-        score = 25;
-      }
-
-      if (score > 0) {
-        scored.push({ service: s, score: score, isPkg: isPkgType(s) });
-      }
-    });
-
-    scored.sort((a, b) => {
-      if (b.score !== a.score) return b.score - a.score;
-      return String(a.service.service_name || "").localeCompare(String(b.service.service_name || ""));
-    });
-
-    return scored.map((x) => x.service);
-  };
-
-  const HEALTH_CHIP_KEYWORDS = {
-    fullbody: ["full body", "arogya", "gold", "platinum", "master", "complete", "senior", "executive"],
-    fever: ["fever", "dengue", "malaria", "typhoid", "widal", "cbc", "mp", "ns1"],
-    thyroid: ["thyroid", "tsh", "t3", "t4", "ft3", "ft4"],
-    diabetes: ["diabet", "hba1c", "sugar", "glucose", "fbs", "ppbs", "rbs", "insulin"],
-    vitamin: ["vitamin", "vit d", "vit b12", "b12", "d3", "25-oh", "calcium", "iron"],
-    lipid: ["lipid", "heart", "cardiac", "cholesterol", "triglyceride", "ecg", "hs-crp"],
-    liver: ["liver", "lft", "sgpt", "sgot", "bilirubin", "alt", "ast", "hepatitis"],
-    kidney: ["kidney", "kft", "rft", "renal", "creatinine", "urea", "uric acid", "microalbumin"]
-  };
-
-  window.bhavyaFilterByHealthChip = function (services, chipKey) {
-    const key = String(chipKey || "").toLowerCase().trim();
-    const keywords = HEALTH_CHIP_KEYWORDS[key] || [key];
-    if (!Array.isArray(services)) return [];
-
-    return services.filter((s) => {
-      const sid = String(s.service_id || "").toUpperCase();
-      if (sid === "VIP-FREE-001" || sid === "VIP-FREE-002" || sid.startsWith("SURP-")) return false;
-      const hay = `${s.service_name || ""} ${s.second_name || ""} ${s.service_category || ""}`;
-      const desc = String(s.description || "");
-      const isPkg = ["profile", "package", "discount_profile"].includes(String(s.service_type || "").toLowerCase().trim());
-
-      return keywords.some((kw) => hasWordStartingWith(hay, kw) || (isPkg && hasWordStartingWith(desc, kw)));
-    });
-  };
-
-  // ==========================================================================
-  // 8. FCM CLOSED-APP WEB PUSH NOTIFICATION REGISTRATION
-  // ==========================================================================
-  window.bhavyaEnablePushNotifications = async function (silent = false) {
-    try {
-      if (!("Notification" in window) || !("serviceWorker" in navigator)) {
-        if (!silent && typeof window.bhavyaAlert === "function") {
-          window.bhavyaAlert("Push notifications are not supported on this browser.", "Not Supported");
-        }
-        return null;
-      }
-
-      if (typeof firebase === "undefined" || typeof firebase.messaging !== "function") {
-        return null;
-      }
-
-      let permission = Notification.permission;
-      if (permission === "default") {
-        if (silent) return null;
-        permission = await Notification.requestPermission();
-      }
-      if (permission !== "granted") return null;
-
-      if (!BHAVYA_FCM_VAPID_KEY) {
-        console.warn("FCM VAPID key not configured yet in bhavya-utils.js");
-        return null;
-      }
-
-      const swReg = await navigator.serviceWorker.register("/firebase-messaging-sw.js");
-      const messaging = firebase.messaging();
-      const token = await messaging.getToken({
-        vapidKey: BHAVYA_FCM_VAPID_KEY,
-        serviceWorkerRegistration: swReg
-      });
-
-      if (token && typeof firebase.firestore === "function") {
-        const db = firebase.firestore();
-        const user = firebase.auth && firebase.auth().currentUser;
-        const docId = user ? user.uid : ("guest_" + token.slice(0, 24));
-
-        await db.collection("fcm_tokens").doc(docId).set({
-          token: token,
-          uid: user ? user.uid : "",
-          mobile: (user && user.phoneNumber) || localStorage.getItem("bhavya_mobile") || "",
-          role: localStorage.getItem("bhavya_role") || "guest",
-          updated_at: firebase.firestore.FieldValue.serverTimestamp()
-        }, { merge: true }).catch(() => {});
-
-        if (user) {
-          db.collection("patients").doc(user.uid).set({
-            fcm_token: token,
-            push_enabled: true
-          }, { merge: true }).catch(() => {});
-        }
-        localStorage.setItem("bhavya_push_enabled", "1");
-      }
-
-      return token;
-    } catch (err) {
-      console.warn("FCM init skipped:", err.message);
-      return null;
-    }
-  };
-
-  // ==========================================================================
-  // 9. AUTO-INJECT TOP BAR ON PUBLIC/PATIENT PAGES & RESTORE SETTINGS
-  // ==========================================================================
-  function injectTopUtilityBar() {
-    if (document.body.getAttribute("data-no-access-bar") === "true") return;
-    if (document.getElementById("bhavyaAccessBar")) return;
-
-    const bar = document.createElement("div");
-    bar.id = "bhavyaAccessBar";
-    bar.className = "bhavya-access-bar notranslate";
-    bar.innerHTML = `
-      <div class="bhavya-access-left">
-        <button type="button" class="ba-pill-btn bhavya-lang-toggle-btn" onclick="bhavyaToggleLanguage()" title="Switch English / Hindi">
-          <i class="fas fa-language"></i> हिंदी
-        </button>
-        <div class="ba-zoom-group" title="Text Size for Comfortable Reading">
-          <button type="button" class="ba-zoom-btn" data-zoom="0" onclick="bhavyaSetZoomLevel(0)">A</button>
-          <button type="button" class="ba-zoom-btn" data-zoom="1" onclick="bhavyaSetZoomLevel(1)">A+</button>
-          <button type="button" class="ba-zoom-btn" data-zoom="2" onclick="bhavyaSetZoomLevel(2)">A++</button>
-        </div>
-      </div>
-      <div class="bhavya-access-right">
-        <button type="button" class="ba-pill-btn app-btn bhavya-get-app-btn" onclick="bhavyaTriggerAppInstall(event)">
-          <i class="fas fa-download"></i> Get App
-        </button>
-      </div>
-    `;
-    document.body.insertBefore(bar, document.body.firstChild);
-  }
-
-  document.addEventListener("DOMContentLoaded", () => {
-    injectGlobalStyles();
-    registerServiceWorker();
-    injectTopUtilityBar();
-    loadGoogleTranslateScript();
-
-    const savedZoom = Number(localStorage.getItem("bhavya_font_zoom") || 0);
-    window.bhavyaSetZoomLevel(savedZoom);
-    updateLangButtonUI();
-
-    if (Notification && Notification.permission === "granted") {
-      setTimeout(() => window.bhavyaEnablePushNotifications(true), 2500);
-    }
-  });
-})();
+  //
