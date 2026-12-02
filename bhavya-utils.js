@@ -8,7 +8,7 @@
   window.__bhavyaUtilsLoaded = true;
 
   // PASTE YOUR FIREBASE WEB PUSH VAPID KEY HERE (Firebase Console > Project Settings > Cloud Messaging > Web Push Certificates)
-  const BHAVYA_FCM_VAPID_KEY = window.BHAVYA_FCM_VAPID_KEY || "";
+  const BHAVYA_FCM_VAPID_KEY = "BB2D0jF63Tawg6qaqG8GkFmTpN2N-o30cGk6tt2-RpZHqL8CkRKT2LbvR_GehaFCRiSDaSNmII5b7Hi4RbFy2Zo";
 
   let deferredInstallPrompt = null;
 
