@@ -123,6 +123,24 @@
         html, body { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; background-color: var(--bg-color); color: var(--text-main); overflow-x: clip; width: 100%; max-width: 100%; -webkit-tap-highlight-color: transparent; }
         *, *::before, *::after { box-sizing: inherit; }
 
+        /* HIDE ALL APP-INSTALL BANNERS/BUTTONS INSTANTLY INSIDE INSTALLED APP */
+        @media (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui) {
+            .bhavya-app-only-hide,
+            .get-app-home-banner,
+            .bhavya-get-app-btn,
+            #menu-install-app,
+            #footerInstallAppBtn {
+                display: none !important;
+            }
+        }
+        body.bhavya-app-installed .bhavya-app-only-hide,
+        body.bhavya-app-installed .get-app-home-banner,
+        body.bhavya-app-installed .bhavya-get-app-btn,
+        body.bhavya-app-installed #menu-install-app,
+        body.bhavya-app-installed #footerInstallAppBtn {
+            display: none !important;
+        }
+
         .section-heading { text-align: center; max-width: 720px; margin: 0 auto 28px; }
         .section-heading h2 { font-size: 28px; font-weight: 800; color: #0f172a; margin: 0 0 8px; letter-spacing: -0.5px; }
         .section-heading p { font-size: 14.5px; color: var(--text-muted); margin: 0; font-weight: 500; }
@@ -231,7 +249,7 @@
         .wa-btn { background: #10b981; color: white; border: 1px solid #059669; }
         .rx-btn { background: #7c3aed; color: white; border: 1px solid #6d28d9; }
 
-        /* GET APP HOME PROMO BANNER */
+        /* GET APP HOME PROMO BANNER (AUTO-HIDES WHEN APP IS ALREADY INSTALLED) */
         .get-app-home-banner {
             max-width: 800px; margin: 20px auto 0; background: #ffffff; border: 1.5px solid #bfdbfe;
             border-radius: 16px; padding: 14px 18px; display: flex; justify-content: space-between;
@@ -275,7 +293,7 @@
         .btn-camp-book { background: linear-gradient(135deg, #059669 0%, #047857 100%); color: #ffffff; border: none; padding: 14px 22px; border-radius: 13px; font-size: 14.5px; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 8px 20px rgba(5, 150, 105, 0.3); cursor: pointer; transition: 0.25s; white-space: nowrap; }
         .btn-camp-vip { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: #ffffff; border: none; padding: 11px 18px; border-radius: 12px; font-size: 13px; font-weight: 800; text-decoration: none; display: none; align-items: center; justify-content: center; gap: 7px; cursor: pointer; }
 
-        /* CLEAN & PREMIUM VIP MEMBERSHIP SECTION (BOTH 1M & 2M OFFERS) */
+        /* STANDARD VIP MEMBERSHIP SECTION (ALWAYS SHOWS BOTH 1M & 2M REGULAR OFFERS) */
         .vip-banner {
             max-width: 1000px; margin: 0 auto;
             background: linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #172554 100%);
@@ -532,7 +550,7 @@
                     <a href="#" id="menu-dashboard" onclick="goToDashboard()" style="display: none;"><i class="fas fa-chart-line" style="color: var(--secondary); width: 20px;"></i> My Dashboard</a>
                     <a href="booking/booking.html"><i class="fas fa-microscope" style="color: var(--primary); width: 20px;"></i> Book Lab Tests</a>
                     <a href="prescription.html"><i class="fas fa-upload" style="color: #7c3aed; width: 20px;"></i> Upload Prescription</a>
-                    <a href="#" onclick="bhavyaTriggerAppInstall(event)" style="color: #059669;"><i class="fas fa-mobile-alt" style="width: 20px;"></i> Get Bhavya App</a>
+                    <a href="#" id="menu-install-app" class="bhavya-app-only-hide bhavya-get-app-btn" onclick="bhavyaTriggerAppInstall(event)" style="color: #059669;"><i class="fas fa-mobile-alt" style="width: 20px;"></i> Get Bhavya App</a>
                     <a href="about.html"><i class="fas fa-info-circle" style="color: #64748b; width: 20px;"></i> About Us</a>
                     <a href="contact.html"><i class="fas fa-headset" style="color: #64748b; width: 20px;"></i> Help &amp; Support</a>
                     <hr>
@@ -621,7 +639,7 @@
             <div id="homeSearchResults" style="display:none; position:absolute; top:110%; left:0; width:100%; background:white; border-radius:16px; box-shadow:0 15px 40px rgba(0,0,0,0.15); border:1px solid #e2e8f0; z-index:1000; max-height:350px; overflow-y:auto; text-align:left;"></div>
         </div>
 
-        <!-- POPULAR ORGAN & HEALTH CONDITION QUICK CHIPS (DIRECTLY LINKED TO BOOKING CHIP FILTER) -->
+        <!-- POPULAR ORGAN & HEALTH CONDITION QUICK CHIPS -->
         <div class="health-chips-strip" aria-label="Popular Health Categories">
             <a href="booking/booking.html?chip=fullbody" class="health-chip">🩺 Full Body</a>
             <a href="booking/booking.html?chip=fever" class="health-chip">🌡️ Fever</a>
@@ -639,8 +657,8 @@
             <a href="prescription.html" class="btn-quick rx-btn"><i class="fas fa-file-prescription"></i> <span>Upload Prescription</span></a>
         </div>
 
-        <!-- HOME PAGE GET APP CARD (PLACEMENT #1 OF 3) -->
-        <div class="get-app-home-banner">
+        <!-- HOME PAGE GET APP CARD (AUTO-HIDES IF APP IS ALREADY INSTALLED / OPENED IN APP) -->
+        <div id="homeGetAppBanner" class="get-app-home-banner bhavya-app-only-hide">
             <div class="get-app-home-left">
                 <img src="image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" alt="Bhavya Diagnostics Mobile App">
                 <div>
@@ -677,14 +695,13 @@
         </div>
         <a href="booking/booking.html" class="btn-more-services">Book Tests &amp; Packages <i class="fas fa-arrow-right"></i></a>
 
-        <!-- LIVE HEALTH CAMP BOOKING OPTION (AUTOMATICALLY SHOWS WHEN ADMIN TURNS CAMP ON) -->
-        <!-- CAMP VIP OFFERS ARE SHOWN ONLY HERE — MAIN VIP CARD STAYS UNCHANGED -->
+        <!-- LIVE HEALTH CAMP BOOKING OPTION (CAMP VIP OFFERS SHOWN ONLY HERE) -->
         <div id="campBookingSection" class="camp-live-card">
             <div class="camp-live-flex">
                 <div style="flex: 1; min-width: 240px;">
                     <div class="camp-live-pill"><span class="camp-pulse-dot"></span> Health Camp Booking Open</div>
                     <h2 class="camp-live-title" id="campAreaHeading">Special Health Camp — Bahadurgarh</h2>
-                    <p class="camp-live-sub" id="campTimingSub">Pre-book your Camp slot online. Payment is collected at the Health Camp desk (no home collection for camp rates).</p>
+                    <p class="camp-live-sub" id="campTimingSub">Pre-book your Camp slot online. Payment is collected at the Health Camp desk (no home collection for camp bookings).</p>
 
                     <div id="campVipOfferStrip" class="camp-vip-offer-strip">
                         <div style="color:#92400e;"><i class="fas fa-crown" style="color:#f59e0b;"></i> Exclusive Camp VIP Membership Offer (Active after Camp Visit):</div>
@@ -874,7 +891,7 @@
                 <div class="footer-contact-row">
                     <a href="tel:8950112467" class="footer-chip"><i class="fas fa-phone-alt"></i> 89501 12467</a>
                     <a href="https://wa.me/918950112467" target="_blank" rel="noopener noreferrer" class="footer-chip"><i class="fab fa-whatsapp"></i> WhatsApp</a>
-                    <a href="#" onclick="bhavyaTriggerAppInstall(event)" class="footer-chip bhavya-get-app-btn" style="background:#059669; border-color:#10b981;"><i class="fas fa-download"></i> Get App</a>
+                    <a href="#" id="footerInstallAppBtn" onclick="bhavyaTriggerAppInstall(event)" class="footer-chip bhavya-app-only-hide bhavya-get-app-btn" style="background:#059669; border-color:#10b981;"><i class="fas fa-download"></i> Get App</a>
                 </div>
             </div>
 
