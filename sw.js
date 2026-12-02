@@ -1,9 +1,12 @@
-const CACHE_NAME = "bhavya-diagnostics-v1";
+const CACHE_NAME = "bhavya-diagnostics-v2";
 const PRECACHE_ASSETS = [
   "/",
   "/index.html",
   "/manifest.json",
-  "/image/logo.jpeg"
+  "/bhavya-utils.js",
+  "/custom-alert.js",
+  "/image/logo.jpeg",
+  "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg"
 ];
 
 self.addEventListener("install", (event) => {
@@ -24,7 +27,6 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
-// Network-first for same-origin GET requests so GitHub Pages updates appear immediately
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
