@@ -259,7 +259,7 @@
     if (!document.getElementById("bhavyaGoogleTranslateScript")) {
       const s = document.createElement("script");
       s.id = "bhavyaGoogleTranslateScript";
-      s.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
+      s.src = "[https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit](https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit)";
       s.async = true;
       document.head.appendChild(s);
     }
@@ -397,7 +397,7 @@
   // 6. ENGLISH-ONLY GPS REVERSE GEOCODER (WITH SECTOR / LOCAL AREA)
   // ==========================================================================
   window.bhavyaReverseGeocodeEnglish = async function (lat, lng) {
-    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&addressdetails=1&accept-language=en`;
+    const url = `[https://nominatim.openstreetmap.org/reverse?format=json&lat=$](https://nominatim.openstreetmap.org/reverse?format=json&lat=$){encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&addressdetails=1&accept-language=en`;
     const res = await fetch(url, {
       headers: { "Accept-Language": "en-US,en;q=0.9" }
     });
@@ -436,4 +436,183 @@
   };
 
   // ==========================================================================
-  //
+  // 7. FIRST-LETTER PREFIX SMART SEARCH + HEALTH CHIPS FILTER
+  // ==========================================================================
+  function escapeRegex(str) {
+    return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  function hasWordStartingWith(text, token) {
+    if (!text || !token) return false;
+    const regex = new RegExp(`(^|[\\s,/\\-\\(\\)&+])${escapeRegex(token)}`, "i");
+    return regex.test(String(text));
+  }
+
+  window.bhavyaSmartSearch = function (services, rawQuery) {
+    const query = String(rawQuery || "").toLowerCase().trim();
+    if (!query || !Array.isArray(services)) return [];
+    const tokens = query.split(/\s+/).filter(Boolean);
+
+    const isPkgType = (s) => {
+      const t = String(s.service_type || "").toLowerCase().trim();
+      return t === "profile" || t === "package" || t === "discount_profile";
+    };
+
+    const scored = [];
+    services.forEach((s) => {
+      const sid = String(s.service_id || "").toUpperCase();
+      const sType = String(s.service_type || "").toLowerCase().trim();
+      if (sid === "VIP-FREE-001" || sid === "VIP-FREE-002" || sid.startsWith("SURP-") || sType === "surprise_package") return;
+
+      const name = String(s.service_name || "").toLowerCase().trim();
+      const second = String(s.second_name || "").toLowerCase().trim();
+      const cat = String(s.service_category || "").toLowerCase().trim();
+      const desc = String(s.description || "").toLowerCase().trim();
+
+      let score = 0;
+      if (name.startsWith(query)) score = 100;
+      else if (tokens.every((t) => hasWordStartingWith(name, t))) score = 85;
+      else if (second && tokens.every((t) => hasWordStartingWith(second, t))) score = 72;
+      else if (tokens.every((t) => hasWordStartingWith(name + " " + second, t))) score = 62;
+      else if (cat && tokens.every((t) => hasWordStartingWith(cat, t))) score = 50;
+      else if (isPkgType(s) && query.length >= 3 && tokens.every((t) => hasWordStartingWith(desc, t))) score = 25;
+
+      if (score > 0) scored.push({ service: s, score: score });
+    });
+
+    scored.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return String(a.service.service_name || "").localeCompare(String(b.service.service_name || ""));
+    });
+
+    return scored.map((x) => x.service);
+  };
+
+  const HEALTH_CHIP_KEYWORDS = {
+    fullbody: ["full body", "arogya", "gold", "platinum", "master", "complete", "senior", "executive"],
+    fever: ["fever", "dengue", "malaria", "typhoid", "widal", "cbc", "mp", "ns1"],
+    thyroid: ["thyroid", "tsh", "t3", "t4", "ft3", "ft4"],
+    diabetes: ["diabet", "hba1c", "sugar", "glucose", "fbs", "ppbs", "rbs", "insulin"],
+    vitamin: ["vitamin", "vit d", "vit b12", "b12", "d3", "25-oh", "calcium", "iron"],
+    lipid: ["lipid", "heart", "cardiac", "cholesterol", "triglyceride", "ecg", "hs-crp"],
+    liver: ["liver", "lft", "sgpt", "sgot", "bilirubin", "alt", "ast", "hepatitis"],
+    kidney: ["kidney", "kft", "rft", "renal", "creatinine", "urea", "uric acid", "microalbumin"]
+  };
+
+  window.bhavyaFilterByHealthChip = function (services, chipKey) {
+    const key = String(chipKey || "").toLowerCase().trim();
+    const keywords = HEALTH_CHIP_KEYWORDS[key] || [key];
+    if (!Array.isArray(services)) return [];
+
+    return services.filter((s) => {
+      const sid = String(s.service_id || "").toUpperCase();
+      if (sid === "VIP-FREE-001" || sid === "VIP-FREE-002" || sid.startsWith("SURP-")) return false;
+      const hay = `${s.service_name || ""} ${s.second_name || ""} ${s.service_category || ""}`;
+      const desc = String(s.description || "");
+      const isPkg = ["profile", "package", "discount_profile"].includes(String(s.service_type || "").toLowerCase().trim());
+
+      return keywords.some((kw) => hasWordStartingWith(hay, kw) || (isPkg && hasWordStartingWith(desc, kw)));
+    });
+  };
+
+  // ==========================================================================
+  // 8. FCM CLOSED-APP WEB PUSH NOTIFICATION REGISTRATION
+  // ==========================================================================
+  window.bhavyaEnablePushNotifications = async function (silent = false) {
+    try {
+      if (!("Notification" in window) || !("serviceWorker" in navigator)) return null;
+      if (typeof firebase === "undefined" || typeof firebase.messaging !== "function") return null;
+
+      let permission = Notification.permission;
+      if (permission === "default") {
+        if (silent) return null;
+        permission = await Notification.requestPermission();
+      }
+      if (permission !== "granted" || !BHAVYA_FCM_VAPID_KEY) return null;
+
+      const swReg = await navigator.serviceWorker.register("/firebase-messaging-sw.js");
+      const messaging = firebase.messaging();
+      const token = await messaging.getToken({
+        vapidKey: BHAVYA_FCM_VAPID_KEY,
+        serviceWorkerRegistration: swReg
+      });
+
+      if (token && typeof firebase.firestore === "function") {
+        const db = firebase.firestore();
+        const user = firebase.auth && firebase.auth().currentUser;
+        const docId = user ? user.uid : ("guest_" + token.slice(0, 24));
+
+        await db.collection("fcm_tokens").doc(docId).set({
+          token: token,
+          uid: user ? user.uid : "",
+          mobile: (user && user.phoneNumber) || localStorage.getItem("bhavya_mobile") || "",
+          role: localStorage.getItem("bhavya_role") || "guest",
+          updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true }).catch(() => {});
+
+        if (user) {
+          db.collection("patients").doc(user.uid).set({
+            fcm_token: token,
+            push_enabled: true
+          }, { merge: true }).catch(() => {});
+        }
+        localStorage.setItem("bhavya_push_enabled", "1");
+      }
+      return token;
+    } catch (err) {
+      console.warn("FCM init skipped:", err.message);
+      return null;
+    }
+  };
+
+  // ==========================================================================
+  // 9. AUTO-INJECT TOP ACCESSIBILITY BAR
+  // ==========================================================================
+  function injectTopUtilityBar() {
+    if (document.body.getAttribute("data-no-access-bar") === "true") return;
+    if (document.getElementById("bhavyaAccessBar")) return;
+
+    const bar = document.createElement("div");
+    bar.id = "bhavyaAccessBar";
+    bar.className = "bhavya-access-bar notranslate";
+    bar.innerHTML = `
+      <div class="bhavya-access-left">
+        <button type="button" class="ba-pill-btn bhavya-lang-toggle-btn" onclick="bhavyaToggleLanguage()" title="Switch English / Hindi">
+          <i class="fas fa-language"></i> हिंदी
+        </button>
+        <div class="ba-zoom-group" title="Text Size for Comfortable Reading">
+          <button type="button" class="ba-zoom-btn" data-zoom="0" onclick="bhavyaSetZoomLevel(0)">A</button>
+          <button type="button" class="ba-zoom-btn" data-zoom="1" onclick="bhavyaSetZoomLevel(1)">A+</button>
+          <button type="button" class="ba-zoom-btn" data-zoom="2" onclick="bhavyaSetZoomLevel(2)">A++</button>
+        </div>
+      </div>
+      <div class="bhavya-access-right">
+        <button type="button" class="ba-pill-btn app-btn bhavya-get-app-btn bhavya-app-only-hide" onclick="bhavyaTriggerAppInstall(event)">
+          <i class="fas fa-download"></i> Get App
+        </button>
+      </div>
+    `;
+    document.body.insertBefore(bar, document.body.firstChild);
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    injectGlobalStyles();
+    registerServiceWorker();
+    injectTopUtilityBar();
+    loadGoogleTranslateScript();
+
+    // Mark installed immediately if opened inside PWA / TWA
+    if (window.bhavyaIsAppRunningStandalone()) {
+      localStorage.setItem("bhavya_pwa_installed", "1");
+    }
+    syncAppInstallVisibility();
+
+    const savedZoom = Number(localStorage.getItem("bhavya_font_zoom") || 0);
+    window.bhavyaSetZoomLevel(savedZoom);
+    updateLangButtonUI();
+
+    if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+      setTimeout(() => window.bhavyaEnablePushNotifications(true), 2500);
+    }
+  });
+})();
