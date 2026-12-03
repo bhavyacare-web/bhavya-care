@@ -40,6 +40,8 @@ let isPincodeVerified = false;
 let isPincodeHomeEligible = true;
 let vipCenterVisitConfirmed = false;
 
+let vipGeoData = { lat: "", lng: "", map_link: "" };
+
 let appliedPromo = null;    // { code, discount_type, discount_value, min_order }
 let appliedReferral = null; // { code, referrer_uid, referrer_user_id } (₹0 instant discount; ₹100+₹100 wallet on activation)
 let uploadedScreenshotBase64 = "";
@@ -147,8 +149,20 @@ function startPatientAndRequestListeners(user) {
         const pName = currentPatient.name || currentPatient.patient_name || localStorage.getItem("bhavya_name") || "";
         const pMobile = String(currentPatient.mobile || currentPatient.mobile_number || user.phoneNumber || "").replace(/^\+91/, "");
         const pEmail = currentPatient.email || "";
-        const pPin = currentPatient.pincode || "";
-        const pAddr = [currentPatient.address, currentPatient.area].filter(Boolean).join(", ");
+
+        // Separate Address fields from Patient Profile
+        const pArea = currentPatient.area || "";
+        const pAddr = currentPatient.address || "";
+        const pCity = currentPatient.city || currentPatient.city_village || "";
+        const pDistrict = currentPatient.district || "";
+        const pState = currentPatient.state || "";
+        const pPin = String(currentPatient.pincode || "").replace(/\D/g, "").slice(0, 6);
+
+        vipGeoData = {
+            lat: currentPatient.location_lat || "",
+            lng: currentPatient.location_lng || "",
+            map_link: currentPatient.map_link || ""
+        };
 
         const shortId = generateCustomUserId(pName, pMobile);
         const pUserId = (currentPatient.user_id && currentPatient.user_id.length <= 12) ? currentPatient.user_id : shortId;
@@ -157,17 +171,33 @@ function startPatientAndRequestListeners(user) {
 
         const m1El = document.getElementById("member1Name");
         if (m1El && !m1El.value) m1El.value = pName;
+
         const mobEl = document.getElementById("vipMobile");
         if (mobEl) mobEl.value = pMobile;
+
         const emailEl = document.getElementById("vipEmail");
         if (emailEl && !emailEl.value && pEmail) emailEl.value = pEmail;
+
+        const areaEl = document.getElementById("vipArea");
+        if (areaEl && !areaEl.value && pArea) areaEl.value = pArea;
+
+        const addrEl = document.getElementById("vipAddress");
+        if (addrEl && !addrEl.value && pAddr) addrEl.value = pAddr;
+
+        const cityEl = document.getElementById("vipCity");
+        if (cityEl && !cityEl.value && pCity) cityEl.value = pCity;
+
+        const distEl = document.getElementById("vipDistrict");
+        if (distEl && !distEl.value && pDistrict) distEl.value = pDistrict;
+
+        const stateEl = document.getElementById("vipState");
+        if (stateEl && !stateEl.value && pState) stateEl.value = pState;
+
         const pinEl = document.getElementById("vipPincode");
         if (pinEl && !pinEl.value && pPin) {
             pinEl.value = pPin;
             verifyVipPincode(true);
         }
-        const addrEl = document.getElementById("vipAddress");
-        if (addrEl && !addrEl.value && pAddr) addrEl.value = pAddr;
 
         if (plan === "vip" || plan === "pending") {
             showExistingVipStatus(plan, currentPatient);
@@ -228,7 +258,77 @@ function showExistingVipStatus(plan, patient) {
 }
 
 // =======================================================
-// 3. LIVE HEALTH CAMP LISTENER (APPLIES ONLY IN CAMP VIP MODE)
+// 3. GPS LOCATION DETECTOR (ENGLISH ONLY — SAME AS PROFILE)
+// =======================================================
+function detectVipLocation() {
+    const btn = document.getElementById("btnVipDetectLocation");
+    const statusMsg = document.getElementById("vipLocationStatus");
+
+    if (!navigator.geolocation) {
+        statusMsg.style.color = "var(--danger)";
+        statusMsg.innerText = "GPS location is not supported by your browser. Please enter address manually below.";
+        return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Detecting Exact Location...';
+    statusMsg.style.color = "var(--primary)";
+    statusMsg.innerText = "Please allow location access on your device...";
+
+    navigator.geolocation.getCurrentPosition(
+        async (position) => {
+            const lat = position.coords.latitude.toFixed(6);
+            const lng = position.coords.longitude.toFixed(6);
+            vipGeoData = {
+                lat: lat,
+                lng: lng,
+                map_link: `https://www.google.com/maps?q=${lat},${lng}`
+            };
+
+            try {
+                const geo = (typeof window.bhavyaReverseGeocodeEnglish === "function")
+                    ? await window.bhavyaReverseGeocodeEnglish(lat, lng)
+                    : null;
+
+                if (geo) {
+                    if (geo.area) document.getElementById("vipArea").value = geo.area;
+                    if (geo.fullAddress) document.getElementById("vipAddress").value = geo.fullAddress;
+                    if (geo.city) document.getElementById("vipCity").value = geo.city;
+                    if (geo.district) document.getElementById("vipDistrict").value = geo.district;
+                    if (geo.state) document.getElementById("vipState").value = geo.state;
+                    if (geo.pincode) {
+                        document.getElementById("vipPincode").value = geo.pincode;
+                        verifyVipPincode(false);
+                    }
+
+                    statusMsg.style.color = "var(--success-dark)";
+                    statusMsg.innerHTML = '<i class="fas fa-check-circle"></i> GPS location detected in English! Verify Sector/Area and House No. below.';
+                } else {
+                    statusMsg.style.color = "#b45309";
+                    statusMsg.innerText = "GPS pin captured! Please verify Sector/Area, City & Pincode manually below.";
+                }
+            } catch (e) {
+                statusMsg.style.color = "#b45309";
+                statusMsg.innerText = "GPS pin captured! Please enter Sector/Area, City & Pincode manually below.";
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-check"></i> Location Detected (Re-detect)';
+            }
+        },
+        (err) => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-crosshairs"></i> Detect My Current Location (GPS)';
+            statusMsg.style.color = "var(--danger)";
+            statusMsg.innerText = err.code === 1
+                ? "Location permission denied. Please turn on GPS or enter your address manually below."
+                : "Could not detect location. Please enter your address manually below.";
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+}
+
+// =======================================================
+// 4. LIVE HEALTH CAMP LISTENER (APPLIES ONLY IN CAMP VIP MODE)
 // =======================================================
 function startLiveCampVipListener() {
     try {
@@ -338,7 +438,7 @@ function applyCampVipPricingUI() {
     document.getElementById("plan1Price").innerText = `₹${(hasCamp1 ? camp1 : regularPrice1).toLocaleString("en-IN")}`;
     document.getElementById("plan1Save").innerText = (hasCamp1 && regularPrice1 > camp1)
         ? `Save ₹${(regularPrice1 - camp1).toLocaleString("en-IN")} at Health Camp!`
-        : "1 Year Full Benefits";
+        : "1 Year Full VIP Benefits";
 
     // Update Plan 2 Card
     const card2 = document.getElementById("planCard2");
@@ -403,7 +503,7 @@ function selectPayMode(mode) {
 }
 
 // =======================================================
-// 4. PINCODE CHECK (CENTER VISIT FALLBACK + BAHADURGARH ADDRESS)
+// 5. PINCODE CHECK (CENTER VISIT FALLBACK + BAHADURGARH ADDRESS)
 // =======================================================
 function verifyVipPincode(silent = false) {
     const pin = document.getElementById("vipPincode").value.trim().replace(/\D/g, "");
@@ -431,12 +531,11 @@ function verifyVipPincode(silent = false) {
         isPincodeHomeEligible = true;
         vipCenterVisitConfirmed = false;
         if (fallbackBox) fallbackBox.style.display = "none";
-        msg.style.color = "var(--success)";
+        msg.style.color = "var(--success-dark)";
         msg.innerHTML = `<i class="fas fa-check-circle"></i> Free Home Sample Collection &amp; VIP Service available in ${pin}!`;
         updateVipBillSummary();
         return true;
     } else {
-        // Pincode not in home collection list -> Allow VIP via Center Visit Only with proper center address
         isPincodeHomeEligible = false;
         if (fallbackBox) fallbackBox.style.display = "block";
         vipCenterVisitConfirmed = centerCb ? centerCb.checked : true;
@@ -459,7 +558,7 @@ function handleVipCenterVisitToggle() {
 }
 
 // =======================================================
-// 5. PROMO CODE & VIP REFERRAL (₹0 DISCOUNT -> ₹100 + ₹100 WALLET REWARD)
+// 6. PROMO CODE & VIP REFERRAL (₹0 DISCOUNT -> ₹100 + ₹100 WALLET REWARD)
 // =======================================================
 async function applyVipPromoOrRef() {
     if (isCampVipOfferActiveForPlan(selectedMemberCount)) return;
@@ -483,7 +582,7 @@ async function applyVipPromoOrRef() {
         if (!db) throw new Error("Service unavailable");
         const basePrice = selectedMemberCount === 2 ? regularPrice2 : regularPrice1;
 
-        // 1. Check Promo Codes collection (Admin custom promo codes)
+        // 1. Check Promo Codes collection
         const promoDoc = await db.collection("promo_codes").doc(code).get();
         if (promoDoc.exists) {
             const p = promoDoc.data();
@@ -513,7 +612,7 @@ async function applyVipPromoOrRef() {
             const label = appliedPromo.discount_type === "percent"
                 ? `${appliedPromo.discount_value}% OFF`
                 : `₹${appliedPromo.discount_value} OFF`;
-            msg.style.color = "var(--success)";
+            msg.style.color = "var(--success-dark)";
             msg.innerHTML = `<i class="fas fa-check-circle"></i> Promo Code Applied! ${label} discount added.`;
             input.readOnly = true;
             btnApply.style.display = "none";
@@ -522,7 +621,7 @@ async function applyVipPromoOrRef() {
             return;
         }
 
-        // 2. Check Referral Code (NO ₹100 instant discount -> ₹100 Self Wallet + ₹100 Referrer Wallet on VIP Completion!)
+        // 2. Check Referral Code (₹100 Self Wallet + ₹100 Referrer Wallet on VIP Completion)
         const allowSelf = String(sheetRules.allow_self_referral || "FALSE").toUpperCase() === "TRUE";
         const myId = String((currentPatient && (currentPatient.referral_code || currentPatient.user_id)) || localStorage.getItem("bhavya_user_id") || "").toUpperCase();
         if (!allowSelf && myId && code === myId) {
@@ -547,7 +646,7 @@ async function applyVipPromoOrRef() {
             };
             appliedPromo = null;
 
-            msg.style.color = "var(--success)";
+            msg.style.color = "var(--success-dark)";
             msg.innerHTML = `<i class="fas fa-check-circle"></i> Referral Code Applied! ₹${VIP_REFERRAL_SELF_REWARD} will be added to your wallet &amp; ₹${VIP_REFERRAL_REFERRER_REWARD} to your referrer's wallet once VIP membership is activated.`;
             input.readOnly = true;
             btnApply.style.display = "none";
@@ -580,7 +679,7 @@ function removeVipCode() {
 }
 
 // =======================================================
-// 6. BILL CALCULATION & SCREENSHOT COMPRESSION
+// 7. BILL CALCULATION & SCREENSHOT COMPRESSION
 // =======================================================
 function getComputedVipBill() {
     const baseFee = selectedMemberCount === 2 ? regularPrice2 : regularPrice1;
@@ -596,7 +695,6 @@ function getComputedVipBill() {
         return { baseFee, discount, discountLabel, finalPayable: campRate, isCampRateApplied: true };
     }
 
-    // Only Promo Codes deduct from bill; Referral Codes give ₹100+₹100 wallet credit after VIP approval
     if (appliedPromo) {
         discount = appliedPromo.discount_type === "percent"
             ? Math.round((baseFee * appliedPromo.discount_value) / 100)
@@ -669,29 +767,36 @@ function bindScreenshotInput() {
 }
 
 // =======================================================
-// 7. SUBMIT VIP APPLICATION
+// 8. SUBMIT VIP APPLICATION (SAVES SEPARATE ADDRESS FIELDS)
 // =======================================================
 async function submitVipApplication() {
     if (!db || !currentUser) {
         return showMsg("Please login again to submit your VIP application.", "Login Required");
     }
 
-    const pinValid = verifyVipPincode(false);
-    if (!pinValid) {
-        return showMsg("Please enter a valid 6-digit pincode (or confirm Center Visit if your pincode is outside home collection area).", "Pincode / Mode Required");
-    }
-
     const m1 = document.getElementById("member1Name").value.trim();
     const m2 = document.getElementById("member2Name").value.trim();
     const mobile = document.getElementById("vipMobile").value.trim();
     const email = document.getElementById("vipEmail").value.trim().toLowerCase();
-    const address = document.getElementById("vipAddress").value.trim();
+
+    const area = document.getElementById("vipArea").value.trim();
+    const addressLine = document.getElementById("vipAddress").value.trim();
+    const city = document.getElementById("vipCity").value.trim();
+    const district = document.getElementById("vipDistrict").value.trim();
+    const state = document.getElementById("vipState").value.trim();
     const pincode = document.getElementById("vipPincode").value.trim().replace(/\D/g, "");
     const utr = document.getElementById("vipUtrInput").value.trim();
 
     if (!m1) return showMsg("Please enter Member 1 Full Name.", "Name Required");
     if (selectedMemberCount === 2 && !m2) return showMsg("Please enter Member 2 Full Name for the 2-Member Family Plan.", "Member 2 Required");
-    if (!address) return showMsg("Please enter your complete address.", "Address Required");
+    if (!area) return showMsg("Please enter your Sector / Colony / Local Area.", "Area Required");
+    if (!addressLine) return showMsg("Please enter your House No, Street & Landmark.", "Address Required");
+    if (!city) return showMsg("Please enter your City / Town.", "City Required");
+
+    const pinValid = verifyVipPincode(false);
+    if (!pinValid) {
+        return showMsg("Please enter a valid 6-digit pincode (or confirm Center Visit if your pincode is outside home collection area).", "Pincode / Mode Required");
+    }
 
     if (selectedPayMode === "online_upi" && !utr && !uploadedScreenshotBase64) {
         return showMsg("Please enter the UPI Transaction ID / UTR or upload your payment screenshot.", "Payment Proof Required");
@@ -708,6 +813,8 @@ async function submitVipApplication() {
         const fulfillmentMode = bill.isCampRateApplied
             ? "camp_only"
             : (isPincodeHomeEligible ? "home_or_center" : "center_only");
+
+        const fullFormattedAddress = [addressLine, area, city, district, state].filter(Boolean).join(", ");
 
         const payModeLabels = {
             camp_desk: `Pay at Health Camp (${campConfig.area_name || "Camp Desk"})`,
@@ -727,14 +834,19 @@ async function submitVipApplication() {
             camp_area: bill.isCampRateApplied ? (campConfig.area_name || "") : ""
         };
 
-        // 1. Save VIP Request Document (₹0 activation cashback; ₹100+₹100 referral credited on Admin Approval)
-        await db.collection("vip_requests").doc(currentUser.uid).set({
+        // 1. Save VIP Request Document
+        const reqPayload = {
             uid: currentUser.uid,
             user_id: userId,
             patient_name: m1,
             mobile: mobile,
             email: email,
-            address: address,
+            area: area,
+            address: fullFormattedAddress,
+            street_address: addressLine,
+            city: city,
+            district: district,
+            state: state,
             pincode: pincode,
             fulfillment_mode: fulfillmentMode,
             members: membersArray,
@@ -759,16 +871,29 @@ async function submitVipApplication() {
             status: "pending",
             admin_remarks: "",
             created_at: firebase.firestore.FieldValue.serverTimestamp()
-        });
+        };
 
-        // 2. Update Patient Document
-        await db.collection("patients").doc(currentUser.uid).set({
+        if (vipGeoData.lat && vipGeoData.lng) {
+            reqPayload.location_lat = vipGeoData.lat;
+            reqPayload.location_lng = vipGeoData.lng;
+            reqPayload.map_link = vipGeoData.map_link;
+        }
+
+        await db.collection("vip_requests").doc(currentUser.uid).set(reqPayload);
+
+        // 2. Sync Separate Address Fields & Pending VIP Status on Patient Profile
+        const patientUpdate = {
             user_id: userId,
             referral_code: (currentPatient && currentPatient.referral_code) || userId,
             name: m1,
             patient_name: m1,
             email: email || (currentPatient && currentPatient.email) || "",
-            address: address,
+            area: area,
+            address: addressLine,
+            city: city,
+            city_village: city,
+            district: district,
+            state: state,
             pincode: pincode,
             current_plan_status: "pending",
             plan: "pending",
@@ -780,7 +905,15 @@ async function submitVipApplication() {
             vip_ecg_pft_pkg_remaining: selectedMemberCount,
             vip_details: vipDetailsObj,
             updated_at: firebase.firestore.FieldValue.serverTimestamp()
-        }, { merge: true });
+        };
+
+        if (vipGeoData.lat && vipGeoData.lng) {
+            patientUpdate.location_lat = vipGeoData.lat;
+            patientUpdate.location_lng = vipGeoData.lng;
+            patientUpdate.map_link = vipGeoData.map_link;
+        }
+
+        await db.collection("patients").doc(currentUser.uid).set(patientUpdate, { merge: true });
 
         syncPublicReferralCode((currentPatient && currentPatient.referral_code) || userId, currentUser.uid, userId);
 
@@ -815,7 +948,7 @@ async function submitVipApplication() {
                         <li><b>Plan:</b> ${selectedMemberCount} Member${selectedMemberCount > 1 ? "s" : ""} VIP Plan ${bill.isCampRateApplied ? `(Health Camp: ${escapeHtml(campConfig.area_name || "Camp")})` : ""}</li>
                         <li><b>Covered Members:</b> ${escapeHtml(membersArray.join(", "))}</li>
                         <li><b>Mobile:</b> ${escapeHtml(mobile)}</li>
-                        <li><b>Address:</b> ${escapeHtml(address)} - ${escapeHtml(pincode)}</li>
+                        <li><b>Address:</b> ${escapeHtml(fullFormattedAddress)} - ${escapeHtml(pincode)}</li>
                         <li><b>Payable Amount:</b> ₹${bill.finalPayable}</li>
                         <li><b>Payment Mode:</b> ${escapeHtml(payModeLabels[selectedPayMode])} ${utr ? `(UTR: ${escapeHtml(utr)})` : ""}</li>
                         ${refRewardHtml}
