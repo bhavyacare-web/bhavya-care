@@ -25,7 +25,7 @@ try {
 
 const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec";
 
-// Replace this with your direct Google Business Profile "Ask for Reviews" link (e.g. https://g.page/r/XXXXX/review)
+// Direct Google Business Profile Review Link
 const GOOGLE_REVIEW_URL = "https://www.google.com/maps/search/?api=1&query=Bhavya+Diagnostics+Main+Jhajjar+Road+Bahadurgarh";
 
 let isUserVip = false;
@@ -71,6 +71,10 @@ function escapeHtml(str) {
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
+}
+
+function escapeRegex(str) {
+    return String(str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function normalizeOrderId(id) {
@@ -216,8 +220,38 @@ function showToast(message, type = "success") {
 }
 
 // =======================================================
-// DOB -> AUTO AGE CALCULATOR (YEARS)
+// DOB -> AUTO AGE CALCULATOR + FULL VISUAL SYNC
 // =======================================================
+const DASH_MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function syncDobVisualElements(dobVal) {
+    const labelEl = document.getElementById("dobFormattedLabel");
+    const daySel = document.getElementById("dobQuickDay");
+    const monthSel = document.getElementById("dobQuickMonth");
+    const yearSel = document.getElementById("dobQuickYear");
+
+    const clean = String(dobVal || "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
+        const [yyyy, mm, dd] = clean.split("-");
+        const mName = DASH_MONTH_NAMES[parseInt(mm, 10) - 1] || mm;
+        if (labelEl) {
+            labelEl.classList.remove("empty");
+            labelEl.innerHTML = `<i class="far fa-calendar-check" style="color:#059669;"></i> ${dd}-${mName}-${yyyy} (${dd}/${mm}/${yyyy})`;
+        }
+        if (daySel) daySel.value = dd;
+        if (monthSel) monthSel.value = mm;
+        if (yearSel) yearSel.value = yyyy;
+    } else {
+        if (labelEl) {
+            labelEl.classList.add("empty");
+            labelEl.innerHTML = `<i class="far fa-calendar-alt" style="color:var(--primary);"></i> Tap to select Date of Birth`;
+        }
+        if (daySel) daySel.value = "";
+        if (monthSel) monthSel.value = "";
+        if (yearSel) yearSel.value = "";
+    }
+}
+
 function handleProfileDobChange() {
     const dobInput = document.getElementById("infoDob");
     const ageHidden = document.getElementById("infoAge");
@@ -225,6 +259,8 @@ function handleProfileDobChange() {
     if (!dobInput) return;
 
     const dobVal = dobInput.value;
+    syncDobVisualElements(dobVal);
+
     const calcAge = (typeof window.bhavyaCalcAgeFromDob === "function")
         ? window.bhavyaCalcAgeFromDob(dobVal)
         : "";
@@ -251,6 +287,7 @@ function setProfileDobAndAge(dobStr, fallbackAgeStr) {
         handleProfileDobChange();
     } else if (fallbackAgeStr) {
         if (dobInput) dobInput.value = "";
+        syncDobVisualElements("");
         if (ageHidden) ageHidden.value = String(fallbackAgeStr);
         if (ageBadge) {
             ageBadge.innerText = `${fallbackAgeStr} Yrs`;
@@ -258,6 +295,7 @@ function setProfileDobAndAge(dobStr, fallbackAgeStr) {
         }
     } else {
         if (dobInput) dobInput.value = "";
+        syncDobVisualElements("");
         if (ageHidden) ageHidden.value = "";
         if (ageBadge) ageBadge.style.display = "none";
     }
@@ -419,7 +457,7 @@ function switchTab(tabId, clickedEl) {
 }
 
 // =======================================================
-// FIRST-LETTER SMART DASHBOARD SEARCH BAR
+// FIRST-LETTER SMART DASHBOARD SEARCH + RELATED PACKAGES
 // =======================================================
 function handleGlobalSearch(e) {
     if (e.key === "Enter") executeGlobalSearch();
@@ -447,19 +485,24 @@ function handleDashLiveSearch() {
 
     const isPkgType = (s) => {
         const t = normalizeServiceType(s.service_type);
-        return t === "profile" || t === "package" || t === "discount_profile";
+        return t === "profile" || t === "package" || t === "discount_profile" || t === "health_package";
     };
 
     const isVip = (currentPlanStatus === "vip" || currentPlanStatus === "pending");
 
-    const renderSearchRow = (s, isPkg) => {
+    const renderSearchRow = (s, isPkg, includesTag = false) => {
         const price = dashFormatPrice(isVip ? (s.vip_price || s.basic_price) : (s.basic_price || s.service_price));
         const mrp = dashFormatPrice(s.service_price);
         const sId = String(s.service_id).replace(/'/g, "\\'");
         const safeName = dashFormatText(s.service_name).replace(/'/g, "\\'").replace(/"/g, "&quot;");
         const safeType = String(s.service_type || "").replace(/'/g, "\\'");
-        const badge = isPkg
-            ? `<span style="background:#e0f2fe;color:#0284c7;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;margin-left:5px;">PACKAGE</span>`
+
+        const pkgBadge = isPkg
+            ? `<span style="background:#e0f2fe;color:#0284c7;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;margin-left:5px;">PACKAGE${s.number_of_test ? " • " + escapeHtml(s.number_of_test) + " Tests" : ""}</span> <i class="fas fa-info-circle" style="color:var(--primary);font-size:12px;cursor:pointer;margin-left:3px;" onclick="event.stopPropagation(); showDashPopup('${sId}')" title="View included tests"></i>`
+            : "";
+
+        const includedNote = (isPkg && includesTag)
+            ? `<div style="font-size:11px;color:#059669;font-weight:700;margin-top:2px;"><i class="fas fa-check-circle"></i> Includes this test</div>`
             : "";
 
         const cartItem = dashPageCart.find(c => String(c.service_id) === String(s.service_id));
@@ -473,8 +516,9 @@ function handleDashLiveSearch() {
 
         return `<div class="ds-row">
                     <div class="ds-left" onclick="window.location.href='../booking/booking.html?search=${encodeURIComponent(dashFormatText(s.service_name))}'">
-                        <span class="ds-name">${escapeHtml(dashFormatText(s.service_name))}${badge}</span>
+                        <span class="ds-name">${escapeHtml(dashFormatText(s.service_name))}${pkgBadge}</span>
                         <span class="ds-price">₹${price}${mrp > price ? ` <del style="color:#94a3b8;font-size:11px;margin-left:4px;">₹${mrp}</del>` : ""}</span>
+                        ${includedNote}
                     </div>
                     ${actionHtml}
                 </div>`;
@@ -494,27 +538,93 @@ function handleDashLiveSearch() {
         if (popular.length === 0) popular = pool.slice(0, 6);
 
         html += `<div style="padding:8px 14px; background:#f8fafc; font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase;">🔥 Popular Tests &amp; Packages</div>`;
-        popular.forEach(s => { html += renderSearchRow(s, isPkgType(s)); });
+        popular.forEach(s => { html += renderSearchRow(s, isPkgType(s), false); });
     } else {
         const ranked = (typeof window.bhavyaSmartSearch === "function")
             ? window.bhavyaSmartSearch(pool, query)
-            : pool.filter(s => String(s.service_name || "").toLowerCase().startsWith(query));
+            : pool.filter(s =>
+                String(s.service_name || "").toLowerCase().includes(query) ||
+                String(s.second_name || "").toLowerCase().includes(query)
+              );
 
         const tests = ranked.filter(s => !isPkgType(s)).slice(0, 6);
-        const pkgs = ranked.filter(s => isPkgType(s)).slice(0, 5);
+
+        // 1. Direct matching packages by name/alias/category
+        const pkgMap = new Map();
+        ranked.filter(s => isPkgType(s)).forEach(pkg => {
+            pkgMap.set(String(pkg.service_id), { pkg, score: 100, includesTag: false });
+        });
+
+        // 2. Related packages whose description includes the searched test (or top matched test names/acronyms)
+        if (query.length >= 2) {
+            const genericStopWords = new Set(["test", "tests", "profile", "package", "panel", "blood", "serum", "total", "level", "count", "checkup", "complete", "basic", "screen", "screening"]);
+            const qWordRegex = new RegExp(`(?:^|[\\s,(\\/\\-+])${escapeRegex(query)}`, "i");
+
+            const matchedTestTerms = [];
+            tests.slice(0, 3).forEach(t => {
+                const rawName = String(t.service_name || "").toLowerCase().trim();
+                const cleanBase = rawName.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+                if (cleanBase.length >= 3 && !genericStopWords.has(cleanBase)) {
+                    matchedTestTerms.push(cleanBase);
+                }
+                const parenMatches = rawName.match(/\(([^)]+)\)/g) || [];
+                parenMatches.forEach(m => {
+                    const inner = m.replace(/[()]/g, "").trim();
+                    if (inner.length >= 3 && !genericStopWords.has(inner)) {
+                        matchedTestTerms.push(inner);
+                    }
+                });
+            });
+            const uniqueTestTerms = [...new Set(matchedTestTerms)];
+
+            pool.forEach(s => {
+                if (!isPkgType(s)) return;
+                const pid = String(s.service_id);
+                const descText = String(s.description || "")
+                    .replace(/<br\s*\/?>/gi, " , ")
+                    .replace(/<[^>]+>/g, " ")
+                    .toLowerCase();
+                const secondText = String(s.second_name || "").toLowerCase();
+                const combined = `${descText} , ${secondText}`;
+
+                let matchedByInclude = false;
+                let score = 0;
+
+                if (qWordRegex.test(combined)) {
+                    matchedByInclude = true;
+                    score = 80;
+                } else if (uniqueTestTerms.some(term => new RegExp(`(?:^|[\\s,(\\/\\-+])${escapeRegex(term)}(?:$|[\\s,)\\/\\-+])`, "i").test(combined))) {
+                    matchedByInclude = true;
+                    score = 65;
+                }
+
+                if (matchedByInclude) {
+                    if (pkgMap.has(pid)) {
+                        pkgMap.get(pid).includesTag = true;
+                    } else {
+                        pkgMap.set(pid, { pkg: s, score, includesTag: true });
+                    }
+                }
+            });
+        }
+
+        const pkgs = Array.from(pkgMap.values())
+            .sort((a, b) => (b.score - a.score) || (dashFormatPrice(a.pkg.basic_price || a.pkg.service_price) - dashFormatPrice(b.pkg.basic_price || b.pkg.service_price)))
+            .slice(0, 6);
 
         if (tests.length === 0 && pkgs.length === 0) {
-            box.innerHTML = `<div style="padding:14px; text-align:center; color:#64748b; font-size:13px; font-weight:600;">No tests or packages starting with "${escapeHtml(query)}".</div>`;
+            box.innerHTML = `<div style="padding:14px; text-align:center; color:#64748b; font-size:13px; font-weight:600;">No tests or packages found for "${escapeHtml(query)}".</div>`;
             box.style.display = "block";
             return;
         }
         if (tests.length > 0) {
             html += `<div style="padding:7px 14px; background:#f8fafc; font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase;">🧪 Matching Tests</div>`;
-            tests.forEach(s => { html += renderSearchRow(s, false); });
+            tests.forEach(s => { html += renderSearchRow(s, false, false); });
         }
         if (pkgs.length > 0) {
-            html += `<div style="padding:7px 14px; background:#eff6ff; font-size:11px; font-weight:800; color:#2563eb; text-transform:uppercase;">📦 Matching Packages</div>`;
-            pkgs.forEach(s => { html += renderSearchRow(s, true); });
+            const hasIncluded = pkgs.some(x => x.includesTag);
+            html += `<div style="padding:7px 14px; background:#eff6ff; font-size:11px; font-weight:800; color:#2563eb; text-transform:uppercase;">📦 ${hasIncluded ? "Related Packages (Includes This Test)" : "Matching Packages"}</div>`;
+            pkgs.forEach(x => { html += renderSearchRow(x.pkg, true, x.includesTag); });
         }
     }
 
@@ -791,7 +901,6 @@ function startMobileLinkedListeners(rawMobile) {
             const rawData = doc.data();
             bookingsByMobileMap.set(doc.id, normalizeBookingDoc(doc.id, rawData));
 
-            // Backfill patient UID onto walk-in / camp booking so history stays permanently linked
             if (!rawData.uid && currentAuthUser && currentAuthUser.uid) {
                 db.collection("bookings").doc(doc.id).update({
                     uid: currentAuthUser.uid,
@@ -1144,7 +1253,16 @@ async function savePatientProfile() {
         return;
     }
 
-    const dobVal = document.getElementById("infoDob") ? document.getElementById("infoDob").value.trim() : "";
+    const dobInput = document.getElementById("infoDob");
+    const daySel = document.getElementById("dobQuickDay");
+    const monthSel = document.getElementById("dobQuickMonth");
+    const yearSel = document.getElementById("dobQuickYear");
+
+    let dobVal = dobInput ? dobInput.value.trim() : "";
+    if (!dobVal && daySel && monthSel && yearSel && daySel.value && monthSel.value && yearSel.value) {
+        dobVal = `${yearSel.value}-${monthSel.value}-${daySel.value}`;
+        if (dobInput) dobInput.value = dobVal;
+    }
     if (dobVal) handleProfileDobChange();
 
     const ageRaw = document.getElementById("infoAge") ? document.getElementById("infoAge").value.trim() : "";
