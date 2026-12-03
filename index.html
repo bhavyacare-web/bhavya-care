@@ -1621,7 +1621,7 @@
             slider.innerHTML = html;
         }
 
-        // FIRST-LETTER PREFIX SMART SEARCH
+        // FIRST-LETTER PREFIX SMART SEARCH + RELATED PACKAGES (INCLUDING SEARCHED TEST)
         function liveHomeSearch() {
             let query = document.getElementById("globalSearchInput").value.toLowerCase().trim();
             let resultsDiv = document.getElementById("homeSearchResults");
@@ -1631,16 +1631,25 @@
                 return;
             }
 
-            const isPkgType = (s) => {
-                const t = String(s.service_type || '').trim().toLowerCase();
-                return t === 'profile' || t === 'package' || t === 'discount_profile';
+            const escapeRegex = (str) => String(str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const safeHtml = (str) => String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+            const isHiddenService = (s) => {
+                const sid = String(s.service_id || "").toUpperCase();
+                const stype = String(s.service_type || "").trim().toLowerCase();
+                return sid === "VIP-FREE-001" || sid === "VIP-FREE-002" || sid.startsWith("SURP-") || stype.includes("surprise");
             };
 
-            const renderSearchRow = (s, isPkg) => {
+            const isPkgType = (s) => {
+                const t = String(s.service_type || "").trim().toLowerCase();
+                return t === "profile" || t === "package" || t === "discount_profile" || t === "health package";
+            };
+
+            const renderSearchRow = (s, isPkg, includesTag = false) => {
                 let price = homeFormatPrice(s.basic_price || s.service_price);
                 let totalMrp = homeFormatPrice(s.service_price);
                 let cleanName = homeFormatText(s.service_name);
-                let cleanType = String(s.service_type || '').replace(/'/g, "\\'");
+                let cleanType = String(s.service_type || "").replace(/'/g, "\\'");
                 let s_id = String(s.service_id).replace(/'/g, "\\'");
 
                 const cartItem = homePageCart.find(item => String(item.service_id) === String(s.service_id));
@@ -1649,13 +1658,17 @@
 
                 let actionBtnHtml = inCart
                     ? `<div class="qty-control" style="border-width:1px;"><button style="padding:4px 8px;" onclick="updateHomeQty('${s_id}', -1, ${price}, '${cleanName.replace(/'/g, "\\'")}', '${cleanType}')"><i class="fas fa-minus"></i></button><span class="qty-text" style="width:20px;">${currentQty}</span><button style="padding:4px 8px;" onclick="updateHomeQty('${s_id}', 1, ${price}, '${cleanName.replace(/'/g, "\\'")}', '${cleanType}')"><i class="fas fa-plus"></i></button></div>`
-                    : `<button onclick="updateHomeQty('${s_id}', 1, ${price}, '${cleanName.replace(/'/g, "\\'")}', '${cleanType}')" style="background:var(--primary-light); color:var(--primary); border:none; padding:8px 16px; border-radius:10px; font-weight:800; font-size:12px; cursor:pointer;">ADD +</button>`;
+                    : `<button onclick="updateHomeQty('${s_id}', 1, ${price}, '${cleanName.replace(/'/g, "\\'")}', '${cleanType}')" style="background:var(--primary-light); color:var(--primary); border:none; padding:8px 16px; border-radius:10px; font-weight:800; font-size:12px; cursor:pointer; flex-shrink:0;">ADD +</button>`;
 
                 let pkgBadge = isPkg
-                    ? `<span style="background:#e0f2fe; color:#0284c7; font-size:10px; font-weight:800; padding:2px 7px; border-radius:6px; margin-left:6px; vertical-align:middle;">PACKAGE${s.number_of_test ? ' • ' + s.number_of_test + ' Tests' : ''}</span> <i class="fas fa-info-circle" style="color:var(--primary); font-size:13px; cursor:pointer; margin-left:4px;" onclick="openHomeInfoModal('${s_id}')" title="View included tests"></i>`
+                    ? `<span style="background:#e0f2fe; color:#0284c7; font-size:10px; font-weight:800; padding:2px 7px; border-radius:6px; margin-left:6px; vertical-align:middle;">PACKAGE${s.number_of_test ? " • " + s.number_of_test + " Tests" : ""}</span> <i class="fas fa-info-circle" style="color:var(--primary); font-size:13px; cursor:pointer; margin-left:4px;" onclick="openHomeInfoModal('${s_id}')" title="View included tests"></i>`
                     : "";
 
-                return `<div style="display:flex; justify-content:space-between; align-items:center; padding:13px 16px; border-bottom:1px solid #f1f5f9;"><div style="flex:1; padding-right:10px;"><div style="font-weight:800; font-size:14px; color:#0f172a; margin-bottom:4px;">${cleanName}${pkgBadge}</div><div style="font-size:13px; color:#10b981; font-weight:800;">₹${price} <del style="color:#94a3b8; font-size:11px; font-weight:600; margin-left:5px;">₹${totalMrp}</del></div></div>${actionBtnHtml}</div>`;
+                let includedNote = (isPkg && includesTag)
+                    ? `<div style="font-size:11px; color:#059669; font-weight:700; margin-top:2px;"><i class="fas fa-check-circle"></i> Includes this test</div>`
+                    : "";
+
+                return `<div style="display:flex; justify-content:space-between; align-items:center; padding:13px 16px; border-bottom:1px solid #f1f5f9;"><div style="flex:1; padding-right:10px;"><div style="font-weight:800; font-size:14px; color:#0f172a; margin-bottom:3px;">${cleanName}${pkgBadge}</div><div style="font-size:13px; color:#10b981; font-weight:800;">₹${price} <del style="color:#94a3b8; font-size:11px; font-weight:600; margin-left:5px;">₹${totalMrp}</del></div>${includedNote}</div>${actionBtnHtml}</div>`;
             };
 
             let html = "";
@@ -1664,37 +1677,105 @@
                 const importantKeywords = ["cbc", "thyroid", "hba1c", "lipid", "lft", "kft", "vitamin d", "full body"];
                 let popular = [];
                 importantKeywords.forEach(k => {
-                    let match = homeAllServices.find(s => s.service_id !== "VIP-FREE-001" && s.service_id !== "VIP-FREE-002" && !popular.includes(s) && String(s.service_name).toLowerCase().startsWith(k));
+                    let match = homeAllServices.find(s => !isHiddenService(s) && !popular.includes(s) && String(s.service_name).toLowerCase().startsWith(k));
                     if (match) popular.push(match);
                 });
                 popular = popular.slice(0, 6);
-                if (popular.length === 0) popular = homeAllServices.filter(s => s.service_id !== "VIP-FREE-001" && s.service_id !== "VIP-FREE-002").slice(0, 6);
+                if (popular.length === 0) popular = homeAllServices.filter(s => !isHiddenService(s)).slice(0, 6);
 
                 html += `<div style="padding:10px 16px; background:#f8fafc; font-size:11.5px; font-weight:800; color:#64748b; text-transform:uppercase; border-bottom:1px solid #e2e8f0;">🔥 Popular Tests</div>`;
-                popular.forEach(s => { html += renderSearchRow(s, isPkgType(s)); });
+                popular.forEach(s => { html += renderSearchRow(s, isPkgType(s), false); });
                 html += `<div style="padding:12px; text-align:center; background:#f8fafc; cursor:pointer; color:var(--primary); font-size:13px; font-weight:800;" onclick="window.location.href='booking/booking.html'">View all tests &amp; packages <i class="fas fa-arrow-right"></i></div>`;
             } else {
                 const ranked = typeof window.bhavyaSmartSearch === "function"
                     ? window.bhavyaSmartSearch(homeAllServices, query)
-                    : [];
+                    : homeAllServices.filter(s => !isHiddenService(s) && (
+                        String(s.service_name || "").toLowerCase().includes(query) ||
+                        String(s.second_name || "").toLowerCase().includes(query)
+                    ));
 
                 let matchingTests = ranked.filter(s => !isPkgType(s)).slice(0, 6);
-                let matchingPackages = ranked.filter(s => isPkgType(s)).slice(0, 5);
+
+                // 1. Direct matching packages (by package name / alias / category)
+                const pkgMap = new Map();
+                ranked.filter(s => isPkgType(s)).forEach(pkg => {
+                    pkgMap.set(String(pkg.service_id), { pkg, score: 100, includesTag: false });
+                });
+
+                // 2. Related packages whose description includes the searched test (when query >= 2 chars)
+                if (query.length >= 2) {
+                    const genericStopWords = new Set(["test", "tests", "profile", "package", "panel", "blood", "serum", "total", "level", "count", "checkup", "complete", "basic", "screen", "screening"]);
+                    const qWordRegex = new RegExp(`(?:^|[\\s,(\\/\\-+])${escapeRegex(query)}`, "i");
+
+                    // Collect clean names & aliases of top 3 matched individual tests (so searching alias like "sugar" also finds packages listing "HbA1c" or "Glucose")
+                    const matchedTestTerms = [];
+                    matchingTests.slice(0, 3).forEach(t => {
+                        const rawName = String(t.service_name || "").toLowerCase().trim();
+                        const cleanBase = rawName.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+                        if (cleanBase.length >= 3 && !genericStopWords.has(cleanBase)) {
+                            matchedTestTerms.push(cleanBase);
+                        }
+                        // Also grab acronyms inside brackets e.g. (CBC), (TSH), (LFT), (KFT), (HbA1c)
+                        const parenMatches = rawName.match(/\(([^)]+)\)/g) || [];
+                        parenMatches.forEach(m => {
+                            const inner = m.replace(/[()]/g, "").trim();
+                            if (inner.length >= 3 && !genericStopWords.has(inner)) {
+                                matchedTestTerms.push(inner);
+                            }
+                        });
+                    });
+                    const uniqueTestTerms = [...new Set(matchedTestTerms)];
+
+                    homeAllServices.forEach(s => {
+                        if (isHiddenService(s) || !isPkgType(s)) return;
+                        const pid = String(s.service_id);
+                        const descText = String(s.description || "")
+                            .replace(/<br\s*\/?>/gi, " , ")
+                            .replace(/<[^>]+>/g, " ")
+                            .toLowerCase();
+                        const secondText = String(s.second_name || "").toLowerCase();
+                        const combined = `${descText} , ${secondText}`;
+
+                        let matchedByInclude = false;
+                        let score = 0;
+
+                        if (qWordRegex.test(combined)) {
+                            matchedByInclude = true;
+                            score = 80;
+                        } else if (uniqueTestTerms.some(term => new RegExp(`(?:^|[\\s,(\\/\\-+])${escapeRegex(term)}(?:$|[\\s,)\\/\\-+])`, "i").test(combined))) {
+                            matchedByInclude = true;
+                            score = 65;
+                        }
+
+                        if (matchedByInclude) {
+                            if (pkgMap.has(pid)) {
+                                pkgMap.get(pid).includesTag = true;
+                            } else {
+                                pkgMap.set(pid, { pkg: s, score, includesTag: true });
+                            }
+                        }
+                    });
+                }
+
+                const matchingPackages = Array.from(pkgMap.values())
+                    .sort((a, b) => (b.score - a.score) || (homeFormatPrice(a.pkg.basic_price || a.pkg.service_price) - homeFormatPrice(b.pkg.basic_price || b.pkg.service_price)))
+                    .slice(0, 6);
 
                 if (matchingTests.length === 0 && matchingPackages.length === 0) {
-                    resultsDiv.innerHTML = "<div style='padding:16px; text-align:center; color:#64748b; font-weight:600;'><i class='fas fa-search' style='font-size:22px; color:#cbd5e1; margin-bottom:8px;'></i><br>No tests or packages found starting with \"" + query + "\"</div>";
+                    resultsDiv.innerHTML = `<div style='padding:16px; text-align:center; color:#64748b; font-weight:600;'><i class='fas fa-search' style='font-size:22px; color:#cbd5e1; margin-bottom:8px;'></i><br>No tests or packages found for "${safeHtml(query)}"</div>`;
                     resultsDiv.style.display = "block";
                     return;
                 }
 
                 if (matchingTests.length > 0) {
                     html += `<div style="padding:9px 16px; background:#f8fafc; font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase; border-bottom:1px solid #e2e8f0;">🧪 Matching Tests</div>`;
-                    matchingTests.forEach(s => { html += renderSearchRow(s, false); });
+                    matchingTests.forEach(s => { html += renderSearchRow(s, false, false); });
                 }
 
                 if (matchingPackages.length > 0) {
-                    html += `<div style="padding:9px 16px; background:#eff6ff; font-size:11px; font-weight:800; color:#2563eb; text-transform:uppercase; border-bottom:1px solid #bfdbfe;">📦 Matching Packages</div>`;
-                    matchingPackages.forEach(s => { html += renderSearchRow(s, true); });
+                    const hasIncluded = matchingPackages.some(x => x.includesTag);
+                    html += `<div style="padding:9px 16px; background:#eff6ff; font-size:11px; font-weight:800; color:#2563eb; text-transform:uppercase; border-bottom:1px solid #bfdbfe;">📦 ${hasIncluded ? "Related Packages (Includes This Test)" : "Matching Packages"}</div>`;
+                    matchingPackages.forEach(x => { html += renderSearchRow(x.pkg, true, x.includesTag); });
                 }
 
                 html += `<div style="padding:12px; text-align:center; background:#f8fafc; cursor:pointer; color:var(--primary); font-size:13px; font-weight:800;" onclick="executeHomeSearch()">View all results <i class="fas fa-arrow-right"></i></div>`;
@@ -1703,7 +1784,6 @@
             resultsDiv.innerHTML = html;
             resultsDiv.style.display = "block";
         }
-
         function updateHomeQty(id, change, price, name, type) {
             id = String(id);
             let index = homePageCart.findIndex(item => String(item.service_id) === id);
