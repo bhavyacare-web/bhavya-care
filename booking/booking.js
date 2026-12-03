@@ -213,7 +213,20 @@ function isVipFreePackage(serviceId) {
 
 function isSurpriseItem(item) {
     const t = String(item.service_type || "").toLowerCase().trim().replace(/_/g, " ");
-    return t === "surprise package" || String(item.service_id || "").startsWith("SURP-");
+    return t === "surprise package" || String(item.service_id || "").toUpperCase().startsWith("SURP-");
+}
+
+function findCatalogServiceById(serviceId) {
+    const rawId = String(serviceId || "").trim();
+    const strippedId = rawId.replace(/^SURP-/i, "");
+    return allServices.find(s => String(s.service_id).trim() === rawId || String(s.service_id).trim() === strippedId);
+}
+
+function isSurpriseHomeEligible(item) {
+    const liveSvc = findCatalogServiceById(item.service_id);
+    const underlyingType = String((liveSvc && liveSvc.service_type) || item.underlying_service_type || "pathology").toLowerCase().trim();
+    if (underlyingType === "surprise_package" || underlyingType === "surprise package") return true;
+    return homeServiceCategories.includes(underlyingType);
 }
 
 function isCurrentOrderVipEligible() {
@@ -222,7 +235,7 @@ function isCurrentOrderVipEligible() {
 
 function getCampRate(serviceObj) {
     if (!serviceObj) return 0;
-    const liveSvc = allServices.find(s => String(s.service_id) === String(serviceObj.service_id));
+    const liveSvc = findCatalogServiceById(serviceObj.service_id);
     const rawCamp = Number(serviceObj.camp_price ?? (liveSvc ? liveSvc.camp_price : 0)) || 0;
     return rawCamp > 0 ? formatPrice(rawCamp) : 0;
 }
@@ -241,7 +254,7 @@ function getEffectiveItemPrice(serviceObj, forCart = false) {
 }
 
 // =======================================================
-// DOB -> AUTO AGE CALCULATOR (YEARS)
+// DOB -> AUTO AGE CALCULATOR + VISUAL DISPLAY SYNC
 // =======================================================
 function handleBookingDobChange() {
     const dobInput = document.getElementById("uDob");
@@ -250,6 +263,10 @@ function handleBookingDobChange() {
     if (!dobInput) return;
 
     const dobVal = dobInput.value;
+    if (typeof refreshBookingDobVisualDisplay === "function") {
+        refreshBookingDobVisualDisplay();
+    }
+
     const calcAge = (typeof window.bhavyaCalcAgeFromDob === "function")
         ? window.bhavyaCalcAgeFromDob(dobVal)
         : "";
@@ -276,6 +293,7 @@ function setBookingDobAndAge(dobStr, fallbackAgeStr) {
         handleBookingDobChange();
     } else if (fallbackAgeStr) {
         if (dobInput) dobInput.value = "";
+        if (typeof refreshBookingDobVisualDisplay === "function") refreshBookingDobVisualDisplay();
         if (ageHidden) ageHidden.value = String(fallbackAgeStr);
         if (ageBadge) {
             ageBadge.innerText = `${fallbackAgeStr} Yrs`;
@@ -283,6 +301,7 @@ function setBookingDobAndAge(dobStr, fallbackAgeStr) {
         }
     } else {
         if (dobInput) dobInput.value = "";
+        if (typeof refreshBookingDobVisualDisplay === "function") refreshBookingDobVisualDisplay();
         if (ageHidden) ageHidden.value = "";
         if (ageBadge) ageBadge.style.display = "none";
     }
@@ -473,7 +492,7 @@ function syncCartPricesWithCurrentPlan(forceUiUpdate = false) {
     let changed = false;
     cart.forEach(item => {
         if (isVipFreePackage(item.service_id) || isSurpriseItem(item)) return;
-        const liveSvc = allServices.find(s => String(s.service_id) === String(item.service_id));
+        const liveSvc = findCatalogServiceById(item.service_id);
         const targetPrice = liveSvc
             ? getEffectiveItemPrice(liveSvc, true)
             : (isCampBookingMode && campConfig.active && Number(item.camp_price) > 0
@@ -526,7 +545,7 @@ function formatPrice(price) {
 }
 
 // =======================================================
-// PARSE LABS FROM SERVICES SHEET COLUMN R
+// PARSE LABS FROM SERVICES SHEET COLUMN R (INCLUDING SURPRISE)
 // =======================================================
 function parseLabsFromColumnR(labsRawString) {
     const raw = String(labsRawString || "").trim();
@@ -550,7 +569,8 @@ function getLabsForService(serviceObj) {
             raw_label: "Bhavya Diagnostics (ECG + PFT + 50+ BCA)"
         }];
     }
-    const liveSvc = allServices.find(s => String(s.service_id) === String(serviceObj.service_id));
+    // Lookup by exact ID or stripped SURP- ID so Surprise Package always reads Column R (labs) from Sheet
+    const liveSvc = findCatalogServiceById(serviceObj.service_id);
     const labsStr = (liveSvc && liveSvc.labs) || serviceObj.labs || "";
     return parseLabsFromColumnR(labsStr);
 }
@@ -613,6 +633,7 @@ function fetchBookingData() {
                 if (currentView === "booking") {
                     renderServices(document.getElementById("searchInput").value.toLowerCase());
                 } else if (currentView === "cart") {
+                    autoAssignGroupLabs();
                     renderGroupedCart();
                 }
             }
@@ -1023,7 +1044,7 @@ function updateQty(id, change, price, name, type) {
         cart[index].qty += change;
         if (cart[index].qty <= 0) cart.splice(index, 1);
     } else if (change > 0) {
-        const svcObj = allServices.find(s => String(s.service_id) === id);
+        const svcObj = findCatalogServiceById(id);
         const campP = svcObj ? getCampRate(svcObj) : 0;
         const effectivePrice = svcObj ? getEffectiveItemPrice(svcObj, currentView === "cart") : price;
 
@@ -1111,7 +1132,6 @@ function toggleView(view) {
         window.scrollTo(0, 0);
         updateCartUI();
 
-        // Always ensure categories & packages load immediately when returning to booking view
         if (allServices.length === 0) {
             fetchBookingData();
         } else {
@@ -1122,7 +1142,7 @@ function toggleView(view) {
 }
 
 function openModal(serviceId) {
-    const service = allServices.find(s => String(s.service_id) === String(serviceId));
+    const service = findCatalogServiceById(serviceId);
     if (!service) return;
 
     document.getElementById("modalTitle").innerText = formatText(service.service_name);
@@ -1141,7 +1161,7 @@ function openModal(serviceId) {
 function closeModal() { document.getElementById("infoModal").classList.remove("active"); }
 
 window.openServiceDetailsById = function (serviceId) {
-    const svc = allServices.find(s => String(s.service_id) === String(serviceId));
+    const svc = findCatalogServiceById(serviceId);
     if (!svc) return showToast("Details not available right now.", "error");
     const t = String(svc.service_type || "").toLowerCase().trim();
     if (t === "profile" || t === "package" || t === "discount_profile") {
@@ -1185,7 +1205,7 @@ function claimVipPackage(pkgId, targetMember = "") {
     isBookingForOtherPatient = false;
 
     const existingIdx = cart.findIndex(c => String(c.service_id).toUpperCase() === id);
-    const service = allServices.find(s => String(s.service_id).toUpperCase() === id);
+    const service = findCatalogServiceById(id);
     const defaultName = id === "VIP-FREE-002"
         ? "VIP Package: ECG + PFT + 50+ Body Parameters"
         : "VIP Package: Platinum Blood Health Package";
@@ -1677,7 +1697,16 @@ async function savePatientInfo() {
         isBookingForOtherPatient = false;
     }
 
-    const dobVal = document.getElementById("uDob") ? document.getElementById("uDob").value.trim() : "";
+    const dobInput = document.getElementById("uDob");
+    const daySel = document.getElementById("uDobQuickDay");
+    const monthSel = document.getElementById("uDobQuickMonth");
+    const yearSel = document.getElementById("uDobQuickYear");
+
+    let dobVal = dobInput ? dobInput.value.trim() : "";
+    if (!dobVal && daySel && monthSel && yearSel && daySel.value && monthSel.value && yearSel.value) {
+        dobVal = `${yearSel.value}-${monthSel.value}-${daySel.value}`;
+        if (dobInput) dobInput.value = dobVal;
+    }
     if (dobVal) handleBookingDobChange();
 
     const ageRaw = document.getElementById("uAge") ? document.getElementById("uAge").value.trim() : "";
@@ -1789,8 +1818,10 @@ async function savePatientInfo() {
 
     cart.forEach(item => {
         let type = (item.service_type || "pathology").toLowerCase().trim();
-        if (campActive || String(item.service_id).toUpperCase() === "VIP-FREE-002" || isSurpriseItem(item)) {
+        if (campActive || String(item.service_id).toUpperCase() === "VIP-FREE-002") {
             item.fulfillment = "center";
+        } else if (isSurpriseItem(item)) {
+            item.fulfillment = (canHomeCollect && isSurpriseHomeEligible(item)) ? "home" : "center";
         } else if (String(item.service_id).toUpperCase() === "VIP-FREE-001") {
             item.fulfillment = canHomeCollect ? "home" : "center";
         } else if (!canHomeCollect) {
@@ -1808,8 +1839,10 @@ async function savePatientInfo() {
     document.getElementById("step2-nav").classList.add("active");
     document.getElementById("sumName").innerText = bookingData.name + (isBookingForOtherPatient ? " (Basic Plan)" : "");
     const sumAgEl = document.getElementById("sumAgeGender");
-    if (sumAgEl) sumAgEl.innerText = `(${bookingData.age} Yrs • ${bookingData.gender})`;
+    if (sumAgEl) sumAgEl.innerText = `${bookingData.age} Yrs • ${bookingData.gender}`;
     document.getElementById("sumMobile").innerText = "+91 " + bookingData.mobile;
+    const sumEmailRow = document.getElementById("sumEmailRow");
+    if (sumEmailRow) sumEmailRow.style.display = bookingData.email ? "block" : "none";
     document.getElementById("sumEmail").innerText = bookingData.email || "";
     document.getElementById("sumCityPin").innerText = `${area}, ${city.toUpperCase()} - ${pin}`;
     document.getElementById("sumAddress").innerText = addr;
@@ -1835,7 +1868,7 @@ function editPatientInfo() {
 }
 
 // =======================================================
-// SMART COMMON LAB CLUSTERING
+// SMART COMMON LAB CLUSTERING (SURPRISE USES SHEET LABS COLUMN)
 // =======================================================
 function buildSmartLabClusters() {
     const clusters = [];
@@ -1853,17 +1886,8 @@ function buildSmartLabClusters() {
                 items: [{ ...item, originalIndex: index }],
                 commonLabs: getLabsForService(item)
             });
-        } else if (isSurpriseItem(item)) {
-            clusters.push({
-                id: "surprise-cluster",
-                title: "Surprise Test Package",
-                icon: "fas fa-gift",
-                specialType: "surprise",
-                homeEligible: false,
-                items: [{ ...item, originalIndex: index }],
-                commonLabs: [{ lab_id: "BHAVYACARE-INTERNAL", lab_name: "Bhavya Diagnostics Nodal Center", tags: ["SURPRISE"], raw_label: "Bhavya Diagnostics Nodal Center" }]
-            });
         } else {
+            // Both normal items AND Surprise Package items read their labs from Sheet Column R
             regularItems.push({ ...item, originalIndex: index, eligibleLabs: getLabsForService(item) });
         }
     });
@@ -1902,18 +1926,22 @@ function buildSmartLabClusters() {
         }
 
         const allHomeEligible = !campActive && groupItems.every(it => {
+            if (isSurpriseItem(it)) return isSurpriseHomeEligible(it);
             const t = (it.service_type || "pathology").toLowerCase().trim();
             return homeServiceCategories.includes(t) || String(it.service_id).toUpperCase() === "VIP-FREE-001";
         });
 
-        const title = (clusters.filter(c => !c.specialType).length === 0 && remaining.length === 0)
-            ? (campActive ? `Health Camp Tests (${campConfig.area_name || "Camp"})` : "Selected Tests & Packages")
-            : `Lab Group ${clusterCounter}`;
+        const isOnlySurpriseGroup = groupItems.every(it => isSurpriseItem(it));
+        const title = isOnlySurpriseGroup
+            ? "Surprise Test Package"
+            : ((clusters.filter(c => !c.specialType).length === 0 && remaining.length === 0)
+                ? (campActive ? `Health Camp Tests (${campConfig.area_name || "Camp"})` : "Selected Tests & Packages")
+                : `Lab Group ${clusterCounter}`);
 
         clusters.push({
             id: "cluster-" + clusterCounter,
             title: title,
-            icon: campActive ? "fas fa-campground" : "fas fa-notes-medical",
+            icon: isOnlySurpriseGroup ? "fas fa-gift" : (campActive ? "fas fa-campground" : "fas fa-notes-medical"),
             specialType: null,
             homeEligible: allHomeEligible,
             items: groupItems,
@@ -1937,16 +1965,6 @@ function autoAssignGroupLabs() {
                 if (!orig) return;
                 orig.selected_lab_id = "BHAVYA_DIAGNOSTICS";
                 orig.selected_lab_name = "Bhavya Diagnostics (ECG + PFT + 50+ BCA)";
-                orig.fulfillment = "center";
-            });
-            return;
-        }
-        if (cluster.specialType === "surprise") {
-            cluster.items.forEach(ci => {
-                const orig = cart[ci.originalIndex];
-                if (!orig) return;
-                orig.selected_lab_id = "BHAVYACARE-INTERNAL";
-                orig.selected_lab_name = "Bhavya Diagnostics Nodal Center";
                 orig.fulfillment = "center";
             });
             return;
@@ -1994,7 +2012,7 @@ function renderGroupedCart() {
 
         cluster.items.forEach(item => {
             let itemPrice = Number(item.price || 0);
-            const liveSvc = allServices.find(s => String(s.service_id) === String(item.service_id));
+            const liveSvc = findCatalogServiceById(item.service_id);
             const mrpUnit = Number(item.mrp_price || (liveSvc ? liveSvc.service_price : itemPrice));
             const isFreeVip = isVipFreePackage(item.service_id);
             const memberTag = isFreeVip && item.vip_target_member
@@ -2017,24 +2035,16 @@ function renderGroupedCart() {
                 </div>`;
         });
 
-        if (cluster.specialType === "vip_bhavya" || cluster.specialType === "surprise") {
-            const isVipB = cluster.specialType === "vip_bhavya";
-            const themeColor = isVipB ? "var(--primary)" : "#d946ef";
-            const themeBg = isVipB ? "var(--primary-soft)" : "#fdf4ff";
-            const themeBorder = isVipB ? "#bfdbfe" : "#f0abfc";
-            const subtitle = isVipB
-                ? "Performed directly at Bhavya Diagnostics Center, Main Jhajjar Road, Bahadurgarh."
-                : "Processed by Bhavya Diagnostics Nodal Center.";
-
+        if (cluster.specialType === "vip_bhavya") {
             html += `
-            <div style="background:${themeBg}; border:1px solid ${themeBorder}; border-radius:12px; padding:13px; margin-top:12px;">
-                <div class="lab-card selected" style="border-color:${themeColor}; background:#ffffff; margin-bottom:0; cursor:default;">
-                    <div class="lab-icon-box" style="background:${themeColor}; color:white;">
+            <div style="background:var(--primary-soft); border:1px solid #bfdbfe; border-radius:12px; padding:13px; margin-top:12px;">
+                <div class="lab-card selected" style="border-color:var(--primary); background:#ffffff; margin-bottom:0; cursor:default;">
+                    <div class="lab-icon-box" style="background:var(--primary); color:white;">
                         <i class="fas fa-hospital"></i>
                     </div>
                     <div class="lab-info">
-                        <h4 class="lab-name" style="color:${themeColor};">Bhavya Diagnostics <span class="badge-small" style="background:var(--warning); color:white;">${isVipB ? "VIP INCLUDED" : "SURPRISE"}</span></h4>
-                        <p class="lab-addr">${subtitle}</p>
+                        <h4 class="lab-name" style="color:var(--primary);">Bhavya Diagnostics <span class="badge-small" style="background:var(--warning); color:white;">VIP INCLUDED</span></h4>
+                        <p class="lab-addr">Performed directly at Bhavya Diagnostics Center, Main Jhajjar Road, Bahadurgarh.</p>
                     </div>
                 </div>
             </div></div>`;
@@ -2151,12 +2161,12 @@ function renderCartRecommendations() {
         return;
     }
 
-    const cartIds = new Set(cart.map(c => String(c.service_id)));
+    const cartIds = new Set(cart.map(c => String(c.service_id).replace(/^SURP-/i, "")));
     const cartKeywords = new Set();
     const cartCategories = new Set();
 
     cart.forEach(item => {
-        const liveSvc = allServices.find(s => String(s.service_id) === String(item.service_id));
+        const liveSvc = findCatalogServiceById(item.service_id);
         extractKeywordsFromText(item.service_name).forEach(k => cartKeywords.add(k));
         if (liveSvc) {
             extractKeywordsFromText(liveSvc.second_name).forEach(k => cartKeywords.add(k));
@@ -2242,7 +2252,7 @@ function renderCartRecommendations() {
 }
 
 // =======================================================
-// TIME SLOT SELECTION (SMOOTH EVEN WITH SURPRISE PACKAGE)
+// TIME SLOT SELECTION
 // =======================================================
 function parseTime(t) {
     if (!t) return null;
@@ -2278,31 +2288,11 @@ function renderLabTimeSelectors() {
 
     let todayStr = new Date().toISOString().split("T")[0];
     let html = `<h3 style="font-size:14.5px; font-weight:800; margin:0 0 12px; color:var(--text-main);">Select Appointment Date &amp; Time</h3>`;
-    let normalLabIds = uniqueLabIds.filter(id => id !== "BHAVYACARE-INTERNAL");
-    let hasNormalLab = normalLabIds.length > 0;
     const campActive = isCampBookingMode && campConfig && campConfig.active;
 
-    // Sync Surprise slot automatically from any normal lab slot if already chosen
-    if (hasNormalLab && uniqueLabIds.includes("BHAVYACARE-INTERNAL")) {
-        const refSlot = labSlots[normalLabIds[0]];
-        if (refSlot && refSlot.date && refSlot.time) {
-            labSlots["BHAVYACARE-INTERNAL"] = {
-                date: refSlot.date,
-                time: refSlot.time,
-                lab_name: "Bhavya Diagnostics Nodal Center"
-            };
-        }
-    }
-
     uniqueLabIds.forEach(labId => {
-        if (labId === "BHAVYACARE-INTERNAL" && hasNormalLab) {
-            if (!labSlots[labId]) labSlots[labId] = { date: "", time: "", lab_name: "Bhavya Diagnostics Nodal Center" };
-            return;
-        }
-
         const sampleItem = cart.find(c => c.selected_lab_id === labId);
         let labName = (sampleItem && sampleItem.selected_lab_name) ? sampleItem.selected_lab_name : "Selected Lab";
-        if (labId === "BHAVYACARE-INTERNAL") labName = "Bhavya Diagnostics Nodal Center";
 
         let fulfills = cart.filter(c => c.selected_lab_id === labId).map(c => c.fulfillment);
         let fText = campActive
@@ -2339,11 +2329,6 @@ function updateLabDate(labId, dateStr, isRenderCall = false) {
     if (!labSlots[labId]) labSlots[labId] = { date: "", time: "" };
     labSlots[labId].date = dateStr;
     if (!isRenderCall) labSlots[labId].time = "";
-
-    if (labId !== "BHAVYACARE-INTERNAL" && labSlots["BHAVYACARE-INTERNAL"]) {
-        labSlots["BHAVYACARE-INTERNAL"].date = dateStr;
-        if (!isRenderCall) labSlots["BHAVYACARE-INTERNAL"].time = "";
-    }
 
     let container = document.getElementById(`slots-${labId}`);
     if (!container || !dateStr) return;
@@ -2384,11 +2369,6 @@ function selectLabTime(labId, timeStr) {
     if (!labSlots[labId]) labSlots[labId] = { date: "", time: "" };
     labSlots[labId].time = timeStr;
 
-    if (labId !== "BHAVYACARE-INTERNAL" && labSlots["BHAVYACARE-INTERNAL"]) {
-        labSlots["BHAVYACARE-INTERNAL"].date = labSlots[labId].date;
-        labSlots["BHAVYACARE-INTERNAL"].time = timeStr;
-    }
-
     const slotButtons = document.querySelectorAll(`#slots-${labId} .slot-btn`);
     slotButtons.forEach(btn => {
         btn.classList.toggle("selected", btn.innerText === timeStr);
@@ -2416,12 +2396,10 @@ function selectLabTime(labId, timeStr) {
 
 // =======================================================
 // PROMO CODE + GUEST-FRIENDLY REFERRAL CODE LOOKUP
-// (REFERRAL PAYOUT CREDITED ONLY AFTER BOOKING COMPLETION)
 // =======================================================
 function getEligibleReferralAndWalletSubtotal() {
     let allowedTypesStr = appRules.wallet_applicable_services_type || appRules.referral_applicable_services_type || "pathology, test, blood test, profile, package";
     let allowedTypes = allowedTypesStr.toLowerCase().split(",").map(s => s.trim());
-    // Ensure core pathology & profile/package items are always eligible even when mixed with ECG/PFT/Surprise/VIP items
     ["pathology", "test", "blood test", "profile", "package"].forEach(core => {
         if (!allowedTypes.includes(core)) allowedTypes.push(core);
     });
@@ -2462,7 +2440,6 @@ async function applyCodeOrReferral() {
     try {
         if (!db) throw new Error("offline");
 
-        // 1. Check Promo Codes
         const promoSnap = await db.collection("promo_codes").doc(code).get();
         if (promoSnap.exists) {
             const promo = promoSnap.data();
@@ -2505,7 +2482,6 @@ async function applyCodeOrReferral() {
             return;
         }
 
-        // 2. Check Referral Code directly (NO LOGIN REQUIRED — Works for both Guests & Logged-in Users)
         const authUser = await getAuthUser();
         const eligibleSubtotal = getEligibleReferralAndWalletSubtotal();
         let minOrderRef = Number(appRules.min_order_for_referral || 300);
@@ -2586,7 +2562,7 @@ function removeAppliedCode() {
 }
 
 // =======================================================
-// BILL & SAVINGS CALCULATION (MIXED CATEGORY SUPPORT)
+// BILL & SAVINGS CALCULATION
 // =======================================================
 function calculateFinalBill() {
     let subtotal = 0;
@@ -2603,7 +2579,7 @@ function calculateFinalBill() {
         const qty = Number(item.qty || 1);
         if (isVipFreePackage(item.service_id)) hasVipPackage = true;
 
-        const liveSvc = allServices.find(s => String(s.service_id) === String(item.service_id));
+        const liveSvc = findCatalogServiceById(item.service_id);
         const unitApplied = Number(item.price || 0);
         const unitMrp = Number(item.mrp_price || (liveSvc ? liveSvc.service_price : unitApplied) || unitApplied);
         const unitBasic = Number(item.basic_price || (liveSvc ? liveSvc.basic_price : unitApplied) || unitApplied);
@@ -2746,7 +2722,7 @@ function calculateFinalBill() {
     if (!isAccountVip && !hasVipPackage && !campActive && upsellBanner) {
         let potentialVipSavings = 0;
         cart.forEach(item => {
-            let service = allServices.find(s => String(s.service_id) === String(item.service_id));
+            let service = findCatalogServiceById(item.service_id);
             if (service) potentialVipSavings += Math.max(0, (Number(service.basic_price) - Number(service.vip_price)) * (item.qty || 1));
         });
 
@@ -2776,20 +2752,6 @@ function validateCheckout() {
     }
 
     let uniqueLabIds = [...new Set(cart.map(c => c.selected_lab_id).filter(Boolean))];
-    let normalLabIds = uniqueLabIds.filter(id => id !== "BHAVYACARE-INTERNAL");
-
-    // Auto-inherit slot for Surprise package if normal lab slot is selected
-    if (normalLabIds.length > 0 && uniqueLabIds.includes("BHAVYACARE-INTERNAL")) {
-        const refSlot = labSlots[normalLabIds[0]];
-        if (refSlot && refSlot.date && refSlot.time) {
-            labSlots["BHAVYACARE-INTERNAL"] = {
-                date: refSlot.date,
-                time: refSlot.time,
-                lab_name: "Bhavya Diagnostics Nodal Center"
-            };
-        }
-    }
-
     let allLabsAssigned = cart.every(item => item.selected_lab_id);
     let allTimesSelected = uniqueLabIds.every(id => labSlots[id] && labSlots[id].date && labSlots[id].time);
 
@@ -3025,7 +2987,6 @@ async function processOrderSubmission(userId) {
         const orderId = (campActive ? "CMP-" : "ORD-") + Date.now().toString().slice(-6);
         const customUserId = localStorage.getItem("bhavya_user_id") || generateCustomUserId(accountHolderName || bookingData.name, bookingData.mobile);
 
-        // Guard against self-referral if guest entered their own code before logging in
         const allowSelf = String(appRules.allow_self_referral || "FALSE").toUpperCase() === "TRUE";
         let appliedRefCode = finalBill.refCode || "";
         let appliedRefDiscount = Number(finalBill.refDiscount || 0);
@@ -3045,7 +3006,7 @@ async function processOrderSubmission(userId) {
         const newlyClaimedEcg = [];
 
         const enrichedCart = cart.map(item => {
-            const liveSvc = allServices.find(s => String(s.service_id) === String(item.service_id));
+            const liveSvc = findCatalogServiceById(item.service_id);
             const sidUp = String(item.service_id || "").toUpperCase();
             let memberAssigned = item.vip_target_member || bookingData.name;
 
@@ -3075,7 +3036,6 @@ async function processOrderSubmission(userId) {
         const effectivePricingTier = campActive ? "camp" : (isBookingForOtherPatient ? "basic" : userPlanStatus);
         const finalNetPayable = Math.max(0, finalBill.subtotal + finalBill.collectionCharge - (finalBill.walletUsed + appliedRefDiscount + (finalBill.promoDiscount || 0)));
 
-        // 1. Primary Booking Write (Critical Step)
         await db.collection("bookings").doc(orderId).set({
             order_id: orderId,
             uid: authUser.uid,
@@ -3115,7 +3075,7 @@ async function processOrderSubmission(userId) {
             referrer_uid: refUidForCompletion,
             referrer_user_id: refUserIdForCompletion,
             referral_bonus_amount: appliedRefCode ? Number(appRules.referral_bonus || 50) : 0,
-            referral_bonus_credited: false, // Credited ONLY after booking is marked Completed by Admin!
+            referral_bonus_credited: false,
             final_total: finalNetPayable,
             lab_cost: totalLabCost,
             report_url: "",
@@ -3124,7 +3084,6 @@ async function processOrderSubmission(userId) {
             created_at: firebase.firestore.FieldValue.serverTimestamp()
         });
 
-        // 2. Patient Profile & Own Wallet Deduction (Non-blocking timeout guard)
         const patientUpdateObj = {
             user_id: customUserId,
             mobile: bookingData.mobile,
@@ -3268,7 +3227,6 @@ async function processOrderSubmission(userId) {
             );
         }
 
-        // Never let email/network latency stall the checkout loader beyond 3 seconds
         await runWithTimeout(Promise.allSettled(backgroundTasks), 3000);
 
         cart = [];
@@ -3279,7 +3237,6 @@ async function processOrderSubmission(userId) {
         btn.innerText = "Confirm Booking";
         btn.disabled = false;
 
-        // Show Final Confirmation Modal with Camp Warning + Push Opt-in + Auto-Hide Get App Button
         document.getElementById("bsOrderId").innerText = "#" + orderId;
         document.getElementById("bsTotalAmt").innerText = finalNetPayable;
 
@@ -3304,8 +3261,7 @@ async function processOrderSubmission(userId) {
 }
 
 window.showTestInfo = function (serviceId) {
-    let targetId = String(serviceId).trim();
-    let service = allServices.find(s => String(s.service_id).trim() === targetId);
+    let service = findCatalogServiceById(serviceId);
     if (service && service.description && String(service.description).trim() !== "") {
         document.getElementById("testInfoTitle").innerText = formatText(service.service_name);
         document.getElementById("testInfoDesc").innerHTML = escapeHtml(String(service.description).trim()).replace(/\n/g, "<br>");
@@ -3345,7 +3301,7 @@ function getEligibleSurpriseTests() {
         cartExactNames.add(cleanCartName);
         cartFullText += " " + cleanCartName;
 
-        const liveSvc = allServices.find(s => String(s.service_id) === String(item.service_id));
+        const liveSvc = findCatalogServiceById(item.service_id);
         if (liveSvc) {
             cartFullText += " " + String(liveSvc.service_name || "").toLowerCase();
             cartFullText += " " + String(liveSvc.second_name || "").toLowerCase();
@@ -3478,6 +3434,18 @@ function checkScratchedArea(ctx, canvas) {
 
 function addSurpriseToCart() {
     if (!surpriseService) return;
+
+    // Resolve lab directly from Google Sheet Column R (labs) just like all other tests
+    const surpriseLabs = getLabsForService(surpriseService);
+    const existingLabIds = new Set(cart.map(c => c.selected_lab_id).filter(Boolean));
+    const chosenLab = surpriseLabs.find(l => existingLabIds.has(l.lab_id)) || surpriseLabs[0] || {
+        lab_id: "BHAVYA_DIAGNOSTICS",
+        raw_label: "Bhavya Diagnostics (NABL)"
+    };
+
+    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const canHome = !campActive && isPincodeServiceable(bookingData.pincode) && isSurpriseHomeEligible(surpriseService);
+
     cart.push({
         service_id: "SURP-" + surpriseService.service_id,
         service_name: "🎁 Surprise: " + formatText(surpriseService.service_name),
@@ -3487,21 +3455,12 @@ function addSurpriseToCart() {
         vip_price: 100,
         qty: 1,
         service_type: "surprise_package",
-        selected_lab_id: "BHAVYACARE-INTERNAL",
-        selected_lab_name: "Bhavya Diagnostics Nodal Center",
-        fulfillment: "center",
+        labs: surpriseService.labs || "",
+        selected_lab_id: chosenLab.lab_id,
+        selected_lab_name: chosenLab.raw_label,
+        fulfillment: canHome ? "home" : "center",
         lab_cost: Number(surpriseService.lab_cost) || 0
     });
-
-    // Inherit already selected normal lab slot so checkout never blocks
-    const normalLabId = Object.keys(labSlots).find(id => id !== "BHAVYACARE-INTERNAL" && labSlots[id]?.date && labSlots[id]?.time);
-    if (normalLabId) {
-        labSlots["BHAVYACARE-INTERNAL"] = {
-            date: labSlots[normalLabId].date,
-            time: labSlots[normalLabId].time,
-            lab_name: "Bhavya Diagnostics Nodal Center"
-        };
-    }
 
     localStorage.setItem("bhavyaCart", JSON.stringify(cart));
     document.getElementById("scratchSuccessMsg").style.display = "block";
