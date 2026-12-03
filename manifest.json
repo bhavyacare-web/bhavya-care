@@ -1,13 +1,20 @@
 {
-  "name": "Bhavya Diagnostics Bahadurgarh",
-  "short_name": "Bhavya Diagnostics",
-  "description": "Book 700+ NABL certified blood tests, Full Body Health Packages, ECG & PFT with Free Home Sample Collection in Bahadurgarh.",
-  "start_url": "/index.html",
+  "id": "/",
+  "name": "Bhavya Diagnostics",
+  "short_name": "Bhavya Lab",
+  "description": "Book 700+ NABL certified blood tests, full body checkups, ECG & PFT with free home sample collection and instant digital reports in Bahadurgarh.",
+  "start_url": "/index.html?source=pwa",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#f8fafc",
+  "orientation": "portrait-primary",
+  "background_color": "#ffffff",
   "theme_color": "#0056b3",
+  "lang": "en-IN",
+  "categories": [
+    "medical",
+    "health",
+    "lifestyle"
+  ],
   "icons": [
     {
       "src": "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg",
@@ -26,6 +33,51 @@
       "sizes": "512x512",
       "type": "image/jpeg",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Book Blood Test",
+      "short_name": "Book Test",
+      "url": "/booking/booking.html",
+      "icons": [
+        {
+          "src": "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg",
+          "sizes": "192x192",
+          "type": "image/jpeg"
+        }
+      ]
+    },
+    {
+      "name": "My Reports & Dashboard",
+      "short_name": "Reports",
+      "url": "/patient_dashboard/patient_dashboard.html",
+      "icons": [
+        {
+          "src": "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg",
+          "sizes": "192x192",
+          "type": "image/jpeg"
+        }
+      ]
+    },
+    {
+      "name": "VIP Membership",
+      "short_name": "VIP Plan",
+      "url": "/vip/vip_member.html",
+      "icons": [
+        {
+          "src": "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg",
+          "sizes": "192x192",
+          "type": "image/jpeg"
+        }
+      ]
+    }
+  ],
+  "prefer_related_applications": false,
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://www.bhavyadiagnostics.com/manifest.json"
     }
   ]
 }
