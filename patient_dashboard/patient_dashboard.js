@@ -2138,30 +2138,101 @@ function renderFilteredReports(bookings) {
     reportsTab.innerHTML = reportsHtml;
 }
 
+function formatCleanCollectionSlot(bk) {
+    const rawSlot = String(bk.slot || "").trim();
+    if (!rawSlot || rawSlot === "As Scheduled") {
+        return bk.date || "As Scheduled";
+    }
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const parts = rawSlot
+        .split("|")
+        .map(s => s.trim())
+        .filter(Boolean)
+        .map(entry => entry.replace(/(\d{4})-(\d{2})-(\d{2})/, (_, yyyy, mm, dd) => {
+            const mName = months[parseInt(mm, 10) - 1] || mm;
+            return `${dd} ${mName} ${yyyy}`;
+        }));
+
+    const uniqueSlots = [...new Set(parts)];
+    return uniqueSlots.length > 0 ? uniqueSlots.join(" • ") : rawSlot;
+}
+
 function updateRecentActivity() {
     let combined = [];
 
     globalBookingsData.forEach(bk => {
-        let safeStatus = bk.status;
+        let safeStatus = String(bk.status || "pending").toLowerCase();
         let badgeClass = "status-warning";
         let statusText = "Pending";
-        if (safeStatus.includes("sample")) { badgeClass = "status-info"; statusText = "Sample Collected"; }
-        else if (safeStatus.includes("confirm")) { badgeClass = "status-primary"; statusText = "Confirmed"; }
-        else if (safeStatus.includes("complete")) { badgeClass = "status-success"; statusText = "Completed"; }
-        else if (safeStatus.includes("cancel")) { badgeClass = "status-danger"; statusText = "Cancelled"; }
+        let accentColor = "#f59e0b";
 
-        let testSummary = (bk.cart_items || []).map(i => i.service_name || i.test_name || "Lab Test").join(", ") || "Diagnostic Booking";
-        if (testSummary.length > 34) testSummary = testSummary.substring(0, 34) + "...";
+        if (safeStatus.includes("sample")) {
+            badgeClass = "status-info";
+            statusText = "Sample Collected";
+            accentColor = "#0284c7";
+        } else if (safeStatus.includes("confirm")) {
+            badgeClass = "status-primary";
+            statusText = "Confirmed";
+            accentColor = "#0056b3";
+        } else if (safeStatus.includes("complete")) {
+            badgeClass = "status-success";
+            statusText = "Completed";
+            accentColor = "#10b981";
+        } else if (safeStatus.includes("cancel")) {
+            badgeClass = "status-danger";
+            statusText = "Cancelled";
+            accentColor = "#ef4444";
+        }
+
+        const items = Array.isArray(bk.cart_items) ? bk.cart_items : [];
+        const fullTestNames = items.map(i => i.service_name || i.test_name || "Lab Test").join(", ") || "Diagnostic Booking";
+        const chars = Array.from(fullTestNames);
+        const testSummary = chars.length > 52 ? chars.slice(0, 52).join("") + "..." : fullTestNames;
+
+        const itemLabs = [...new Set(items.map(i => i.selected_lab_name || i.lab_name).filter(Boolean))];
+        const labNameDisplay = itemLabs.length > 0 ? itemLabs.join(", ") : (bk.lab_id || "Bhavya Diagnostics");
+
+        const collectionSlot = formatCleanCollectionSlot(bk);
+        const modeLabel = bk.booking_source === "camp"
+            ? `Health Camp${bk.camp_area ? " (" + bk.camp_area + ")" : ""}`
+            : (String(bk.fulfillment || "").includes("home") ? "Home Collection" : "Center Visit");
+
+        const isPaid = bk.payment_status.includes("complete") || bk.payment_status.includes("paid") || bk.payment_status.includes("verified");
+        const payLabel = isPaid ? "PAID" : "DUE";
+        const payColor = isPaid ? "#059669" : "#dc2626";
+
+        const hasReport = parseReportUrls(bk.report_pdf).length > 0;
+        const targetTab = hasReport ? "reports" : "bookings";
 
         combined.push({
             ts: bk.timestamp,
-            html: `<div class="list-item" style="cursor:pointer;" onclick="switchTab('bookings')">
-                    <div class="list-info" style="display:flex; gap:12px; align-items:center;">
-                        <div style="background:var(--primary-light); padding:10px; border-radius:11px; display:flex; justify-content:center; align-items:center; width:42px; height:42px;"><i class="fas fa-microscope" style="color:var(--primary); font-size:18px;"></i></div>
-                        <div><h5 style="font-size:13px; margin-bottom:3px; font-weight:800;">${escapeHtml(testSummary)}</h5><p style="color:var(--text-light); font-weight:600; font-size:11px;"><i class="far fa-clock"></i> ${escapeHtml(bk.slot !== "As Scheduled" ? bk.slot : bk.date)}</p></div>
+            html: `
+            <div onclick="switchTab('${targetTab}')" style="background:#f8fafc; border:1px solid #e2e8f0; border-left:4px solid ${accentColor}; border-radius:14px; padding:13px; margin-bottom:11px; cursor:pointer; transition:0.2s;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:7px;">
+                    <div style="display:flex; gap:10px; align-items:flex-start; min-width:0; flex:1;">
+                        <div style="background:var(--primary-light); color:var(--primary); width:36px; height:36px; border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px;">
+                            <i class="fas fa-microscope" style="font-size:15px;"></i>
+                        </div>
+                        <div style="min-width:0; flex:1;">
+                            <div style="font-size:13.5px; font-weight:800; color:var(--text-main); line-height:1.35; word-break:break-word;">${escapeHtml(testSummary)}</div>
+                            <div class="notranslate" style="font-size:11px; color:var(--text-light); font-weight:700; margin-top:2px;">Order #${escapeHtml(bk.order_id)}</div>
+                        </div>
                     </div>
-                    <div style="text-align:right; flex-shrink:0;"><span class="status-badge ${badgeClass}" style="font-size:9px;">${statusText}</span><div class="notranslate" style="font-size:10px; color:#94a3b8; font-weight:700;">#${escapeHtml(bk.order_id)}</div></div>
-                </div>`
+                    <div style="text-align:right; flex-shrink:0;">
+                        <span class="status-badge ${badgeClass}" style="font-size:9.5px; margin:0;">${statusText}</span>
+                        ${hasReport ? `<div style="font-size:10px; font-weight:800; color:#059669; margin-top:3px;"><i class="fas fa-file-pdf"></i> Report Ready</div>` : ""}
+                    </div>
+                </div>
+
+                <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:8px 10px; font-size:11.5px; color:#334155; line-height:1.65; display:flex; flex-direction:column; gap:2px;">
+                    <div><i class="fas fa-flask" style="color:var(--primary); width:15px;"></i> <strong>Lab:</strong> ${escapeHtml(labNameDisplay)}</div>
+                    <div><i class="far fa-calendar-check" style="color:#059669; width:15px;"></i> <strong>Collection:</strong> ${escapeHtml(collectionSlot)} <span style="background:#eff6ff; color:var(--primary); padding:1px 6px; border-radius:5px; font-size:10px; font-weight:800; margin-left:4px;">${escapeHtml(modeLabel)}</span></div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                        <span><i class="fas fa-user" style="color:#64748b; width:15px;"></i> <strong>Patient:</strong> ${escapeHtml(bk.patient_name)}</span>
+                        <span style="font-weight:800; color:var(--text-main);">₹${bk.final_payable} <span style="color:${payColor}; font-size:10.5px;">(${payLabel})</span></span>
+                    </div>
+                </div>
+            </div>`
         });
     });
 
@@ -2169,13 +2240,21 @@ function updateRecentActivity() {
         const isRes = String(t.status || "").toLowerCase() === "resolved";
         combined.push({
             ts: t.ts,
-            html: `<div class="list-item" style="cursor:pointer;" onclick="switchTab('tickets')">
-                    <div class="list-info" style="display:flex; gap:12px; align-items:center;">
-                        <div style="background:#ffe4e6; padding:10px; border-radius:11px; display:flex; justify-content:center; align-items:center; width:42px; height:42px;"><i class="fas fa-headset" style="color:#e11d48; font-size:17px;"></i></div>
-                        <div><h5 style="font-size:13px; margin-bottom:3px; font-weight:800;">Help Ticket: ${escapeHtml(t.issue_type)}</h5><p style="color:var(--text-light); font-weight:600; font-size:11px;"><i class="far fa-clock"></i> ${escapeHtml(t.date)}</p></div>
+            html: `
+            <div onclick="switchTab('tickets')" style="background:#f8fafc; border:1px solid #e2e8f0; border-left:4px solid ${isRes ? "#10b981" : "#e11d48"}; border-radius:14px; padding:13px; margin-bottom:11px; cursor:pointer;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                    <div style="display:flex; gap:10px; align-items:center; min-width:0;">
+                        <div style="background:#ffe4e6; color:#e11d48; width:36px; height:36px; border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                            <i class="fas fa-headset" style="font-size:15px;"></i>
+                        </div>
+                        <div style="min-width:0;">
+                            <div style="font-size:13px; font-weight:800; color:var(--text-main);">Help Ticket: ${escapeHtml(t.issue_type)}</div>
+                            <div style="font-size:11px; color:var(--text-light); font-weight:600; margin-top:2px;"><i class="far fa-clock"></i> ${escapeHtml(t.date)} • #${escapeHtml(t.ticket_id)}</div>
+                        </div>
                     </div>
-                    <div style="text-align:right; flex-shrink:0;"><span class="status-badge ${isRes ? "status-success" : "status-warning"}" style="font-size:9px;">${escapeHtml(t.status)}</span><div style="font-size:10px; color:#94a3b8; font-weight:700;">#${escapeHtml(t.ticket_id)}</div></div>
-                </div>`
+                    <span class="status-badge ${isRes ? "status-success" : "status-warning"}" style="font-size:9.5px; flex-shrink:0;">${escapeHtml(t.status)}</span>
+                </div>
+            </div>`
         });
     });
 
