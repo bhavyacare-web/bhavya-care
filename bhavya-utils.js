@@ -3,7 +3,7 @@
 // Features:
 // 1. 1-Touch English / Hindi Toggle
 // 2. Senior Citizen Smart Zoom (A / A+ / A++)
-// 3. Auto-Hide "Get App" + QR Code (?install=1) Install Popup
+// 3. Smart "Get App" <-> "Open App" + Post-Install & QR (?install=1) Popups
 // 4. Closed-App FCM Push Notifications + Top Bar "Alerts" Button
 // 5. DOB -> Age, Pure English GPS Sector/Area, Smart Search & Health Chips
 // =======================================================
@@ -18,9 +18,16 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
     const isAdminPage = /\/admin\.html$/i.test(window.location.pathname || "");
 
     // =======================================================
-    // 1. STANDALONE PWA CHECK & SERVICE WORKER REGISTRATION
+    // 1. STANDALONE PWA CHECK, INSTALLED DETECTION & SW REGISTER
     // =======================================================
     let deferredInstallPrompt = null;
+    let isInstalledOnDevice = false;
+
+    try {
+        isInstalledOnDevice = localStorage.getItem("bhavya_pwa_installed") === "1";
+    } catch (e) {
+        isInstalledOnDevice = false;
+    }
 
     function isAppInstalledStandalone() {
         return (
@@ -31,11 +38,53 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
         );
     }
 
+    async function detectInstalledRelatedApps() {
+        if (isAppInstalledStandalone()) {
+            isInstalledOnDevice = true;
+            try { localStorage.setItem("bhavya_pwa_installed", "1"); } catch (e) {}
+            updateInstallButtonsVisibility();
+            return;
+        }
+        if ("getInstalledRelatedApps" in navigator) {
+            try {
+                const relatedApps = await navigator.getInstalledRelatedApps();
+                if (Array.isArray(relatedApps) && relatedApps.length > 0) {
+                    isInstalledOnDevice = true;
+                    try { localStorage.setItem("bhavya_pwa_installed", "1"); } catch (e) {}
+                    updateInstallButtonsVisibility();
+                }
+            } catch (e) {
+                // Ignore if unsupported
+            }
+        }
+    }
+
     function updateInstallButtonsVisibility() {
-        const installed = isAppInstalledStandalone();
-        document.querySelectorAll(".bhavya-app-only-hide").forEach((el) => {
-            if (installed) {
+        const inStandaloneApp = isAppInstalledStandalone();
+
+        // Hide all install containers when already running INSIDE the installed app
+        if (inStandaloneApp) {
+            document.querySelectorAll(".bhavya-app-only-hide").forEach((el) => {
                 el.style.setProperty("display", "none", "important");
+            });
+            return;
+        }
+
+        // In regular browser: switch button label between "Open App" and "Get App"
+        const showOpenMode = isInstalledOnDevice && !deferredInstallPrompt;
+
+        document.querySelectorAll(".bhavya-get-app-btn").forEach((btn) => {
+            if (!btn.dataset.origHtml) {
+                btn.dataset.origHtml = btn.innerHTML;
+            }
+            if (showOpenMode) {
+                btn.innerHTML = btn.id === "bhavyaTopAppBtn"
+                    ? "↗ Open App"
+                    : '<i class="fas fa-external-link-alt"></i> Open App';
+                btn.title = "Open Bhavya Diagnostics App";
+            } else {
+                btn.innerHTML = btn.dataset.origHtml;
+                btn.title = "Install Bhavya Diagnostics App";
             }
         });
     }
@@ -48,20 +97,26 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
         });
     }
 
+    // If Chrome fires beforeinstallprompt, the app is NOT currently installed
     window.addEventListener("beforeinstallprompt", (e) => {
         e.preventDefault();
         deferredInstallPrompt = e;
+        isInstalledOnDevice = false;
+        try { localStorage.removeItem("bhavya_pwa_installed"); } catch (err) {}
         updateInstallButtonsVisibility();
     });
 
     window.addEventListener("appinstalled", () => {
         deferredInstallPrompt = null;
-        document.querySelectorAll(".bhavya-app-only-hide").forEach((el) => {
-            el.style.setProperty("display", "none", "important");
-        });
+        isInstalledOnDevice = true;
+        try { localStorage.setItem("bhavya_pwa_installed", "1"); } catch (err) {}
+
         const qrModal = document.getElementById("qrInstallOverlay");
         if (qrModal) qrModal.remove();
-        showUtilToast("Bhavya Diagnostics App installed!", "success");
+
+        updateInstallButtonsVisibility();
+        showUtilToast("Bhavya Diagnostics App Installed!", "success");
+        showAppInstalledSuccessModal();
     });
 
     // =======================================================
@@ -86,8 +141,87 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
     }
 
     // =======================================================
-    // 3. PWA INSTALL TRIGGER (ANDROID + iOS INSTRUCTIONS)
+    // 3. PWA INSTALL, POST-INSTALL & "OPEN APP" MODALS
     // =======================================================
+    function getAppLaunchUrl() {
+        const isLoggedIn = !!(localStorage.getItem("bhavya_uid") || localStorage.getItem("bhavya_user_id"));
+        return isLoggedIn
+            ? "https://www.bhavyadiagnostics.com/patient_dashboard/patient_dashboard.html"
+            : "https://www.bhavyadiagnostics.com/index.html";
+    }
+
+    function showAppInstalledSuccessModal() {
+        const old = document.getElementById("bhavyaOpenAppModal");
+        if (old) old.remove();
+
+        const launchUrl = getAppLaunchUrl();
+        const modal = document.createElement("div");
+        modal.id = "bhavyaOpenAppModal";
+        modal.className = "notranslate";
+        modal.style.cssText =
+            "position:fixed;inset:0;background:rgba(15,23,42,0.74);z-index:100000;display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(4px);";
+        modal.innerHTML = `
+            <div style="background:#fff;max-width:365px;width:100%;border-radius:20px;padding:24px 20px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.32);font-family:Inter,sans-serif;">
+                <div style="width:66px;height:66px;border-radius:16px;margin:0 auto 12px;position:relative;">
+                    <img src="${BHAVYA_APP_LOGO}" alt="Bhavya Diagnostics" style="width:66px;height:66px;border-radius:16px;object-fit:cover;border:2px solid #86efac;">
+                    <span style="position:absolute;right:-6px;bottom:-6px;background:#059669;color:#fff;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;border:2px solid #fff;">✓</span>
+                </div>
+                <h3 style="margin:0 0 6px;font-size:19px;font-weight:800;color:#0f172a;">App Installed Successfully!</h3>
+                <p style="margin:0 0 16px;font-size:13px;color:#475569;line-height:1.5;">
+                    <strong>Bhavya Diagnostics</strong> aapke phone ki Home Screen par add ho gaya hai.
+                </p>
+                <a href="${launchUrl}" target="_blank" rel="noopener noreferrer" onclick="document.getElementById('bhavyaOpenAppModal').remove()" style="display:block;width:100%;background:#059669;color:#fff;text-decoration:none;padding:13px;border-radius:12px;font-size:15px;font-weight:800;margin-bottom:10px;">
+                    ↗ Open App
+                </a>
+                <p style="margin:0 0 12px;font-size:11.5px;color:#64748b;line-height:1.45;">
+                    Tip: Phone ki Home Screen par <strong>Bhavya Diagnostics</strong> icon tap karke direct app khol sakte hain.
+                </p>
+                <button type="button" onclick="document.getElementById('bhavyaOpenAppModal').remove()" style="width:100%;background:#f1f5f9;color:#475569;border:none;padding:10px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">
+                    Close
+                </button>
+            </div>`;
+        document.body.appendChild(modal);
+    }
+
+    function showOpenInstalledAppModal() {
+        const old = document.getElementById("bhavyaOpenAppModal");
+        if (old) old.remove();
+
+        const launchUrl = getAppLaunchUrl();
+        const modal = document.createElement("div");
+        modal.id = "bhavyaOpenAppModal";
+        modal.className = "notranslate";
+        modal.style.cssText =
+            "position:fixed;inset:0;background:rgba(15,23,42,0.74);z-index:100000;display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(4px);";
+        modal.innerHTML = `
+            <div style="background:#fff;max-width:365px;width:100%;border-radius:20px;padding:24px 20px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.32);font-family:Inter,sans-serif;">
+                <img src="${BHAVYA_APP_LOGO}" alt="Bhavya Diagnostics" style="width:66px;height:66px;border-radius:16px;object-fit:cover;border:2px solid #bfdbfe;margin-bottom:10px;">
+                <h3 style="margin:0 0 6px;font-size:18.5px;font-weight:800;color:#0f172a;">Open Bhavya Diagnostics App</h3>
+                <p style="margin:0 0 16px;font-size:13px;color:#475569;line-height:1.5;">
+                    App aapke phone mein installed hai. Direct kholne ke liye neeche tap karein ya apni <strong>Home Screen</strong> se Bhavya Diagnostics icon open karein.
+                </p>
+                <a href="${launchUrl}" target="_blank" rel="noopener noreferrer" onclick="document.getElementById('bhavyaOpenAppModal').remove()" style="display:block;width:100%;background:#0056b3;color:#fff;text-decoration:none;padding:13px;border-radius:12px;font-size:15px;font-weight:800;margin-bottom:10px;">
+                    ↗ Open App Now
+                </a>
+                <button type="button" onclick="document.getElementById('bhavyaOpenAppModal').remove()" style="width:100%;background:#f1f5f9;color:#475569;border:none;padding:10px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;margin-bottom:10px;">
+                    Continue in Browser
+                </button>
+                <div style="font-size:11.5px;color:#64748b;">
+                    App uninstall ho gaya hai?
+                    <button type="button" id="bhavyaForceReinstallBtn" style="background:none;border:none;color:#059669;font-weight:800;cursor:pointer;text-decoration:underline;padding:0;font-size:11.5px;">Re-install App</button>
+                </div>
+            </div>`;
+        document.body.appendChild(modal);
+
+        document.getElementById("bhavyaForceReinstallBtn").addEventListener("click", () => {
+            modal.remove();
+            isInstalledOnDevice = false;
+            try { localStorage.removeItem("bhavya_pwa_installed"); } catch (e) {}
+            updateInstallButtonsVisibility();
+            showManualInstallModal();
+        });
+    }
+
     function showManualInstallModal() {
         const old = document.getElementById("bhavyaManualInstallModal");
         if (old) old.remove();
@@ -124,23 +258,33 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
 
     window.bhavyaTriggerAppInstall = async function (event) {
         if (event && typeof event.preventDefault === "function") event.preventDefault();
+
         if (isAppInstalledStandalone()) {
             updateInstallButtonsVisibility();
-            showUtilToast("App is already installed!", "success");
+            showUtilToast("You are already using the Bhavya Diagnostics App!", "success");
             return;
         }
+
+        // If already installed on phone, show Open App modal
+        if (isInstalledOnDevice && !deferredInstallPrompt) {
+            showOpenInstalledAppModal();
+            return;
+        }
+
         if (deferredInstallPrompt) {
             try {
                 deferredInstallPrompt.prompt();
                 const choice = await deferredInstallPrompt.userChoice;
                 if (choice && choice.outcome === "accepted") {
                     deferredInstallPrompt = null;
+                    showUtilToast("Installing Bhavya Diagnostics App...", "info");
                 }
                 return;
             } catch (err) {
                 console.warn("Install prompt error:", err);
             }
         }
+
         showManualInstallModal();
     };
 
@@ -253,7 +397,6 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
         }
     };
 
-    // Silently refresh token when already granted or after login
     function setupAutoPushSync() {
         if (typeof firebase !== "undefined" && firebase.auth) {
             firebase.auth().onAuthStateChanged((user) => {
@@ -356,7 +499,6 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
     function injectGlobalUtilityBar() {
         if (isAdminPage || document.getElementById("bhavyaTopUtilityBar")) return;
 
-        // Global CSS fixes for Google Translate banner hiding & overflow safety
         const style = document.createElement("style");
         style.textContent = `
             body { top: 0 !important; position: static !important; }
@@ -419,7 +561,7 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
                 <button type="button" id="bhavyaTopPushBtn" class="bu-btn bu-btn-push" onclick="bhavyaEnablePushNotifications(false)" title="Enable Report & Offer Alerts">
                     🔔 Alerts
                 </button>
-                <button type="button" class="bu-btn bu-btn-app bhavya-app-only-hide bhavya-get-app-btn" onclick="bhavyaTriggerAppInstall(event)" title="Install Bhavya Diagnostics App">
+                <button type="button" id="bhavyaTopAppBtn" class="bu-btn bu-btn-app bhavya-app-only-hide bhavya-get-app-btn" onclick="bhavyaTriggerAppInstall(event)" title="Install Bhavya Diagnostics App">
                     ⬇ Get App
                 </button>
             </div>
@@ -434,14 +576,19 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
     }
 
     // =======================================================
-    // 8. QR CODE AUTO-INSTALL POPUP (?install=1)
+    // 8. QR CODE AUTO-INSTALL / OPEN POPUP (?install=1)
     // =======================================================
     function checkQrInstallPopup() {
         const params = new URLSearchParams(window.location.search);
         if (params.get("install") !== "1" || isAppInstalledStandalone()) return;
 
         setTimeout(() => {
+            if (isInstalledOnDevice && !deferredInstallPrompt) {
+                showOpenInstalledAppModal();
+                return;
+            }
             if (document.getElementById("qrInstallOverlay")) return;
+
             const overlay = document.createElement("div");
             overlay.id = "qrInstallOverlay";
             overlay.className = "notranslate";
@@ -620,6 +767,7 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
     // =======================================================
     document.addEventListener("DOMContentLoaded", () => {
         injectGlobalUtilityBar();
+        detectInstalledRelatedApps();
         loadGoogleTranslateIfNeeded();
         checkQrInstallPopup();
         setupAutoPushSync();
