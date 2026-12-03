@@ -23,7 +23,7 @@ messaging.onBackgroundMessage((payload) => {
   self.registration.showNotification(title, {
     body: body,
     icon: "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg",
-    badge: "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg",
+    badge: "/image/badge-icon.png",
     vibrate: [200, 100, 200],
     data: { url: targetUrl }
   });
