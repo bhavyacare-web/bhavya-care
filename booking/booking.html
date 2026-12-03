@@ -553,6 +553,55 @@
     .rec-foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 4px; }
     .rec-add-btn { background: var(--primary); color: white; border: none; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer; }
 
+    /* CART END QUICK SEARCH BAR (ADD FORGOTTEN TESTS DIRECTLY FROM CART) */
+    .cart-end-search-card {
+      background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%);
+      border: 1.5px solid #93c5fd;
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 18px;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.08);
+      position: relative;
+    }
+    .cart-end-search-wrap {
+      position: relative;
+      margin-top: 8px;
+    }
+    .cart-end-search-wrap input {
+      width: 100%;
+      padding: 12px 14px 12px 40px;
+      border: 1.5px solid #60a5fa;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      background: #ffffff;
+      color: var(--text-main);
+      outline: none;
+    }
+    .cart-end-search-wrap input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-light);
+    }
+    .cart-end-search-wrap i.fa-search {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--primary);
+      font-size: 14px;
+      pointer-events: none;
+    }
+    #cartEndSearchResults {
+      display: none;
+      margin-top: 8px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 13px;
+      max-height: 290px;
+      overflow-y: auto;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+    }
+
     .slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 7px; margin-top: 10px; }
     .slot-btn { padding: 9px 5px; border: 1.5px solid var(--border); border-radius: 8px; background: white; font-size: 11.5px; font-weight: 700; cursor: pointer; text-align: center; color: var(--text-main); font-family: inherit; }
     .slot-btn.selected { background: var(--primary); color: white; border-color: var(--primary); }
@@ -887,10 +936,11 @@
             </div>
           </div>
 
-          <!-- STEP 2: COMMON LAB SELECTION + RELATED TESTS/PACKAGES (WITH INFO BTN) + TIME SLOTS -->
+          <!-- STEP 2: COMMON LAB SELECTION + SURPRISE PACKAGE + RELATED TESTS/PACKAGES + TIME SLOTS -->
           <div id="step2-card" style="display: none; opacity: 0.5; pointer-events: none;">
             <div id="vipUpsellCartBanner" style="display:none;"></div>
 
+            <!-- SURPRISE TEST SCRATCH OFFER BANNER (KEPT INTACT) -->
             <div id="surpriseOfferBanner" class="surprise-banner" style="display:none;" onclick="openSurpriseModal()">
               <div>
                 <h4 style="margin: 0 0 4px; font-size: 14.5px; font-weight: 800;"><i class="fas fa-gift"></i> Add a Surprise Test</h4>
@@ -901,7 +951,7 @@
 
             <div id="cartItemsContainer"></div>
 
-            <!-- RELATED TESTS & PACKAGES -->
+            <!-- RECOMMENDED RELATED TESTS & PACKAGES (KEPT VISIBLE IN CART) -->
             <div id="relatedRecsContainer" style="display:none;"></div>
 
             <div id="labTimesContainer" style="margin-top: 16px; border-top: 2px dashed var(--border); padding-top: 16px;"></div>
@@ -919,7 +969,7 @@
             </div>
           </div>
 
-          <!-- STEP 3: PAYMENT, PROMO CODE / REFERRAL (GUEST FRIENDLY) & SAVINGS BILL SUMMARY -->
+          <!-- STEP 3: PAYMENT, PROMO CODE / REFERRAL & SAVINGS BILL SUMMARY -->
           <div class="checkout-card" id="step3-card" style="display: none; opacity: 0.5; pointer-events: none; scroll-margin-top: 90px;">
             <div class="card-title">
               <span class="step-chip-title"><span class="step-chip-num">3</span> Payment &amp; Offers</span>
@@ -973,6 +1023,21 @@
               </div>
               <div id="billSavingsBox" style="margin-top: 12px; background: #ecfdf5; border: 1px solid #6ee7b7; color: #065f46; padding: 10px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 800; display: none;"></div>
             </div>
+          </div>
+
+          <!-- ===================================================== -->
+          <!-- CART END QUICK SEARCH BAR (ADD FORGOTTEN TESTS HERE)  -->
+          <!-- ===================================================== -->
+          <div class="cart-end-search-card" id="cartEndSearchSection">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              <strong style="font-size:13.5px; color:var(--primary);"><i class="fas fa-plus-circle"></i> Forgot a Test or Package? Add Here</strong>
+              <span style="font-size:11px; color:var(--text-muted); font-weight:700;">Instant Add</span>
+            </div>
+            <div class="cart-end-search-wrap">
+              <i class="fas fa-search"></i>
+              <input type="search" id="cartEndSearchInput" class="notranslate" placeholder="Search CBC, Vitamin D3, Thyroid, Full Body..." onkeyup="handleCartEndSearch()" onfocus="handleCartEndSearch()">
+            </div>
+            <div id="cartEndSearchResults"></div>
           </div>
         </div>
 
@@ -1101,6 +1166,7 @@
     </div>
   </div>
 
+  <!-- SURPRISE SCRATCH CARD MODAL (KEPT INTACT) -->
   <div id="scratchModal" class="modal-overlay">
     <div class="modal-content" style="background: linear-gradient(to bottom, #ffffff, #f8fafc); padding: 20px;">
       <span class="close-modal" onclick="document.getElementById('scratchModal').classList.remove('active')" style="position: absolute; right: 16px; top: 12px;">&times;</span>
