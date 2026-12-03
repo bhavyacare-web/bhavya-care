@@ -13,7 +13,7 @@
     <link rel="apple-touch-icon" href="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@700;800;900&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
     <style>
@@ -22,40 +22,127 @@
             --success: #10b981; --success-light: #d1fae5;
             --warning: #f59e0b; --warning-light: #fef3c7;
             --danger: #ef4444; --danger-light: #fee2e2;
-            --bg-color: #f8fafc; --card-bg: #ffffff;
+            --bg-color: #eef3f9; --card-bg: #ffffff;
             --text-main: #0f172a; --text-light: #64748b;
-            --border: #e2e8f0;
+            --border: #dbe4f0;
         }
         * { box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
 
+        /* HIDE TOP UTILITY STRIP COMPLETELY (TRANSLATOR, ZOOM & ALERTS ARE IN MENU) */
+        #bhavyaTopUtilityBar { display: none !important; }
+
+        /* HIDE GET APP BUTTONS INSIDE INSTALLED PWA */
+        @media (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui) {
+            .bhavya-app-only-hide, .bhavya-get-app-btn { display: none !important; }
+        }
+
         body { background-color: var(--bg-color); margin: 0; padding: 0; display: flex; flex-direction: column; height: 100vh; overflow: hidden; color: var(--text-main); }
         .dash-shell { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; width: 100%; }
-        .main-content { flex-grow: 1; overflow-y: auto; padding: 20px; padding-bottom: 92px; -webkit-overflow-scrolling: touch; }
+        .main-content { flex-grow: 1; overflow-y: auto; padding: 20px; padding-bottom: 94px; -webkit-overflow-scrolling: touch; }
 
         .tab-content { display: none; animation: slideUp 0.25s ease-out; }
         .tab-content.active { display: block; }
         @keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 
-        /* HEADER (BIGGER MOBILE LOGO) */
-        .mobile-header { background: var(--card-bg); padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.03); z-index: 100; position: sticky; top: 0; border-bottom: 1px solid var(--border); margin: -12px -12px 14px -12px; }
-        .brand h2 { margin: 0; font-size: 17px; color: var(--primary); font-weight: 800; letter-spacing: -0.4px; white-space: nowrap; }
-        .brand span { color: var(--success); }
-        .mobile-brand-logo { height: 44px; width: auto; border-radius: 9px; object-fit: contain; flex-shrink: 0; }
+        /* ===================================================== */
+        /* SINGLE-LINE DESIGNER HEADER (SAME STYLE AS INDEX)     */
+        /* ===================================================== */
+        .mobile-header {
+            background: #ffffff;
+            padding: 9px 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: nowrap;
+            gap: 8px;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+            z-index: 100;
+            position: sticky;
+            top: 0;
+            border-bottom: 1.5px solid #dbe4f0;
+            margin: -12px -12px 14px -12px;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            flex: 1 1 auto;
+            text-decoration: none;
+        }
+        .mobile-brand-logo {
+            height: 40px;
+            width: 40px;
+            border-radius: 10px;
+            object-fit: cover;
+            flex-shrink: 0;
+            border: 1.5px solid #dbeafe;
+            box-shadow: 0 2px 6px rgba(0, 86, 179, 0.14);
+        }
+        .brand-designer-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: clamp(15px, 4.2vw, 20px);
+            font-weight: 900;
+            margin: 0;
+            letter-spacing: -0.4px;
+            line-height: 1.1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            background: linear-gradient(135deg, #00357a 0%, #2563eb 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .brand-designer-title span {
+            font-family: 'Outfit', sans-serif;
+            background: linear-gradient(135deg, #047857 0%, #10b981 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 800;
+        }
 
-        .user-profile-mini { display: flex; align-items: center; gap: 8px; cursor: pointer; min-width: 0; }
-        .user-profile-mini .greeting { font-size: 10.5px; color: var(--text-light); text-align: right; font-weight: 500; line-height: 1.2; }
-        .user-profile-mini .name { font-size: 13px; font-weight: 800; color: var(--text-main); margin: 0; max-width: 90px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .profile-img { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--primary-light); object-fit: cover; flex-shrink: 0; }
+        .header-right-cluster {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            flex-shrink: 0;
+            flex-wrap: nowrap;
+        }
+        .user-profile-mini {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            cursor: pointer;
+            min-width: 0;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            padding: 4px 8px 4px 10px;
+            border-radius: 999px;
+        }
+        .user-profile-mini .greeting { font-size: 9.5px; color: var(--text-light); text-align: right; font-weight: 600; line-height: 1.15; }
+        .user-profile-mini .name { font-size: 12px; font-weight: 800; color: var(--text-main); margin: 0; max-width: 76px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .profile-img { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #bfdbfe; object-fit: cover; flex-shrink: 0; }
 
         .btn-logout-icon {
             background: var(--danger-light); color: var(--danger); border: 1px solid #fecaca;
-            width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center;
-            justify-content: center; cursor: pointer; font-size: 15px; flex-shrink: 0;
+            width: 35px; height: 35px; border-radius: 10px; display: inline-flex; align-items: center;
+            justify-content: center; cursor: pointer; font-size: 14px; flex-shrink: 0;
         }
         .btn-logout-desktop {
             background: var(--danger-light); color: var(--danger); border: 1px solid #fecaca;
             padding: 9px 14px; border-radius: 12px; font-weight: 800; font-size: 13px;
-            cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+            cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+        }
+
+        @media (max-width: 370px) {
+            .mobile-header { padding: 8px 9px; gap: 5px; }
+            .mobile-brand-logo { height: 35px; width: 35px; }
+            .brand-designer-title { font-size: 14px; }
+            .user-profile-mini .greeting { display: none; }
+            .user-profile-mini { padding: 3px 6px 3px 8px; gap: 5px; }
+            .user-profile-mini .name { max-width: 58px; font-size: 11px; }
+            .profile-img { width: 28px; height: 28px; }
+            .btn-logout-icon { width: 32px; height: 32px; font-size: 13px; }
         }
 
         /* LIVE HEALTH CAMP BANNER */
@@ -71,7 +158,7 @@
             align-items: center; gap: 6px; white-space: nowrap;
         }
 
-        /* DASHBOARD GET APP BANNER (PLACEMENT #2 OF 3 - AUTO-HIDES IN INSTALLED APP) */
+        /* DASHBOARD GET APP BANNER */
         .dash-get-app-card {
             background: #ffffff; border: 1.5px solid #bfdbfe; border-radius: 16px;
             padding: 13px 15px; margin-bottom: 16px; display: flex; align-items: center;
@@ -86,7 +173,7 @@
             cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
         }
 
-        /* PENDING VIP ENGLISH WARNING */
+        /* PENDING VIP WARNING */
         .dash-vip-warning {
             display: none; align-items: flex-start; gap: 10px;
             background: #fffbeb; border: 1.5px solid #f59e0b; color: #92400e;
@@ -95,24 +182,62 @@
         }
         .dash-vip-warning i { color: #d97706; font-size: 17px; margin-top: 2px; flex-shrink: 0; }
 
-        /* GLOBAL SEARCH BAR WITH DIRECT ADD DROPDOWN */
-        .global-search-box { position: relative; margin-bottom: 18px; max-width: 820px; box-shadow: 0 4px 15px rgba(0,0,0,0.04); border-radius: 14px; z-index: 50; }
-        .global-search-box input { width: 100%; padding: 14px 86px 14px 42px; border-radius: 14px; border: 1.5px solid #cbd5e1; font-size: 14px; outline: none; font-weight: 500; font-family: inherit; background: #ffffff; }
-        .global-search-box input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
-        .global-search-box i.fa-search { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 15px; pointer-events: none; }
-        .global-search-btn { position: absolute; right: 5px; top: 5px; bottom: 5px; background: var(--primary); color: white; border: none; padding: 0 16px; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer; }
+        /* ===================================================== */
+        /* DISTINCT HIGHLIGHTED SEARCH BAR                       */
+        /* ===================================================== */
+        .global-search-box {
+            position: relative;
+            margin-bottom: 18px;
+            max-width: 820px;
+            background: linear-gradient(135deg, #dbeafe 0%, #e0f2fe 100%);
+            padding: 7px;
+            border-radius: 17px;
+            border: 2px solid #3b82f6;
+            box-shadow: 0 8px 22px rgba(37, 99, 235, 0.16);
+            z-index: 50;
+        }
+        .global-search-box input {
+            width: 100%;
+            padding: 13px 92px 13px 40px;
+            border-radius: 11px;
+            border: 1px solid #bfdbfe;
+            font-size: 14px;
+            outline: none;
+            font-weight: 600;
+            font-family: inherit;
+            background: #ffffff;
+            color: var(--text-main);
+        }
+        .global-search-box input::placeholder { color: #64748b; font-weight: 500; }
+        .global-search-box input:focus { border-color: #1d4ed8; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22); }
+        .global-search-box i.fa-search { position: absolute; left: 21px; top: 50%; transform: translateY(-50%); color: #2563eb; font-size: 15px; pointer-events: none; }
+        .global-search-btn {
+            position: absolute;
+            right: 12px;
+            top: 12px;
+            bottom: 12px;
+            background: linear-gradient(135deg, #0056b3 0%, #2563eb 100%);
+            color: white;
+            border: none;
+            padding: 0 16px;
+            border-radius: 9px;
+            font-weight: 800;
+            font-size: 13px;
+            cursor: pointer;
+            box-shadow: 0 3px 10px rgba(37, 99, 235, 0.28);
+        }
 
         #dashSearchResults {
-            display: none; position: absolute; top: calc(100% + 5px); left: 0; right: 0;
-            background: #ffffff; border: 1px solid #cbd5e1; border-radius: 14px;
-            box-shadow: 0 16px 36px rgba(15, 23, 42, 0.16); max-height: 360px; overflow-y: auto; z-index: 200;
+            display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0;
+            background: #ffffff; border: 1.5px solid #93c5fd; border-radius: 15px;
+            box-shadow: 0 18px 40px rgba(15, 23, 42, 0.2); max-height: 380px; overflow-y: auto; z-index: 200;
         }
-        .ds-row { padding: 10px 14px; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+        .ds-row { padding: 11px 14px; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
         .ds-left { flex: 1; min-width: 0; cursor: pointer; }
-        .ds-name { font-size: 13.5px; font-weight: 700; color: var(--text-main); display: block; line-height: 1.3; }
+        .ds-name { font-size: 13.5px; font-weight: 700; color: var(--text-main); display: block; line-height: 1.35; }
         .ds-price { font-size: 12.5px; font-weight: 800; color: var(--success); margin-top: 2px; display: inline-block; }
-        .ds-add-btn { background: var(--primary-light); color: var(--primary); border: 1.5px solid var(--primary); padding: 6px 12px; border-radius: 8px; font-weight: 800; font-size: 12px; cursor: pointer; white-space: nowrap; }
-        .ds-qty { display: flex; align-items: center; background: var(--success); color: white; border-radius: 8px; overflow: hidden; height: 30px; }
+        .ds-add-btn { background: var(--primary-light); color: var(--primary); border: 1.5px solid var(--primary); padding: 6px 12px; border-radius: 8px; font-weight: 800; font-size: 12px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+        .ds-qty { display: flex; align-items: center; background: var(--success); color: white; border-radius: 8px; overflow: hidden; height: 30px; flex-shrink: 0; }
         .ds-qty button { background: transparent; border: none; color: white; width: 26px; height: 100%; font-weight: 800; cursor: pointer; }
         .ds-qty span { font-size: 12.5px; font-weight: 800; min-width: 22px; text-align: center; }
 
@@ -169,7 +294,7 @@
         .withdraw-promo-box { background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border: 1px solid #86efac; border-radius: 16px; padding: 18px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; }
         .withdraw-promo-btn { background: #059669; color: #ffffff; padding: 11px 18px; border-radius: 10px; font-weight: 800; font-size: 13px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(5, 150, 105, 0.25); }
 
-        .data-box { background: var(--card-bg); padding: 18px; border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.03); margin-bottom: 18px; border: 1px solid var(--border); }
+        .data-box { background: var(--card-bg); padding: 18px; border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.04); margin-bottom: 18px; border: 1px solid var(--border); }
         .section-title { margin: 0 0 14px 0; color: var(--text-main); font-size: 15.5px; font-weight: 800; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 
         /* SKELETON LOADERS */
@@ -203,6 +328,62 @@
             min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
             display: none; align-items: center; justify-content: center;
         }
+
+        /* MENU TOOLS CARD (TRANSLATOR + TEXT ZOOM + ALERTS) */
+        .menu-tools-card {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 14px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+        .menu-tools-title {
+            font-size: 10.5px;
+            font-weight: 800;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            margin-bottom: 9px;
+        }
+        .menu-tool-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 9px;
+        }
+        .menu-tool-row:last-child { margin-bottom: 0; }
+        .menu-tool-lbl {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--text-main);
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .menu-lang-btn {
+            background: #2563eb;
+            color: #ffffff;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .menu-zoom-group { display: flex; gap: 5px; }
+        .menu-zoom-btn {
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #0f172a;
+            padding: 5px 9px;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .menu-zoom-btn.active { background: #0056b3; color: #ffffff; border-color: #0056b3; }
 
         /* PACKAGE CARDS SLIDER */
         .dash-cat-nav { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 12px; white-space: nowrap; -webkit-overflow-scrolling: touch; }
@@ -245,8 +426,68 @@
         .input-box { width: 100%; padding: 12px 13px; margin-top: 5px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px; outline: none; font-family: inherit; font-weight: 600; background: #f8fafc; color: var(--text-main); }
         .input-box:focus { border-color: var(--primary); background: #ffffff; box-shadow: 0 0 0 3px var(--primary-light); }
         .form-group { margin-top: 12px; }
-        .field-mini-label { font-size: 11.5px; font-weight: 700; color: var(--text-light); display: flex; justify-content: space-between; align-items: center; }
+        .field-mini-label { font-size: 11.5px; font-weight: 700; color: var(--text-light); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
         .age-pill-badge { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
+
+        /* EASY DATE OF BIRTH PICKER CARD */
+        .dob-easy-card {
+            background: #f8fafc;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 13px;
+            padding: 11px 12px;
+            margin-top: 12px;
+        }
+        .dob-visible-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: #ffffff;
+            border: 1.5px solid #93c5fd;
+            border-radius: 10px;
+            padding: 9px 12px;
+            margin-top: 6px;
+            cursor: pointer;
+        }
+        .dob-visible-text {
+            font-size: 14px;
+            font-weight: 800;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .dob-visible-text.empty { color: #64748b; font-weight: 600; }
+        .dob-native-input {
+            width: 100%;
+            min-height: 44px;
+            padding: 10px 12px;
+            margin-top: 7px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 800;
+            color: #0f172a;
+            background: #ffffff;
+            cursor: pointer;
+        }
+        .dob-quick-selects {
+            display: grid;
+            grid-template-columns: 0.9fr 1.2fr 1.1fr;
+            gap: 7px;
+            margin-top: 7px;
+        }
+        .dob-quick-selects select {
+            padding: 9px 7px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 9px;
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 12.5px;
+            font-weight: 700;
+            outline: none;
+        }
+        .dob-quick-selects select:focus { border-color: var(--primary); }
 
         .gps-btn { width: 100%; background: #eff6ff; color: var(--primary); border: 1.5px dashed #3b82f6; padding: 12px 14px; border-radius: 12px; font-weight: 800; font-size: 13.5px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; }
         .gps-btn:hover:not(:disabled) { background: #dbeafe; }
@@ -278,11 +519,11 @@
         .modal-overlay { width: 92%; max-width: 440px; background: #ffffff; box-shadow: 0 24px 55px rgba(15,23,42,0.28), 0 0 0 100vmax rgba(15,23,42,0.55); border-radius: 22px; display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 2500; padding: 24px 20px; max-height: 88vh; overflow-y: auto; }
         .close-btn-modal { position: absolute; top: 14px; right: 14px; font-size: 17px; color: #64748b; cursor: pointer; border: none; background: #f1f5f9; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
 
-        .bottom-sheet { position: fixed; bottom: -100%; left: 0; width: 100%; max-height: 85vh; overflow-y: auto; background: #fff; border-radius: 26px 26px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,0.12); z-index: 2001; padding: 22px 20px 28px; transition: bottom 0.3s ease; }
+        .bottom-sheet { position: fixed; bottom: -100%; left: 0; width: 100%; max-height: 86vh; overflow-y: auto; background: #fff; border-radius: 26px 26px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,0.14); z-index: 2001; padding: 20px 18px 28px; transition: bottom 0.3s ease; }
         .bottom-sheet.active { bottom: 0; }
         .sheet-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); backdrop-filter: blur(2px); z-index: 2000; display: none; opacity: 0; transition: opacity 0.3s; }
         .sheet-backdrop.active { display: block; opacity: 1; }
-        .sheet-handle { width: 40px; height: 5px; background: #cbd5e1; border-radius: 5px; margin: 0 auto 18px auto; }
+        .sheet-handle { width: 40px; height: 5px; background: #cbd5e1; border-radius: 5px; margin: 0 auto 14px auto; }
 
         /* TOASTS */
         #toast-container { position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 8px; width: 92%; max-width: 400px; pointer-events: none; }
@@ -308,7 +549,7 @@
         .vip-card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-bottom: 13px; margin-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.14); }
         .vip-brand-group { display: flex; align-items: center; gap: 10px; }
         .vip-card-logo { width: 44px; height: 44px; border-radius: 10px; object-fit: contain; background: #ffffff; padding: 3px; border: 1.5px solid #facc15; flex-shrink: 0; }
-        .vip-brand-title { font-size: 16.5px; font-weight: 900; margin: 0; color: #ffffff; letter-spacing: -0.2px; line-height: 1.15; }
+        .vip-brand-title { font-family: 'Outfit', sans-serif; font-size: 16.5px; font-weight: 900; margin: 0; color: #ffffff; letter-spacing: -0.2px; line-height: 1.15; }
         .vip-brand-title span { color: #34d399; }
         .vip-brand-sub { font-size: 9px; font-weight: 700; color: #cbd5e1; letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; display: block; }
         .vip-priv-pill { background: linear-gradient(135deg, #f59e0b 0%, #eab308 100%); color: #0f172a; font-size: 9.5px; font-weight: 900; padding: 5px 9px; border-radius: 8px; text-transform: uppercase; letter-spacing: 0.7px; white-space: nowrap; }
@@ -342,7 +583,7 @@
             .mobile-only { display: none !important; }
             .desktop-only { display: flex; }
             .mobile-header { display: none; }
-            .bottom-nav { flex-direction: column; position: static; width: 258px; flex-shrink: 0; overflow-y: auto; justify-content: flex-start; padding: 24px 14px; box-shadow: 2px 0 10px rgba(0,0,0,0.03); border-radius: 0; }
+            .bottom-nav { flex-direction: column; position: static; width: 268px; flex-shrink: 0; overflow-y: auto; justify-content: flex-start; padding: 22px 14px; box-shadow: 2px 0 10px rgba(0,0,0,0.03); border-radius: 0; }
             .nav-item { flex-direction: row; justify-content: flex-start; flex: 0 0 auto; gap: 14px; font-size: 14px; padding: 13px 16px; margin-bottom: 5px; width: 100%; border-radius: 13px; }
             .nav-item.active { background: var(--primary-light); }
             .nav-badge { position: static; margin-left: auto; }
@@ -353,7 +594,7 @@
 
         @media (max-width: 768px) {
             .desktop-header { display: none; }
-            .main-content { padding: 12px; padding-bottom: 92px; }
+            .main-content { padding: 12px; padding-bottom: 94px; }
             .data-box { padding: 15px; margin-bottom: 14px; border-radius: 16px; }
             .quick-actions-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
             .q-btn { padding: 10px 4px; border-radius: 13px; gap: 5px; }
@@ -376,46 +617,89 @@
 
     <!-- SIDEBAR (DESKTOP) / BOTTOM NAV (MOBILE) -->
     <nav class="bottom-nav" id="sidebar" aria-label="Dashboard Navigation">
-        <div class="brand desktop-only notranslate" style="padding: 4px 12px 24px; align-items:center; gap:10px;">
-            <img src="../image/logo.jpeg" alt="Bhavya Diagnostics Logo" style="height:44px; width:auto; border-radius:9px; object-fit:contain; flex-shrink:0;">
-            <h2 style="font-size:18px; margin:0;">Bhavya<span>Diagnostics</span></h2>
-        </div>
+        <a href="../index.html" class="brand desktop-only notranslate" style="padding: 4px 10px 22px; align-items:center; gap:10px;">
+            <img src="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" onerror="this.src='../image/logo.jpeg'" alt="Bhavya Diagnostics Logo" style="height:44px; width:44px; border-radius:10px; object-fit:cover; flex-shrink:0; border:1.5px solid #dbeafe;">
+            <h2 class="brand-designer-title" style="font-size:18px;">Bhavya <span>Diagnostics</span></h2>
+        </a>
 
         <a class="nav-item active" data-tab="overview" onclick="switchTab('overview', this)"><i class="fas fa-home"></i> <span>Home</span></a>
         <a class="nav-item" data-tab="bookings" onclick="switchTab('bookings', this)"><i class="fas fa-microscope"></i> <span>Tests</span></a>
         <a class="nav-item" data-tab="reports" onclick="switchTab('reports', this)"><i class="fas fa-file-medical-alt"></i> <span>Reports</span></a>
         <a class="nav-item" data-tab="tickets" onclick="switchTab('tickets', this)"><i class="fas fa-headset"></i> <span>Help</span> <span id="navTicketBadge" class="nav-badge">0</span></a>
 
-        <a class="nav-item mobile-only" onclick="toggleMobileMenu()"><i class="fas fa-layer-group"></i> <span>Menu</span></a>
+        <a class="nav-item mobile-only" onclick="toggleMobileMenu(); setTimeout(syncDashMenuControls, 40);"><i class="fas fa-bars"></i> <span>Menu</span></a>
 
         <a class="nav-item desktop-only" data-tab="wallet" onclick="switchTab('wallet', this)"><i class="fas fa-wallet"></i> <span>Wallet &amp; Withdraw</span></a>
         <a class="nav-item desktop-only" data-tab="profile" onclick="switchTab('profile', this)"><i class="fas fa-user-circle"></i> <span>Profile</span></a>
+
+        <!-- DESKTOP SIDEBAR: TRANSLATOR, TEXT ZOOM & ALERTS -->
+        <div class="desktop-only notranslate" style="flex-direction:column; margin-top:10px; padding:11px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:13px; gap:8px;">
+            <div style="font-size:10px; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">Language, Zoom &amp; Alerts</div>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-size:12px; font-weight:700;">Language</span>
+                <button type="button" class="menu-lang-btn dash-lang-btn" onclick="bhavyaToggleLanguage()">🇮🇳 हिंदी</button>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-size:12px; font-weight:700;">Text Zoom</span>
+                <div class="menu-zoom-group">
+                    <button type="button" class="menu-zoom-btn bhavya-zoom-btn" data-zoom="normal" onclick="bhavyaSetFontScale('normal'); syncDashMenuControls();">A</button>
+                    <button type="button" class="menu-zoom-btn bhavya-zoom-btn" data-zoom="large" onclick="bhavyaSetFontScale('large'); syncDashMenuControls();">A+</button>
+                    <button type="button" class="menu-zoom-btn bhavya-zoom-btn" data-zoom="xlarge" onclick="bhavyaSetFontScale('xlarge'); syncDashMenuControls();">A++</button>
+                </div>
+            </div>
+            <button type="button" class="dash-alert-toggle-btn" onclick="triggerDashPushAlerts()" style="width:100%; background:#fffbeb; color:#b45309; border:1px solid #fde68a; padding:7px 10px; border-radius:8px; font-size:11.5px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">
+                <i class="fas fa-bell"></i> <span class="dash-alert-label">Enable Report Alerts</span>
+            </button>
+        </div>
+
         <a class="nav-item desktop-only" style="color: var(--danger); margin-top: auto;" onclick="logoutDashboard()"><i class="fas fa-sign-out-alt"></i> <span>Logout</span></a>
     </nav>
 
-    <!-- MOBILE MENU BOTTOM SHEET -->
+    <!-- MOBILE FOOTER MENU BOTTOM SHEET (TRANSLATOR + ZOOM + ALERTS + OPTIONS) -->
     <div class="sheet-backdrop" id="menuBackdrop" onclick="toggleMobileMenu()"></div>
     <div class="bottom-sheet" id="mobileMenuSheet">
         <div class="sheet-handle"></div>
-        <h3 style="margin: 0 0 14px 0; color: var(--text-main); font-size: 17px; font-weight: 800;">More Options</h3>
-        <div style="display: grid; grid-template-columns: 1fr; gap: 10px;">
-            <button class="q-btn" style="border-color:#bbf7d0; background:#f0fdf4; flex-direction:row; padding:13px; justify-content: flex-start;" onclick="toggleMobileMenu(); window.location.href='../withdraw.html'">
+        <h3 style="margin: 0 0 12px 0; color: var(--text-main); font-size: 17px; font-weight: 800;">Menu &amp; Settings</h3>
+
+        <!-- TRANSLATOR, TEXT ZOOM & ALERTS INSIDE FOOTER MENU -->
+        <div class="menu-tools-card notranslate">
+            <div class="menu-tools-title">Language, Text Size &amp; Notifications</div>
+            <div class="menu-tool-row">
+                <span class="menu-tool-lbl"><i class="fas fa-language" style="color:var(--primary);"></i> Website Translator</span>
+                <button type="button" class="menu-lang-btn dash-lang-btn" onclick="bhavyaToggleLanguage()">🇮🇳 हिंदी</button>
+            </div>
+            <div class="menu-tool-row">
+                <span class="menu-tool-lbl"><i class="fas fa-text-height" style="color:var(--primary);"></i> Text Zoom</span>
+                <div class="menu-zoom-group">
+                    <button type="button" class="menu-zoom-btn bhavya-zoom-btn" data-zoom="normal" onclick="bhavyaSetFontScale('normal'); syncDashMenuControls();">A</button>
+                    <button type="button" class="menu-zoom-btn bhavya-zoom-btn" data-zoom="large" onclick="bhavyaSetFontScale('large'); syncDashMenuControls();">A+</button>
+                    <button type="button" class="menu-zoom-btn bhavya-zoom-btn" data-zoom="xlarge" onclick="bhavyaSetFontScale('xlarge'); syncDashMenuControls();">A++</button>
+                </div>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr; gap: 9px;">
+            <button type="button" class="q-btn dash-alert-toggle-btn" style="border-color:#fde68a; background:#fffbeb; flex-direction:row; padding:12px; justify-content: flex-start;" onclick="triggerDashPushAlerts()">
+                <div class="icon-circle" style="background:#fef3c7; color:#d97706; width: 34px; height: 34px;"><i class="fas fa-bell"></i></div>
+                <span class="dash-alert-label" style="font-size: 13.5px; color:#92400e;">Enable Report &amp; Offer Alerts</span>
+            </button>
+            <button class="q-btn" style="border-color:#bbf7d0; background:#f0fdf4; flex-direction:row; padding:12px; justify-content: flex-start;" onclick="toggleMobileMenu(); window.location.href='../withdraw.html'">
                 <div class="icon-circle" style="background:#d1fae5; color:#059669; width: 34px; height: 34px;"><i class="fas fa-university"></i></div>
                 <span style="font-size: 13.5px; color:#065f46;">Wallet &amp; Withdraw (Partner KYC)</span>
             </button>
-            <button class="q-btn" style="border-color:#fde68a; background:#fffbeb; flex-direction:row; padding:13px; justify-content: flex-start;" onclick="toggleMobileMenu(); handleVipCardClick()">
+            <button class="q-btn" style="border-color:#fde68a; background:#fffbeb; flex-direction:row; padding:12px; justify-content: flex-start;" onclick="toggleMobileMenu(); handleVipCardClick()">
                 <div class="icon-circle" style="background:#fef3c7; color:#d97706; width: 34px; height: 34px;"><i class="fas fa-crown"></i></div>
                 <span style="font-size: 13.5px; color:#92400e;">My VIP Card &amp; Plan Details</span>
             </button>
-            <button class="q-btn bhavya-app-only-hide bhavya-get-app-btn" style="border-color:#bfdbfe; background:#eff6ff; flex-direction:row; padding:13px; justify-content: flex-start;" onclick="toggleMobileMenu(); bhavyaTriggerAppInstall(event)">
+            <button class="q-btn bhavya-app-only-hide bhavya-get-app-btn" style="border-color:#bfdbfe; background:#eff6ff; flex-direction:row; padding:12px; justify-content: flex-start;" onclick="toggleMobileMenu(); bhavyaTriggerAppInstall(event)">
                 <div class="icon-circle" style="background:#dbeafe; color:#0056b3; width: 34px; height: 34px;"><i class="fas fa-download"></i></div>
                 <span style="font-size: 13.5px; color:#0056b3;">Get Bhavya Diagnostics App</span>
             </button>
-            <button class="q-btn" style="border-color:#e2e8f0; flex-direction:row; padding:13px; justify-content: flex-start;" onclick="toggleMobileMenu(); switchTab('profile')">
+            <button class="q-btn" style="border-color:#e2e8f0; flex-direction:row; padding:12px; justify-content: flex-start;" onclick="toggleMobileMenu(); switchTab('profile')">
                 <div class="icon-circle" style="background:#f1f5f9; color:#475569; width: 34px; height: 34px;"><i class="fas fa-user"></i></div>
-                <span style="font-size: 13.5px;">My Profile Info</span>
+                <span style="font-size: 13.5px;">My Profile &amp; Date of Birth</span>
             </button>
-            <button class="q-btn" style="border-color:#fecaca; background:#fff5f5; flex-direction:row; padding:13px; justify-content: flex-start;" onclick="logoutDashboard()">
+            <button class="q-btn" style="border-color:#fecaca; background:#fff5f5; flex-direction:row; padding:12px; justify-content: flex-start;" onclick="logoutDashboard()">
                 <div class="icon-circle" style="background:#fee2e2; color:#dc2626; width: 34px; height: 34px;"><i class="fas fa-sign-out-alt"></i></div>
                 <span style="color:#dc2626; font-size: 13.5px; font-weight:800;">Logout Securely</span>
             </button>
@@ -435,13 +719,13 @@
 
     <main class="main-content">
 
-        <!-- MOBILE TOP HEADER (BIGGER LOGO + DIRECT LOGOUT BUTTON) -->
+        <!-- SINGLE-LINE DESIGNER MOBILE HEADER: LOGO + BHAVYA DIAGNOSTICS + PATIENT NAME/IMG + LOGOUT -->
         <header class="mobile-header">
-            <div class="brand notranslate" style="display:flex; align-items:center; gap:8px; min-width:0;">
-                <img src="../image/logo.jpeg" alt="Bhavya Diagnostics Logo" class="mobile-brand-logo">
-                <h2 style="font-size:17px; margin:0;">Bhavya<span>Diagnostics</span></h2>
-            </div>
-            <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+            <a href="../index.html" class="brand notranslate">
+                <img src="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" onerror="this.src='../image/logo.jpeg'" alt="Bhavya Diagnostics Logo" class="mobile-brand-logo">
+                <h2 class="brand-designer-title">Bhavya <span>Diagnostics</span></h2>
+            </a>
+            <div class="header-right-cluster">
                 <div class="user-profile-mini" onclick="switchTab('profile')">
                     <div class="greeting"><p style="margin:0;">Hello,</p><p class="name notranslate" id="userNameMobile">Loading...</p></div>
                     <img src="" alt="Patient Profile" class="profile-img" id="mobileProfileImg">
@@ -457,16 +741,19 @@
             <button onclick="switchTab('profile')" style="background: #b45309; color: white; border: none; padding: 5px 12px; border-radius: 7px; margin-left: 8px; cursor: pointer; font-weight: bold; font-size: 12px;">Complete Now</button>
         </div>
 
-        <!-- DESKTOP TOP HEADER -->
+        <!-- DESKTOP TOP HEADER (SAME BRAND + PATIENT NAME/IMG + LOGOUT) -->
         <div class="desktop-header">
-            <div>
-                <h1 style="margin: 0; font-size: 24px; color: var(--text-main); font-weight: 800;">Welcome back, <span id="userNameDesktop" class="notranslate" style="color: var(--primary);">Patient</span>! 👋</h1>
-                <p style="margin: 4px 0 0 0; color: var(--text-light); font-weight: 500; font-size: 13.5px;">Bhavya Diagnostics Bahadurgarh • Live Health Dashboard</p>
+            <div style="display:flex; align-items:center; gap:12px;">
+                <img src="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" onerror="this.src='../image/logo.jpeg'" alt="Bhavya Diagnostics" style="width:48px; height:48px; border-radius:12px; object-fit:cover; border:1.5px solid #bfdbfe;">
+                <div>
+                    <div class="brand-designer-title" style="font-size:22px;">Bhavya <span>Diagnostics</span></div>
+                    <p style="margin: 2px 0 0 0; color: var(--text-light); font-weight: 600; font-size: 13px;">Welcome back, <span id="userNameDesktop" class="notranslate" style="color: var(--primary); font-weight:800;">Patient</span>! 👋</p>
+                </div>
             </div>
             <div style="display: flex; align-items: center; gap: 10px;">
-                <div class="user-profile-mini" style="background: white; padding: 6px 16px 6px 6px; border-radius: 30px; border: 1px solid var(--border);" onclick="switchTab('profile')">
+                <div class="user-profile-mini" style="background: white; padding: 6px 16px 6px 8px; border-radius: 30px; border: 1px solid var(--border);" onclick="switchTab('profile')">
                     <img src="" alt="Patient Profile" class="profile-img" id="desktopProfileImg">
-                    <span class="notranslate" style="font-weight: 700; color: var(--text-main); margin-left: 8px; font-size: 13.5px;" id="userIdDisplay">Loading...</span>
+                    <span class="notranslate" style="font-weight: 700; color: var(--text-main); margin-left: 6px; font-size: 13.5px;" id="userIdDisplay">Loading...</span>
                 </div>
                 <button type="button" class="btn-logout-desktop" onclick="logoutDashboard()">
                     <i class="fas fa-sign-out-alt"></i> Logout
@@ -489,7 +776,7 @@
                 </a>
             </div>
 
-            <!-- DASHBOARD GET APP BANNER (PLACEMENT #2 OF 3 — AUTO-HIDES IF ALREADY INSTALLED) -->
+            <!-- DASHBOARD GET APP BANNER -->
             <div id="dashGetAppBanner" class="dash-get-app-card bhavya-app-only-hide">
                 <div class="dash-get-app-left">
                     <img src="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" alt="Bhavya Diagnostics App">
@@ -511,7 +798,7 @@
                 </div>
             </div>
 
-            <!-- LIVE FIRST-LETTER SMART SEARCH BAR -->
+            <!-- DISTINCT HIGHLIGHTED SEARCH BAR (TESTS + RELATED PACKAGES) -->
             <div class="global-search-box" id="dashSearchBoxWrap">
                 <i class="fas fa-search"></i>
                 <input type="search" id="globalTestSearch" class="notranslate" aria-label="Search Lab Tests and Health Packages" placeholder="Search CBC, Thyroid, Vitamin D3, Full Body Packages..." onkeyup="handleDashLiveSearch()" onfocus="handleDashLiveSearch()" onkeypress="handleGlobalSearch(event)">
@@ -558,7 +845,7 @@
             </div>
 
             <!-- TRENDING HEALTH PACKAGES -->
-            <div class="data-box" style="padding: 16px 18px; background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);">
+            <div class="data-box" style="padding: 16px 18px; background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);">
                 <div class="section-title" style="margin-bottom: 10px; color: var(--text-main);">
                     <span><i class="fas fa-heartbeat" style="color: var(--primary); margin-right: 6px;"></i> Trending Health Packages</span>
                     <span style="font-size: 12px; color: var(--primary); cursor: pointer; font-weight: 700;" onclick="window.location.href='../booking/booking.html'">View All <i class="fas fa-chevron-right"></i></span>
@@ -698,7 +985,7 @@
             </div>
         </div>
 
-        <!-- TAB 6: PROFILE (AUTO-OPENS IF INCOMPLETE WITH OPTIONAL SKIP BUTTON + DOB->AGE + ENGLISH GPS AREA) -->
+        <!-- TAB 6: PROFILE (EASY VISIBLE DATE OF BIRTH + DOB->AGE + ENGLISH GPS AREA) -->
         <div id="profile" class="tab-content">
             <div class="data-box">
                 <div class="section-title" style="align-items: center;">
@@ -716,7 +1003,7 @@
                     <input type="file" id="profileImageInput" accept="image/*" style="font-size: 12px; max-width: 220px;">
                 </div>
 
-                <div style="background: var(--bg-color); padding: 13px; border-radius: 12px; margin-bottom: 14px; border: 1px solid var(--border);">
+                <div style="background: #f8fafc; padding: 13px; border-radius: 12px; margin-bottom: 14px; border: 1px solid var(--border);">
                     <h5 style="margin: 0 0 8px 0; color: var(--primary); font-size: 11.5px; text-transform: uppercase;">Account Details</h5>
                     <div style="display: flex; flex-wrap: wrap; gap: 14px;">
                         <div style="flex: 1; min-width: 120px;"><label style="font-size:11px; color:var(--text-light); font-weight:700;">Full Name</label><div class="notranslate" style="font-weight:800; font-size:14px;" id="infoName">Loading...</div></div>
@@ -724,32 +1011,66 @@
                     </div>
                 </div>
 
-                <h5 style="margin: 0 0 8px 0; color: var(--primary); font-size: 11.5px; text-transform: uppercase;">Personal &amp; Address Details</h5>
+                <h5 style="margin: 0 0 6px 0; color: var(--primary); font-size: 11.5px; text-transform: uppercase;">Personal &amp; Address Details</h5>
 
-                <!-- DATE OF BIRTH (AUTO CONVERTS TO AGE IN YEARS) & GENDER -->
-                <div style="display: flex; gap: 10px;">
-                    <div class="form-group" style="flex: 1.15;">
-                        <div class="field-mini-label">
-                            <span>Date of Birth</span>
-                            <span id="infoAgeDisplay" class="age-pill-badge" style="display:none;">0 Yrs</span>
-                        </div>
-                        <input type="date" id="infoDob" class="input-box notranslate" onchange="handleProfileDobChange()">
-                        <input type="hidden" id="infoAge" value="">
+                <!-- EASY DATE OF BIRTH PICKER (VISIBLE FORMATTED DATE ON FIELD + CALENDAR + QUICK DAY/MONTH/YEAR) -->
+                <div class="dob-easy-card">
+                    <div class="field-mini-label">
+                        <span style="color:#0f172a; font-size:12px; font-weight:800;"><i class="fas fa-birthday-cake" style="color:var(--primary);"></i> Date of Birth</span>
+                        <span id="infoAgeDisplay" class="age-pill-badge" style="display:none;">0 Yrs</span>
                     </div>
-                    <div class="form-group" style="flex: 0.85;">
-                        <div class="field-mini-label"><span>Gender</span></div>
-                        <select id="infoGender" class="input-box">
-                            <option value="">Select Gender</option>
-                            <option value="Male">Male</option>
-                            <option value="Female">Female</option>
-                            <option value="Other">Other</option>
+
+                    <!-- Prominent readable date box on the field itself -->
+                    <div class="dob-visible-bar notranslate" onclick="openNativeDobPicker()">
+                        <span id="dobFormattedLabel" class="dob-visible-text empty">
+                            <i class="far fa-calendar-alt" style="color:var(--primary);"></i> Tap to select Date of Birth
+                        </span>
+                        <span style="font-size:11px; font-weight:800; color:var(--primary); background:#eff6ff; padding:3px 8px; border-radius:6px;">Calendar</span>
+                    </div>
+
+                    <!-- Native Date Input (opens directly on tap + displays selected date) -->
+                    <input type="date" id="infoDob" class="dob-native-input notranslate" onclick="openNativeDobPicker()" onchange="onDobFieldUpdated()">
+                    <input type="hidden" id="infoAge" value="">
+
+                    <!-- Easy Day / Month / Year Quick Dropdowns (synced 2-way with #infoDob) -->
+                    <div class="dob-quick-selects notranslate" aria-label="Quick Date of Birth Selector">
+                        <select id="dobQuickDay" onchange="syncDobFromDropdowns()">
+                            <option value="">Day</option>
+                        </select>
+                        <select id="dobQuickMonth" onchange="syncDobFromDropdowns()">
+                            <option value="">Month</option>
+                            <option value="01">01 - Jan</option>
+                            <option value="02">02 - Feb</option>
+                            <option value="03">03 - Mar</option>
+                            <option value="04">04 - Apr</option>
+                            <option value="05">05 - May</option>
+                            <option value="06">06 - Jun</option>
+                            <option value="07">07 - Jul</option>
+                            <option value="08">08 - Aug</option>
+                            <option value="09">09 - Sep</option>
+                            <option value="10">10 - Oct</option>
+                            <option value="11">11 - Nov</option>
+                            <option value="12">12 - Dec</option>
+                        </select>
+                        <select id="dobQuickYear" onchange="syncDobFromDropdowns()">
+                            <option value="">Year</option>
                         </select>
                     </div>
                 </div>
 
+                <div class="form-group">
+                    <div class="field-mini-label"><span>Gender</span></div>
+                    <select id="infoGender" class="input-box">
+                        <option value="">Select Gender</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+
                 <div class="form-group"><input type="email" id="infoEmail" class="input-box notranslate" placeholder="Email Address (For Digital Reports & Receipts)"></div>
 
-                <!-- AUTOMATIC GPS LOCATION DETECTOR (ENGLISH ONLY + SECTOR / LOCAL AREA) -->
+                <!-- AUTOMATIC GPS LOCATION DETECTOR -->
                 <div class="form-group">
                     <button type="button" id="btnProfileDetectLocation" class="gps-btn" onclick="detectProfileLocation()">
                         <i class="fas fa-crosshairs"></i> Detect My Current Location (GPS)
@@ -941,7 +1262,7 @@
                 <div class="vip-card-pad">
                     <div class="vip-card-head">
                         <div class="vip-brand-group">
-                            <img src="../image/logo.jpeg" alt="Bhavya Diagnostics Logo" class="vip-card-logo">
+                            <img src="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" onerror="this.src='../image/logo.jpeg'" alt="Bhavya Diagnostics Logo" class="vip-card-logo">
                             <div>
                                 <h3 class="vip-brand-title">Bhavya <span>Diagnostics</span></h3>
                                 <span class="vip-brand-sub">NABL Partner Labs • Triple Protection</span>
@@ -1007,5 +1328,114 @@
     <script src="../custom-alert.js"></script>
     <script src="../bhavya-utils.js"></script>
     <script src="patient_dashboard.js"></script>
+
+    <!-- DASHBOARD MENU SYNC & EASY DATE OF BIRTH HELPER -->
+    <script>
+        const MONTH_SHORT_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+        function initEasyDobDropdowns() {
+            const daySel = document.getElementById("dobQuickDay");
+            const yearSel = document.getElementById("dobQuickYear");
+            if (daySel && daySel.options.length <= 1) {
+                for (let d = 1; d <= 31; d++) {
+                    const val = String(d).padStart(2, "0");
+                    daySel.add(new Option(val, val));
+                }
+            }
+            if (yearSel && yearSel.options.length <= 1) {
+                const curYear = new Date().getFullYear();
+                for (let y = curYear; y >= 1925; y--) {
+                    yearSel.add(new Option(String(y), String(y)));
+                }
+            }
+        }
+
+        function openNativeDobPicker() {
+            const dobInput = document.getElementById("infoDob");
+            if (!dobInput) return;
+            dobInput.focus();
+            if (typeof dobInput.showPicker === "function") {
+                try { dobInput.showPicker(); } catch (e) {}
+            }
+        }
+
+        function refreshDobVisualDisplay() {
+            const dobInput = document.getElementById("infoDob");
+            const labelEl = document.getElementById("dobFormattedLabel");
+            const daySel = document.getElementById("dobQuickDay");
+            const monthSel = document.getElementById("dobQuickMonth");
+            const yearSel = document.getElementById("dobQuickYear");
+            if (!dobInput || !labelEl) return;
+
+            const val = String(dobInput.value || "").trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+                const [yyyy, mm, dd] = val.split("-");
+                const mName = MONTH_SHORT_NAMES[parseInt(mm, 10) - 1] || mm;
+                labelEl.classList.remove("empty");
+                labelEl.innerHTML = `<i class="far fa-calendar-check" style="color:#059669;"></i> ${dd}-${mName}-${yyyy} (${dd}/${mm}/${yyyy})`;
+                if (daySel) daySel.value = dd;
+                if (monthSel) monthSel.value = mm;
+                if (yearSel) yearSel.value = yyyy;
+            } else {
+                labelEl.classList.add("empty");
+                labelEl.innerHTML = `<i class="far fa-calendar-alt" style="color:var(--primary);"></i> Tap to select Date of Birth`;
+            }
+        }
+
+        function onDobFieldUpdated() {
+            refreshDobVisualDisplay();
+            if (typeof handleProfileDobChange === "function") handleProfileDobChange();
+        }
+
+        function syncDobFromDropdowns() {
+            const daySel = document.getElementById("dobQuickDay");
+            const monthSel = document.getElementById("dobQuickMonth");
+            const yearSel = document.getElementById("dobQuickYear");
+            const dobInput = document.getElementById("infoDob");
+            if (!daySel || !monthSel || !yearSel || !dobInput) return;
+
+            if (daySel.value && monthSel.value && yearSel.value) {
+                dobInput.value = `${yearSel.value}-${monthSel.value}-${daySel.value}`;
+                onDobFieldUpdated();
+            }
+        }
+
+        function syncDashMenuControls() {
+            const isHindi = document.cookie.includes("googtrans=") && decodeURIComponent(document.cookie).includes("/hi");
+            document.querySelectorAll(".dash-lang-btn").forEach((btn) => {
+                btn.innerText = isHindi ? "🇬🇧 English" : "🇮🇳 हिंदी";
+            });
+
+            const curScale = localStorage.getItem("bhavya_font_scale") || "normal";
+            document.querySelectorAll(".menu-zoom-btn").forEach((btn) => {
+                const active = btn.getAttribute("data-zoom") === curScale;
+                btn.classList.toggle("active", active);
+                btn.style.background = active ? "#0056b3" : "#ffffff";
+                btn.style.color = active ? "#ffffff" : "#0f172a";
+            });
+
+            const granted = typeof Notification !== "undefined" && Notification.permission === "granted";
+            document.querySelectorAll(".dash-alert-label").forEach((lbl) => {
+                lbl.innerText = granted ? "Report Alerts Active ✓" : "Enable Report & Offer Alerts";
+            });
+        }
+
+        async function triggerDashPushAlerts() {
+            if (typeof window.bhavyaEnablePushNotifications === "function") {
+                await window.bhavyaEnablePushNotifications(false);
+                syncDashMenuControls();
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            initEasyDobDropdowns();
+            syncDashMenuControls();
+            setTimeout(() => {
+                syncDashMenuControls();
+                refreshDobVisualDisplay();
+            }, 600);
+            setTimeout(refreshDobVisualDisplay, 1600);
+        });
+    </script>
 </body>
 </html>
