@@ -39,6 +39,10 @@ function escapeHtml(str) {
         .replace(/'/g, "&#39;");
 }
 
+function escapeRegex(str) {
+    return String(str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function generateCustomUserId(name, mobile) {
     const cleanName = String(name || "USR").replace(/[^a-zA-Z]/g, "").toUpperCase();
     const prefix = (cleanName + "XXX").slice(0, 3);
@@ -569,7 +573,6 @@ function getLabsForService(serviceObj) {
             raw_label: "Bhavya Diagnostics (ECG + PFT + 50+ BCA)"
         }];
     }
-    // Lookup by exact ID or stripped SURP- ID so Surprise Package always reads Column R (labs) from Sheet
     const liveSvc = findCatalogServiceById(serviceObj.service_id);
     const labsStr = (liveSvc && liveSvc.labs) || serviceObj.labs || "";
     return parseLabsFromColumnR(labsStr);
@@ -854,11 +857,127 @@ function selectSuggested(name) {
     renderServices(name.toLowerCase());
 }
 
+// =======================================================
+// CART END QUICK SEARCH BAR (FOR FORGOTTEN TESTS/PACKAGES)
+// =======================================================
+function handleCartEndSearch() {
+    const input = document.getElementById("cartEndSearchInput");
+    const box = document.getElementById("cartEndSearchResults");
+    if (!input || !box) return;
+
+    const query = input.value.toLowerCase().trim();
+    const pool = allServices.filter(s => !isVipFreePackage(s.service_id) && !isSurpriseItem(s));
+    if (pool.length === 0) {
+        box.style.display = "none";
+        return;
+    }
+
+    const isPkgType = (s) => {
+        const t = String(s.service_type || "").toLowerCase().trim();
+        return t === "profile" || t === "package" || t === "discount_profile";
+    };
+
+    const renderRow = (m, isPkg, includesTag = false) => {
+        const priceToShow = getEffectiveItemPrice(m, true);
+        const mrpToShow = formatPrice(m.service_price);
+        const sId = String(m.service_id).replace(/'/g, "\\'");
+        const safeName = formatText(m.service_name).replace(/'/g, "\\'").replace(/"/g, "&quot;");
+        const safeType = String(m.service_type || "").replace(/'/g, "\\'");
+        const badge = isPkg
+            ? `<span style="background:#e0f2fe;color:#0284c7;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;margin-left:5px;">PACKAGE</span>`
+            : "";
+        const incNote = (isPkg && includesTag)
+            ? `<div style="font-size:10.5px;color:#059669;font-weight:700;margin-top:2px;"><i class="fas fa-check-circle"></i> Includes this test</div>`
+            : "";
+
+        const cartItem = cart.find(c => String(c.service_id) === String(m.service_id));
+        const actionHtml = cartItem
+            ? `<div class="suggest-qty" onclick="event.stopPropagation()">
+                <button type="button" onclick="event.stopPropagation(); updateQty('${sId}', -1, ${priceToShow}, '${safeName}', '${safeType}'); handleCartEndSearch();">−</button>
+                <span>${cartItem.qty}</span>
+                <button type="button" onclick="event.stopPropagation(); updateQty('${sId}', 1, ${priceToShow}, '${safeName}', '${safeType}'); handleCartEndSearch();">+</button>
+               </div>`
+            : `<button type="button" class="suggest-add-btn" onclick="event.stopPropagation(); updateQty('${sId}', 1, ${priceToShow}, '${safeName}', '${safeType}'); handleCartEndSearch();">ADD +</button>`;
+
+        return `<div class="suggest-row">
+                    <div class="suggest-left" onclick="openServiceDetailsById('${sId}')">
+                        <span class="suggest-name">${escapeHtml(formatText(m.service_name))}${badge}</span>
+                        <span class="suggest-price">₹${priceToShow} ${mrpToShow > priceToShow ? `<del style="color:#94a3b8; font-size:11px; margin-left:4px;">₹${mrpToShow}</del>` : ""}</span>
+                        ${incNote}
+                    </div>
+                    ${actionHtml}
+                </div>`;
+    };
+
+    let html = "";
+
+    if (query.length === 0) {
+        const popularKeys = ["cbc", "thyroid", "hba1c", "vitamin d", "lipid", "full body"];
+        const popular = [];
+        popularKeys.forEach(k => {
+            const found = pool.find(s => !popular.includes(s) && String(s.service_name || "").toLowerCase().startsWith(k));
+            if (found) popular.push(found);
+        });
+        const list = (popular.length > 0 ? popular : pool).slice(0, 5);
+        html += `<div style="padding:7px 14px; background:#f8fafc; font-size:10.5px; font-weight:800; color:#64748b; text-transform:uppercase;">🔥 Quick Add Popular Tests &amp; Packages</div>`;
+        list.forEach(m => { html += renderRow(m, isPkgType(m), false); });
+    } else {
+        const ranked = (typeof window.bhavyaSmartSearch === "function")
+            ? window.bhavyaSmartSearch(pool, query)
+            : pool.filter(s => String(s.service_name || "").toLowerCase().includes(query));
+
+        const matchingTests = ranked.filter(s => !isPkgType(s)).slice(0, 5);
+        const pkgMap = new Map();
+        ranked.filter(s => isPkgType(s)).forEach(pkg => {
+            pkgMap.set(String(pkg.service_id), { pkg, includesTag: false });
+        });
+
+        if (query.length >= 2) {
+            const qWordRegex = new RegExp(`(?:^|[\\s,(\\/\\-+])${escapeRegex(query)}`, "i");
+            pool.forEach(s => {
+                if (!isPkgType(s)) return;
+                const pid = String(s.service_id);
+                const descBlob = `${String(s.description || "").replace(/<[^>]+>/g, " ")} ${String(s.second_name || "")}`.toLowerCase();
+                if (qWordRegex.test(descBlob)) {
+                    if (pkgMap.has(pid)) pkgMap.get(pid).includesTag = true;
+                    else pkgMap.set(pid, { pkg: s, includesTag: true });
+                }
+            });
+        }
+
+        const matchingPackages = Array.from(pkgMap.values()).slice(0, 4);
+
+        if (matchingTests.length === 0 && matchingPackages.length === 0) {
+            box.innerHTML = `<div style="padding:13px; text-align:center; color:#64748b; font-size:12.5px; font-weight:600;">No matching tests or packages for "${escapeHtml(query)}".</div>`;
+            box.style.display = "block";
+            return;
+        }
+
+        if (matchingTests.length > 0) {
+            html += `<div style="padding:7px 14px; background:#f8fafc; font-size:10.5px; font-weight:800; color:#64748b; text-transform:uppercase;">🧪 Tests</div>`;
+            matchingTests.forEach(m => { html += renderRow(m, false, false); });
+        }
+        if (matchingPackages.length > 0) {
+            html += `<div style="padding:7px 14px; background:#eff6ff; font-size:10.5px; font-weight:800; color:#2563eb; text-transform:uppercase;">📦 Related Packages</div>`;
+            matchingPackages.forEach(x => { html += renderRow(x.pkg, true, x.includesTag); });
+        }
+    }
+
+    box.innerHTML = html;
+    box.style.display = "block";
+}
+
 document.addEventListener("click", function (e) {
     const searchWrap = document.querySelector(".search-container");
     const suggestBox = document.getElementById("autoSuggestBox");
     if (searchWrap && suggestBox && !searchWrap.contains(e.target)) {
         suggestBox.style.display = "none";
+    }
+
+    const cartEndSec = document.getElementById("cartEndSearchSection");
+    const cartEndBox = document.getElementById("cartEndSearchResults");
+    if (cartEndSec && cartEndBox && !cartEndSec.contains(e.target)) {
+        cartEndBox.style.display = "none";
     }
 });
 
@@ -1075,6 +1194,11 @@ function updateQty(id, change, price, name, type) {
         if (cart.length === 0) {
             toggleView("booking");
         } else {
+            // If user added a forgotten test after Step 2 was collapsed, expand Step 2 so lab/slot are visible
+            const srvSum = document.getElementById("servicesSummary");
+            if (srvSum && srvSum.style.display === "block" && change > 0) {
+                editServicesInfo();
+            }
             autoAssignGroupLabs();
             renderGroupedCart();
             validateCheckout();
@@ -1887,7 +2011,7 @@ function buildSmartLabClusters() {
                 commonLabs: getLabsForService(item)
             });
         } else {
-            // Both normal items AND Surprise Package items read their labs from Sheet Column R
+            // Both normal items AND Surprise Package items read their labs directly from Sheet Column R
             regularItems.push({ ...item, originalIndex: index, eligibleLabs: getLabsForService(item) });
         }
     });
@@ -2141,7 +2265,7 @@ function removeCartItem(originalIndex) {
 }
 
 // =======================================================
-// RELATED TESTS & PACKAGES IN CART (WITH DESCRIPTION INFO BTN)
+// RECOMMENDED RELATED TESTS & PACKAGES IN CART
 // =======================================================
 function extractKeywordsFromText(str) {
     const stopWords = new Set(["test", "tests", "blood", "serum", "profile", "package", "health", "checkup", "complete", "total", "panel", "routine", "fasting", "with", "and", "for", "the", "basic", "gold", "platinum", "arogya", "bhavya", "vip"]);
@@ -2179,10 +2303,10 @@ function renderCartRecommendations() {
         return t === "profile" || t === "package" || t === "discount_profile";
     };
 
+    const eligiblePool = allServices.filter(svc => !cartIds.has(String(svc.service_id)) && !isVipFreePackage(svc.service_id) && !isSurpriseItem(svc));
     const scored = [];
-    allServices.forEach(svc => {
-        if (cartIds.has(String(svc.service_id)) || isVipFreePackage(svc.service_id) || isSurpriseItem(svc)) return;
 
+    eligiblePool.forEach(svc => {
         let score = 0;
         const textBlob = `${svc.service_name || ""} ${svc.second_name || ""} ${svc.description || ""} ${svc.service_category || ""}`.toLowerCase();
         cartKeywords.forEach(kw => {
@@ -2195,17 +2319,28 @@ function renderCartRecommendations() {
     });
 
     scored.sort((a, b) => b.score - a.score);
-    const topPackages = scored.filter(x => x.isPkg).slice(0, 4);
-    const topTests = scored.filter(x => !x.isPkg).slice(0, 4);
-    const finalRecs = [...topPackages, ...topTests].slice(0, 8);
+    let topPackages = scored.filter(x => x.isPkg).slice(0, 4);
+    let topTests = scored.filter(x => !x.isPkg).slice(0, 4);
 
+    // Always ensure popular packages/tests appear even if cart items had broad names
+    if (topPackages.length < 3) {
+        const seenIds = new Set(topPackages.map(x => String(x.svc.service_id)));
+        eligiblePool.filter(s => isPkgType(s) && !seenIds.has(String(s.service_id))).slice(0, 3 - topPackages.length)
+            .forEach(svc => topPackages.push({ svc, score: 1, isPkg: true }));
+    }
+    if (topTests.length < 3) {
+        const seenIds = new Set(topTests.map(x => String(x.svc.service_id)));
+        eligiblePool.filter(s => !isPkgType(s) && !seenIds.has(String(s.service_id))).slice(0, 3 - topTests.length)
+            .forEach(svc => topTests.push({ svc, score: 1, isPkg: false }));
+    }
+
+    const finalRecs = [...topPackages, ...topTests].slice(0, 8);
     if (finalRecs.length === 0) {
         container.style.display = "none";
         return;
     }
 
     let cardsHtml = "";
-
     finalRecs.forEach(({ svc, isPkg }) => {
         const priceToUse = getEffectiveItemPrice(svc, true);
         const mrp = formatPrice(svc.service_price);
