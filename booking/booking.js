@@ -168,7 +168,7 @@ let welcomeEmailAlreadySent = false;
 let campConfig = { active: false, area_name: "", camp_date: "", vip_1_price: 0, vip_2_price: 0 };
 let isCampBookingMode = false;
 
-// Member-Wise VIP & Saved Family Members State
+// Member-Wise VIP & Multiple Saved Family Members State
 let vipMembersList = [];
 let vipBloodClaimedBy = [];
 let vipEcgPftClaimedBy = [];
@@ -177,9 +177,9 @@ let vipEcgPftRemaining = 0;
 let selectedVipClaimMember = "";
 
 let savedMembers = [];
-let selectedMemberId = "";
+let selectedMemberIds = [];
 
-// Saved Multiple Addresses State
+// Saved Multiple Addresses State (1st Address Pre-Selected by Default)
 let savedAddresses = [];
 let selectedAddressId = "";
 
@@ -459,7 +459,7 @@ function exitCampMode() {
 }
 
 // =======================================================
-// 6. REAL-TIME PATIENT SYNC (MEMBERS + VIP + ADDRESSES)
+// 6. REAL-TIME PATIENT SYNC (MEMBERS + VIP + 1ST ADDRESS PRE-SELECTED)
 // =======================================================
 function buildMergedSavedMembers(data) {
     const primaryName = data.name || data.patient_name || localStorage.getItem("bhavya_name") || "";
@@ -544,6 +544,34 @@ function buildMergedSavedAddresses(data) {
     return list;
 }
 
+function ensureFirstAddressPreselected() {
+    if (savedAddresses.length === 0) return null;
+    if (!selectedAddressId || !savedAddresses.some(a => a.id === selectedAddressId)) {
+        // Always pre-select the 1st saved address by default
+        selectedAddressId = savedAddresses[0].id;
+    }
+    const firstOrSelected = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
+    if (firstOrSelected) {
+        bookingData.area = firstOrSelected.area || "";
+        bookingData.city = String(firstOrSelected.city || "Bahadurgarh").toLowerCase();
+        bookingData.pincode = firstOrSelected.pincode || "";
+        bookingData.address = firstOrSelected.full_address || `${firstOrSelected.address_line}, ${firstOrSelected.area}`;
+        bookingData.lat = firstOrSelected.lat || "";
+        bookingData.lng = firstOrSelected.lng || "";
+        bookingData.map_link = firstOrSelected.map_link || "";
+
+        if (firstOrSelected.pincode && !document.getElementById("headerPincodeInput")?.value) {
+            handleHeaderPincodeChange(firstOrSelected.pincode, true);
+        }
+
+        const sum3 = document.getElementById("accSum3");
+        if (sum3 && sum3.innerText === "1st Address Ready") {
+            sum3.innerText = `${firstOrSelected.label || "Home"} • ${firstOrSelected.area || firstOrSelected.pincode}`;
+        }
+    }
+    return firstOrSelected;
+}
+
 async function startRealtimePatientSync() {
     if (!db) return;
     try {
@@ -593,20 +621,17 @@ async function startRealtimePatientSync() {
 
             welcomeEmailAlreadySent = !!data.welcome_email_sent;
 
+            // Merge saved members & default select 1st member if none selected
             savedMembers = buildMergedSavedMembers(data);
-            if (savedMembers.length > 0 && (!selectedMemberId || !savedMembers.some(m => m.id === selectedMemberId))) {
-                selectedMemberId = savedMembers[0].id;
+            selectedMemberIds = selectedMemberIds.filter(id => savedMembers.some(m => m.id === id));
+            if (savedMembers.length > 0 && selectedMemberIds.length === 0) {
+                selectedMemberIds = [savedMembers[0].id];
             }
-            applySelectedMemberPricing(false);
+            applySelectedMembersPricing(false);
 
+            // Merge saved multiple addresses & automatically pre-select 1st address
             savedAddresses = buildMergedSavedAddresses(data);
-            if (savedAddresses.length > 0 && (!selectedAddressId || !savedAddresses.some(a => a.id === selectedAddressId))) {
-                selectedAddressId = savedAddresses[0].id;
-            }
-            const activeAddr = savedAddresses.find(a => a.id === selectedAddressId);
-            if (activeAddr && activeAddr.pincode && !document.getElementById("headerPincodeInput")?.value) {
-                handleHeaderPincodeChange(activeAddr.pincode, true);
-            }
+            ensureFirstAddressPreselected();
 
             vipBloodClaimedBy = Array.isArray(data.vip_blood_claimed_by) ? data.vip_blood_claimed_by : [];
             vipEcgPftClaimedBy = Array.isArray(data.vip_ecg_pft_claimed_by) ? data.vip_ecg_pft_claimed_by : [];
@@ -640,26 +665,34 @@ async function startRealtimePatientSync() {
     }
 }
 
-function applySelectedMemberPricing(triggerUiRefresh = true) {
-    const member = savedMembers.find(m => m.id === selectedMemberId);
+function getSelectedMembersObjects() {
+    return savedMembers.filter(m => selectedMemberIds.includes(m.id));
+}
+
+function applySelectedMembersPricing(triggerUiRefresh = true) {
+    const selectedList = getSelectedMembersObjects();
     const isAccountVip = (userPlanStatus === "vip" || userPlanStatus === "pending");
 
-    if (!member) {
+    if (selectedList.length === 0) {
         isBookingForOtherPatient = false;
     } else if (isAccountVip) {
-        const isMemberInVipList = member.is_vip_member || vipMembersList.some(v => String(v).trim().toLowerCase() === String(member.name || "").trim().toLowerCase());
-        isBookingForOtherPatient = !isMemberInVipList;
+        // Convert to Basic rates if any selected member is outside VIP membership list
+        const allAreVip = selectedList.every(m =>
+            m.is_vip_member || vipMembersList.some(v => String(v).trim().toLowerCase() === String(m.name || "").trim().toLowerCase())
+        );
+        isBookingForOtherPatient = !allAreVip;
     } else {
         isBookingForOtherPatient = false;
     }
 
     bookingData.isVip = isCurrentOrderVipEligible();
-    if (member) {
-        bookingData.name = member.name;
-        bookingData.dob = member.dob || "";
-        bookingData.age = member.age || calcAgeFromDob(member.dob || "");
-        bookingData.gender = member.gender || "";
-        bookingData.bookedForOther = isBookingForOtherPatient || (accountHolderName && member.name.toLowerCase() !== accountHolderName.toLowerCase());
+    const primarySel = selectedList[0];
+    if (primarySel) {
+        bookingData.name = selectedList.map(m => m.name).join(", ");
+        bookingData.dob = primarySel.dob || "";
+        bookingData.age = primarySel.age || calcAgeFromDob(primarySel.dob || "");
+        bookingData.gender = primarySel.gender || "";
+        bookingData.bookedForOther = isBookingForOtherPatient || (accountHolderName && primarySel.name.toLowerCase() !== accountHolderName.toLowerCase());
     }
 
     if (triggerUiRefresh) {
@@ -1035,17 +1068,17 @@ function selectSuggested(name) {
 }
 
 // =======================================================
-// 9. CART END QUICK SEARCH BAR ("ADD MORE PATHOLOGY TESTS")
+// 9. TOP-SCREEN SEARCH OVERLAY WHEN CLICKED IN CART
 // =======================================================
-function handleCartEndSearch() {
-    const input = document.getElementById("cartEndSearchInput");
-    const box = document.getElementById("cartEndSearchResults");
+function handleOverlayCartSearchInput() {
+    const input = document.getElementById("overlayCartSearchInput");
+    const box = document.getElementById("overlayCartSearchResults");
     if (!input || !box) return;
 
     const query = input.value.toLowerCase().trim();
     const pool = allServices.filter(s => !isVipFreePackage(s.service_id) && !isSurpriseItem(s));
     if (pool.length === 0) {
-        box.style.display = "none";
+        box.innerHTML = `<div style="padding:18px; text-align:center; color:#64748b; font-size:13px; font-weight:600;">Loading tests &amp; packages...</div>`;
         return;
     }
 
@@ -1070,12 +1103,8 @@ function handleCartEndSearch() {
 
         const cartItem = cart.find(c => String(c.service_id) === String(m.service_id));
         const actionHtml = cartItem
-            ? `<div class="suggest-qty" onclick="event.stopPropagation()">
-                <button type="button" onclick="event.stopPropagation(); updateQty('${sId}', -1, ${priceToShow}, '${safeName}', '${safeType}'); handleCartEndSearch();">−</button>
-                <span>${cartItem.qty}</span>
-                <button type="button" onclick="event.stopPropagation(); updateQty('${sId}', 1, ${priceToShow}, '${safeName}', '${safeType}'); handleCartEndSearch();">+</button>
-               </div>`
-            : `<button type="button" class="suggest-add-btn" onclick="event.stopPropagation(); updateQty('${sId}', 1, ${priceToShow}, '${safeName}', '${safeType}'); handleCartEndSearch();">ADD +</button>`;
+            ? `<button type="button" class="suggest-add-btn" style="background:#dcfce7; color:#166534; border-color:#86efac;" onclick="event.stopPropagation(); closeCartTopSearchOverlay();">✓ In Cart (${cartItem.qty})</button>`
+            : `<button type="button" class="suggest-add-btn" onclick="event.stopPropagation(); addFromOverlayAndReturnToCart('${sId}', ${priceToShow}, '${safeName}', '${safeType}');">ADD +</button>`;
 
         return `<div class="suggest-row">
                     <div class="suggest-left" onclick="openServiceDetailsById('${sId}')">
@@ -1096,15 +1125,15 @@ function handleCartEndSearch() {
             const found = pool.find(s => !popular.includes(s) && String(s.service_name || "").toLowerCase().startsWith(k));
             if (found) popular.push(found);
         });
-        const list = (popular.length > 0 ? popular : pool).slice(0, 5);
-        html += `<div style="padding:7px 14px; background:#f8fafc; font-size:10.5px; font-weight:800; color:#64748b; text-transform:uppercase;">🔥 Quick Add Popular Tests &amp; Packages</div>`;
+        const list = (popular.length > 0 ? popular : pool).slice(0, 8);
+        html += `<div style="padding:9px 14px; background:#f8fafc; font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase;">🔥 Popular Tests &amp; Packages — Tap ADD + to Return to Cart</div>`;
         list.forEach(m => { html += renderRow(m, isPkgType(m), false); });
     } else {
         const ranked = (typeof window.bhavyaSmartSearch === "function")
             ? window.bhavyaSmartSearch(pool, query)
             : pool.filter(s => String(s.service_name || "").toLowerCase().includes(query));
 
-        const matchingTests = ranked.filter(s => !isPkgType(s)).slice(0, 5);
+        const matchingTests = ranked.filter(s => !isPkgType(s)).slice(0, 7);
         const pkgMap = new Map();
         ranked.filter(s => isPkgType(s)).forEach(pkg => {
             pkgMap.set(String(pkg.service_id), { pkg, includesTag: false });
@@ -1123,39 +1152,40 @@ function handleCartEndSearch() {
             });
         }
 
-        const matchingPackages = Array.from(pkgMap.values()).slice(0, 4);
+        const matchingPackages = Array.from(pkgMap.values()).slice(0, 5);
 
         if (matchingTests.length === 0 && matchingPackages.length === 0) {
-            box.innerHTML = `<div style="padding:13px; text-align:center; color:#64748b; font-size:12.5px; font-weight:600;">No matching tests or packages for "${escapeHtml(query)}".</div>`;
-            box.style.display = "block";
+            box.innerHTML = `<div style="padding:18px; text-align:center; color:#64748b; font-size:13px; font-weight:600;">No matching tests or packages for "${escapeHtml(query)}".</div>`;
             return;
         }
 
         if (matchingTests.length > 0) {
-            html += `<div style="padding:7px 14px; background:#f8fafc; font-size:10.5px; font-weight:800; color:#64748b; text-transform:uppercase;">🧪 Tests</div>`;
+            html += `<div style="padding:8px 14px; background:#f8fafc; font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase;">🧪 Matching Tests</div>`;
             matchingTests.forEach(m => { html += renderRow(m, false, false); });
         }
         if (matchingPackages.length > 0) {
-            html += `<div style="padding:7px 14px; background:#eff6ff; font-size:10.5px; font-weight:800; color:#2563eb; text-transform:uppercase;">📦 Related Packages</div>`;
+            html += `<div style="padding:8px 14px; background:#eff6ff; font-size:11px; font-weight:800; color:#2563eb; text-transform:uppercase;">📦 Related Packages</div>`;
             matchingPackages.forEach(x => { html += renderRow(x.pkg, true, x.includesTag); });
         }
     }
 
     box.innerHTML = html;
-    box.style.display = "block";
 }
+
+window.addFromOverlayAndReturnToCart = function (sId, price, name, type) {
+    updateQty(sId, 1, price, name, type);
+    const inp = document.getElementById("overlayCartSearchInput");
+    if (inp) inp.value = "";
+    if (typeof closeCartTopSearchOverlay === "function") {
+        closeCartTopSearchOverlay();
+    }
+};
 
 document.addEventListener("click", function (e) {
     const searchWrap = document.querySelector(".search-container");
     const suggestBox = document.getElementById("autoSuggestBox");
     if (searchWrap && suggestBox && !searchWrap.contains(e.target)) {
         suggestBox.style.display = "none";
-    }
-
-    const cartEndSec = document.getElementById("cartEndSearchSection");
-    const cartEndBox = document.getElementById("cartEndSearchResults");
-    if (cartEndSec && cartEndBox && !cartEndSec.contains(e.target)) {
-        cartEndBox.style.display = "none";
     }
 });
 
@@ -1403,6 +1433,8 @@ function updateCartUI() {
     let totalItems = cart.reduce((sum, item) => sum + (item.qty || 1), 0);
     let totalPrice = cart.reduce((sum, item) => sum + (Number(item.price || 0) * (item.qty || 1)), 0);
     if (topCartBtn) topCartBtn.innerText = `🛒 Cart (${totalItems})`;
+    if (typeof updateOverlayCartCount === "function") updateOverlayCartCount();
+
     if (totalItems > 0) {
         if (cartText) cartText.innerHTML = `${totalItems} Item${totalItems > 1 ? "s" : ""} <span style="color:#94a3b8; margin:0 6px;">|</span> ₹${totalPrice}`;
         if (cartBar) cartBar.classList.add("visible");
@@ -1534,6 +1566,14 @@ async function syncLoggedInAccordionState() {
         } catch (e) {}
     }
 
+    // Ensure 1st member & 1st address are pre-selected by default
+    selectedMemberIds = selectedMemberIds.filter(id => savedMembers.some(m => m.id === id));
+    if (savedMembers.length > 0 && selectedMemberIds.length === 0) {
+        selectedMemberIds = [savedMembers[0].id];
+    }
+    applySelectedMembersPricing(false);
+    ensureFirstAddressPreselected();
+
     const displayUser = accountHolderName || localStorage.getItem("bhavya_name") || "Patient";
     const displayMob = bookingData.mobile || String(localStorage.getItem("bhavya_mobile") || "").replace(/^\+91/, "");
 
@@ -1592,7 +1632,7 @@ function sendInlineStep1Otp() {
         .catch((err) => {
             console.error("Step 1 OTP error:", err);
             btn.disabled = false;
-            btn.innerText = "Continue";
+            btn.innerHTML = 'Continue <i class="fas fa-arrow-right"></i>';
             showMsg("Unable to send OTP. Please complete captcha and try again.", "OTP Failed");
         });
 }
@@ -1633,7 +1673,7 @@ function verifyInlineStep1Otp() {
                 is_vip_member: false
             };
             savedMembers = [firstMember];
-            selectedMemberId = firstMember.id;
+            selectedMemberIds = [firstMember.id];
 
             await savePatientToFirebase({
                 user_id: customUserId,
@@ -1672,17 +1712,22 @@ function verifyInlineStep1Otp() {
             accountHolderName = ex.name || ex.patient_name || typedName;
             savedMembers = buildMergedSavedMembers(ex);
             if (typedName && !savedMembers.some(m => m.name.toLowerCase() === typedName.toLowerCase())) {
-                savedMembers.push({
+                const addedMem = {
                     id: "mem_" + Date.now(),
                     name: typedName,
                     dob: "",
                     age: "",
                     gender: "",
                     is_vip_member: false
-                });
+                };
+                savedMembers.push(addedMem);
+                selectedMemberIds = [addedMem.id];
                 await savePatientToFirebase({ saved_members: savedMembers });
+            } else if (savedMembers.length > 0 && selectedMemberIds.length === 0) {
+                selectedMemberIds = [savedMembers[0].id];
             }
             savedAddresses = buildMergedSavedAddresses(ex);
+            ensureFirstAddressPreselected();
             if (ex.email) {
                 const gmailInp = document.getElementById("postLoginGmailInput");
                 if (gmailInp) gmailInp.value = ex.email;
@@ -1750,15 +1795,21 @@ async function submitPostLoginPrefs() {
 }
 
 // =======================================================
-// 14. STEP 2: ADD MEMBER (EASY DOB + VIP vs BASIC PRICING)
+// 14. STEP 2: MULTIPLE MEMBER SELECTION + VIP vs BASIC PRICING
 // =======================================================
 function renderSavedMembersList() {
     const container = document.getElementById("savedMembersListContainer");
     const noteEl = document.getElementById("vipPricingStatusNote");
+    const countBadge = document.getElementById("selectedMembersCountBadge");
     if (!container) return;
 
-    if (savedMembers.length > 0 && (!selectedMemberId || !savedMembers.some(m => m.id === selectedMemberId))) {
-        selectedMemberId = savedMembers[0].id;
+    selectedMemberIds = selectedMemberIds.filter(id => savedMembers.some(m => m.id === id));
+    if (savedMembers.length > 0 && selectedMemberIds.length === 0) {
+        selectedMemberIds = [savedMembers[0].id];
+    }
+
+    if (countBadge) {
+        countBadge.innerText = `${selectedMemberIds.length} Selected`;
     }
 
     if (savedMembers.length === 0) {
@@ -1773,7 +1824,7 @@ function renderSavedMembersList() {
 
     let html = "";
     savedMembers.forEach(m => {
-        const isSel = m.id === selectedMemberId;
+        const isSel = selectedMemberIds.includes(m.id);
         const ageVal = m.age || calcAgeFromDob(m.dob);
         const subMeta = [ageVal ? `${ageVal} Yrs` : "", m.gender || ""].filter(Boolean).join(" • ") || "Complete DOB & Gender to select";
         const isVipMem = isAccountVip && (m.is_vip_member || vipMembersList.some(v => String(v).trim().toLowerCase() === String(m.name || "").trim().toLowerCase()));
@@ -1785,9 +1836,9 @@ function renderSavedMembersList() {
                 : "");
 
         html += `
-            <div class="saved-item-card ${isSel ? "selected" : ""}" onclick="selectSavedMember('${escapeHtml(m.id)}')">
+            <div class="saved-item-card ${isSel ? "selected" : ""}" onclick="toggleSavedMemberSelection('${escapeHtml(m.id)}')">
                 <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-                    <span class="saved-radio-dot">${isSel ? "✓" : ""}</span>
+                    <span class="saved-check-box">${isSel ? "✓" : ""}</span>
                     <div style="min-width:0;">
                         <div style="font-size:14px; font-weight:800; color:var(--text-main); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                             <span>${escapeHtml(m.name)}</span>
@@ -1822,24 +1873,34 @@ function renderSavedMembersList() {
     }
 }
 
-function selectSavedMember(memberId) {
-    selectedMemberId = memberId;
+function toggleSavedMemberSelection(memberId) {
     const member = savedMembers.find(m => m.id === memberId);
+    if (!member) return;
 
-    if (member && cart.some(c => isVipFreePackage(c.service_id))) {
-        const isAccountVip = (userPlanStatus === "vip" || userPlanStatus === "pending");
-        const isVipMem = isAccountVip && (member.is_vip_member || vipMembersList.some(v => String(v).trim().toLowerCase() === String(member.name || "").trim().toLowerCase()));
-        if (!isVipMem) {
-            showMsg("Complimentary VIP packages can only be claimed for registered VIP members.", "VIP Member Only");
+    const alreadySelected = selectedMemberIds.includes(memberId);
+    if (alreadySelected) {
+        if (selectedMemberIds.length === 1) {
+            showToast("At least 1 patient member must remain selected.", "error");
             return;
         }
-        selectedVipClaimMember = member.name;
-        cart.forEach(c => {
-            if (isVipFreePackage(c.service_id)) c.vip_target_member = member.name;
-        });
+        selectedMemberIds = selectedMemberIds.filter(id => id !== memberId);
+    } else {
+        if (cart.some(c => isVipFreePackage(c.service_id))) {
+            const isAccountVip = (userPlanStatus === "vip" || userPlanStatus === "pending");
+            const isVipMem = isAccountVip && (member.is_vip_member || vipMembersList.some(v => String(v).trim().toLowerCase() === String(member.name || "").trim().toLowerCase()));
+            if (!isVipMem) {
+                showMsg("Complimentary VIP packages can only be claimed for registered VIP members.", "VIP Member Only");
+                return;
+            }
+            selectedVipClaimMember = member.name;
+            cart.forEach(c => {
+                if (isVipFreePackage(c.service_id)) c.vip_target_member = member.name;
+            });
+        }
+        selectedMemberIds.push(memberId);
     }
 
-    applySelectedMemberPricing(true);
+    applySelectedMembersPricing(true);
     renderSavedMembersList();
     validateCheckout();
 }
@@ -1909,8 +1970,10 @@ async function saveNewFamilyMember() {
         savedMembers.push(memberObj);
     }
 
-    selectedMemberId = memberId;
-    applySelectedMemberPricing(true);
+    if (!selectedMemberIds.includes(memberId)) {
+        selectedMemberIds.push(memberId);
+    }
+    applySelectedMembersPricing(true);
 
     const authUser = await getAuthUser();
     if (db && authUser) {
@@ -1931,27 +1994,40 @@ async function saveNewFamilyMember() {
 
     toggleAddMemberSubform(false);
     renderSavedMembersList();
-    showToast(`${name} saved to family members!`, "success");
+    showToast(`${name} added & selected!`, "success");
 }
 
 function confirmStep2Member() {
-    const member = savedMembers.find(m => m.id === selectedMemberId);
-    if (!member) {
-        return showMsg("Please select or add a patient member first.", "Select Member");
+    const selectedList = getSelectedMembersObjects();
+    if (selectedList.length === 0) {
+        return showMsg("Please select or add at least 1 patient member.", "Select Member");
     }
 
-    const ageVal = member.age || calcAgeFromDob(member.dob);
-    if (!member.dob || !member.gender || ageVal === "") {
+    // Check if any selected member is missing DOB or Gender
+    const incompleteMember = selectedList.find(m => {
+        const ageVal = m.age || calcAgeFromDob(m.dob);
+        return !m.dob || !m.gender || ageVal === "";
+    });
+
+    if (incompleteMember) {
         toggleAddMemberSubform(true);
         const nInp = document.getElementById("newMemberName");
-        if (nInp) nInp.value = member.name;
-        return showMsg(`Please complete Date of Birth and Gender for ${member.name} and click Save Member.`, "DOB & Gender Required");
+        if (nInp) nInp.value = incompleteMember.name;
+        return showMsg(`Please complete Date of Birth and Gender for ${incompleteMember.name} and click Save Member.`, "DOB & Gender Required");
     }
 
-    applySelectedMemberPricing(true);
+    applySelectedMembersPricing(true);
     document.getElementById("accStep2").classList.add("done");
-    document.getElementById("accSum2").innerText = `${member.name} (${ageVal}Y, ${member.gender})`;
 
+    if (selectedList.length === 1) {
+        const m = selectedList[0];
+        const ageVal = m.age || calcAgeFromDob(m.dob);
+        document.getElementById("accSum2").innerText = `${m.name} (${ageVal}Y, ${m.gender})`;
+    } else {
+        document.getElementById("accSum2").innerText = `${selectedList.length} Members (${selectedList.map(m => m.name.split(" ")[0]).join(", ")})`;
+    }
+
+    ensureFirstAddressPreselected();
     renderSavedAddressesList();
     renderStep3CollectionAndLabs();
     setActiveAccordionStep(3);
@@ -1959,15 +2035,13 @@ function confirmStep2Member() {
 }
 
 // =======================================================
-// 15. STEP 3: MULTIPLE SAVED ADDRESSES, LABS, TODAY/TOMORROW & SLOTS
+// 15. STEP 3: 1ST ADDRESS PRE-SELECTED + SAVED ADDRESSES
 // =======================================================
 function renderSavedAddressesList() {
     const container = document.getElementById("savedAddressesListContainer");
     if (!container) return;
 
-    if (savedAddresses.length > 0 && (!selectedAddressId || !savedAddresses.some(a => a.id === selectedAddressId))) {
-        selectedAddressId = savedAddresses[0].id;
-    }
+    ensureFirstAddressPreselected();
 
     if (savedAddresses.length === 0) {
         container.innerHTML = `<p style="font-size:12.5px; color:var(--text-muted); margin:0 0 10px;">No saved address yet. Click <b>+ Add Address</b> below.</p>`;
@@ -1978,9 +2052,12 @@ function renderSavedAddressesList() {
     toggleAddAddressSubform(false);
 
     let html = "";
-    savedAddresses.forEach(addr => {
+    savedAddresses.forEach((addr, index) => {
         const isSel = addr.id === selectedAddressId;
         const okPin = isPincodeServiceable(addr.pincode);
+        const primaryTag = index === 0
+            ? `<span style="background:#eff6ff; color:var(--primary); border:1px solid #bfdbfe; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;">Default #1</span>`
+            : "";
         const pinBadge = okPin
             ? `<span style="background:#dcfce7; color:#166534; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;">Home Collection ✓</span>`
             : `<span style="background:#fef3c7; color:#92400e; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;">Center Visit Only</span>`;
@@ -1992,6 +2069,7 @@ function renderSavedAddressesList() {
                     <div style="min-width:0;">
                         <div style="font-size:13.5px; font-weight:800; color:var(--text-main); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                             <span>${escapeHtml(addr.label || "Home")} • ${escapeHtml(addr.area || addr.city)}</span>
+                            ${primaryTag}
                             ${pinBadge}
                         </div>
                         <div style="font-size:11.5px; color:var(--text-muted); font-weight:600; margin-top:2px; line-height:1.4;">
@@ -2010,7 +2088,7 @@ function selectSavedAddress(addrId) {
     const addr = savedAddresses.find(a => a.id === addrId);
     if (addr) {
         bookingData.area = addr.area || "";
-        bookingData.city = addr.city || "Bahadurgarh";
+        bookingData.city = String(addr.city || "Bahadurgarh").toLowerCase();
         bookingData.pincode = addr.pincode || "";
         bookingData.address = addr.full_address || `${addr.address_line}, ${addr.area}`;
         bookingData.lat = addr.lat || "";
@@ -2182,7 +2260,7 @@ async function saveNewCollectionAddress() {
 }
 
 // =======================================================
-// 16. COMMON LABS & COLLECTION MODE IN STEP 3
+// 16. STYLISH SELECTED LAB SHOWCASE & COLLECTION MODE IN STEP 3
 // =======================================================
 function buildSmartLabClusters() {
     const clusters = [];
@@ -2260,7 +2338,7 @@ function buildSmartLabClusters() {
 function autoAssignGroupLabs() {
     renderedLabClusters = buildSmartLabClusters();
     const campActive = isCampBookingMode && campConfig && campConfig.active;
-    const activeAddr = savedAddresses.find(a => a.id === selectedAddressId);
+    const activeAddr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
     const activePin = (activeAddr && activeAddr.pincode) || document.getElementById("headerPincodeInput")?.value || bookingData.pincode || "";
     const canHome = !campActive && (activePin.length !== 6 || isPincodeServiceable(activePin));
 
@@ -2309,7 +2387,7 @@ function renderStep3CollectionAndLabs() {
 
     renderedLabClusters = buildSmartLabClusters();
     const campActive = isCampBookingMode && campConfig && campConfig.active;
-    const activeAddr = savedAddresses.find(a => a.id === selectedAddressId);
+    const activeAddr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
     const activePin = (activeAddr && activeAddr.pincode) || document.getElementById("headerPincodeInput")?.value || bookingData.pincode || "";
     const canHomeAtPin = !campActive && (activePin.length !== 6 || isPincodeServiceable(activePin));
 
@@ -2318,8 +2396,9 @@ function renderStep3CollectionAndLabs() {
 
     let html = "";
 
+    // 1. Collection Mode Toggle (Home Collection vs Center Visit)
     if (campActive) {
-        html += `<div style="background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:9px 11px; border-radius:9px; font-size:12px; font-weight:700; margin-bottom:11px;">
+        html += `<div style="background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:9px 12px; border-radius:10px; font-size:12px; font-weight:700; margin-bottom:12px;">
             <i class="fas fa-campground"></i> Health Camp (${escapeHtml(campConfig.area_name || "Camp")}) — Sample collected at Camp Desk
         </div>`;
     } else if (allItemsHomeCapable) {
@@ -2340,21 +2419,52 @@ function renderStep3CollectionAndLabs() {
         </div>`;
     }
 
+    // 2. Stylish Selected Lab Showcase Card
     const primaryCluster = renderedLabClusters[0];
     if (primaryCluster && primaryCluster.commonLabs && primaryCluster.commonLabs.length > 0) {
         const curLabId = cart[primaryCluster.items[0].originalIndex]?.selected_lab_id || primaryCluster.commonLabs[0].lab_id;
-        html += `<div style="font-size:11.5px; font-weight:800; color:#334155; margin-bottom:6px; text-transform:uppercase;">
-                    <i class="fas fa-flask" style="color:var(--primary);"></i> Processing Partner Lab
-                 </div>
-                 <div style="display:flex; flex-wrap:wrap; gap:7px; margin-bottom:10px;">`;
+        const activeLabObj = primaryCluster.commonLabs.find(l => String(l.lab_id) === String(curLabId)) || primaryCluster.commonLabs[0];
 
-        primaryCluster.commonLabs.forEach(lab => {
-            const isSel = String(lab.lab_id) === String(curLabId);
-            const badges = lab.tags.length > 0 ? ` (${lab.tags.join(", ")})` : "";
-            html += `<button type="button" onclick="selectGlobalProcessingLab('${lab.lab_id}', '${lab.raw_label.replace(/'/g, "\\'")}')" style="padding:8px 12px; border-radius:9px; border:1.5px solid ${isSel ? "var(--primary)" : "#cbd5e1"}; background:${isSel ? "var(--primary-soft)" : "#ffffff"}; color:${isSel ? "var(--primary)" : "#334155"}; font-size:12px; font-weight:800; cursor:pointer;">
-                        ${isSel ? "✓ " : ""}${escapeHtml(lab.lab_name)}${escapeHtml(badges)}
-                     </button>`;
-        });
+        const activeBadgesHtml = activeLabObj.tags.map(t => {
+            const bg = (t === "NABL" || t === "NABH") ? "#dcfce7; color:#166534; border:1px solid #86efac;" : "#fef3c7; color:#92400e; border:1px solid #fde68a;";
+            return `<span style="font-size:9.5px; font-weight:800; padding:2px 7px; border-radius:999px; background:${bg}">${escapeHtml(t)}</span>`;
+        }).join(" ");
+
+        html += `
+            <div class="selected-lab-showcase">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                        <div style="width:40px; height:40px; border-radius:11px; background:#0284c7; color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:17px; flex-shrink:0;">
+                            <i class="fas fa-microscope"></i>
+                        </div>
+                        <div style="min-width:0;">
+                            <div style="font-size:10px; font-weight:800; color:#0369a1; text-transform:uppercase; letter-spacing:0.4px;">Selected Processing Lab</div>
+                            <div style="font-size:14px; font-weight:800; color:#0f172a; display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:1px;">
+                                <span>${escapeHtml(activeLabObj.lab_name)}</span>
+                                ${activeBadgesHtml}
+                            </div>
+                            <div style="font-size:11px; color:#475569; font-weight:600; margin-top:2px;">
+                                <i class="far fa-clock" style="color:#059669;"></i> Open Daily: 07:00 AM – 08:00 PM
+                            </div>
+                        </div>
+                    </div>
+                    <i class="fas fa-check-circle" style="color:#059669; font-size:20px; flex-shrink:0;"></i>
+                </div>`;
+
+        if (primaryCluster.commonLabs.length > 1) {
+            html += `<div style="margin-top:10px; padding-top:9px; border-top:1px dashed #bae6fd;">
+                        <div style="font-size:10.5px; font-weight:700; color:#0369a1; margin-bottom:6px;">Switch Partner Lab:</div>
+                        <div style="display:flex; flex-wrap:wrap; gap:6px;">`;
+            primaryCluster.commonLabs.forEach(lab => {
+                const isSel = String(lab.lab_id) === String(curLabId);
+                const badges = lab.tags.length > 0 ? ` (${lab.tags.join(", ")})` : "";
+                html += `<button type="button" class="lab-choice-pill ${isSel ? "active" : ""}" onclick="selectGlobalProcessingLab('${lab.lab_id}', '${lab.raw_label.replace(/'/g, "\\'")}')">
+                            ${isSel ? '<i class="fas fa-check"></i>' : '<i class="fas fa-flask"></i>'} ${escapeHtml(lab.lab_name)}${escapeHtml(badges)}
+                         </button>`;
+            });
+            html += `</div></div>`;
+        }
+
         html += `</div>`;
     }
 
@@ -2363,7 +2473,7 @@ function renderStep3CollectionAndLabs() {
 
 function setGlobalFulfillment(mode) {
     if (mode === "home") {
-        const activeAddr = savedAddresses.find(a => a.id === selectedAddressId);
+        const activeAddr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
         const pin = (activeAddr && activeAddr.pincode) || document.getElementById("headerPincodeInput")?.value || "";
         if (pin.length === 6 && !isPincodeServiceable(pin)) {
             showHomeUnavailableAlert();
@@ -2536,7 +2646,7 @@ function syncLabSlotsMap() {
 }
 
 function confirmStep3AddressSlot() {
-    const addr = savedAddresses.find(a => a.id === selectedAddressId);
+    const addr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
     if (!addr) {
         return showMsg("Please select or add a Sample Collection Address.", "Address Required");
     }
@@ -2571,17 +2681,19 @@ function confirmStep3AddressSlot() {
 // =======================================================
 function detectCartDuplicatesAndOverlaps() {
     const warnings = [];
-    const memberObj = savedMembers.find(m => m.id === selectedMemberId);
-    const memberLabel = memberObj ? memberObj.name : "1 Member";
+    const selectedList = getSelectedMembersObjects();
+    const memberCount = Math.max(1, selectedList.length);
+    const memberLabel = selectedList[0] ? selectedList[0].name : "1 Member";
 
-    // 1. Check if same test/package has qty >= 2 while only 1 member is selected
+    // 1. Check if same test/package has qty > selected member count (e.g. 2 qty when only 1 member is selected)
     cart.forEach((item, idx) => {
-        if ((item.qty || 1) > 1) {
+        if ((item.qty || 1) > memberCount) {
             warnings.push({
                 type: "qty",
                 index: idx,
-                message: `Duplicate Selection: <b>${escapeHtml(item.service_name)}</b> is selected <b>${item.qty} times</b> for 1 member (<b>${escapeHtml(memberLabel)}</b>).`,
-                btnLabel: "Set Qty to 1"
+                targetQty: memberCount,
+                message: `Duplicate Selection: <b>${escapeHtml(item.service_name)}</b> is selected <b>${item.qty} times</b> for <b>${escapeHtml(memberLabel)}</b>.`,
+                btnLabel: `Set Qty to ${memberCount}`
             });
         }
     });
@@ -2610,6 +2722,7 @@ function detectCartDuplicatesAndOverlaps() {
                     warnings.push({
                         type: "overlap",
                         index: idx,
+                        targetQty: 0,
                         message: `Duplicate Parameter Warning: <b>${escapeHtml(item.service_name)}</b> is already covered inside <b>${escapeHtml(pkg.service_name)}</b>!`,
                         btnLabel: "Remove Duplicate"
                     });
@@ -2622,11 +2735,11 @@ function detectCartDuplicatesAndOverlaps() {
     return warnings;
 }
 
-window.fixCartDuplicateWarning = function (type, index) {
+window.fixCartDuplicateWarning = function (type, index, targetQty = 1) {
     if (!cart[index]) return;
     if (type === "qty") {
-        cart[index].qty = 1;
-        showToast("Quantity updated to 1.", "success");
+        cart[index].qty = Math.max(1, Number(targetQty) || 1);
+        showToast(`Quantity updated to ${cart[index].qty}.`, "success");
     } else {
         cart.splice(index, 1);
         showToast("Duplicate test removed.", "success");
@@ -2661,7 +2774,7 @@ function renderSelectedPackagesSection() {
             warnBox.innerHTML = warnings.map(w => `
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
                     <span><i class="fas fa-exclamation-triangle" style="color:#d97706;"></i> ${w.message}</span>
-                    <button type="button" onclick="fixCartDuplicateWarning('${w.type}', ${w.index})" style="background:#d97706; color:#fff; border:none; padding:5px 10px; border-radius:7px; font-size:11px; font-weight:800; cursor:pointer; white-space:nowrap;">
+                    <button type="button" onclick="fixCartDuplicateWarning('${w.type}', ${w.index}, ${w.targetQty || 1})" style="background:#d97706; color:#fff; border:none; padding:5px 10px; border-radius:7px; font-size:11px; font-weight:800; cursor:pointer; white-space:nowrap;">
                         ${w.btnLabel}
                     </button>
                 </div>
@@ -2709,7 +2822,6 @@ function renderSelectedPackagesSection() {
                 <button type="button" onclick="updateQty('${sId}', 1, ${unitPrice}, '${safeName}', '${safeType}')" style="border:none; background:#f1f5f9; width:26px; height:100%; font-weight:800; cursor:pointer;">+</button>
                </div>`;
 
-        // RATE ON TOP (.sel-offer-right), DISCOUNT & MRP BELOW (.sel-offer-left)
         const discountBottomHtml = totalSaved > 0
             ? `<div class="sel-offer-left">
                 <span><i class="fas fa-tag"></i> Discount: Save ₹${totalSaved} (${discountPct}% OFF)</span>
@@ -2726,7 +2838,7 @@ function renderSelectedPackagesSection() {
                     <div style="min-width:0; flex:1;">
                         <h4 class="sel-item-title">${escapeHtml(item.service_name)}</h4>
                         <div class="sel-lab-tag">
-                            <i class="fas fa-flask"></i> Lab: ${escapeHtml(labDisplay)}
+                            <i class="fas fa-microscope"></i> Lab: ${escapeHtml(labDisplay)}
                         </div>
                     </div>
                     <div style="display:flex; align-items:center; gap:7px; flex-shrink:0;">
@@ -2860,7 +2972,6 @@ function renderCartRecommendations() {
             ? `<button type="button" class="rec-info-btn" onclick="openServiceDetailsById('${sId}')" title="View Details"><i class="fas fa-info"></i></button>`
             : "";
 
-        // Rate on top, discount & MRP below
         cardsHtml += `
             <div class="rec-card">
                 <div>
@@ -3157,7 +3268,7 @@ function calculateFinalBill() {
     finalBill.promoCode = promoCode;
     finalBill.totalPayable = totalPayable;
 
-    // Update Step 4 UI (Rate on Top, Discounts Below)
+    // Update Rate & Discount Summary Card (Directly below Selected Package/Tests)
     const tAmt = document.getElementById("totalAmt");
     if (tAmt) tAmt.innerText = totalPayable;
 
@@ -3246,13 +3357,13 @@ function validateCheckout() {
     }
 
     const isLoggedIn = !!(localStorage.getItem("bhavya_uid") || localStorage.getItem("bhavya_user_id"));
-    const member = savedMembers.find(m => m.id === selectedMemberId);
-    const hasValidMember = !!(member && member.name && (member.dob || member.age !== "") && member.gender);
-    const addr = savedAddresses.find(a => a.id === selectedAddressId);
+    const selectedList = getSelectedMembersObjects();
+    const hasValidMembers = selectedList.length > 0 && selectedList.every(m => m.name && (m.dob || m.age !== "") && m.gender);
+    const addr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
     const hasValidAddr = !!(addr && addr.pincode && addr.address_line);
     const hasSlot = !!(selectedCollectionDate && selectedCollectionTime);
 
-    btn.disabled = !(isLoggedIn && hasValidMember && hasValidAddr && hasSlot);
+    btn.disabled = !(isLoggedIn && hasValidMembers && hasValidAddr && hasSlot);
 }
 
 // =======================================================
@@ -3273,14 +3384,15 @@ async function finalizeBooking() {
         return;
     }
 
-    const member = savedMembers.find(m => m.id === selectedMemberId);
-    if (!member || !member.name || (!member.dob && member.age === "") || !member.gender) {
+    const selectedList = getSelectedMembersObjects();
+    const invalidMem = selectedList.find(m => !m.name || (!m.dob && m.age === "") || !m.gender);
+    if (selectedList.length === 0 || invalidMem) {
         showMsg("Please select or complete Member Details (Name, DOB, Gender) in Step 2.", "Member Required");
         setActiveAccordionStep(2);
         return;
     }
 
-    const addr = savedAddresses.find(a => a.id === selectedAddressId);
+    const addr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
     if (!addr) {
         showMsg("Please select or add a Sample Collection Address in Step 3.", "Address Required");
         setActiveAccordionStep(3);
@@ -3302,9 +3414,20 @@ async function finalizeBooking() {
     try {
         if (!db) throw new Error("Database offline. Please check internet and try again.");
 
+        const primaryMember = selectedList[0];
+        const joinedNames = selectedList.map(m => m.name).join(", ");
+        const membersDetailPayload = selectedList.map(m => ({
+            id: m.id,
+            name: m.name,
+            dob: m.dob || "",
+            age: m.age || calcAgeFromDob(m.dob),
+            gender: m.gender || "",
+            is_vip_member: !!m.is_vip_member
+        }));
+
         const campActive = isCampBookingMode && campConfig && campConfig.active;
         const orderId = (campActive ? "CMP-" : "ORD-") + Date.now().toString().slice(-6);
-        const customUserId = localStorage.getItem("bhavya_user_id") || generateCustomUserId(accountHolderName || member.name, bookingData.mobile);
+        const customUserId = localStorage.getItem("bhavya_user_id") || generateCustomUserId(accountHolderName || primaryMember.name, bookingData.mobile);
 
         const allowSelf = String(appRules.allow_self_referral || "FALSE").toUpperCase() === "TRUE";
         let appliedRefCode = finalBill.refCode || "";
@@ -3327,7 +3450,7 @@ async function finalizeBooking() {
         const enrichedCart = cart.map(item => {
             const liveSvc = findCatalogServiceById(item.service_id);
             const sidUp = String(item.service_id || "").toUpperCase();
-            let memberAssigned = item.vip_target_member || member.name;
+            let memberAssigned = item.vip_target_member || primaryMember.name;
 
             if (isVipFreePackage(sidUp) && userPlanStatus === "vip" && !isBookingForOtherPatient) {
                 const targetSet = sidUp === "VIP-FREE-002" ? claimedEcgSet : claimedBloodSet;
@@ -3354,7 +3477,7 @@ async function finalizeBooking() {
         const totalLabCost = enrichedCart.reduce((sum, item) => sum + ((Number(item.lab_cost) || 0) * (Number(item.qty) || 1)), 0);
         const effectivePricingTier = campActive ? "camp" : (isBookingForOtherPatient ? "basic" : userPlanStatus);
         const finalNetPayable = finalBill.totalPayable;
-        const memberAge = member.age || calcAgeFromDob(member.dob);
+        const primaryAge = primaryMember.age || calcAgeFromDob(primaryMember.dob);
 
         syncLabSlotsMap();
 
@@ -3364,13 +3487,16 @@ async function finalizeBooking() {
             user_id: customUserId,
             booking_source: campActive ? "camp" : "online",
             camp_area: campActive ? (campConfig.area_name || "") : "",
-            patient_name: member.name,
-            patient_dob: member.dob || "",
-            patient_age: memberAge,
-            patient_gender: member.gender,
-            selected_member_id: member.id,
+            patient_name: joinedNames,
+            patient_dob: primaryMember.dob || "",
+            patient_age: primaryAge,
+            patient_gender: primaryMember.gender,
+            selected_member_id: primaryMember.id,
+            selected_member_ids: selectedMemberIds,
+            selected_members: membersDetailPayload,
+            member_count: selectedList.length,
             booked_for_other: !!bookingData.bookedForOther,
-            account_holder_name: accountHolderName || member.name,
+            account_holder_name: accountHolderName || primaryMember.name,
             mobile: bookingData.mobile,
             email: bookingData.email || "",
             area: addr.area || "",
@@ -3477,6 +3603,10 @@ async function finalizeBooking() {
                 <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;">₹${Number(i.price || 0) * Number(i.qty || 1)}</td>
             </tr>`).join("");
 
+        const membersSummaryText = membersDetailPayload
+            .map(m => `${m.name} (${m.age} Yrs / ${m.gender})`)
+            .join(", ");
+
         const confirmationHtml = `
             <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
                 <div style="background:#0056b3;color:#ffffff;padding:18px 24px;">
@@ -3484,10 +3614,10 @@ async function finalizeBooking() {
                     <p style="margin:4px 0 0;font-size:13px;opacity:0.9;">Order ID: <b>${escapeHtml(orderId)}</b></p>
                 </div>
                 <div style="padding:20px 24px;color:#1e293b;">
-                    <p>Dear <b>${escapeHtml(member.name)}</b>,</p>
+                    <p>Dear <b>${escapeHtml(joinedNames)}</b>,</p>
                     <p>Your diagnostic booking has been received and is currently <b>Pending Confirmation</b>.</p>
                     <p style="font-size:13px;line-height:1.6;background:#f8fafc;padding:12px;border-radius:8px;">
-                        <b>Patient:</b> ${escapeHtml(member.name)} (${escapeHtml(memberAge)} Yrs / ${escapeHtml(member.gender)}) — ${escapeHtml(effectivePricingTier.toUpperCase())} Rate<br>
+                        <b>Patient(s):</b> ${escapeHtml(membersSummaryText)} — ${escapeHtml(effectivePricingTier.toUpperCase())} Rate<br>
                         <b>Mobile:</b> +91 ${escapeHtml(bookingData.mobile)}<br>
                         <b>Collection Address:</b> ${escapeHtml(addr.full_address)}, ${escapeHtml(addr.city)} - ${escapeHtml(addr.pincode)}<br>
                         <b>Date &amp; Time:</b> ${escapeHtml(selectedCollectionDate)} at ${escapeHtml(selectedCollectionTime)}<br>
@@ -3508,14 +3638,14 @@ async function finalizeBooking() {
             sendAutoEmail({
                 type: "booking",
                 to: ["booking@bhavyadiagnostics.com", "contact@bhavyadiagnostics.com"],
-                subject: `New Booking: ${orderId} - ${member.name} (₹${finalNetPayable})`,
+                subject: `New Booking: ${orderId} - ${joinedNames} (₹${finalNetPayable})`,
                 html: confirmationHtml
             }),
             queuePushNotification({
                 uid: authUser.uid,
                 mobile: bookingData.mobile,
                 title: `Booking Confirmed (#${orderId})`,
-                body: `Hi ${member.name}, your booking for ₹${finalNetPayable} (${selectedCollectionDate} ${selectedCollectionTime}) is received.`,
+                body: `Hi ${primaryMember.name}, your booking for ₹${finalNetPayable} (${selectedCollectionDate} ${selectedCollectionTime}) is received.`,
                 url: "/patient_dashboard/patient_dashboard.html",
                 type: "booking"
             })
@@ -3844,7 +3974,7 @@ function addSurpriseToCart() {
     };
 
     const campActive = isCampBookingMode && campConfig && campConfig.active;
-    const activeAddr = savedAddresses.find(a => a.id === selectedAddressId);
+    const activeAddr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
     const pin = (activeAddr && activeAddr.pincode) || document.getElementById("headerPincodeInput")?.value || "";
     const canHome = !campActive && (pin.length !== 6 || isPincodeServiceable(pin)) && isSurpriseHomeEligible(surpriseService);
 
