@@ -23,6 +23,7 @@ try {
 
 const GAS_URL = "https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec";
 const WELCOME_BONUS_AMOUNT = 100;
+const BHAVYA_CENTRE_ADDRESS = "Bhavya Diagnostics Centre, Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Haryana - 124507";
 
 function showMsg(msg, title) {
     if (typeof window.bhavyaAlert === "function") return window.bhavyaAlert(msg, title);
@@ -183,14 +184,17 @@ let selectedMemberIds = [];
 let savedAddresses = [];
 let selectedAddressId = "";
 
-// Step 3 Date & Time State
+// Step 4 Date & Time State (Common Labs + Separate VIP ECG/PFT Slot)
 let selectedCollectionDate = "";
 let selectedCollectionTime = "";
+let vipEcgCollectionDate = "";
+let vipEcgCollectionTime = "";
+
 let selectedLabIdGlobal = "";
 let selectedLabNameGlobal = "";
 let selectedFulfillmentGlobal = "home";
 
-// Accordion & Login Flow State
+// 5-Step Accordion & Login Flow State
 let activeAccordionStep = 1;
 let step1PrefsCompleted = false;
 let step1InlineConfirmationResult = null;
@@ -278,18 +282,18 @@ function handleHeaderPincodeChange(rawVal, silent = false) {
         selectedFulfillmentGlobal = "center";
         cart.forEach(item => { item.fulfillment = "center"; });
         localStorage.setItem("bhavyaCart", JSON.stringify(cart));
-        if (!silent) showToast(`Home collection not available at ${cleanPin}. Center Visit selected.`, "error");
+        if (!silent) showToast(`Home collection not available at ${cleanPin}. Centre Visit selected.`, "error");
     }
 
     if (currentView === "cart" && cart.length > 0) {
-        renderStep3CollectionAndLabs();
+        renderStep3AddressMode();
         calculateFinalBill();
     }
 }
 
 function showHomeUnavailableAlert() {
     const pin = document.getElementById("headerPincodeInput")?.value || bookingData.pincode || "";
-    showMsg(`Home Sample Collection is currently not available for Pincode ${pin || "entered"}. Please select Center Visit to proceed.`, "Home Collection Unavailable");
+    showMsg(`Home Sample Collection is currently not available for Pincode ${pin || "entered"}. Please select Centre Visit to proceed.`, "Home Collection Unavailable");
 }
 
 // =======================================================
@@ -298,6 +302,18 @@ function showHomeUnavailableAlert() {
 function isVipFreePackage(serviceId) {
     const id = String(serviceId || "").toUpperCase();
     return id === "VIP-FREE-001" || id === "VIP-FREE-002";
+}
+
+function isVipEcgPftItem(item) {
+    return String(item && item.service_id || "").toUpperCase() === "VIP-FREE-002";
+}
+
+function hasVipEcgPftInCart() {
+    return cart.some(c => isVipEcgPftItem(c));
+}
+
+function hasNonVipEcgItemsInCart() {
+    return cart.some(c => !isVipEcgPftItem(c));
 }
 
 function isSurpriseItem(item) {
@@ -360,8 +376,11 @@ window.onload = async () => {
     const newMemDob = document.getElementById("newMemberDob");
     if (newMemDob) newMemDob.max = maxToday;
 
-    const step3Date = document.getElementById("step3DateInput");
-    if (step3Date) step3Date.min = maxToday;
+    const step4Date = document.getElementById("step4DateInput");
+    if (step4Date) step4Date.min = maxToday;
+
+    const vipEcgDate = document.getElementById("vipEcgDateInput");
+    if (vipEcgDate) vipEcgDate.min = maxToday;
 
     const savedHeaderPin = localStorage.getItem("bhavya_header_pincode") || "";
     if (savedHeaderPin) {
@@ -424,7 +443,7 @@ function startLiveCampConfigListener() {
             renderServices(document.getElementById("searchInput").value.toLowerCase());
         } else if (currentView === "cart" && cart.length > 0) {
             renderSelectedPackagesSection();
-            renderStep3CollectionAndLabs();
+            renderStep3AddressMode();
             calculateFinalBill();
         }
     }, (err) => console.warn("Camp config listener:", err.message));
@@ -453,7 +472,7 @@ function exitCampMode() {
     renderServices(document.getElementById("searchInput").value.toLowerCase());
     if (currentView === "cart" && cart.length > 0) {
         renderSelectedPackagesSection();
-        renderStep3CollectionAndLabs();
+        renderStep3AddressMode();
         calculateFinalBill();
     }
 }
@@ -547,7 +566,7 @@ function buildMergedSavedAddresses(data) {
 function ensureFirstAddressPreselected() {
     if (savedAddresses.length === 0) return null;
     if (!selectedAddressId || !savedAddresses.some(a => a.id === selectedAddressId)) {
-        // Always pre-select the 1st saved address by default
+        // Pre-select the 1st saved address automatically
         selectedAddressId = savedAddresses[0].id;
     }
     const firstOrSelected = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
@@ -565,7 +584,7 @@ function ensureFirstAddressPreselected() {
         }
 
         const sum3 = document.getElementById("accSum3");
-        if (sum3 && sum3.innerText === "1st Address Ready") {
+        if (sum3 && selectedFulfillmentGlobal !== "center") {
             sum3.innerText = `${firstOrSelected.label || "Home"} • ${firstOrSelected.area || firstOrSelected.pincode}`;
         }
     }
@@ -621,7 +640,6 @@ async function startRealtimePatientSync() {
 
             welcomeEmailAlreadySent = !!data.welcome_email_sent;
 
-            // Merge saved members & default select 1st member if none selected
             savedMembers = buildMergedSavedMembers(data);
             selectedMemberIds = selectedMemberIds.filter(id => savedMembers.some(m => m.id === id));
             if (savedMembers.length > 0 && selectedMemberIds.length === 0) {
@@ -629,7 +647,6 @@ async function startRealtimePatientSync() {
             }
             applySelectedMembersPricing(false);
 
-            // Merge saved multiple addresses & automatically pre-select 1st address
             savedAddresses = buildMergedSavedAddresses(data);
             ensureFirstAddressPreselected();
 
@@ -676,7 +693,6 @@ function applySelectedMembersPricing(triggerUiRefresh = true) {
     if (selectedList.length === 0) {
         isBookingForOtherPatient = false;
     } else if (isAccountVip) {
-        // Convert to Basic rates if any selected member is outside VIP membership list
         const allAreVip = selectedList.every(m =>
             m.is_vip_member || vipMembersList.some(v => String(v).trim().toLowerCase() === String(m.name || "").trim().toLowerCase())
         );
@@ -846,7 +862,8 @@ function fetchBookingData() {
                 } else if (currentView === "cart" && cart.length > 0) {
                     autoAssignGroupLabs();
                     renderSelectedPackagesSection();
-                    renderStep3CollectionAndLabs();
+                    renderStep3AddressMode();
+                    renderStep4DateTimeVisibility();
                     renderCartRecommendations();
                     calculateFinalBill();
                 }
@@ -1273,7 +1290,6 @@ function renderServices(searchQuery = "") {
             ? `<div class="qty-control"><button onclick="updateQty('${s_id}', -1, ${applicablePrice}, '${cleanName}', '${cleanType}')"><i class="fas fa-minus"></i></button><span class="qty-text">${currentQty}</span><button onclick="updateQty('${s_id}', 1, ${applicablePrice}, '${cleanName}', '${cleanType}')"><i class="fas fa-plus"></i></button></div>`
             : `<button class="add-to-cart-btn" onclick="updateQty('${s_id}', 1, ${applicablePrice}, '${cleanName}', '${cleanType}')">ADD +</button>`;
 
-        // RATE ALWAYS ON TOP, DISCOUNT & MRP BELOW RATE
         let pricingHtml = "";
         if (hasCampDiscount) {
             const campSaved = Math.max(0, Math.round(totalMrp - campPrice));
@@ -1418,7 +1434,8 @@ function updateQty(id, change, price, name, type) {
         } else {
             autoAssignGroupLabs();
             renderSelectedPackagesSection();
-            renderStep3CollectionAndLabs();
+            renderStep3AddressMode();
+            renderStep4DateTimeVisibility();
             renderCartRecommendations();
             calculateFinalBill();
             validateCheckout();
@@ -1465,7 +1482,7 @@ function toggleView(view) {
         } else {
             document.getElementById("emptyCartDesign").style.display = "none";
             document.getElementById("cartCheckoutProcess").style.display = "block";
-            initCartCheckout4Step();
+            initCartCheckout5Step();
         }
     } else {
         currentView = "booking";
@@ -1488,7 +1505,7 @@ function toggleView(view) {
 }
 
 // =======================================================
-// 12. 4-STEP ACCORDION CHECKOUT CONTROLLER
+// 12. 5-STEP ACCORDION CHECKOUT CONTROLLER
 // =======================================================
 function toggleAccordionStep(stepNum) {
     const isLoggedIn = !!(localStorage.getItem("bhavya_uid") || localStorage.getItem("bhavya_user_id"));
@@ -1502,14 +1519,14 @@ function toggleAccordionStep(stepNum) {
 
 function setActiveAccordionStep(stepNum) {
     activeAccordionStep = stepNum;
-    [1, 2, 3, 4].forEach(n => {
+    [1, 2, 3, 4, 5].forEach(n => {
         const card = document.getElementById(`accStep${n}`);
         if (!card) return;
         card.classList.toggle("active", n === stepNum);
     });
 }
 
-async function initCartCheckout4Step() {
+async function initCartCheckout5Step() {
     autoAssignGroupLabs();
     renderSelectedPackagesSection();
     renderCartRecommendations();
@@ -1527,9 +1544,9 @@ async function initCartCheckout4Step() {
         document.getElementById("accStep1").classList.remove("done");
         setActiveAccordionStep(1);
         renderSavedMembersList();
+        renderStep3AddressMode();
         renderSavedAddressesList();
-        renderStep3CollectionAndLabs();
-        initDefaultStep3DateSlots();
+        initDefaultStep4DateSlots();
     }
     validateCheckout();
 }
@@ -1566,7 +1583,6 @@ async function syncLoggedInAccordionState() {
         } catch (e) {}
     }
 
-    // Ensure 1st member & 1st address are pre-selected by default
     selectedMemberIds = selectedMemberIds.filter(id => savedMembers.some(m => m.id === id));
     if (savedMembers.length > 0 && selectedMemberIds.length === 0) {
         selectedMemberIds = [savedMembers[0].id];
@@ -1585,9 +1601,9 @@ async function syncLoggedInAccordionState() {
     document.getElementById("step1PostLoginPrefsBox").style.display = "block";
 
     renderSavedMembersList();
+    renderStep3AddressMode();
     renderSavedAddressesList();
-    renderStep3CollectionAndLabs();
-    initDefaultStep3DateSlots();
+    initDefaultStep4DateSlots();
 
     if (activeAccordionStep === 1 && !step1PrefsCompleted) {
         setActiveAccordionStep(2);
@@ -2003,7 +2019,6 @@ function confirmStep2Member() {
         return showMsg("Please select or add at least 1 patient member.", "Select Member");
     }
 
-    // Check if any selected member is missing DOB or Gender
     const incompleteMember = selectedList.find(m => {
         const ageVal = m.age || calcAgeFromDob(m.dob);
         return !m.dob || !m.gender || ageVal === "";
@@ -2028,15 +2043,91 @@ function confirmStep2Member() {
     }
 
     ensureFirstAddressPreselected();
+    renderStep3AddressMode();
     renderSavedAddressesList();
-    renderStep3CollectionAndLabs();
     setActiveAccordionStep(3);
     validateCheckout();
 }
 
 // =======================================================
-// 15. STEP 3: 1ST ADDRESS PRE-SELECTED + SAVED ADDRESSES
+// 15. STEP 3: ADDRESS ONLY (PATIENT ADDRESS OR CENTRE VISIT)
 // =======================================================
+function renderStep3AddressMode() {
+    const box = document.getElementById("step3CollectionModeBox");
+    const patientWrap = document.getElementById("patientAddressSectionWrap");
+    const centreCard = document.getElementById("centreVisitAddressCard");
+    if (!box) return;
+
+    renderedLabClusters = buildSmartLabClusters();
+    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const activeAddr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
+    const activePin = (activeAddr && activeAddr.pincode) || document.getElementById("headerPincodeInput")?.value || bookingData.pincode || "";
+    const canHomeAtPin = !campActive && (activePin.length !== 6 || isPincodeServiceable(activePin));
+
+    const allItemsHomeCapable = renderedLabClusters.every(c => c.homeEligible);
+    const isHomeSelected = canHomeAtPin && allItemsHomeCapable && (selectedFulfillmentGlobal === "home");
+
+    let html = "";
+    if (campActive) {
+        html += `<div style="background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:9px 12px; border-radius:10px; font-size:12px; font-weight:700; margin-bottom:10px;">
+            <i class="fas fa-campground"></i> Health Camp (${escapeHtml(campConfig.area_name || "Camp")}) — Sample collected at Camp Desk
+        </div>`;
+    } else if (allItemsHomeCapable) {
+        const homeBtnClick = canHomeAtPin ? `setGlobalFulfillment('home')` : `showHomeUnavailableAlert()`;
+        const homeBtnOpacity = canHomeAtPin ? "" : "opacity:0.55; cursor:not-allowed;";
+        html += `
+            <div class="service-toggle-box">
+                <button type="button" class="toggle-btn ${isHomeSelected ? "active" : ""}" style="${homeBtnOpacity}" onclick="${homeBtnClick}">
+                    <i class="fas fa-home"></i> Home Collection ${!canHomeAtPin ? "🔒" : ""}
+                </button>
+                <button type="button" class="toggle-btn ${!isHomeSelected ? "active" : ""}" onclick="setGlobalFulfillment('center')">
+                    <i class="fas fa-hospital"></i> Centre Visit
+                </button>
+            </div>`;
+    } else {
+        html += `<div style="background:#fef3c7; border:1px solid #fde68a; color:#92400e; padding:8px 11px; border-radius:9px; font-size:11.5px; font-weight:700; margin-bottom:10px;">
+            <i class="fas fa-info-circle"></i> Centre Visit required for selected ECG/PFT tests.
+        </div>`;
+    }
+
+    box.innerHTML = html;
+
+    // Show Patient Address OR Centre Address Card cleanly
+    if (isHomeSelected) {
+        if (patientWrap) patientWrap.style.display = "block";
+        if (centreCard) centreCard.style.display = "none";
+    } else {
+        if (patientWrap) patientWrap.style.display = "none";
+        if (centreCard) centreCard.style.display = "block";
+        const sum3 = document.getElementById("accSum3");
+        if (sum3) sum3.innerText = "Centre Visit • Main Jhajjar Road";
+    }
+}
+
+function setGlobalFulfillment(mode) {
+    if (mode === "home") {
+        const activeAddr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
+        const pin = (activeAddr && activeAddr.pincode) || document.getElementById("headerPincodeInput")?.value || "";
+        if (pin.length === 6 && !isPincodeServiceable(pin)) {
+            showHomeUnavailableAlert();
+            return;
+        }
+    }
+    selectedFulfillmentGlobal = mode;
+    cart.forEach(item => {
+        if (isVipEcgPftItem(item)) {
+            item.fulfillment = "center";
+        } else {
+            item.fulfillment = mode;
+        }
+    });
+    localStorage.setItem("bhavyaCart", JSON.stringify(cart));
+    renderStep3AddressMode();
+    if (mode === "home") renderSavedAddressesList();
+    calculateFinalBill();
+    validateCheckout();
+}
+
 function renderSavedAddressesList() {
     const container = document.getElementById("savedAddressesListContainer");
     if (!container) return;
@@ -2060,7 +2151,7 @@ function renderSavedAddressesList() {
             : "";
         const pinBadge = okPin
             ? `<span style="background:#dcfce7; color:#166534; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;">Home Collection ✓</span>`
-            : `<span style="background:#fef3c7; color:#92400e; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;">Center Visit Only</span>`;
+            : `<span style="background:#fef3c7; color:#92400e; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;">Centre Visit Only</span>`;
 
         html += `
             <div class="saved-item-card ${isSel ? "selected" : ""}" onclick="selectSavedAddress('${escapeHtml(addr.id)}')">
@@ -2100,7 +2191,7 @@ function selectSavedAddress(addrId) {
         }
     }
     renderSavedAddressesList();
-    renderStep3CollectionAndLabs();
+    renderStep3AddressMode();
     calculateFinalBill();
     validateCheckout();
 }
@@ -2254,21 +2345,306 @@ async function saveNewCollectionAddress() {
 
     toggleAddAddressSubform(false);
     renderSavedAddressesList();
-    renderStep3CollectionAndLabs();
+    renderStep3AddressMode();
     calculateFinalBill();
-    showToast("Collection address saved!", "success");
+    showToast("Address saved!", "success");
+}
+
+function confirmStep3Address() {
+    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const isCentreMode = campActive || selectedFulfillmentGlobal === "center" || !hasNonVipEcgItemsInCart();
+
+    if (isCentreMode) {
+        bookingData.area = "Main Jhajjar Road";
+        bookingData.city = "bahadurgarh";
+        bookingData.pincode = "124507";
+        bookingData.address = BHAVYA_CENTRE_ADDRESS;
+        document.getElementById("accStep3").classList.add("done");
+        document.getElementById("accSum3").innerText = campActive
+            ? `Health Camp • ${campConfig.area_name || "Camp"}`
+            : "Centre Visit • Main Jhajjar Road";
+    } else {
+        const addr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
+        if (!addr) {
+            return showMsg("Please add a Patient Address or choose Centre Visit.", "Address Required");
+        }
+        bookingData.area = addr.area || "";
+        bookingData.city = String(addr.city || "Bahadurgarh").toLowerCase();
+        bookingData.pincode = addr.pincode || "";
+        bookingData.address = addr.full_address || `${addr.address_line}, ${addr.area}`;
+        bookingData.lat = addr.lat || "";
+        bookingData.lng = addr.lng || "";
+        bookingData.map_link = addr.map_link || "";
+
+        document.getElementById("accStep3").classList.add("done");
+        document.getElementById("accSum3").innerText = `${addr.label || "Home"} • ${addr.area || addr.pincode}`;
+    }
+
+    initDefaultStep4DateSlots();
+    setActiveAccordionStep(4);
+    validateCheckout();
 }
 
 // =======================================================
-// 16. STYLISH SELECTED LAB SHOWCASE & COLLECTION MODE IN STEP 3
+// 16. STEP 4: DATE & TIME (COMMON LABS + SEPARATE VIP ECG/PFT)
+// =======================================================
+function getLocalIsoDateOffset(daysOffset = 0) {
+    const d = new Date();
+    d.setDate(d.getDate() + daysOffset);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+}
+
+function renderStep4DateTimeVisibility() {
+    const regBox = document.getElementById("regularDateTimeBox");
+    const vipBox = document.getElementById("vipEcgPftSlotSection");
+    const hasRegular = hasNonVipEcgItemsInCart();
+    const hasVipEcg = hasVipEcgPftInCart();
+
+    if (regBox) regBox.style.display = hasRegular ? "block" : "none";
+    if (vipBox) vipBox.style.display = hasVipEcg ? "block" : "none";
+}
+
+function initDefaultStep4DateSlots() {
+    const todayIso = getLocalIsoDateOffset(0);
+    const tomorrowIso = getLocalIsoDateOffset(1);
+
+    renderStep4DateTimeVisibility();
+
+    // 1. Common Labs Date & Time
+    const dateInp = document.getElementById("step4DateInput");
+    if (dateInp) dateInp.min = todayIso;
+    if (!selectedCollectionDate) selectedCollectionDate = todayIso;
+    if (dateInp) dateInp.value = selectedCollectionDate;
+
+    updateQuickDateChipHighlight(todayIso, tomorrowIso);
+    if (typeof refreshCollectionDateVisualBar === "function") refreshCollectionDateVisualBar();
+    renderStep4TimeSlots(selectedCollectionDate);
+
+    // 2. Separate VIP ECG + PFT + 50+ Body Parameters Date & Time
+    const vipDateInp = document.getElementById("vipEcgDateInput");
+    if (vipDateInp) vipDateInp.min = todayIso;
+    if (!vipEcgCollectionDate) vipEcgCollectionDate = todayIso;
+    if (vipDateInp) vipDateInp.value = vipEcgCollectionDate;
+
+    updateVipEcgQuickDateHighlight(todayIso, tomorrowIso);
+    renderVipEcgTimeSlots(vipEcgCollectionDate);
+}
+
+function updateQuickDateChipHighlight(todayIso, tomorrowIso) {
+    const cToday = document.getElementById("chipDateToday");
+    const cTomorrow = document.getElementById("chipDateTomorrow");
+    if (cToday) cToday.classList.toggle("selected", selectedCollectionDate === todayIso);
+    if (cTomorrow) cTomorrow.classList.toggle("selected", selectedCollectionDate === tomorrowIso);
+}
+
+function selectQuickDateChip(which) {
+    const todayIso = getLocalIsoDateOffset(0);
+    const tomorrowIso = getLocalIsoDateOffset(1);
+    selectedCollectionDate = (which === "tomorrow") ? tomorrowIso : todayIso;
+    selectedCollectionTime = "";
+
+    const dateInp = document.getElementById("step4DateInput");
+    if (dateInp) dateInp.value = selectedCollectionDate;
+
+    updateQuickDateChipHighlight(todayIso, tomorrowIso);
+    if (typeof refreshCollectionDateVisualBar === "function") refreshCollectionDateVisualBar();
+    renderStep4TimeSlots(selectedCollectionDate);
+    syncLabSlotsMap();
+    validateCheckout();
+}
+
+function onStep4DateInputChange(val) {
+    if (!val) return;
+    selectedCollectionDate = val;
+    selectedCollectionTime = "";
+    updateQuickDateChipHighlight(getLocalIsoDateOffset(0), getLocalIsoDateOffset(1));
+    if (typeof refreshCollectionDateVisualBar === "function") refreshCollectionDateVisualBar();
+    renderStep4TimeSlots(val);
+    syncLabSlotsMap();
+    validateCheckout();
+}
+
+function parseTime(t) {
+    if (!t) return null;
+    let match = t.match(/(\d+):(\d+)\s*(AM|PM)/i);
+    if (!match) return null;
+    let h = parseInt(match[1]);
+    let m = parseInt(match[2]);
+    let ampm = match[3].toUpperCase();
+    if (ampm === "PM" && h < 12) h += 12;
+    if (ampm === "AM" && h === 12) h = 0;
+    return h * 60 + m;
+}
+
+function formatTime(mins) {
+    let h = Math.floor(mins / 60);
+    let m = mins % 60;
+    let ampm = h >= 12 ? "PM" : "AM";
+    let h12 = h % 12;
+    if (h12 === 0) h12 = 12;
+    return `${h12.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")} ${ampm}`;
+}
+
+function buildTimeSlotsHtml(dateStr, selectedSlotStr, clickHandlerName) {
+    const todayIso = getLocalIsoDateOffset(0);
+    const isToday = (dateStr === todayIso);
+    const now = new Date();
+    const currentMins = (now.getHours() * 60) + now.getMinutes();
+    const bufferMins = (userPlanStatus === "pending" && !isBookingForOtherPatient) ? 120 : 30;
+
+    const o = parseTime("07:00 AM");
+    const c = parseTime("08:00 PM");
+
+    let html = "";
+    let count = 0;
+    for (let t = o; t <= c - 30; t += 30) {
+        if (isToday && t < (currentMins + bufferMins)) continue;
+        const slotStr = formatTime(t);
+        const isSel = selectedSlotStr === slotStr;
+        html += `<button type="button" class="slot-btn notranslate ${isSel ? "selected" : ""}" onclick="${clickHandlerName}('${slotStr}')">${slotStr}</button>`;
+        count++;
+    }
+
+    if (count === 0) {
+        html = `<div style="grid-column:1/-1; font-size:12px; color:#dc2626; font-weight:700; padding:6px 0;">
+            No more slots left for Today (7:00 AM – 8:00 PM). Tap <b>Tomorrow</b> above.
+        </div>`;
+    }
+    return html;
+}
+
+function renderStep4TimeSlots(dateStr) {
+    const grid = document.getElementById("step4TimeSlotsGrid");
+    if (!grid || !dateStr) return;
+    grid.innerHTML = buildTimeSlotsHtml(dateStr, selectedCollectionTime, "selectStep4TimeSlot");
+}
+
+function selectStep4TimeSlot(timeStr) {
+    selectedCollectionTime = timeStr;
+    document.querySelectorAll("#step4TimeSlotsGrid .slot-btn").forEach(btn => {
+        btn.classList.toggle("selected", btn.innerText === timeStr);
+    });
+    syncLabSlotsMap();
+    validateCheckout();
+}
+
+// Separate VIP ECG + PFT + 50+ Body Parameters Date & Time Handlers
+function updateVipEcgQuickDateHighlight(todayIso, tomorrowIso) {
+    const cToday = document.getElementById("vipChipDateToday");
+    const cTomorrow = document.getElementById("vipChipDateTomorrow");
+    if (cToday) cToday.classList.toggle("selected", vipEcgCollectionDate === todayIso);
+    if (cTomorrow) cTomorrow.classList.toggle("selected", vipEcgCollectionDate === tomorrowIso);
+}
+
+function selectVipEcgQuickDate(which) {
+    const todayIso = getLocalIsoDateOffset(0);
+    const tomorrowIso = getLocalIsoDateOffset(1);
+    vipEcgCollectionDate = (which === "tomorrow") ? tomorrowIso : todayIso;
+    vipEcgCollectionTime = "";
+
+    const inp = document.getElementById("vipEcgDateInput");
+    if (inp) inp.value = vipEcgCollectionDate;
+
+    updateVipEcgQuickDateHighlight(todayIso, tomorrowIso);
+    renderVipEcgTimeSlots(vipEcgCollectionDate);
+    syncLabSlotsMap();
+    validateCheckout();
+}
+
+function onVipEcgDateChange(val) {
+    if (!val) return;
+    vipEcgCollectionDate = val;
+    vipEcgCollectionTime = "";
+    updateVipEcgQuickDateHighlight(getLocalIsoDateOffset(0), getLocalIsoDateOffset(1));
+    renderVipEcgTimeSlots(val);
+    syncLabSlotsMap();
+    validateCheckout();
+}
+
+function renderVipEcgTimeSlots(dateStr) {
+    const grid = document.getElementById("vipEcgTimeSlotsGrid");
+    if (!grid || !dateStr) return;
+    grid.innerHTML = buildTimeSlotsHtml(dateStr, vipEcgCollectionTime, "selectVipEcgTimeSlot");
+}
+
+function selectVipEcgTimeSlot(timeStr) {
+    vipEcgCollectionTime = timeStr;
+    document.querySelectorAll("#vipEcgTimeSlotsGrid .slot-btn").forEach(btn => {
+        btn.classList.toggle("selected", btn.innerText === timeStr);
+    });
+    syncLabSlotsMap();
+    validateCheckout();
+}
+
+function syncLabSlotsMap() {
+    labSlots = {};
+    // All pathology / regular labs share the exact same Date & Time
+    cart.forEach(item => {
+        if (isVipEcgPftItem(item)) return;
+        const lid = item.selected_lab_id || "BHAVYA_DIAGNOSTICS";
+        labSlots[lid] = {
+            date: selectedCollectionDate || "",
+            time: selectedCollectionTime || "",
+            lab_name: item.selected_lab_name || selectedLabNameGlobal || "Bhavya Diagnostics"
+        };
+    });
+
+    // VIP ECG + PFT + 50+ Body Parameters uses its own separate slot entry
+    if (hasVipEcgPftInCart()) {
+        labSlots["VIP_ECG_PFT_CENTRE"] = {
+            date: vipEcgCollectionDate || "",
+            time: vipEcgCollectionTime || "",
+            lab_name: "Bhavya Diagnostics (ECG + PFT + 50+ BCA)"
+        };
+    }
+}
+
+function confirmStep4DateTime() {
+    const hasRegular = hasNonVipEcgItemsInCart();
+    const hasVipEcg = hasVipEcgPftInCart();
+
+    if (hasRegular && (!selectedCollectionDate || !selectedCollectionTime)) {
+        return showMsg("Please select Date and Time Slot for your lab tests.", "Date & Time Required");
+    }
+    if (hasVipEcg && (!vipEcgCollectionDate || !vipEcgCollectionTime)) {
+        return showMsg("Please select a separate Centre Visit Date and Time Slot for VIP ECG + PFT + 50+ Parameters.", "VIP ECG/PFT Slot Required");
+    }
+
+    syncLabSlotsMap();
+
+    const todayIso = getLocalIsoDateOffset(0);
+    const tomorrowIso = getLocalIsoDateOffset(1);
+    const formatChip = (d) => d === todayIso ? "Today" : (d === tomorrowIso ? "Tomorrow" : d);
+
+    let summaryTxt = "";
+    if (hasRegular && hasVipEcg) {
+        summaryTxt = `Tests: ${formatChip(selectedCollectionDate)} ${selectedCollectionTime} | ECG/PFT: ${formatChip(vipEcgCollectionDate)} ${vipEcgCollectionTime}`;
+    } else if (hasVipEcg) {
+        summaryTxt = `${formatChip(vipEcgCollectionDate)}, ${vipEcgCollectionTime}`;
+    } else {
+        summaryTxt = `${formatChip(selectedCollectionDate)}, ${selectedCollectionTime}`;
+    }
+
+    document.getElementById("accStep4").classList.add("done");
+    document.getElementById("accSum4").innerText = summaryTxt;
+
+    calculateFinalBill();
+    setActiveAccordionStep(5);
+    validateCheckout();
+}
+
+// =======================================================
+// 17. SMART LAB ASSIGNMENT & "CHANGE LAB" MODAL
 // =======================================================
 function buildSmartLabClusters() {
     const clusters = [];
     const regularItems = [];
 
     cart.forEach((item, index) => {
-        const sid = String(item.service_id || "").toUpperCase();
-        if (sid === "VIP-FREE-002") {
+        if (isVipEcgPftItem(item)) {
             clusters.push({
                 id: "vip-ecg-pft",
                 title: "VIP Package: ECG + PFT + 50+ Body Parameters",
@@ -2367,8 +2743,16 @@ function autoAssignGroupLabs() {
         cluster.items.forEach(ci => {
             const orig = cart[ci.originalIndex];
             if (!orig) return;
-            orig.selected_lab_id = chosenLab.lab_id;
-            orig.selected_lab_name = chosenLab.raw_label;
+            // Preserve individual user override if still valid for this item
+            const itemLabs = getLabsForService(orig);
+            const curItemLabValid = itemLabs.find(l => l.lab_id === orig.selected_lab_id);
+            if (curItemLabValid) {
+                orig.selected_lab_name = curItemLabValid.raw_label;
+            } else {
+                orig.selected_lab_id = chosenLab.lab_id;
+                orig.selected_lab_name = chosenLab.raw_label;
+            }
+
             if (!cluster.homeEligible || !canHome) {
                 orig.fulfillment = "center";
             } else {
@@ -2381,300 +2765,64 @@ function autoAssignGroupLabs() {
     localStorage.setItem("bhavyaCart", JSON.stringify(cart));
 }
 
-function renderStep3CollectionAndLabs() {
-    const box = document.getElementById("step3CollectionModeBox");
-    if (!box) return;
+window.openChangeLabModal = function (cartIdx) {
+    const item = cart[cartIdx];
+    if (!item) return;
 
-    renderedLabClusters = buildSmartLabClusters();
-    const campActive = isCampBookingMode && campConfig && campConfig.active;
-    const activeAddr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
-    const activePin = (activeAddr && activeAddr.pincode) || document.getElementById("headerPincodeInput")?.value || bookingData.pincode || "";
-    const canHomeAtPin = !campActive && (activePin.length !== 6 || isPincodeServiceable(activePin));
+    const eligibleLabs = getLabsForService(item);
+    if (eligibleLabs.length <= 1) return;
 
-    const allItemsHomeCapable = renderedLabClusters.every(c => c.homeEligible);
-    const isHomeSelected = canHomeAtPin && allItemsHomeCapable && (selectedFulfillmentGlobal === "home");
+    const titleEl = document.getElementById("labSwitchItemTitle");
+    const listEl = document.getElementById("labSwitchOptionsList");
+    const modal = document.getElementById("labSwitchModal");
+    if (!titleEl || !listEl || !modal) return;
 
-    let html = "";
+    titleEl.innerText = `For: ${item.service_name}`;
 
-    // 1. Collection Mode Toggle (Home Collection vs Center Visit)
-    if (campActive) {
-        html += `<div style="background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:9px 12px; border-radius:10px; font-size:12px; font-weight:700; margin-bottom:12px;">
-            <i class="fas fa-campground"></i> Health Camp (${escapeHtml(campConfig.area_name || "Camp")}) — Sample collected at Camp Desk
-        </div>`;
-    } else if (allItemsHomeCapable) {
-        const homeBtnClick = canHomeAtPin ? `setGlobalFulfillment('home')` : `showHomeUnavailableAlert()`;
-        const homeBtnOpacity = canHomeAtPin ? "" : "opacity:0.55; cursor:not-allowed;";
-        html += `
-            <div class="service-toggle-box">
-                <button type="button" class="toggle-btn ${isHomeSelected ? "active" : ""}" style="${homeBtnOpacity}" onclick="${homeBtnClick}">
-                    <i class="fas fa-home"></i> Home Collection ${!canHomeAtPin ? "🔒" : ""}
-                </button>
-                <button type="button" class="toggle-btn ${!isHomeSelected ? "active" : ""}" onclick="setGlobalFulfillment('center')">
-                    <i class="fas fa-hospital"></i> Center Visit
-                </button>
-            </div>`;
-    } else {
-        html += `<div style="background:#fef3c7; border:1px solid #fde68a; color:#92400e; padding:8px 11px; border-radius:9px; font-size:11.5px; font-weight:700; margin-bottom:11px;">
-            <i class="fas fa-info-circle"></i> Center Visit required for selected ECG/PFT tests.
-        </div>`;
-    }
-
-    // 2. Stylish Selected Lab Showcase Card
-    const primaryCluster = renderedLabClusters[0];
-    if (primaryCluster && primaryCluster.commonLabs && primaryCluster.commonLabs.length > 0) {
-        const curLabId = cart[primaryCluster.items[0].originalIndex]?.selected_lab_id || primaryCluster.commonLabs[0].lab_id;
-        const activeLabObj = primaryCluster.commonLabs.find(l => String(l.lab_id) === String(curLabId)) || primaryCluster.commonLabs[0];
-
-        const activeBadgesHtml = activeLabObj.tags.map(t => {
-            const bg = (t === "NABL" || t === "NABH") ? "#dcfce7; color:#166534; border:1px solid #86efac;" : "#fef3c7; color:#92400e; border:1px solid #fde68a;";
-            return `<span style="font-size:9.5px; font-weight:800; padding:2px 7px; border-radius:999px; background:${bg}">${escapeHtml(t)}</span>`;
+    listEl.innerHTML = eligibleLabs.map(lab => {
+        const isCurrent = String(item.selected_lab_id) === String(lab.lab_id);
+        const badgesHtml = lab.tags.map(t => {
+            const bg = (t === "NABL" || t === "NABH")
+                ? "background:#dcfce7; color:#166534; border:1px solid #86efac;"
+                : "background:#fef3c7; color:#92400e; border:1px solid #fde68a;";
+            return `<span style="font-size:9.5px; font-weight:800; padding:2px 7px; border-radius:999px; ${bg}">${escapeHtml(t)}</span>`;
         }).join(" ");
 
-        html += `
-            <div class="selected-lab-showcase">
-                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
-                    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-                        <div style="width:40px; height:40px; border-radius:11px; background:#0284c7; color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:17px; flex-shrink:0;">
-                            <i class="fas fa-microscope"></i>
-                        </div>
-                        <div style="min-width:0;">
-                            <div style="font-size:10px; font-weight:800; color:#0369a1; text-transform:uppercase; letter-spacing:0.4px;">Selected Processing Lab</div>
-                            <div style="font-size:14px; font-weight:800; color:#0f172a; display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:1px;">
-                                <span>${escapeHtml(activeLabObj.lab_name)}</span>
-                                ${activeBadgesHtml}
-                            </div>
-                            <div style="font-size:11px; color:#475569; font-weight:600; margin-top:2px;">
-                                <i class="far fa-clock" style="color:#059669;"></i> Open Daily: 07:00 AM – 08:00 PM
-                            </div>
-                        </div>
+        return `
+            <div onclick="applyLabChangeForCartItem(${cartIdx}, '${lab.lab_id}', '${lab.raw_label.replace(/'/g, "\\'")}')" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 13px; border-radius:12px; border:1.5px solid ${isCurrent ? "var(--primary)" : "#cbd5e1"}; background:${isCurrent ? "var(--primary-soft)" : "#ffffff"}; cursor:pointer;">
+                <div style="min-width:0;">
+                    <div style="font-size:13.5px; font-weight:800; color:var(--text-main); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        <span>${escapeHtml(lab.lab_name)}</span>
+                        ${badgesHtml}
                     </div>
-                    <i class="fas fa-check-circle" style="color:#059669; font-size:20px; flex-shrink:0;"></i>
-                </div>`;
+                    <div style="font-size:11px; color:var(--text-muted); font-weight:600; margin-top:2px;">
+                        <i class="far fa-clock" style="color:#059669;"></i> Open 07:00 AM – 08:00 PM
+                    </div>
+                </div>
+                ${isCurrent
+                    ? '<i class="fas fa-check-circle" style="color:var(--primary); font-size:18px; flex-shrink:0;"></i>'
+                    : '<span style="font-size:11.5px; font-weight:800; color:var(--primary); background:#eff6ff; padding:4px 9px; border-radius:7px;">Select</span>'}
+            </div>`;
+    }).join("");
 
-        if (primaryCluster.commonLabs.length > 1) {
-            html += `<div style="margin-top:10px; padding-top:9px; border-top:1px dashed #bae6fd;">
-                        <div style="font-size:10.5px; font-weight:700; color:#0369a1; margin-bottom:6px;">Switch Partner Lab:</div>
-                        <div style="display:flex; flex-wrap:wrap; gap:6px;">`;
-            primaryCluster.commonLabs.forEach(lab => {
-                const isSel = String(lab.lab_id) === String(curLabId);
-                const badges = lab.tags.length > 0 ? ` (${lab.tags.join(", ")})` : "";
-                html += `<button type="button" class="lab-choice-pill ${isSel ? "active" : ""}" onclick="selectGlobalProcessingLab('${lab.lab_id}', '${lab.raw_label.replace(/'/g, "\\'")}')">
-                            ${isSel ? '<i class="fas fa-check"></i>' : '<i class="fas fa-flask"></i>'} ${escapeHtml(lab.lab_name)}${escapeHtml(badges)}
-                         </button>`;
-            });
-            html += `</div></div>`;
-        }
+    modal.classList.add("active");
+};
 
-        html += `</div>`;
-    }
+window.applyLabChangeForCartItem = function (cartIdx, labId, rawLabel) {
+    if (!cart[cartIdx]) return;
+    cart[cartIdx].selected_lab_id = labId;
+    cart[cartIdx].selected_lab_name = rawLabel;
 
-    box.innerHTML = html;
-}
-
-function setGlobalFulfillment(mode) {
-    if (mode === "home") {
-        const activeAddr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
-        const pin = (activeAddr && activeAddr.pincode) || document.getElementById("headerPincodeInput")?.value || "";
-        if (pin.length === 6 && !isPincodeServiceable(pin)) {
-            showHomeUnavailableAlert();
-            return;
-        }
-    }
-    selectedFulfillmentGlobal = mode;
-    cart.forEach(item => {
-        if (String(item.service_id).toUpperCase() === "VIP-FREE-002") {
-            item.fulfillment = "center";
-        } else {
-            item.fulfillment = mode;
-        }
-    });
-    localStorage.setItem("bhavyaCart", JSON.stringify(cart));
-    renderStep3CollectionAndLabs();
-    calculateFinalBill();
-}
-
-function selectGlobalProcessingLab(labId, rawLabel) {
-    selectedLabIdGlobal = labId;
-    selectedLabNameGlobal = rawLabel;
-    cart.forEach(item => {
-        if (String(item.service_id).toUpperCase() !== "VIP-FREE-002") {
-            item.selected_lab_id = labId;
-            item.selected_lab_name = rawLabel;
-        }
-    });
+    // Both labs keep the exact same Step 4 Date & Time
     syncLabSlotsMap();
     localStorage.setItem("bhavyaCart", JSON.stringify(cart));
-    renderStep3CollectionAndLabs();
+
+    const modal = document.getElementById("labSwitchModal");
+    if (modal) modal.classList.remove("active");
+
     renderSelectedPackagesSection();
-}
-
-// =======================================================
-// 17. QUICK DATE CHIPS ("TODAY", "TOMORROW") & TIME SLOTS
-// =======================================================
-function getLocalIsoDateOffset(daysOffset = 0) {
-    const d = new Date();
-    d.setDate(d.getDate() + daysOffset);
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    return `${yyyy}-${mm}-${dd}`;
-}
-
-function initDefaultStep3DateSlots() {
-    const todayIso = getLocalIsoDateOffset(0);
-    const tomorrowIso = getLocalIsoDateOffset(1);
-    const dateInp = document.getElementById("step3DateInput");
-    if (dateInp) dateInp.min = todayIso;
-
-    if (!selectedCollectionDate) {
-        selectedCollectionDate = todayIso;
-    }
-    if (dateInp) dateInp.value = selectedCollectionDate;
-
-    updateQuickDateChipHighlight(todayIso, tomorrowIso);
-    if (typeof refreshCollectionDateVisualBar === "function") refreshCollectionDateVisualBar();
-    renderStep3TimeSlots(selectedCollectionDate);
-}
-
-function updateQuickDateChipHighlight(todayIso, tomorrowIso) {
-    const cToday = document.getElementById("chipDateToday");
-    const cTomorrow = document.getElementById("chipDateTomorrow");
-    if (cToday) cToday.classList.toggle("selected", selectedCollectionDate === todayIso);
-    if (cTomorrow) cTomorrow.classList.toggle("selected", selectedCollectionDate === tomorrowIso);
-}
-
-function selectQuickDateChip(which) {
-    const todayIso = getLocalIsoDateOffset(0);
-    const tomorrowIso = getLocalIsoDateOffset(1);
-    selectedCollectionDate = (which === "tomorrow") ? tomorrowIso : todayIso;
-    selectedCollectionTime = "";
-
-    const dateInp = document.getElementById("step3DateInput");
-    if (dateInp) dateInp.value = selectedCollectionDate;
-
-    updateQuickDateChipHighlight(todayIso, tomorrowIso);
-    if (typeof refreshCollectionDateVisualBar === "function") refreshCollectionDateVisualBar();
-    renderStep3TimeSlots(selectedCollectionDate);
-    syncLabSlotsMap();
-    validateCheckout();
-}
-
-function onStep3DateInputChange(val) {
-    if (!val) return;
-    selectedCollectionDate = val;
-    selectedCollectionTime = "";
-    updateQuickDateChipHighlight(getLocalIsoDateOffset(0), getLocalIsoDateOffset(1));
-    if (typeof refreshCollectionDateVisualBar === "function") refreshCollectionDateVisualBar();
-    renderStep3TimeSlots(val);
-    syncLabSlotsMap();
-    validateCheckout();
-}
-
-function parseTime(t) {
-    if (!t) return null;
-    let match = t.match(/(\d+):(\d+)\s*(AM|PM)/i);
-    if (!match) return null;
-    let h = parseInt(match[1]);
-    let m = parseInt(match[2]);
-    let ampm = match[3].toUpperCase();
-    if (ampm === "PM" && h < 12) h += 12;
-    if (ampm === "AM" && h === 12) h = 0;
-    return h * 60 + m;
-}
-
-function formatTime(mins) {
-    let h = Math.floor(mins / 60);
-    let m = mins % 60;
-    let ampm = h >= 12 ? "PM" : "AM";
-    let h12 = h % 12;
-    if (h12 === 0) h12 = 12;
-    return `${h12.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")} ${ampm}`;
-}
-
-function renderStep3TimeSlots(dateStr) {
-    const grid = document.getElementById("step3TimeSlotsGrid");
-    if (!grid || !dateStr) return;
-
-    const todayIso = getLocalIsoDateOffset(0);
-    const isToday = (dateStr === todayIso);
-    const now = new Date();
-    const currentMins = (now.getHours() * 60) + now.getMinutes();
-    const bufferMins = (userPlanStatus === "pending" && !isBookingForOtherPatient) ? 120 : 30;
-
-    const o = parseTime("07:00 AM");
-    const c = parseTime("08:00 PM");
-
-    let html = "";
-    let count = 0;
-    for (let t = o; t <= c - 30; t += 30) {
-        if (isToday && t < (currentMins + bufferMins)) continue;
-        const slotStr = formatTime(t);
-        const isSel = selectedCollectionTime === slotStr;
-        html += `<button type="button" class="slot-btn notranslate ${isSel ? "selected" : ""}" onclick="selectStep3TimeSlot('${slotStr}')">${slotStr}</button>`;
-        count++;
-    }
-
-    if (count === 0) {
-        html = `<div style="grid-column:1/-1; font-size:12px; color:#dc2626; font-weight:700; padding:6px 0;">
-            No more slots left for Today (7:00 AM – 8:00 PM). Tap <b>Tomorrow</b> above.
-        </div>`;
-    }
-
-    grid.innerHTML = html;
-}
-
-function selectStep3TimeSlot(timeStr) {
-    selectedCollectionTime = timeStr;
-    document.querySelectorAll("#step3TimeSlotsGrid .slot-btn").forEach(btn => {
-        btn.classList.toggle("selected", btn.innerText === timeStr);
-    });
-    syncLabSlotsMap();
-    validateCheckout();
-}
-
-function syncLabSlotsMap() {
-    labSlots = {};
-    const uniqueLabIds = [...new Set(cart.map(c => c.selected_lab_id || "BHAVYA_DIAGNOSTICS"))];
-    uniqueLabIds.forEach(lid => {
-        const sample = cart.find(c => c.selected_lab_id === lid);
-        labSlots[lid] = {
-            date: selectedCollectionDate || "",
-            time: selectedCollectionTime || "",
-            lab_name: (sample && sample.selected_lab_name) || selectedLabNameGlobal || "Bhavya Diagnostics"
-        };
-    });
-}
-
-function confirmStep3AddressSlot() {
-    const addr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
-    if (!addr) {
-        return showMsg("Please select or add a Sample Collection Address.", "Address Required");
-    }
-    if (!selectedCollectionDate || !selectedCollectionTime) {
-        return showMsg("Please select a Sample Collection Date and Time Slot.", "Date & Time Required");
-    }
-
-    bookingData.area = addr.area || "";
-    bookingData.city = String(addr.city || "Bahadurgarh").toLowerCase();
-    bookingData.pincode = addr.pincode || "";
-    bookingData.address = addr.full_address || `${addr.address_line}, ${addr.area}`;
-    bookingData.lat = addr.lat || "";
-    bookingData.lng = addr.lng || "";
-    bookingData.map_link = addr.map_link || "";
-
-    syncLabSlotsMap();
-
-    const todayIso = getLocalIsoDateOffset(0);
-    const tomorrowIso = getLocalIsoDateOffset(1);
-    const dateLabel = selectedCollectionDate === todayIso ? "Today" : (selectedCollectionDate === tomorrowIso ? "Tomorrow" : selectedCollectionDate);
-
-    document.getElementById("accStep3").classList.add("done");
-    document.getElementById("accSum3").innerText = `${addr.area || addr.pincode} • ${dateLabel}, ${selectedCollectionTime}`;
-
-    calculateFinalBill();
-    setActiveAccordionStep(4);
-    validateCheckout();
-}
+    showToast(`Lab updated to ${rawLabel}`, "success");
+};
 
 // =======================================================
 // 18. SELECTED PACKAGE / TESTS + DUPLICATE WARNING + RATE TOP / DISCOUNT BELOW
@@ -2685,7 +2833,6 @@ function detectCartDuplicatesAndOverlaps() {
     const memberCount = Math.max(1, selectedList.length);
     const memberLabel = selectedList[0] ? selectedList[0].name : "1 Member";
 
-    // 1. Check if same test/package has qty > selected member count (e.g. 2 qty when only 1 member is selected)
     cart.forEach((item, idx) => {
         if ((item.qty || 1) > memberCount) {
             warnings.push({
@@ -2698,7 +2845,6 @@ function detectCartDuplicatesAndOverlaps() {
         }
     });
 
-    // 2. Check if an individual test is already included inside a selected package
     const packagesInCart = cart.filter(c => {
         const t = String(c.service_type || "").toLowerCase().trim();
         return t === "profile" || t === "package" || t === "discount_profile";
@@ -2752,7 +2898,8 @@ window.fixCartDuplicateWarning = function (type, index, targetQty = 1) {
     }
     autoAssignGroupLabs();
     renderSelectedPackagesSection();
-    renderStep3CollectionAndLabs();
+    renderStep3AddressMode();
+    renderStep4DateTimeVisibility();
     renderCartRecommendations();
     calculateFinalBill();
     validateCheckout();
@@ -2799,7 +2946,15 @@ function renderSelectedPackagesSection() {
         const totalItemMrp = unitMrp * qty;
         const totalSaved = Math.max(0, Math.round(totalItemMrp - totalItemPrice));
 
-        const labDisplay = item.selected_lab_name || selectedLabNameGlobal || "Bhavya Diagnostics (NABL)";
+        const availableLabs = getLabsForService(item);
+        const hasMultipleLabs = availableLabs.length > 1 && !isVipEcgPftItem(item);
+        const labDisplay = item.selected_lab_name || (availableLabs[0] && availableLabs[0].raw_label) || "Bhavya Diagnostics (NABL)";
+
+        // Show "Change Lab" button ONLY when >1 labs are available for this item
+        const changeLabBtnHtml = hasMultipleLabs
+            ? `<button type="button" class="btn-change-lab" onclick="openChangeLabModal(${idx})"><i class="fas fa-exchange-alt"></i> Change Lab</button>`
+            : "";
+
         const sId = String(item.service_id).replace(/'/g, "\\'");
         const safeName = formatText(item.service_name).replace(/'/g, "\\'").replace(/"/g, "&quot;");
         const safeType = String(item.service_type || "").replace(/'/g, "\\'");
@@ -2837,8 +2992,11 @@ function renderSelectedPackagesSection() {
                 <div class="sel-item-top">
                     <div style="min-width:0; flex:1;">
                         <h4 class="sel-item-title">${escapeHtml(item.service_name)}</h4>
-                        <div class="sel-lab-tag">
-                            <i class="fas fa-microscope"></i> Lab: ${escapeHtml(labDisplay)}
+                        <div class="sel-lab-row">
+                            <span class="sel-lab-tag">
+                                <i class="fas fa-microscope"></i> ${escapeHtml(labDisplay)}
+                            </span>
+                            ${changeLabBtnHtml}
                         </div>
                     </div>
                     <div style="display:flex; align-items:center; gap:7px; flex-shrink:0;">
@@ -2871,7 +3029,8 @@ function removeCartItem(originalIndex) {
     } else {
         autoAssignGroupLabs();
         renderSelectedPackagesSection();
-        renderStep3CollectionAndLabs();
+        renderStep3AddressMode();
+        renderStep4DateTimeVisibility();
         renderCartRecommendations();
         calculateFinalBill();
         validateCheckout();
@@ -3359,11 +3518,18 @@ function validateCheckout() {
     const isLoggedIn = !!(localStorage.getItem("bhavya_uid") || localStorage.getItem("bhavya_user_id"));
     const selectedList = getSelectedMembersObjects();
     const hasValidMembers = selectedList.length > 0 && selectedList.every(m => m.name && (m.dob || m.age !== "") && m.gender);
-    const addr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
-    const hasValidAddr = !!(addr && addr.pincode && addr.address_line);
-    const hasSlot = !!(selectedCollectionDate && selectedCollectionTime);
 
-    btn.disabled = !(isLoggedIn && hasValidMembers && hasValidAddr && hasSlot);
+    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const isCentreMode = campActive || selectedFulfillmentGlobal === "center" || !hasNonVipEcgItemsInCart();
+    const addr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
+    const hasValidAddr = isCentreMode ? true : !!(addr && addr.pincode && addr.address_line);
+
+    const hasRegular = hasNonVipEcgItemsInCart();
+    const hasVipEcg = hasVipEcgPftInCart();
+    const hasRegularSlot = !hasRegular || !!(selectedCollectionDate && selectedCollectionTime);
+    const hasVipSlot = !hasVipEcg || !!(vipEcgCollectionDate && vipEcgCollectionTime);
+
+    btn.disabled = !(isLoggedIn && hasValidMembers && hasValidAddr && hasRegularSlot && hasVipSlot);
 }
 
 // =======================================================
@@ -3392,16 +3558,22 @@ async function finalizeBooking() {
         return;
     }
 
+    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const isCentreMode = campActive || selectedFulfillmentGlobal === "center" || !hasNonVipEcgItemsInCart();
     const addr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
-    if (!addr) {
-        showMsg("Please select or add a Sample Collection Address in Step 3.", "Address Required");
+
+    if (!isCentreMode && !addr) {
+        showMsg("Please select or add a Patient Address in Step 3.", "Address Required");
         setActiveAccordionStep(3);
         return;
     }
 
-    if (!selectedCollectionDate || !selectedCollectionTime) {
-        showMsg("Please select a Sample Collection Date and Time Slot in Step 3.", "Slot Required");
-        setActiveAccordionStep(3);
+    const hasRegular = hasNonVipEcgItemsInCart();
+    const hasVipEcg = hasVipEcgPftInCart();
+    if ((hasRegular && (!selectedCollectionDate || !selectedCollectionTime)) ||
+        (hasVipEcg && (!vipEcgCollectionDate || !vipEcgCollectionTime))) {
+        showMsg("Please select required Date & Time Slot in Step 4.", "Slot Required");
+        setActiveAccordionStep(4);
         return;
     }
 
@@ -3425,7 +3597,6 @@ async function finalizeBooking() {
             is_vip_member: !!m.is_vip_member
         }));
 
-        const campActive = isCampBookingMode && campConfig && campConfig.active;
         const orderId = (campActive ? "CMP-" : "ORD-") + Date.now().toString().slice(-6);
         const customUserId = localStorage.getItem("bhavya_user_id") || generateCustomUserId(accountHolderName || primaryMember.name, bookingData.mobile);
 
@@ -3481,6 +3652,11 @@ async function finalizeBooking() {
 
         syncLabSlotsMap();
 
+        const finalArea = isCentreMode ? "Main Jhajjar Road" : (addr.area || "");
+        const finalCity = isCentreMode ? "bahadurgarh" : String(addr.city || "Bahadurgarh").toLowerCase();
+        const finalPin = isCentreMode ? "124507" : (addr.pincode || "");
+        const finalAddress = isCentreMode ? BHAVYA_CENTRE_ADDRESS : (addr.full_address || `${addr.address_line}, ${addr.area}`);
+
         await db.collection("bookings").doc(orderId).set({
             order_id: orderId,
             uid: authUser.uid,
@@ -3499,20 +3675,22 @@ async function finalizeBooking() {
             account_holder_name: accountHolderName || primaryMember.name,
             mobile: bookingData.mobile,
             email: bookingData.email || "",
-            area: addr.area || "",
-            city: String(addr.city || "Bahadurgarh").toLowerCase(),
-            pincode: addr.pincode || "",
-            address: addr.full_address || `${addr.address_line}, ${addr.area}`,
-            location_lat: addr.lat || "",
-            location_lng: addr.lng || "",
-            map_link: addr.map_link || "",
+            area: finalArea,
+            city: finalCity,
+            pincode: finalPin,
+            address: finalAddress,
+            location_lat: isCentreMode ? "" : (addr.lat || ""),
+            location_lng: isCentreMode ? "" : (addr.lng || ""),
+            map_link: isCentreMode ? "" : (addr.map_link || ""),
             pricing_tier: effectivePricingTier,
             is_vip_pending_booking: !campActive && !isBookingForOtherPatient && userPlanStatus === "pending",
             cart_items: enrichedCart,
             lab_slots: labSlots,
-            collection_date: selectedCollectionDate,
-            collection_time: selectedCollectionTime,
-            fulfillment: campActive ? "center" : (enrichedCart.some(c => c.fulfillment === "home") ? "home" : "center"),
+            collection_date: hasRegular ? selectedCollectionDate : vipEcgCollectionDate,
+            collection_time: hasRegular ? selectedCollectionTime : vipEcgCollectionTime,
+            vip_ecg_pft_date: hasVipEcg ? vipEcgCollectionDate : "",
+            vip_ecg_pft_time: hasVipEcg ? vipEcgCollectionTime : "",
+            fulfillment: isCentreMode ? "center" : "home",
             payment_mode: "Cash / UPI on Collection Time / Centre",
             total_mrp: finalBill.totalMrp,
             total_basic: finalBill.totalBasic,
@@ -3543,11 +3721,6 @@ async function finalizeBooking() {
             user_id: customUserId,
             mobile: bookingData.mobile,
             email: bookingData.email || "",
-            area: addr.area || "",
-            city: addr.city || "Bahadurgarh",
-            city_village: addr.city || "Bahadurgarh",
-            pincode: addr.pincode || "",
-            address: addr.address_line || addr.full_address || "",
             saved_members: savedMembers,
             saved_addresses: savedAddresses
         };
@@ -3607,6 +3780,10 @@ async function finalizeBooking() {
             .map(m => `${m.name} (${m.age} Yrs / ${m.gender})`)
             .join(", ");
 
+        const slotEmailLine = (hasRegular && hasVipEcg)
+            ? `Tests: ${selectedCollectionDate} at ${selectedCollectionTime} | VIP ECG/PFT (Centre): ${vipEcgCollectionDate} at ${vipEcgCollectionTime}`
+            : (hasVipEcg ? `${vipEcgCollectionDate} at ${vipEcgCollectionTime}` : `${selectedCollectionDate} at ${selectedCollectionTime}`);
+
         const confirmationHtml = `
             <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
                 <div style="background:#0056b3;color:#ffffff;padding:18px 24px;">
@@ -3619,8 +3796,8 @@ async function finalizeBooking() {
                     <p style="font-size:13px;line-height:1.6;background:#f8fafc;padding:12px;border-radius:8px;">
                         <b>Patient(s):</b> ${escapeHtml(membersSummaryText)} — ${escapeHtml(effectivePricingTier.toUpperCase())} Rate<br>
                         <b>Mobile:</b> +91 ${escapeHtml(bookingData.mobile)}<br>
-                        <b>Collection Address:</b> ${escapeHtml(addr.full_address)}, ${escapeHtml(addr.city)} - ${escapeHtml(addr.pincode)}<br>
-                        <b>Date &amp; Time:</b> ${escapeHtml(selectedCollectionDate)} at ${escapeHtml(selectedCollectionTime)}<br>
+                        <b>Address:</b> ${escapeHtml(finalAddress)}<br>
+                        <b>Date &amp; Time:</b> ${escapeHtml(slotEmailLine)}<br>
                         <b>Payment Mode:</b> Cash / UPI on Collection Time / Centre
                     </p>
                     <table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:12px;">
@@ -3645,7 +3822,7 @@ async function finalizeBooking() {
                 uid: authUser.uid,
                 mobile: bookingData.mobile,
                 title: `Booking Confirmed (#${orderId})`,
-                body: `Hi ${primaryMember.name}, your booking for ₹${finalNetPayable} (${selectedCollectionDate} ${selectedCollectionTime}) is received.`,
+                body: `Hi ${primaryMember.name}, your booking for ₹${finalNetPayable} is received.`,
                 url: "/patient_dashboard/patient_dashboard.html",
                 type: "booking"
             })
@@ -4003,7 +4180,8 @@ function addSurpriseToCart() {
         updateCartUI();
         autoAssignGroupLabs();
         renderSelectedPackagesSection();
-        renderStep3CollectionAndLabs();
+        renderStep3AddressMode();
+        renderStep4DateTimeVisibility();
         calculateFinalBill();
         validateCheckout();
     }, 1100);
