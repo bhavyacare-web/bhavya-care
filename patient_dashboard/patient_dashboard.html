@@ -19,6 +19,7 @@
     <style>
         :root {
             --primary: #0056b3; --primary-light: #e6f0fa; --primary-soft: #eff6ff;
+            --teal: #0f766e; --teal-soft: #f0fdfa;
             --success: #10b981; --success-dark: #059669; --success-light: #d1fae5;
             --warning: #f59e0b; --warning-light: #fef3c7;
             --danger: #ef4444; --danger-light: #fee2e2;
@@ -187,7 +188,7 @@
         /* ===================================================== */
         .global-search-box {
             position: relative;
-            margin-bottom: 18px;
+            margin-bottom: 16px;
             max-width: 820px;
             background: linear-gradient(135deg, #dbeafe 0%, #e0f2fe 100%);
             padding: 7px;
@@ -242,71 +243,178 @@
         .ds-qty span { font-size: 12.5px; font-weight: 800; min-width: 22px; text-align: center; }
 
         /* QUICK ACTIONS GRID */
-        .quick-actions-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; }
+        .quick-actions-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
         .q-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 13px 8px; background: var(--card-bg); border-radius: 15px; border: 1px solid var(--border); cursor: pointer; transition: 0.2s; box-shadow: 0 2px 5px rgba(0,0,0,0.02); }
         .q-btn:active { transform: scale(0.96); }
         .q-btn .icon-circle { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; }
         .q-btn span { font-size: 11px; font-weight: 700; color: var(--text-main); text-align: center; }
 
         /* ===================================================== */
-        /* FAMILY MEMBERS & SAVED ADDRESSES OVERVIEW CARD        */
+        /* SIDE-BY-SIDE ADD/EDIT MEMBER & ADDRESS BUTTONS        */
         /* ===================================================== */
-        .fam-addr-overview-card {
-            background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
-            border: 1.5px solid #bae6fd;
-            border-radius: 18px;
-            padding: 15px 16px;
+        .fam-addr-dual-btns {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
             margin-bottom: 18px;
-            box-shadow: 0 6px 18px rgba(2, 132, 199, 0.07);
         }
-        .fam-chip-wrap {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 7px;
-            margin-top: 8px;
-        }
-        .fam-member-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
+        .fa-dual-btn {
             background: #ffffff;
-            border: 1px solid #cbd5e1;
-            color: #0f172a;
-            font-size: 11.5px;
-            font-weight: 800;
-            padding: 5px 10px;
-            border-radius: 999px;
+            border: 1.5px solid #bfdbfe;
+            border-radius: 14px;
+            padding: 12px 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            text-align: left;
+            box-shadow: 0 4px 12px rgba(0, 86, 179, 0.06);
+            transition: 0.2s;
         }
-        .fam-member-pill.vip {
-            background: #fffbeb;
-            border-color: #fde68a;
-            color: #92400e;
+        .fa-dual-btn:hover {
+            border-color: var(--primary);
+            background: var(--primary-soft);
+            transform: translateY(-1px);
         }
-        .addr-preview-strip {
-            margin-top: 11px;
-            padding-top: 11px;
-            border-top: 1px dashed #bae6fd;
+        .fa-dual-btn:active { transform: scale(0.98); }
+        .fa-icon-box {
+            width: 38px;
+            height: 38px;
+            border-radius: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+        .fa-dual-btn.members .fa-icon-box { background: #eff6ff; color: #0056b3; border: 1px solid #bfdbfe; }
+        .fa-dual-btn.addresses .fa-icon-box { background: #f0fdfa; color: #0f766e; border: 1px solid #99f6e4; }
+        .fa-text-stack { display: flex; flex-direction: column; min-width: 0; }
+        .fa-text-stack strong { font-size: 12.5px; font-weight: 800; color: var(--text-main); line-height: 1.25; }
+        .fa-text-stack small { font-size: 10.5px; font-weight: 600; color: var(--text-light); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        @media (max-width: 380px) {
+            .fa-dual-btn { padding: 10px 9px; gap: 7px; }
+            .fa-icon-box { width: 32px; height: 32px; font-size: 14px; }
+            .fa-text-stack strong { font-size: 11.5px; }
+            .fa-text-stack small { font-size: 9.5px; }
+        }
+
+        /* ===================================================== */
+        /* MY PROFILE, FAMILY & ADDRESS — STYLISH DESIGN         */
+        /* ===================================================== */
+        .profile-hub-hero {
+            background: linear-gradient(135deg, #00357a 0%, #0056b3 55%, #0f766e 100%);
+            border-radius: 20px;
+            padding: 16px 18px;
+            color: #ffffff;
+            margin-bottom: 16px;
+            box-shadow: 0 10px 26px rgba(0, 86, 179, 0.18);
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 10px;
+            gap: 12px;
             flex-wrap: wrap;
         }
-        .btn-mini-manage {
-            background: var(--primary-light);
-            color: var(--primary);
-            border: 1px solid #bfdbfe;
-            padding: 6px 11px;
-            border-radius: 8px;
-            font-size: 11.5px;
+        .btn-back-dash {
+            background: rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+            border: 1.5px solid rgba(255, 255, 255, 0.35);
+            padding: 8px 14px;
+            border-radius: 11px;
+            font-size: 12.5px;
             font-weight: 800;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
-            gap: 5px;
+            gap: 6px;
+            backdrop-filter: blur(4px);
+            transition: 0.2s;
             white-space: nowrap;
         }
-        .btn-mini-manage:hover { background: #dbeafe; }
+        .btn-back-dash:hover { background: rgba(255, 255, 255, 0.28); }
+
+        .photo-upload-card {
+            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+            border: 1.5px solid #bfdbfe;
+            border-radius: 20px;
+            padding: 20px 18px;
+            margin-bottom: 18px;
+            box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        .avatar-upload-ring {
+            position: relative;
+            width: 86px;
+            height: 86px;
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+        .avatar-upload-ring img {
+            width: 86px;
+            height: 86px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 3.5px solid #3b82f6;
+            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.2);
+        }
+        .avatar-cam-badge {
+            position: absolute;
+            right: 0;
+            bottom: 0;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: var(--primary);
+            color: #ffffff;
+            border: 2px solid #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+        .photo-card-details {
+            flex: 1;
+            min-width: 190px;
+        }
+        .photo-action-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+        .btn-choose-photo {
+            background: var(--primary-light);
+            color: var(--primary);
+            border: 1.5px solid #93c5fd;
+            padding: 8px 13px;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-save-photo {
+            background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+            color: #ffffff;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 3px 10px rgba(16, 185, 129, 0.25);
+        }
 
         /* PROFILE TAB: SAVED MEMBER & ADDRESS CARDS */
         .saved-entity-card {
@@ -314,11 +422,12 @@
             align-items: flex-start;
             justify-content: space-between;
             gap: 10px;
-            padding: 12px 13px;
+            padding: 13px 14px;
             border: 1.5px solid #cbd5e1;
-            border-radius: 13px;
-            margin-bottom: 9px;
+            border-radius: 14px;
+            margin-bottom: 10px;
             background: #ffffff;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
             transition: 0.18s;
         }
         .saved-entity-card.default-addr {
@@ -335,7 +444,7 @@
             border: 1px solid #cbd5e1;
             background: #f8fafc;
             color: #334155;
-            padding: 6px 9px;
+            padding: 6px 10px;
             border-radius: 8px;
             font-size: 11.5px;
             font-weight: 800;
@@ -353,7 +462,7 @@
             background: #f8fafc;
             color: var(--primary);
             border: 1.5px dashed #3b82f6;
-            padding: 11px 14px;
+            padding: 12px 14px;
             border-radius: 12px;
             font-size: 13px;
             font-weight: 800;
@@ -363,15 +472,17 @@
             justify-content: center;
             gap: 7px;
             margin-top: 4px;
+            transition: 0.18s;
         }
         .btn-outline-add-dash:hover { background: #eff6ff; }
 
         .dash-inline-form {
             background: #f8fafc;
             border: 1.5px solid #93c5fd;
-            border-radius: 14px;
-            padding: 14px;
+            border-radius: 15px;
+            padding: 15px;
             margin-top: 10px;
+            box-shadow: 0 6px 18px rgba(37, 99, 235, 0.08);
         }
 
         /* COMPACT WALLET & VIP CARDS */
@@ -553,7 +664,7 @@
         #floatingCartBtn { position: fixed; bottom: 88px; right: 16px; background: var(--primary); color: white; width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 4px 15px rgba(0, 86, 179, 0.38); cursor: pointer; z-index: 1000; }
         #globalCartBadge { position: absolute; top: -2px; right: -2px; background: var(--danger); color: white; font-size: 11px; font-weight: 800; width: 21px; height: 21px; border-radius: 50%; display: none; align-items: center; justify-content: center; border: 2px solid white; }
 
-        .input-box { width: 100%; padding: 12px 13px; margin-top: 5px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px; outline: none; font-family: inherit; font-weight: 600; background: #f8fafc; color: var(--text-main); }
+        .input-box { width: 100%; padding: 12px 13px; margin-top: 5px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px; outline: none; font-family: inherit; font-weight: 600; background: #ffffff; color: var(--text-main); }
         .input-box:focus { border-color: var(--primary); background: #ffffff; box-shadow: 0 0 0 3px var(--primary-light); }
         .form-group { margin-top: 12px; }
         .field-mini-label { font-size: 11.5px; font-weight: 700; color: var(--text-light); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
@@ -561,7 +672,7 @@
 
         /* EASY DATE OF BIRTH PICKER CARD */
         .dob-easy-card {
-            background: #f8fafc;
+            background: #ffffff;
             border: 1.5px solid #cbd5e1;
             border-radius: 13px;
             padding: 11px 12px;
@@ -572,7 +683,7 @@
             align-items: center;
             justify-content: space-between;
             gap: 8px;
-            background: #ffffff;
+            background: #eff6ff;
             border: 1.5px solid #93c5fd;
             border-radius: 10px;
             padding: 9px 12px;
@@ -580,7 +691,7 @@
             cursor: pointer;
         }
         .dob-visible-text {
-            font-size: 14px;
+            font-size: 13.5px;
             font-weight: 800;
             color: #0f172a;
             display: flex;
@@ -590,15 +701,15 @@
         .dob-visible-text.empty { color: #64748b; font-weight: 600; }
         .dob-native-input {
             width: 100%;
-            min-height: 44px;
-            padding: 10px 12px;
+            min-height: 42px;
+            padding: 9px 11px;
             margin-top: 7px;
             border: 1.5px solid #cbd5e1;
             border-radius: 10px;
-            font-size: 14px;
+            font-size: 13.5px;
             font-weight: 800;
             color: #0f172a;
-            background: #ffffff;
+            background: #f8fafc;
             cursor: pointer;
         }
         .dob-quick-selects {
@@ -608,18 +719,18 @@
             margin-top: 7px;
         }
         .dob-quick-selects select {
-            padding: 9px 7px;
+            padding: 8px 6px;
             border: 1.5px solid #cbd5e1;
             border-radius: 9px;
             background: #ffffff;
             color: #0f172a;
-            font-size: 12.5px;
+            font-size: 12px;
             font-weight: 700;
             outline: none;
         }
         .dob-quick-selects select:focus { border-color: var(--primary); }
 
-        .gps-btn { width: 100%; background: #eff6ff; color: var(--primary); border: 1.5px dashed #3b82f6; padding: 12px 14px; border-radius: 12px; font-weight: 800; font-size: 13.5px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; }
+        .gps-btn { width: 100%; background: #eff6ff; color: var(--primary); border: 1.5px dashed #3b82f6; padding: 11px 14px; border-radius: 12px; font-weight: 800; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; }
         .gps-btn:hover:not(:disabled) { background: #dbeafe; }
 
         .legal-inline-links { text-align: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-light); }
@@ -720,7 +831,7 @@
             .desktop-header { display: none; }
             .main-content { padding: 12px; padding-bottom: 94px; }
             .data-box { padding: 15px; margin-bottom: 14px; border-radius: 16px; }
-            .quick-actions-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+            .quick-actions-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
             .q-btn { padding: 10px 4px; border-radius: 13px; gap: 5px; }
             .q-btn .icon-circle { width: 36px; height: 36px; font-size: 15px; }
             .q-btn span { font-size: 10px; line-height: 1.2; }
@@ -754,7 +865,7 @@
         <a class="nav-item mobile-only" onclick="toggleMobileMenu(); setTimeout(syncDashMenuControls, 40);"><i class="fas fa-bars"></i> <span>Menu</span></a>
 
         <a class="nav-item desktop-only" data-tab="wallet" onclick="switchTab('wallet', this)"><i class="fas fa-wallet"></i> <span>Wallet &amp; Withdraw</span></a>
-        <a class="nav-item desktop-only" data-tab="profile" onclick="switchTab('profile', this)"><i class="fas fa-user-circle"></i> <span>Profile &amp; Family</span></a>
+        <a class="nav-item desktop-only" data-tab="profile" onclick="switchTab('profile', this)"><i class="fas fa-user-circle"></i> <span>My Profile, Family &amp; Address</span></a>
 
         <!-- DESKTOP SIDEBAR: TRANSLATOR, TEXT ZOOM & ALERTS -->
         <div class="desktop-only notranslate" style="flex-direction:column; margin-top:10px; padding:11px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:13px; gap:8px;">
@@ -820,7 +931,7 @@
             </button>
             <button class="q-btn" style="border-color:#e2e8f0; flex-direction:row; padding:12px; justify-content: flex-start;" onclick="toggleMobileMenu(); switchTab('profile')">
                 <div class="icon-circle" style="background:#f1f5f9; color:#475569; width: 34px; height: 34px;"><i class="fas fa-users"></i></div>
-                <span style="font-size: 13.5px;">My Profile, Family &amp; Addresses</span>
+                <span style="font-size: 13.5px;">My Profile, Family &amp; Address</span>
             </button>
             <button class="q-btn" style="border-color:#fecaca; background:#fff5f5; flex-direction:row; padding:12px; justify-content: flex-start;" onclick="logoutDashboard()">
                 <div class="icon-circle" style="background:#fee2e2; color:#dc2626; width: 34px; height: 34px;"><i class="fas fa-sign-out-alt"></i></div>
@@ -880,7 +991,7 @@
         </div>
 
         <!-- ===================================================== -->
-        <!-- TAB 1: OVERVIEW (NO FORCED PROFILE BANNER ON LOAD)    -->
+        <!-- TAB 1: OVERVIEW (ONLY SIDE-BY-SIDE ADD/EDIT BUTTONS)  -->
         <!-- ===================================================== -->
         <div id="overview" class="tab-content active">
 
@@ -941,33 +1052,22 @@
                 </button>
             </div>
 
-            <!-- ===================================================== -->
-            <!-- SAVED FAMILY MEMBERS & ADDRESSES OVERVIEW CARD        -->
-            <!-- ===================================================== -->
-            <div id="dashFamilyAddressCard" class="fam-addr-overview-card">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <div style="font-size:14px; font-weight:800; color:#0f172a;">
-                        <i class="fas fa-users" style="color:var(--primary); margin-right:5px;"></i> Saved Family Members (<span id="dashOverviewMemberCount">1</span>)
-                    </div>
-                    <button type="button" class="btn-mini-manage" onclick="openDashManagerSection('members')">
-                        <i class="fas fa-user-edit"></i> Add / Edit Members
-                    </button>
-                </div>
-                <div class="fam-chip-wrap notranslate" id="dashOverviewMemberChips"></div>
-
-                <div class="addr-preview-strip">
-                    <div style="min-width:0; flex:1;">
-                        <div style="font-size:11px; font-weight:800; color:#0369a1; text-transform:uppercase; letter-spacing:0.3px;">
-                            <i class="fas fa-map-marker-alt" style="color:#dc2626;"></i> Default #1 Collection Address (<span id="dashOverviewAddrCount">0</span> Saved)
-                        </div>
-                        <div id="dashOverviewPrimaryAddr" class="notranslate" style="font-size:12.5px; font-weight:700; color:#1e293b; margin-top:2px; line-height:1.4;">
-                            No saved address yet — tap Edit to add your home address.
-                        </div>
-                    </div>
-                    <button type="button" class="btn-mini-manage" onclick="openDashManagerSection('addresses')">
-                        <i class="fas fa-edit"></i> Add / Edit Address
-                    </button>
-                </div>
+            <!-- ONLY TWO SIDE-BY-SIDE BUTTONS ON DASHBOARD: ADD/EDIT MEMBER & ADD/EDIT ADDRESS -->
+            <div class="fam-addr-dual-btns">
+                <button type="button" class="fa-dual-btn members" onclick="openDashManagerSection('members')">
+                    <span class="fa-icon-box"><i class="fas fa-user-plus"></i></span>
+                    <span class="fa-text-stack">
+                        <strong>Add / Edit Member</strong>
+                        <small id="dashOverviewMemberSub">1 Saved Member</small>
+                    </span>
+                </button>
+                <button type="button" class="fa-dual-btn addresses" onclick="openDashManagerSection('addresses')">
+                    <span class="fa-icon-box"><i class="fas fa-map-marker-alt"></i></span>
+                    <span class="fa-text-stack">
+                        <strong>Add / Edit Address</strong>
+                        <small id="dashOverviewAddrSub">0 Saved Addresses</small>
+                    </span>
+                </button>
             </div>
 
             <!-- VIP COMPLIMENTARY PACKAGES DETAILS & MEMBER-WISE CLAIM SECTION -->
@@ -1135,14 +1235,58 @@
         </div>
 
         <!-- ===================================================== -->
-        <!-- TAB 6: PROFILE, SAVED FAMILY MEMBERS & ADDRESSES      -->
+        <!-- TAB 6: MY PROFILE, FAMILY & ADDRESS (STYLISH HUB)     -->
         <!-- ===================================================== -->
         <div id="profile" class="tab-content">
 
-            <!-- 1. SAVED FAMILY MEMBERS MANAGER -->
+            <!-- HERO HEADER WITH BACK TO DASHBOARD BUTTON -->
+            <div class="profile-hub-hero">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <button type="button" class="btn-back-dash" onclick="switchTab('overview')">
+                        <i class="fas fa-arrow-left"></i> Back
+                    </button>
+                    <div>
+                        <h3 style="font-family:'Outfit',sans-serif; margin:0; font-size:17px; font-weight:900; letter-spacing:-0.2px;">
+                            My Profile, Family &amp; Address
+                        </h3>
+                        <p style="margin:2px 0 0; font-size:11px; opacity:0.88; font-weight:500;">
+                            Update profile photo, family members &amp; collection addresses
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 1. TOP CARD: ONLY PROFILE IMAGE UPLOAD + ACCOUNT BADGE -->
+            <div class="photo-upload-card">
+                <div class="avatar-upload-ring" onclick="document.getElementById('profileImageInput').click()" title="Tap to change profile photo">
+                    <img id="editProfilePreview" src="" alt="Profile Photo">
+                    <span class="avatar-cam-badge"><i class="fas fa-camera"></i></span>
+                </div>
+
+                <div class="photo-card-details">
+                    <div style="font-size:16.5px; font-weight:900; color:var(--text-main);" class="notranslate" id="infoName">Loading...</div>
+                    <div style="font-size:12.5px; font-weight:700; color:var(--text-light); margin-top:2px;" class="notranslate">
+                        <i class="fas fa-phone-alt" style="color:var(--success-dark); font-size:11px;"></i> <span id="infoMobile">Loading...</span>
+                    </div>
+
+                    <input type="file" id="profileImageInput" accept="image/*" style="display:none;">
+                    <input type="hidden" id="infoImageBase64" value="">
+
+                    <div class="photo-action-row">
+                        <button type="button" class="btn-choose-photo" onclick="document.getElementById('profileImageInput').click()">
+                            <i class="fas fa-image"></i> Upload Photo
+                        </button>
+                        <button type="button" id="btnSaveProfilePhoto" class="btn-save-photo" onclick="saveProfilePhotoOnly()">
+                            <i class="fas fa-check"></i> Save Photo
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. SAVED FAMILY MEMBERS MANAGER -->
             <div class="data-box" id="dashSavedMembersSection">
                 <div class="section-title">
-                    <span><i class="fas fa-users" style="color:var(--primary); margin-right:6px;"></i> Saved Family Members</span>
+                    <span><i class="fas fa-users" style="color:var(--primary); margin-right:6px;"></i> Family Members</span>
                     <span id="dashMembersCountPill" style="font-size:11px; background:#eff6ff; color:var(--primary); padding:3px 10px; border-radius:999px; font-weight:800;">0 Members</span>
                 </div>
                 <p style="margin:-6px 0 12px; font-size:12px; color:var(--text-light); font-weight:500;">
@@ -1209,10 +1353,10 @@
                 </div>
             </div>
 
-            <!-- 2. SAVED COLLECTION ADDRESSES MANAGER -->
+            <!-- 3. SAVED COLLECTION ADDRESSES MANAGER -->
             <div class="data-box" id="dashSavedAddressesSection">
                 <div class="section-title">
-                    <span><i class="fas fa-map-marked-alt" style="color:var(--primary); margin-right:6px;"></i> Saved Collection Addresses</span>
+                    <span><i class="fas fa-map-marked-alt" style="color:var(--teal); margin-right:6px;"></i> Collection Addresses</span>
                     <span id="dashAddressesCountPill" style="font-size:11px; background:#ecfdf5; color:#059669; padding:3px 10px; border-radius:999px; font-weight:800;">0 Addresses</span>
                 </div>
                 <p style="margin:-6px 0 12px; font-size:12px; color:var(--text-light); font-weight:500;">
@@ -1275,105 +1419,13 @@
                 </div>
             </div>
 
-            <!-- 3. PRIMARY ACCOUNT PROFILE -->
-            <div class="data-box">
-                <div class="section-title">
-                    <span style="font-size: 17px;"><i class="fas fa-user-circle" style="color:var(--primary); margin-right:6px;"></i> Primary Account Profile</span>
-                </div>
+            <!-- BOTTOM BACK & LOGOUT ACTIONS -->
+            <div class="data-box" style="padding:14px 16px;">
+                <button type="button" onclick="switchTab('overview')" style="background:var(--primary-light); color:var(--primary); border:1.5px solid #bfdbfe; width:100%; font-weight:800; padding:12px; border-radius:12px; cursor:pointer; font-size:14px; display:flex; align-items:center; justify-content:center; gap:8px;">
+                    <i class="fas fa-arrow-left"></i> Back to Dashboard
+                </button>
 
-                <div style="text-align: center; margin-bottom: 16px;">
-                    <img id="editProfilePreview" src="" alt="Profile Preview" style="width: 84px; height: 84px; border-radius: 50%; object-fit: cover; border: 4px solid var(--primary-light); margin-bottom: 8px;"><br>
-                    <input type="file" id="profileImageInput" accept="image/*" style="font-size: 12px; max-width: 220px;">
-                </div>
-
-                <div style="background: #f8fafc; padding: 13px; border-radius: 12px; margin-bottom: 14px; border: 1px solid var(--border);">
-                    <h5 style="margin: 0 0 8px 0; color: var(--primary); font-size: 11.5px; text-transform: uppercase;">Account Details</h5>
-                    <div style="display: flex; flex-wrap: wrap; gap: 14px;">
-                        <div style="flex: 1; min-width: 120px;"><label style="font-size:11px; color:var(--text-light); font-weight:700;">Full Name</label><div class="notranslate" style="font-weight:800; font-size:14px;" id="infoName">Loading...</div></div>
-                        <div style="flex: 1; min-width: 120px;"><label style="font-size:11px; color:var(--text-light); font-weight:700;">Mobile Number</label><div class="notranslate" style="font-weight:800; font-size:14px;" id="infoMobile">Loading...</div></div>
-                    </div>
-                </div>
-
-                <h5 style="margin: 0 0 6px 0; color: var(--primary); font-size: 11.5px; text-transform: uppercase;">Personal &amp; Contact Details</h5>
-
-                <div class="dob-easy-card">
-                    <div class="field-mini-label">
-                        <span style="color:#0f172a; font-size:12px; font-weight:800;"><i class="fas fa-birthday-cake" style="color:var(--primary);"></i> Date of Birth</span>
-                        <span id="infoAgeDisplay" class="age-pill-badge" style="display:none;">0 Yrs</span>
-                    </div>
-
-                    <div class="dob-visible-bar notranslate" onclick="openNativeDobPicker()">
-                        <span id="dobFormattedLabel" class="dob-visible-text empty">
-                            <i class="far fa-calendar-alt" style="color:var(--primary);"></i> Tap to select Date of Birth
-                        </span>
-                        <span style="font-size:11px; font-weight:800; color:var(--primary); background:#eff6ff; padding:3px 8px; border-radius:6px;">Calendar</span>
-                    </div>
-
-                    <input type="date" id="infoDob" class="dob-native-input notranslate" onclick="openNativeDobPicker()" onchange="onDobFieldUpdated()">
-                    <input type="hidden" id="infoAge" value="">
-
-                    <div class="dob-quick-selects notranslate" aria-label="Quick Date of Birth Selector">
-                        <select id="dobQuickDay" onchange="syncDobFromDropdowns()">
-                            <option value="">Day</option>
-                        </select>
-                        <select id="dobQuickMonth" onchange="syncDobFromDropdowns()">
-                            <option value="">Month</option>
-                            <option value="01">01 - Jan</option>
-                            <option value="02">02 - Feb</option>
-                            <option value="03">03 - Mar</option>
-                            <option value="04">04 - Apr</option>
-                            <option value="05">05 - May</option>
-                            <option value="06">06 - Jun</option>
-                            <option value="07">07 - Jul</option>
-                            <option value="08">08 - Aug</option>
-                            <option value="09">09 - Sep</option>
-                            <option value="10">10 - Oct</option>
-                            <option value="11">11 - Nov</option>
-                            <option value="12">12 - Dec</option>
-                        </select>
-                        <select id="dobQuickYear" onchange="syncDobFromDropdowns()">
-                            <option value="">Year</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <div class="field-mini-label"><span>Gender</span></div>
-                    <select id="infoGender" class="input-box">
-                        <option value="">Select Gender</option>
-                        <option value="Male">Male</option>
-                        <option value="Female">Female</option>
-                        <option value="Other">Other</option>
-                    </select>
-                </div>
-
-                <div class="form-group"><input type="email" id="infoEmail" class="input-box notranslate" placeholder="Email Address (For Digital Reports & Receipts)"></div>
-
-                <div class="form-group">
-                    <button type="button" id="btnProfileDetectLocation" class="gps-btn" onclick="detectProfileLocation()">
-                        <i class="fas fa-crosshairs"></i> Detect My Current Location (GPS)
-                    </button>
-                    <div id="profileLocationStatus" style="font-size:11.5px; margin-top:6px; font-weight:600; color:var(--text-light);">Auto-detect via GPS (in English) or enter your Sector &amp; Address manually below.</div>
-                </div>
-
-                <div class="form-group">
-                    <input type="text" id="infoArea" class="input-box notranslate" placeholder="Sector / Colony / Local Area (e.g. Sector-6, Model Town, Line Par)">
-                </div>
-
-                <div class="form-group"><input type="text" id="infoAddress" class="input-box notranslate" placeholder="House No, Street & Landmark"></div>
-                <div style="display: flex; gap: 10px;">
-                    <div class="form-group" style="flex: 1;"><input type="text" id="infoCity" class="input-box notranslate" placeholder="City / Town (e.g. Bahadurgarh)"></div>
-                    <div class="form-group" style="flex: 1;"><input type="text" id="infoDistrict" class="input-box notranslate" placeholder="District (e.g. Jhajjar)"></div>
-                </div>
-                <div style="display: flex; gap: 10px;">
-                    <div class="form-group" style="flex: 1;"><input type="text" id="infoState" class="input-box notranslate" placeholder="State (e.g. Haryana)"></div>
-                    <div class="form-group" style="flex: 1;"><input type="tel" inputmode="numeric" maxlength="6" id="infoPincode" class="input-box notranslate" placeholder="Pincode (e.g. 124507)"></div>
-                </div>
-
-                <input type="hidden" id="infoImageBase64" value="">
-                <button id="btnSaveProfile" style="background:var(--success); width:100%; color:white; border:none; margin-top:18px; font-weight:800; padding:14px; border-radius:12px; cursor:pointer; font-size: 15px;" onclick="savePatientProfile()">Save &amp; Update Profile</button>
-
-                <button type="button" onclick="logoutDashboard()" style="background:var(--danger-light); color:var(--danger); border:1.5px solid #fecaca; width:100%; margin-top:12px; font-weight:800; padding:13px; border-radius:12px; cursor:pointer; font-size:14px; display:flex; align-items:center; justify-content:center; gap:8px;">
+                <button type="button" onclick="logoutDashboard()" style="background:var(--danger-light); color:var(--danger); border:1.5px solid #fecaca; width:100%; margin-top:10px; font-weight:800; padding:12px; border-radius:12px; cursor:pointer; font-size:14px; display:flex; align-items:center; justify-content:center; gap:8px;">
                     <i class="fas fa-sign-out-alt"></i> Logout Securely
                 </button>
 
@@ -1625,64 +1677,9 @@
         }
 
         function initEasyDobDropdowns() {
-            populateDayYearOptions("dobQuickDay", "dobQuickYear");
             populateDayYearOptions("dashMemDobDay", "dashMemDobYear");
         }
 
-        function openNativeDobPicker() {
-            const dobInput = document.getElementById("infoDob");
-            if (!dobInput) return;
-            dobInput.focus();
-            if (typeof dobInput.showPicker === "function") {
-                try { dobInput.showPicker(); } catch (e) {}
-            }
-        }
-
-        function refreshDobVisualDisplay() {
-            const dobInput = document.getElementById("infoDob");
-            const labelEl = document.getElementById("dobFormattedLabel");
-            const daySel = document.getElementById("dobQuickDay");
-            const monthSel = document.getElementById("dobQuickMonth");
-            const yearSel = document.getElementById("dobQuickYear");
-            if (!dobInput || !labelEl) return;
-
-            const val = String(dobInput.value || "").trim();
-            if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
-                const [yyyy, mm, dd] = val.split("-");
-                const mName = MONTH_SHORT_NAMES[parseInt(mm, 10) - 1] || mm;
-                labelEl.classList.remove("empty");
-                labelEl.innerHTML = `<i class="far fa-calendar-check" style="color:#059669;"></i> ${dd}-${mName}-${yyyy} (${dd}/${mm}/${yyyy})`;
-                if (daySel) daySel.value = dd;
-                if (monthSel) monthSel.value = mm;
-                if (yearSel) yearSel.value = yyyy;
-            } else {
-                labelEl.classList.add("empty");
-                labelEl.innerHTML = `<i class="far fa-calendar-alt" style="color:var(--primary);"></i> Tap to select Date of Birth`;
-                if (daySel) daySel.value = "";
-                if (monthSel) monthSel.value = "";
-                if (yearSel) yearSel.value = "";
-            }
-        }
-
-        function onDobFieldUpdated() {
-            refreshDobVisualDisplay();
-            if (typeof handleProfileDobChange === "function") handleProfileDobChange();
-        }
-
-        function syncDobFromDropdowns() {
-            const daySel = document.getElementById("dobQuickDay");
-            const monthSel = document.getElementById("dobQuickMonth");
-            const yearSel = document.getElementById("dobQuickYear");
-            const dobInput = document.getElementById("infoDob");
-            if (!daySel || !monthSel || !yearSel || !dobInput) return;
-
-            if (daySel.value && monthSel.value && yearSel.value) {
-                dobInput.value = `${yearSel.value}-${monthSel.value}-${daySel.value}`;
-                onDobFieldUpdated();
-            }
-        }
-
-        /* FAMILY MEMBER FORM EASY DOB HELPERS */
         function openNativeDashMemberDobPicker() {
             const dobInput = document.getElementById("dashMemDob");
             if (!dobInput) return;
@@ -1773,11 +1770,7 @@
         document.addEventListener("DOMContentLoaded", () => {
             initEasyDobDropdowns();
             syncDashMenuControls();
-            setTimeout(() => {
-                syncDashMenuControls();
-                refreshDobVisualDisplay();
-            }, 600);
-            setTimeout(refreshDobVisualDisplay, 1600);
+            setTimeout(syncDashMenuControls, 600);
         });
     </script>
 </body>
