@@ -24,8 +24,6 @@ try {
 }
 
 const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec";
-
-// Direct Google Business Profile Review Link
 const GOOGLE_REVIEW_URL = "https://www.google.com/maps/search/?api=1&query=Bhavya+Diagnostics+Main+Jhajjar+Road+Bahadurgarh";
 
 let isUserVip = false;
@@ -40,7 +38,12 @@ let dashCurrentSubCat = "all";
 let dashPageCart = [];
 let currentPrintableBillHtml = "";
 let currentPrintableOrderId = "";
-let profilePromptHandled = false;
+
+// Saved Family Members & Multiple Collection Addresses State
+let dashSavedMembers = [];
+let dashSavedAddresses = [];
+let dashVipMembersList = [];
+let dashAddrTempGps = { lat: "", lng: "", map_link: "" };
 
 // Profile GPS coordinates state
 let profileGeoData = { lat: "", lng: "", map_link: "" };
@@ -62,7 +65,7 @@ let ticketsByUidMap = new Map();
 let ticketsByMobileMap = new Map();
 
 // =======================================================
-// SECURITY, AVATAR & FORMATTING HELPERS
+// 2. SECURITY, AVATAR & FORMATTING HELPERS
 // =======================================================
 function escapeHtml(str) {
     return String(str || "")
@@ -79,6 +82,26 @@ function escapeRegex(str) {
 
 function normalizeOrderId(id) {
     return String(id || "").replace(/^#/, "").trim().toUpperCase();
+}
+
+function calcAgeFromDob(dobStr) {
+    if (typeof window.bhavyaCalcAgeFromDob === "function") {
+        return window.bhavyaCalcAgeFromDob(dobStr);
+    }
+    if (!dobStr) return "";
+    const dob = new Date(dobStr);
+    if (isNaN(dob.getTime())) return "";
+    const today = new Date();
+    let age = today.getFullYear() - dob.getFullYear();
+    const m = today.getMonth() - dob.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
+    return (age >= 0 && age <= 120) ? age : "";
+}
+
+function isPincodeHomeAvailable(pin) {
+    const clean = String(pin || "").replace(/\D/g, "");
+    if (clean.length !== 6) return false;
+    return clean.startsWith("1245");
 }
 
 function createLocalAvatarSvg(name) {
@@ -220,7 +243,7 @@ function showToast(message, type = "success") {
 }
 
 // =======================================================
-// DOB -> AUTO AGE CALCULATOR + FULL VISUAL SYNC
+// 3. DOB -> AUTO AGE CALCULATOR + FULL VISUAL SYNC
 // =======================================================
 const DASH_MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -261,9 +284,7 @@ function handleProfileDobChange() {
     const dobVal = dobInput.value;
     syncDobVisualElements(dobVal);
 
-    const calcAge = (typeof window.bhavyaCalcAgeFromDob === "function")
-        ? window.bhavyaCalcAgeFromDob(dobVal)
-        : "";
+    const calcAge = calcAgeFromDob(dobVal);
 
     if (calcAge !== "" && calcAge >= 0 && calcAge <= 120) {
         if (ageHidden) ageHidden.value = String(calcAge);
@@ -301,17 +322,15 @@ function setProfileDobAndAge(dobStr, fallbackAgeStr) {
     }
 }
 
-function skipProfileCompletion() {
-    sessionStorage.setItem("bhavya_profile_skipped", "1");
-    switchTab("overview");
-}
-
-// ==========================================
-// INITIALIZATION & AUTH STATE
-// ==========================================
+// =======================================================
+// 4. INITIALIZATION & AUTH STATE
+// =======================================================
 document.addEventListener("DOMContentLoaded", () => {
+    const maxToday = new Date().toISOString().split("T")[0];
     const dobEl = document.getElementById("infoDob");
-    if (dobEl) dobEl.max = new Date().toISOString().split("T")[0];
+    if (dobEl) dobEl.max = maxToday;
+    const memDobEl = document.getElementById("dashMemDob");
+    if (memDobEl) memDobEl.max = maxToday;
 
     const defaultAv = createLocalAvatarSvg("User");
     document.querySelectorAll(".profile-img").forEach(img => { if (!img.getAttribute("src")) img.src = defaultAv; });
@@ -456,8 +475,22 @@ function switchTab(tabId, clickedEl) {
     }
 }
 
+function openDashManagerSection(sectionType) {
+    switchTab("profile");
+    setTimeout(() => {
+        const targetId = sectionType === "addresses" ? "dashSavedAddressesSection" : "dashSavedMembersSection";
+        const el = document.getElementById(targetId);
+        if (el) {
+            el.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+        if (sectionType === "addresses" && dashSavedAddresses.length === 0) {
+            openDashAddressForm();
+        }
+    }, 80);
+}
+
 // =======================================================
-// FIRST-LETTER SMART DASHBOARD SEARCH + RELATED PACKAGES
+// 5. FIRST-LETTER SMART DASHBOARD SEARCH + RELATED PACKAGES
 // =======================================================
 function handleGlobalSearch(e) {
     if (e.key === "Enter") executeGlobalSearch();
@@ -493,6 +526,7 @@ function handleDashLiveSearch() {
     const renderSearchRow = (s, isPkg, includesTag = false) => {
         const price = dashFormatPrice(isVip ? (s.vip_price || s.basic_price) : (s.basic_price || s.service_price));
         const mrp = dashFormatPrice(s.service_price);
+        const saved = Math.max(0, Math.round(mrp - price));
         const sId = String(s.service_id).replace(/'/g, "\\'");
         const safeName = dashFormatText(s.service_name).replace(/'/g, "\\'").replace(/"/g, "&quot;");
         const safeType = String(s.service_type || "").replace(/'/g, "\\'");
@@ -517,7 +551,8 @@ function handleDashLiveSearch() {
         return `<div class="ds-row">
                     <div class="ds-left" onclick="window.location.href='../booking/booking.html?search=${encodeURIComponent(dashFormatText(s.service_name))}'">
                         <span class="ds-name">${escapeHtml(dashFormatText(s.service_name))}${pkgBadge}</span>
-                        <span class="ds-price">₹${price}${mrp > price ? ` <del style="color:#94a3b8;font-size:11px;margin-left:4px;">₹${mrp}</del>` : ""}</span>
+                        <span class="ds-price">₹${price}</span>
+                        ${saved > 0 ? `<div style="font-size:10.5px;color:#059669;font-weight:700;">Save ₹${saved} • <del style="color:#94a3b8;">MRP ₹${mrp}</del></div>` : ""}
                         ${includedNote}
                     </div>
                     ${actionHtml}
@@ -549,13 +584,11 @@ function handleDashLiveSearch() {
 
         const tests = ranked.filter(s => !isPkgType(s)).slice(0, 6);
 
-        // 1. Direct matching packages by name/alias/category
         const pkgMap = new Map();
         ranked.filter(s => isPkgType(s)).forEach(pkg => {
             pkgMap.set(String(pkg.service_id), { pkg, score: 100, includesTag: false });
         });
 
-        // 2. Related packages whose description includes the searched test (or top matched test names/acronyms)
         if (query.length >= 2) {
             const genericStopWords = new Set(["test", "tests", "profile", "package", "panel", "blood", "serum", "total", "level", "count", "checkup", "complete", "basic", "screen", "screening"]);
             const qWordRegex = new RegExp(`(?:^|[\\s,(\\/\\-+])${escapeRegex(query)}`, "i");
@@ -642,7 +675,569 @@ document.addEventListener("click", (e) => {
 });
 
 // =======================================================
-// REAL-TIME FIRESTORE LISTENERS (AUTO-REFRESH + PROFILE AUTO-OPEN)
+// 6. SAVED FAMILY MEMBERS & MULTIPLE ADDRESSES SYNC
+// =======================================================
+function buildDashMergedMembers(data) {
+    const primaryName = data.name || data.patient_name || localStorage.getItem("bhavya_name") || "";
+    const planStr = String(data.current_plan_status || data.plan || "basic").toLowerCase().trim();
+    const isAccountVip = (planStr === "vip" || planStr === "pending" || data.isVip === true);
+
+    const rawVip = Array.isArray(data.vipMembers) && data.vipMembers.length > 0
+        ? data.vipMembers
+        : (isAccountVip && primaryName ? [primaryName] : []);
+    const mCount = Number(data.vip_member_count || rawVip.length || 1);
+    dashVipMembersList = isAccountVip ? rawVip.slice(0, mCount) : [];
+
+    const existingSaved = Array.isArray(data.saved_members) ? [...data.saved_members] : [];
+    const seenLower = new Set(existingSaved.map(m => String(m.name || "").trim().toLowerCase()));
+
+    const merged = [];
+    dashVipMembersList.forEach((vName, idx) => {
+        const cleanV = String(vName || "").trim();
+        if (!cleanV) return;
+        const low = cleanV.toLowerCase();
+        const found = existingSaved.find(m => String(m.name || "").trim().toLowerCase() === low);
+        if (found) {
+            merged.push({ ...found, is_vip_member: true });
+        } else {
+            const isPrimary = primaryName && low === primaryName.trim().toLowerCase();
+            merged.push({
+                id: "vip_mem_" + (idx + 1),
+                name: cleanV,
+                dob: isPrimary ? (data.dob || "") : "",
+                age: isPrimary ? (data.age || calcAgeFromDob(data.dob || "")) : "",
+                gender: isPrimary ? (data.gender || "") : "",
+                is_vip_member: true
+            });
+        }
+        seenLower.add(low);
+    });
+
+    if (primaryName && !seenLower.has(primaryName.trim().toLowerCase())) {
+        merged.push({
+            id: "self_mem_1",
+            name: primaryName.trim(),
+            dob: data.dob || "",
+            age: data.age || calcAgeFromDob(data.dob || ""),
+            gender: data.gender || "",
+            is_vip_member: false
+        });
+        seenLower.add(primaryName.trim().toLowerCase());
+    }
+
+    existingSaved.forEach(m => {
+        const low = String(m.name || "").trim().toLowerCase();
+        if (!low) return;
+        const isVipMatch = dashVipMembersList.some(v => String(v).trim().toLowerCase() === low);
+        if (!merged.some(x => String(x.name || "").trim().toLowerCase() === low)) {
+            merged.push({
+                ...m,
+                id: m.id || ("mem_" + Math.random().toString(36).slice(2, 8)),
+                is_vip_member: isVipMatch
+            });
+        }
+    });
+
+    return merged;
+}
+
+function buildDashMergedAddresses(data) {
+    const list = Array.isArray(data.saved_addresses) ? [...data.saved_addresses] : [];
+    if (list.length === 0 && data.address && data.pincode) {
+        list.push({
+            id: "addr_default_1",
+            label: "Home",
+            area: data.area || "",
+            city: data.city || data.city_village || "Bahadurgarh",
+            pincode: String(data.pincode || "").replace(/\D/g, ""),
+            address_line: data.address,
+            full_address: `${data.address}${data.area ? ", " + data.area : ""}`,
+            lat: data.location_lat || "",
+            lng: data.location_lng || "",
+            map_link: data.map_link || ""
+        });
+    }
+    return list;
+}
+
+function renderDashOverviewFamilyAndAddress() {
+    const memCountEl = document.getElementById("dashOverviewMemberCount");
+    const memChipsEl = document.getElementById("dashOverviewMemberChips");
+    const addrCountEl = document.getElementById("dashOverviewAddrCount");
+    const primaryAddrEl = document.getElementById("dashOverviewPrimaryAddr");
+
+    if (memCountEl) memCountEl.innerText = dashSavedMembers.length;
+
+    if (memChipsEl) {
+        if (dashSavedMembers.length === 0) {
+            memChipsEl.innerHTML = `<span style="font-size:12px; color:var(--text-light);">No family members saved yet.</span>`;
+        } else {
+            const isAccountVip = (currentPlanStatus === "vip" || currentPlanStatus === "pending");
+            memChipsEl.innerHTML = dashSavedMembers.map(m => {
+                const ageVal = m.age || calcAgeFromDob(m.dob);
+                const sub = [ageVal ? `${ageVal}Y` : "", m.gender || ""].filter(Boolean).join("/");
+                const isVipMem = isAccountVip && (m.is_vip_member || dashVipMembersList.some(v => String(v).trim().toLowerCase() === String(m.name || "").trim().toLowerCase()));
+                return `<span class="fam-member-pill ${isVipMem ? "vip" : ""}">
+                    ${isVipMem ? '<i class="fas fa-crown" style="color:#d97706;"></i>' : '<i class="fas fa-user" style="color:var(--primary);"></i>'}
+                    ${escapeHtml(m.name)}${sub ? ` <span style="opacity:0.75; font-weight:600;">(${escapeHtml(sub)})</span>` : ""}
+                </span>`;
+            }).join("");
+        }
+    }
+
+    if (addrCountEl) addrCountEl.innerText = dashSavedAddresses.length;
+
+    if (primaryAddrEl) {
+        if (dashSavedAddresses.length === 0) {
+            primaryAddrEl.innerText = "No saved address yet — tap Edit to add your home address.";
+        } else {
+            const first = dashSavedAddresses[0];
+            const okPin = isPincodeHomeAvailable(first.pincode);
+            const pinTag = okPin
+                ? `<span style="background:#dcfce7; color:#166534; font-size:10px; font-weight:800; padding:1px 7px; border-radius:999px; margin-left:5px;">Home Collection ✓</span>`
+                : `<span style="background:#fef3c7; color:#92400e; font-size:10px; font-weight:800; padding:1px 7px; border-radius:999px; margin-left:5px;">Centre Visit Only</span>`;
+            primaryAddrEl.innerHTML = `<strong>${escapeHtml(first.label || "Home")}:</strong> ${escapeHtml(first.address_line)}${first.area ? ", " + escapeHtml(first.area) : ""}, ${escapeHtml(first.city)} - <b>${escapeHtml(first.pincode)}</b> ${pinTag}`;
+        }
+    }
+}
+
+function renderDashProfileMembersAndAddresses() {
+    renderDashOverviewFamilyAndAddress();
+
+    // 1. Render Members List in Profile Tab
+    const memListEl = document.getElementById("dashSavedMembersList");
+    const memPillEl = document.getElementById("dashMembersCountPill");
+    if (memPillEl) memPillEl.innerText = `${dashSavedMembers.length} Member${dashSavedMembers.length === 1 ? "" : "s"}`;
+
+    if (memListEl) {
+        if (dashSavedMembers.length === 0) {
+            memListEl.innerHTML = `<div style="font-size:12.5px; color:var(--text-light); padding:10px; background:#f8fafc; border-radius:10px; margin-bottom:8px;">No family members saved yet.</div>`;
+        } else {
+            const isAccountVip = (currentPlanStatus === "vip" || currentPlanStatus === "pending");
+            memListEl.innerHTML = dashSavedMembers.map(m => {
+                const ageVal = m.age || calcAgeFromDob(m.dob);
+                const meta = [m.dob ? `DOB: ${m.dob}` : "", ageVal !== "" ? `${ageVal} Yrs` : "", m.gender || ""].filter(Boolean).join(" • ") || "DOB & Gender pending";
+                const isVipMem = isAccountVip && (m.is_vip_member || dashVipMembersList.some(v => String(v).trim().toLowerCase() === String(m.name || "").trim().toLowerCase()));
+                const badge = isVipMem
+                    ? `<span style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;"><i class="fas fa-crown"></i> VIP Member</span>`
+                    : `<span style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;">Basic Rate</span>`;
+                const safeId = String(m.id).replace(/'/g, "\\'");
+
+                return `
+                    <div class="saved-entity-card">
+                        <div style="min-width:0; flex:1;">
+                            <div style="font-size:14px; font-weight:800; color:var(--text-main); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                <span>${escapeHtml(m.name)}</span>
+                                ${badge}
+                            </div>
+                            <div style="font-size:11.5px; color:var(--text-light); font-weight:600; margin-top:3px;">${escapeHtml(meta)}</div>
+                        </div>
+                        <div class="entity-actions">
+                            <button type="button" class="btn-entity-icon edit" onclick="editDashFamilyMember('${safeId}')" title="Edit Member"><i class="fas fa-pen"></i> Edit</button>
+                            ${dashSavedMembers.length > 1 ? `<button type="button" class="btn-entity-icon del" onclick="deleteDashFamilyMember('${safeId}')" title="Delete Member"><i class="fas fa-trash"></i></button>` : ""}
+                        </div>
+                    </div>`;
+            }).join("");
+        }
+    }
+
+    // 2. Render Multiple Addresses List in Profile Tab
+    const addrListEl = document.getElementById("dashSavedAddressesList");
+    const addrPillEl = document.getElementById("dashAddressesCountPill");
+    if (addrPillEl) addrPillEl.innerText = `${dashSavedAddresses.length} Address${dashSavedAddresses.length === 1 ? "" : "es"}`;
+
+    if (addrListEl) {
+        if (dashSavedAddresses.length === 0) {
+            addrListEl.innerHTML = `<div style="font-size:12.5px; color:var(--text-light); padding:10px; background:#f8fafc; border-radius:10px; margin-bottom:8px;">No saved addresses yet. Add your home or office address below.</div>`;
+        } else {
+            addrListEl.innerHTML = dashSavedAddresses.map((addr, idx) => {
+                const isDefault = idx === 0;
+                const okPin = isPincodeHomeAvailable(addr.pincode);
+                const safeId = String(addr.id).replace(/'/g, "\\'");
+                const defaultBadge = isDefault
+                    ? `<span style="background:#0056b3; color:#ffffff; font-size:10px; font-weight:800; padding:2px 8px; border-radius:999px;">Default #1</span>`
+                    : "";
+                const pinBadge = okPin
+                    ? `<span style="background:#dcfce7; color:#166534; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;">Home Collection ✓</span>`
+                    : `<span style="background:#fef3c7; color:#92400e; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;">Centre Visit Only</span>`;
+
+                return `
+                    <div class="saved-entity-card ${isDefault ? "default-addr" : ""}">
+                        <div style="min-width:0; flex:1;">
+                            <div style="font-size:13.5px; font-weight:800; color:var(--text-main); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                <span>${escapeHtml(addr.label || "Home")} • ${escapeHtml(addr.area || addr.city)}</span>
+                                ${defaultBadge}
+                                ${pinBadge}
+                            </div>
+                            <div style="font-size:11.5px; color:var(--text-light); font-weight:600; margin-top:3px; line-height:1.45;">
+                                ${escapeHtml(addr.address_line)}${addr.area ? ", " + escapeHtml(addr.area) : ""}, ${escapeHtml(addr.city)} - <b>${escapeHtml(addr.pincode)}</b>
+                            </div>
+                            ${!isDefault ? `<button type="button" class="btn-entity-icon default-btn" style="margin-top:7px;" onclick="setDefaultDashAddress('${safeId}')"><i class="fas fa-star"></i> Make Default #1</button>` : ""}
+                        </div>
+                        <div class="entity-actions">
+                            <button type="button" class="btn-entity-icon edit" onclick="editDashCollectionAddress('${safeId}')" title="Edit Address"><i class="fas fa-pen"></i> Edit</button>
+                            <button type="button" class="btn-entity-icon del" onclick="deleteDashCollectionAddress('${safeId}')" title="Delete Address"><i class="fas fa-trash"></i></button>
+                        </div>
+                    </div>`;
+            }).join("");
+        }
+    }
+}
+
+// Family Member Add / Edit / Delete Handlers
+function openDashMemberForm(memberObj = null) {
+    const box = document.getElementById("dashMemberFormBox");
+    const addBtn = document.getElementById("btnDashShowAddMember");
+    const titleEl = document.getElementById("dashMemFormTitle");
+    if (!box) return;
+
+    document.getElementById("dashMemEditId").value = memberObj ? memberObj.id : "";
+    document.getElementById("dashMemName").value = memberObj ? (memberObj.name || "") : "";
+    document.getElementById("dashMemDob").value = memberObj ? (memberObj.dob || "") : "";
+    document.getElementById("dashMemGender").value = memberObj ? (memberObj.gender || "") : "";
+
+    if (titleEl) {
+        titleEl.innerHTML = memberObj
+            ? `<i class="fas fa-user-edit"></i> Edit Family Member`
+            : `<i class="fas fa-user-plus"></i> Add Family Member`;
+    }
+
+    if (typeof onDashMemberDobUpdated === "function") onDashMemberDobUpdated();
+
+    box.style.display = "block";
+    if (addBtn) addBtn.style.display = "none";
+}
+
+function closeDashMemberForm() {
+    const box = document.getElementById("dashMemberFormBox");
+    const addBtn = document.getElementById("btnDashShowAddMember");
+    if (box) box.style.display = "none";
+    if (addBtn) addBtn.style.display = "flex";
+}
+
+window.editDashFamilyMember = function (memberId) {
+    const found = dashSavedMembers.find(m => String(m.id) === String(memberId));
+    if (found) openDashMemberForm(found);
+};
+
+async function saveDashFamilyMember() {
+    if (!db || !currentAuthUser) return;
+
+    const editId = String(document.getElementById("dashMemEditId")?.value || "").trim();
+    const name = String(document.getElementById("dashMemName")?.value || "").trim();
+    const dobInp = document.getElementById("dashMemDob");
+    const daySel = document.getElementById("dashMemDobDay");
+    const monthSel = document.getElementById("dashMemDobMonth");
+    const yearSel = document.getElementById("dashMemDobYear");
+
+    let dob = String(dobInp?.value || "").trim();
+    if (!dob && daySel && monthSel && yearSel && daySel.value && monthSel.value && yearSel.value) {
+        dob = `${yearSel.value}-${monthSel.value}-${daySel.value}`;
+        if (dobInp) dobInp.value = dob;
+    }
+
+    const gender = String(document.getElementById("dashMemGender")?.value || "").trim();
+
+    if (!name || !dob || !gender) {
+        showToast("Please enter Member Name, Date of Birth, and Gender.", "error");
+        return;
+    }
+
+    const age = calcAgeFromDob(dob);
+    if (age === "" || age < 0 || age > 120) {
+        showToast("Please select a valid Date of Birth.", "error");
+        return;
+    }
+
+    const btn = document.getElementById("btnSaveDashMember");
+    if (btn) { btn.disabled = true; btn.innerText = "Saving..."; }
+
+    try {
+        const isVipMatch = dashVipMembersList.some(v => String(v).trim().toLowerCase() === name.toLowerCase());
+        const targetId = editId || ("mem_" + Date.now());
+        const newObj = {
+            id: targetId,
+            name: name,
+            dob: dob,
+            age: age,
+            gender: gender,
+            is_vip_member: isVipMatch
+        };
+
+        const idx = dashSavedMembers.findIndex(m => String(m.id) === targetId);
+        if (idx > -1) {
+            dashSavedMembers[idx] = newObj;
+        } else {
+            dashSavedMembers.push(newObj);
+        }
+
+        const primaryName = (currentPatientDoc && (currentPatientDoc.name || currentPatientDoc.patient_name)) || "";
+        const updatePayload = {
+            saved_members: dashSavedMembers,
+            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        };
+
+        if (primaryName && name.toLowerCase() === primaryName.trim().toLowerCase()) {
+            updatePayload.dob = dob;
+            updatePayload.age = age;
+            updatePayload.gender = gender;
+        }
+
+        await db.collection("patients").doc(currentAuthUser.uid).set(updatePayload, { merge: true });
+        db.collection("patients").doc(currentAuthUser.uid).collection("members").doc(targetId).set({
+            ...newObj,
+            uid: currentAuthUser.uid,
+            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true }).catch(() => {});
+
+        closeDashMemberForm();
+        renderDashProfileMembersAndAddresses();
+        showToast(`${name} saved successfully!`, "success");
+    } catch (e) {
+        showToast("Error saving member: " + e.message, "error");
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-check"></i> Save Member'; }
+    }
+}
+
+window.deleteDashFamilyMember = async function (memberId) {
+    if (!db || !currentAuthUser) return;
+    if (dashSavedMembers.length <= 1) {
+        showToast("At least one primary member must remain saved.", "error");
+        return;
+    }
+    const target = dashSavedMembers.find(m => String(m.id) === String(memberId));
+    if (!target) return;
+
+    const ok = typeof window.bhavyaConfirm === "function"
+        ? await window.bhavyaConfirm(`Remove ${target.name} from saved family members?`, "Remove Member")
+        : confirm(`Remove ${target.name} from saved family members?`);
+    if (!ok) return;
+
+    dashSavedMembers = dashSavedMembers.filter(m => String(m.id) !== String(memberId));
+    await db.collection("patients").doc(currentAuthUser.uid).set({
+        saved_members: dashSavedMembers,
+        updated_at: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+    db.collection("patients").doc(currentAuthUser.uid).collection("members").doc(String(memberId)).delete().catch(() => {});
+
+    renderDashProfileMembersAndAddresses();
+    showToast("Family member removed.", "info");
+};
+
+// Collection Address Add / Edit / Set Default #1 / Delete Handlers
+function openDashAddressForm(addrObj = null) {
+    const box = document.getElementById("dashAddressFormBox");
+    const addBtn = document.getElementById("btnDashShowAddAddress");
+    const titleEl = document.getElementById("dashAddrFormTitle");
+    if (!box) return;
+
+    document.getElementById("dashAddrEditId").value = addrObj ? addrObj.id : "";
+    document.getElementById("dashAddrLabel").value = addrObj ? (addrObj.label || "Home") : "Home";
+    document.getElementById("dashAddrPincode").value = addrObj ? (addrObj.pincode || "") : "";
+    document.getElementById("dashAddrArea").value = addrObj ? (addrObj.area || "") : "";
+    document.getElementById("dashAddrCity").value = addrObj ? (addrObj.city || "") : "";
+    document.getElementById("dashAddrLine").value = addrObj ? (addrObj.address_line || "") : "";
+    dashAddrTempGps = {
+        lat: addrObj ? (addrObj.lat || "") : "",
+        lng: addrObj ? (addrObj.lng || "") : "",
+        map_link: addrObj ? (addrObj.map_link || "") : ""
+    };
+
+    if (titleEl) {
+        titleEl.innerHTML = addrObj
+            ? `<i class="fas fa-edit"></i> Edit Collection Address`
+            : `<i class="fas fa-home"></i> Add New Address`;
+    }
+
+    box.style.display = "block";
+    if (addBtn) addBtn.style.display = "none";
+}
+
+function closeDashAddressForm() {
+    const box = document.getElementById("dashAddressFormBox");
+    const addBtn = document.getElementById("btnDashShowAddAddress");
+    if (box) box.style.display = "none";
+    if (addBtn) addBtn.style.display = "flex";
+}
+
+window.editDashCollectionAddress = function (addrId) {
+    const found = dashSavedAddresses.find(a => String(a.id) === String(addrId));
+    if (found) openDashAddressForm(found);
+};
+
+function detectDashAddressLocation() {
+    const btn = document.getElementById("btnDashAddrDetectGps");
+    const statusMsg = document.getElementById("dashAddrGpsStatus");
+
+    if (!navigator.geolocation) {
+        if (statusMsg) { statusMsg.style.color = "var(--danger)"; statusMsg.innerText = "GPS not supported by browser."; }
+        return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Detecting Location...';
+    if (statusMsg) { statusMsg.style.color = "var(--primary)"; statusMsg.innerText = "Please allow location permission..."; }
+
+    navigator.geolocation.getCurrentPosition(
+        async (position) => {
+            const lat = position.coords.latitude.toFixed(6);
+            const lng = position.coords.longitude.toFixed(6);
+            dashAddrTempGps = { lat, lng, map_link: `https://www.google.com/maps?q=${lat},${lng}` };
+
+            try {
+                const geo = (typeof window.bhavyaReverseGeocodeEnglish === "function")
+                    ? await window.bhavyaReverseGeocodeEnglish(lat, lng)
+                    : null;
+
+                if (geo) {
+                    if (geo.area) safeSetValue("dashAddrArea", geo.area);
+                    if (geo.city) safeSetValue("dashAddrCity", geo.city);
+                    if (geo.pincode) safeSetValue("dashAddrPincode", geo.pincode);
+                    if (geo.fullAddress) safeSetValue("dashAddrLine", geo.fullAddress);
+                    if (statusMsg) { statusMsg.style.color = "var(--success)"; statusMsg.innerHTML = '<i class="fas fa-check-circle"></i> GPS location detected! Verify House No &amp; Sector.'; }
+                } else if (statusMsg) {
+                    statusMsg.style.color = "var(--warning)";
+                    statusMsg.innerText = "GPS pin captured! Please fill address details below.";
+                }
+            } catch (e) {
+                if (statusMsg) { statusMsg.style.color = "var(--warning)"; statusMsg.innerText = "GPS pin captured! Enter address manually below."; }
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-check"></i> Location Detected (Re-detect)';
+            }
+        },
+        () => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-crosshairs"></i> Detect Current Location (GPS)';
+            if (statusMsg) { statusMsg.style.color = "var(--danger)"; statusMsg.innerText = "Location permission denied or unavailable."; }
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+}
+
+async function saveDashCollectionAddress() {
+    if (!db || !currentAuthUser) return;
+
+    const editId = String(document.getElementById("dashAddrEditId")?.value || "").trim();
+    const label = String(document.getElementById("dashAddrLabel")?.value || "Home").trim();
+    const pincode = String(document.getElementById("dashAddrPincode")?.value || "").trim().replace(/\D/g, "");
+    const area = String(document.getElementById("dashAddrArea")?.value || "").trim();
+    const city = String(document.getElementById("dashAddrCity")?.value || "").trim();
+    const addrLine = String(document.getElementById("dashAddrLine")?.value || "").trim();
+
+    if (pincode.length !== 6 || !area || !city || !addrLine) {
+        showToast("Please enter 6-digit Pincode, Sector/Area, City, and House/Street Address.", "error");
+        return;
+    }
+
+    const btn = document.getElementById("btnSaveDashAddress");
+    if (btn) { btn.disabled = true; btn.innerText = "Saving..."; }
+
+    try {
+        const targetId = editId || ("addr_" + Date.now());
+        const addrObj = {
+            id: targetId,
+            label: label,
+            area: area,
+            city: city,
+            pincode: pincode,
+            address_line: addrLine,
+            full_address: `${addrLine}, ${area}`,
+            lat: dashAddrTempGps.lat || "",
+            lng: dashAddrTempGps.lng || "",
+            map_link: dashAddrTempGps.map_link || ""
+        };
+
+        const idx = dashSavedAddresses.findIndex(a => String(a.id) === targetId);
+        if (idx > -1) {
+            dashSavedAddresses[idx] = addrObj;
+        } else {
+            dashSavedAddresses.push(addrObj);
+        }
+
+        const primaryAddr = dashSavedAddresses[0];
+        const updatePayload = {
+            saved_addresses: dashSavedAddresses,
+            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        };
+        if (primaryAddr) {
+            updatePayload.area = primaryAddr.area;
+            updatePayload.city = primaryAddr.city;
+            updatePayload.city_village = primaryAddr.city;
+            updatePayload.pincode = primaryAddr.pincode;
+            updatePayload.address = primaryAddr.address_line;
+        }
+
+        await db.collection("patients").doc(currentAuthUser.uid).set(updatePayload, { merge: true });
+        db.collection("patients").doc(currentAuthUser.uid).collection("addresses").doc(targetId).set({
+            ...addrObj,
+            uid: currentAuthUser.uid,
+            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true }).catch(() => {});
+
+        closeDashAddressForm();
+        renderDashProfileMembersAndAddresses();
+        showToast("Collection address saved!", "success");
+    } catch (e) {
+        showToast("Error saving address: " + e.message, "error");
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-check"></i> Save Address'; }
+    }
+}
+
+window.setDefaultDashAddress = async function (addrId) {
+    if (!db || !currentAuthUser) return;
+    const idx = dashSavedAddresses.findIndex(a => String(a.id) === String(addrId));
+    if (idx <= 0) return;
+
+    const [chosen] = dashSavedAddresses.splice(idx, 1);
+    dashSavedAddresses.unshift(chosen);
+
+    await db.collection("patients").doc(currentAuthUser.uid).set({
+        saved_addresses: dashSavedAddresses,
+        area: chosen.area || "",
+        city: chosen.city || "",
+        city_village: chosen.city || "",
+        pincode: chosen.pincode || "",
+        address: chosen.address_line || "",
+        updated_at: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+
+    renderDashProfileMembersAndAddresses();
+    showToast(`${chosen.label || "Address"} set as Default #1!`, "success");
+};
+
+window.deleteDashCollectionAddress = async function (addrId) {
+    if (!db || !currentAuthUser) return;
+    const target = dashSavedAddresses.find(a => String(a.id) === String(addrId));
+    if (!target) return;
+
+    const ok = typeof window.bhavyaConfirm === "function"
+        ? await window.bhavyaConfirm(`Delete this ${target.label || "saved"} address?`, "Delete Address")
+        : confirm(`Delete this ${target.label || "saved"} address?`);
+    if (!ok) return;
+
+    dashSavedAddresses = dashSavedAddresses.filter(a => String(a.id) !== String(addrId));
+    const nextFirst = dashSavedAddresses[0] || null;
+
+    await db.collection("patients").doc(currentAuthUser.uid).set({
+        saved_addresses: dashSavedAddresses,
+        area: nextFirst ? (nextFirst.area || "") : "",
+        city: nextFirst ? (nextFirst.city || "") : "",
+        city_village: nextFirst ? (nextFirst.city || "") : "",
+        pincode: nextFirst ? (nextFirst.pincode || "") : "",
+        address: nextFirst ? (nextFirst.address_line || "") : "",
+        updated_at: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+    db.collection("patients").doc(currentAuthUser.uid).collection("addresses").doc(String(addrId)).delete().catch(() => {});
+
+    renderDashProfileMembersAndAddresses();
+    showToast("Address deleted.", "info");
+};
+
+// =======================================================
+// 7. REAL-TIME FIRESTORE LISTENERS (STAYS ON HOME OVERVIEW)
 // =======================================================
 function startRealtimeDashboard(user) {
     if (!db || !user) return;
@@ -763,9 +1358,13 @@ function startRealtimeDashboard(user) {
                 }
             }
 
+            // Build & render Saved Family Members and Multiple Addresses
+            dashSavedMembers = buildDashMergedMembers(patient);
+            dashSavedAddresses = buildDashMergedAddresses(patient);
+            renderDashProfileMembersAndAddresses();
+
             renderVipPackagesSection(patient, pName, pUserId);
 
-            const banner = document.getElementById("profileBanner");
             const profileImages = document.querySelectorAll(".profile-img");
             const editPreview = document.getElementById("editProfilePreview");
             const fallbackUrl = createLocalAvatarSvg(pName);
@@ -787,19 +1386,6 @@ function startRealtimeDashboard(user) {
             } else {
                 profileImages.forEach(img => img.src = fallbackUrl);
                 if (editPreview) editPreview.src = fallbackUrl;
-            }
-
-            const hasAgeOrDob = !!(patient.dob || patient.age);
-            const isProfileComplete = !!(hasAgeOrDob && patient.gender && patient.address && (patient.city || patient.city_village) && patient.pincode);
-            if (banner) banner.style.display = isProfileComplete ? "none" : "block";
-
-            // Auto-open Profile tab on first load if profile is incomplete (with optional Skip button)
-            if (!profilePromptHandled) {
-                profilePromptHandled = true;
-                const alreadySkipped = sessionStorage.getItem("bhavya_profile_skipped") === "1";
-                if (!isProfileComplete && !alreadySkipped) {
-                    switchTab("profile");
-                }
             }
 
             if (dashAllServices.length > 0) {
@@ -886,7 +1472,7 @@ function startRealtimeDashboard(user) {
 }
 
 // =======================================================
-// AUTO-LINK WALK-IN / CAMP BOOKINGS & TICKETS BY MOBILE NUMBER
+// 8. AUTO-LINK WALK-IN / CAMP BOOKINGS & TICKETS BY MOBILE
 // =======================================================
 function startMobileLinkedListeners(rawMobile) {
     if (!db || !rawMobile || !currentAuthUser) return;
@@ -939,7 +1525,7 @@ function mergeAndRenderAllBookings() {
 }
 
 // =======================================================
-// SUPPORT / HELP TICKETS HISTORY ON DASHBOARD
+// 9. SUPPORT / HELP TICKETS HISTORY ON DASHBOARD
 // =======================================================
 function normalizeSupportTicketDoc(docId, d) {
     return {
@@ -1012,7 +1598,7 @@ function renderSupportTicketsList() {
 }
 
 // =======================================================
-// VIP PACKAGE DETAILS & MEMBER-WISE CLAIM CARDS
+// 10. VIP PACKAGE DETAILS & MEMBER-WISE CLAIM CARDS
 // =======================================================
 function renderVipPackagesSection(patient, pName, pUserId) {
     const cardBox = document.getElementById("vipPackagesCard");
@@ -1157,7 +1743,7 @@ function handleVipCardClick() {
 }
 
 // =======================================================
-// ENGLISH-ONLY GPS LOCATION DETECTOR + DOB/GENDER SAVE
+// 11. PRIMARY ACCOUNT PROFILE GPS & SAVE
 // =======================================================
 function detectProfileLocation() {
     const btn = document.getElementById("btnProfileDetectLocation");
@@ -1287,6 +1873,40 @@ async function savePatientProfile() {
         const pincode = document.getElementById("infoPincode").value.trim().replace(/\D/g, "");
         const newImg = document.getElementById("infoImageBase64").value;
 
+        const pName = (currentPatientDoc && (currentPatientDoc.name || currentPatientDoc.patient_name)) || localStorage.getItem("bhavya_name") || "Patient";
+
+        // Sync primary member entry in saved_members
+        const selfMemIdx = dashSavedMembers.findIndex(m => String(m.name || "").trim().toLowerCase() === pName.trim().toLowerCase());
+        if (selfMemIdx > -1) {
+            dashSavedMembers[selfMemIdx] = {
+                ...dashSavedMembers[selfMemIdx],
+                dob: dobVal || dashSavedMembers[selfMemIdx].dob || "",
+                age: ageNum !== "" ? ageNum : dashSavedMembers[selfMemIdx].age,
+                gender: gender || dashSavedMembers[selfMemIdx].gender || ""
+            };
+        }
+
+        // Sync Default #1 address in saved_addresses if address fields provided
+        if (address && pincode.length === 6) {
+            const addrObj = {
+                id: (dashSavedAddresses[0] && dashSavedAddresses[0].id) || "addr_default_1",
+                label: (dashSavedAddresses[0] && dashSavedAddresses[0].label) || "Home",
+                area: area,
+                city: city || "Bahadurgarh",
+                pincode: pincode,
+                address_line: address,
+                full_address: `${address}${area ? ", " + area : ""}`,
+                lat: profileGeoData.lat || (dashSavedAddresses[0] && dashSavedAddresses[0].lat) || "",
+                lng: profileGeoData.lng || (dashSavedAddresses[0] && dashSavedAddresses[0].lng) || "",
+                map_link: profileGeoData.map_link || (dashSavedAddresses[0] && dashSavedAddresses[0].map_link) || ""
+            };
+            if (dashSavedAddresses.length > 0) {
+                dashSavedAddresses[0] = addrObj;
+            } else {
+                dashSavedAddresses.push(addrObj);
+            }
+        }
+
         const updatePayload = {
             dob: dobVal,
             age: ageNum,
@@ -1299,6 +1919,8 @@ async function savePatientProfile() {
             district: district,
             state: state,
             pincode: pincode,
+            saved_members: dashSavedMembers,
+            saved_addresses: dashSavedAddresses,
             updated_at: firebase.firestore.FieldValue.serverTimestamp()
         };
 
@@ -1316,7 +1938,6 @@ async function savePatientProfile() {
         const alreadyWelcomed = currentPatientDoc && currentPatientDoc.welcome_email_sent === true;
         if (email && email.includes("@") && !alreadyWelcomed) {
             updatePayload.welcome_email_sent = true;
-            const pName = (currentPatientDoc && (currentPatientDoc.name || currentPatientDoc.patient_name)) || "Patient";
             await sendAutoEmail({
                 type: "contact",
                 to: email,
@@ -1342,7 +1963,7 @@ async function savePatientProfile() {
 }
 
 // =======================================================
-// BOOKINGS, PRINTABLE RECEIPT, BOOK AGAIN & RE-TEST
+// 12. BOOKINGS, PRINTABLE RECEIPT, BOOK AGAIN & RE-TEST
 // =======================================================
 function normalizeBookingDoc(docId, d) {
     const items = Array.isArray(d.cart_items) ? d.cart_items : [];
@@ -1355,6 +1976,9 @@ function normalizeBookingDoc(docId, d) {
             .filter(s => s && (s.date || s.time))
             .map(s => `${s.date || ""} ${s.time || ""}`.trim())
             .join(" | ");
+    }
+    if (!slotDisplay && d.collection_date) {
+        slotDisplay = `${d.collection_date} ${d.collection_time || ""}`.trim();
     }
     if (!slotDisplay) slotDisplay = "As Scheduled";
 
@@ -1369,6 +1993,7 @@ function normalizeBookingDoc(docId, d) {
         patient_name: d.patient_name || "Patient",
         patient_age: d.patient_age || "",
         patient_gender: d.patient_gender || "",
+        selected_members: Array.isArray(d.selected_members) ? d.selected_members : [],
         mobile: d.mobile || "",
         email: d.email || "",
         lab_id: labDisplay,
@@ -1376,6 +2001,9 @@ function normalizeBookingDoc(docId, d) {
         subtotal: Number(d.subtotal ?? d.final_total ?? d.final_payable ?? 0),
         total_mrp: Number(d.total_mrp ?? 0),
         collection_charge: Number(d.collection_charge ?? 0),
+        mrp_discount: Number(d.mrp_discount ?? 0),
+        vip_discount: Number(d.vip_discount ?? 0),
+        free_collection_discount: Number(d.free_collection_discount ?? 0),
         wallet_used: Number(d.wallet_used ?? 0),
         referral_discount: Number(d.referral_discount ?? 0),
         promo_discount: Number(d.promo_discount ?? 0),
@@ -1388,6 +2016,8 @@ function normalizeBookingDoc(docId, d) {
         fulfillment: d.fulfillment || (items.some(i => i.fulfillment === "home") ? "home" : "center"),
         address: fullAddress || "Center / Camp Walk-in",
         slot: slotDisplay,
+        vip_ecg_pft_date: d.vip_ecg_pft_date || "",
+        vip_ecg_pft_time: d.vip_ecg_pft_time || "",
         status: String(d.status || "Pending").toLowerCase(),
         cancel_reason: d.cancel_reason || "",
         payment_status: String(d.payment_status || "DUE").toLowerCase(),
@@ -1527,14 +2157,18 @@ function renderBookingCards(bookings) {
 
         let modeDisplay = bk.booking_source === "camp"
             ? `Health Camp${bk.camp_area ? " (" + bk.camp_area + ")" : ""}`
-            : (bk.fulfillment.includes("home") ? "Home Collection" : "Center Visit");
+            : (bk.fulfillment.includes("home") ? "Home Collection" : "Centre Visit");
         let payStatus = (bk.payment_status.includes("complete") || bk.payment_status.includes("paid") || bk.payment_status.includes("verified")) ? "PAID" : "DUE";
         let payColor = payStatus === "PAID" ? "#059669" : "#dc2626";
         let payBg = payStatus === "PAID" ? "var(--success-light)" : "var(--danger-light)";
         let paymentBadge = `<span style="font-size:10px; padding:3px 8px; border-radius:6px; margin-left:8px; font-weight:800; background:${payBg}; color:${payColor};">${payStatus}</span>`;
 
-        const ageGenderStr = (bk.patient_age || bk.patient_gender)
-            ? ` (${[bk.patient_age ? bk.patient_age + " Yrs" : "", bk.patient_gender].filter(Boolean).join(" / ")})`
+        const patientDisplay = (bk.selected_members && bk.selected_members.length > 1)
+            ? bk.selected_members.map(m => `${m.name} (${m.age || ""}Y/${m.gender || ""})`).join(", ")
+            : `${bk.patient_name}${(bk.patient_age || bk.patient_gender) ? ` (${[bk.patient_age ? bk.patient_age + " Yrs" : "", bk.patient_gender].filter(Boolean).join(" / ")})` : ""}`;
+
+        const vipEcgLine = (bk.vip_ecg_pft_date && bk.vip_ecg_pft_time)
+            ? `<br><strong style="color:#b45309;">VIP ECG/PFT Centre Slot:</strong> ${escapeHtml(bk.vip_ecg_pft_date)} at ${escapeHtml(bk.vip_ecg_pft_time)}`
             : "";
 
         let cancelReasonNote = (safeStatus.includes("cancel") && bk.cancel_reason)
@@ -1601,8 +2235,8 @@ function renderBookingCards(bookings) {
             ${cancelReasonNote}${revertedNote}
             <div style="margin-bottom:10px;"><h5 style="margin:0; color:var(--text-light); font-size:11px; font-weight:700; text-transform:uppercase;">Booked Tests</h5>${testsListHtml}</div>
             <div style="background:#f8fafc; padding:10px 12px; border-radius:10px; font-size:12px; color:var(--text-main); line-height:1.55; border:1px solid var(--border); margin-bottom:10px;">
-                <strong>Patient:</strong> ${escapeHtml(bk.patient_name)}${escapeHtml(ageGenderStr)} • <strong>Mode:</strong> ${escapeHtml(modeDisplay)}<br>
-                <strong>Address:</strong> ${escapeHtml(bk.address)}
+                <strong>Patient(s):</strong> ${escapeHtml(patientDisplay)} • <strong>Mode:</strong> ${escapeHtml(modeDisplay)}<br>
+                <strong>Address:</strong> ${escapeHtml(bk.address)}${vipEcgLine}
                 ${bk.sample_collected_by ? `<br><strong style="color:#0369a1;">Sample Collected By:</strong> ${escapeHtml(bk.sample_collected_by)}` : ""}
             </div>
             <div style="background:#f8fafc; border:1px dashed var(--border); border-radius:10px; padding:11px 12px; font-size:12px;">
@@ -1617,7 +2251,7 @@ function renderBookingCards(bookings) {
 }
 
 // =======================================================
-// PRINTABLE DIAGNOSTIC BILL / PAYMENT RECEIPT
+// 13. PRINTABLE DIAGNOSTIC BILL / PAYMENT RECEIPT
 // =======================================================
 function openBillPreview(orderId) {
     const bk = globalBookingsData.find(b => normalizeOrderId(b.order_id) === normalizeOrderId(orderId));
@@ -1628,10 +2262,12 @@ function openBillPreview(orderId) {
 
     const payStatus = (bk.payment_status.includes("complete") || bk.payment_status.includes("paid") || bk.payment_status.includes("verified")) ? "PAID" : "PAYMENT DUE";
     const payColor = payStatus === "PAID" ? "#059669" : "#dc2626";
-    const ageGenderTxt = [bk.patient_age ? `${bk.patient_age} Yrs` : "", bk.patient_gender || ""].filter(Boolean).join(" / ") || "N/A";
+    const ageGenderTxt = (bk.selected_members && bk.selected_members.length > 1)
+        ? `${bk.selected_members.length} Family Members`
+        : ([bk.patient_age ? `${bk.patient_age} Yrs` : "", bk.patient_gender || ""].filter(Boolean).join(" / ") || "N/A");
     const modeTxt = bk.booking_source === "camp"
         ? `Health Camp${bk.camp_area ? " (" + bk.camp_area + ")" : ""}`
-        : (bk.fulfillment.includes("home") ? "Home Sample Collection" : "Center Visit");
+        : (bk.fulfillment.includes("home") ? "Home Sample Collection" : "Centre Visit");
 
     const items = Array.isArray(bk.cart_items) ? bk.cart_items : [];
     const rowsHtml = items.map((item, idx) => {
@@ -1672,8 +2308,8 @@ function openBillPreview(orderId) {
 
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:9px; padding:10px 12px; font-size:11.5px; line-height:1.55; margin-bottom:12px;">
                 <div>
-                    <div><strong>Patient Name:</strong> ${escapeHtml(bk.patient_name)}</div>
-                    <div><strong>Age / Gender:</strong> ${escapeHtml(ageGenderTxt)}</div>
+                    <div><strong>Patient(s):</strong> ${escapeHtml(bk.patient_name)}</div>
+                    <div><strong>Details:</strong> ${escapeHtml(ageGenderTxt)}</div>
                     <div><strong>Mobile:</strong> ${escapeHtml(bk.mobile || "N/A")}</div>
                     <div><strong>Address:</strong> ${escapeHtml(bk.address)}</div>
                 </div>
@@ -1698,9 +2334,9 @@ function openBillPreview(orderId) {
             </table>
 
             <div style="border-top:1.5px dashed #cbd5e1; padding-top:10px; font-size:12px; line-height:1.7;">
-                <div style="display:flex; justify-content:space-between;"><span>Subtotal:</span><strong>₹${bk.subtotal}</strong></div>
-                <div style="display:flex; justify-content:space-between;"><span>Home Collection Charge:</span><strong>${bk.collection_charge > 0 ? "₹" + bk.collection_charge : "FREE"}</strong></div>
-                ${bk.total_discount > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669;"><span>Total Discount (Wallet / Code${bk.promo_code ? " • " + escapeHtml(bk.promo_code) : ""}):</span><strong>-₹${bk.total_discount}</strong></div>` : ""}
+                <div style="display:flex; justify-content:space-between;"><span>Package / Test Rate:</span><strong>₹${bk.total_mrp || bk.subtotal}</strong></div>
+                <div style="display:flex; justify-content:space-between;"><span>Collection Charge:</span><strong>${bk.collection_charge > 0 ? "₹" + bk.collection_charge : "FREE"}</strong></div>
+                ${bk.total_discount > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669;"><span>Total Savings / Discounts:</span><strong>-₹${bk.total_discount}</strong></div>` : ""}
                 <div style="display:flex; justify-content:space-between; font-size:15px; font-weight:900; color:#0056b3; border-top:1px solid #cbd5e1; margin-top:6px; padding-top:8px;">
                     <span>Net Payable (${payStatus}):</span>
                     <span>₹${bk.final_payable}</span>
@@ -1755,7 +2391,7 @@ function printCurrentBill() {
 }
 
 // =======================================================
-// 1-CLICK "BOOK AGAIN" (REPEAT PREVIOUS TESTS)
+// 14. 1-CLICK "BOOK AGAIN" (REPEAT PREVIOUS TESTS)
 // =======================================================
 function bookAgainOrder(orderId) {
     const bk = globalBookingsData.find(b => normalizeOrderId(b.order_id) === normalizeOrderId(orderId));
@@ -2124,7 +2760,7 @@ function renderFilteredReports(bookings) {
                     <span style="font-size:11px; color:var(--text-light); font-weight:700;">${escapeHtml(bk.date.split(" ")[0])}</span>
                 </div>
                 <div style="font-size:12px; color:var(--text-light); line-height:1.55; font-weight:500;">
-                    <strong>Patient:</strong> ${escapeHtml(bk.patient_name)}${escapeHtml(ageGenderStr)} <br>
+                    <strong>Patient(s):</strong> ${escapeHtml(bk.patient_name)}${escapeHtml(ageGenderStr)} <br>
                     <strong>Lab:</strong> ${escapeHtml(bk.lab_id)}
                 </div>
                 ${linksHtml}
@@ -2195,7 +2831,7 @@ function updateRecentActivity() {
         const collectionSlot = formatCleanCollectionSlot(bk);
         const modeLabel = bk.booking_source === "camp"
             ? `Health Camp${bk.camp_area ? " (" + bk.camp_area + ")" : ""}`
-            : (String(bk.fulfillment || "").includes("home") ? "Home Collection" : "Center Visit");
+            : (String(bk.fulfillment || "").includes("home") ? "Home Collection" : "Centre Visit");
 
         const isPaid = bk.payment_status.includes("complete") || bk.payment_status.includes("paid") || bk.payment_status.includes("verified");
         const payLabel = isPaid ? "PAID" : "DUE";
@@ -2228,7 +2864,7 @@ function updateRecentActivity() {
                     <div><i class="fas fa-flask" style="color:var(--primary); width:15px;"></i> <strong>Lab:</strong> ${escapeHtml(labNameDisplay)}</div>
                     <div><i class="far fa-calendar-check" style="color:#059669; width:15px;"></i> <strong>Collection:</strong> ${escapeHtml(collectionSlot)} <span style="background:#eff6ff; color:var(--primary); padding:1px 6px; border-radius:5px; font-size:10px; font-weight:800; margin-left:4px;">${escapeHtml(modeLabel)}</span></div>
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-                        <span><i class="fas fa-user" style="color:#64748b; width:15px;"></i> <strong>Patient:</strong> ${escapeHtml(bk.patient_name)}</span>
+                        <span><i class="fas fa-user" style="color:#64748b; width:15px;"></i> <strong>Patient(s):</strong> ${escapeHtml(bk.patient_name)}</span>
                         <span style="font-weight:800; color:var(--text-main);">₹${bk.final_payable} <span style="color:${payColor}; font-size:10.5px;">(${payLabel})</span></span>
                     </div>
                 </div>
@@ -2269,7 +2905,7 @@ function updateRecentActivity() {
 }
 
 // =======================================================
-// RATING & FEEDBACK + 4★/5★ GOOGLE MAPS REVIEW REDIRECT
+// 15. RATING & FEEDBACK + 4★/5★ GOOGLE MAPS REVIEW REDIRECT
 // =======================================================
 let currentFeedbackOrderId = null;
 
@@ -2337,7 +2973,7 @@ async function submitFeedback() {
 }
 
 // =======================================================
-// VIP SPECIAL OFFERS & TRENDING PACKAGES
+// 16. VIP SPECIAL OFFERS & TRENDING PACKAGES (RATE ON TOP, DISCOUNT BELOW)
 // =======================================================
 function loadDashboardPackages() {
     try {
@@ -2409,12 +3045,16 @@ function buildPackageCardHtml(pkg, isVip, isSpecialOffer = false) {
         }
     }
 
+    const savedAmt = Math.max(0, Math.round(totalMrp - applicablePrice));
+    const savedPct = totalMrp > 0 ? Math.round((savedAmt / totalMrp) * 100) : 0;
+
+    // Rate on Top (.pkg-basic-price), Discount & MRP Below (.pkg-total-mrp)
     let pricingHtml = isVip
-        ? `<span class="pkg-total-mrp">MRP: <del>₹${totalMrp}</del> • Basic: <del>₹${basicPrice}</del></span>
-           <div class="pkg-basic-price" style="color:#059669;">₹${vipPrice} <i class="fas fa-crown" style="color:var(--warning); font-size:13px;"></i></div>`
-        : `<span class="pkg-total-mrp">MRP: <del>₹${totalMrp}</del></span>
-           <div class="pkg-basic-price">₹${basicPrice} <span class="pkg-basic-badge">BASIC</span></div>
-           <div class="pkg-vip-pill" onclick="openVipPromo()"><i class="fas fa-crown"></i> VIP Rate: ₹${vipPrice}</div>`;
+        ? `<div class="pkg-basic-price" style="color:#059669;">₹${vipPrice} <i class="fas fa-crown" style="color:var(--warning); font-size:13px;"></i></div>
+           ${savedAmt > 0 ? `<span class="pkg-total-mrp">Save ₹${savedAmt} (${savedPct}% OFF) • MRP: <del>₹${totalMrp}</del></span>` : ""}`
+        : `<div class="pkg-basic-price">₹${basicPrice} <span class="pkg-basic-badge">BASIC</span></div>
+           ${savedAmt > 0 ? `<span class="pkg-total-mrp">Save ₹${savedAmt} (${savedPct}% OFF) • MRP: <del>₹${totalMrp}</del></span>` : ""}
+           ${vipPrice < basicPrice ? `<div class="pkg-vip-pill" onclick="openVipPromo()"><i class="fas fa-crown" style="color:#d97706;"></i> VIP Rate: ₹${vipPrice}</div>` : ""}`;
 
     const borderStyle = isSpecialOffer ? "border-color:#f59e0b; background:#ffffff;" : "";
     const catBadgeStyle = isSpecialOffer ? "background:#fef3c7; color:#b45309;" : "";
@@ -2558,7 +3198,7 @@ window.copyDashReferralCode = function () {
 };
 
 // =======================================================
-// PROFESSIONAL VIP PRIVILEGE ID CARD (WITH BHAVYA LOGO)
+// 17. PROFESSIONAL VIP PRIVILEGE ID CARD (WITH BHAVYA LOGO)
 // =======================================================
 function generateAndShowVipCard() {
     document.getElementById("vip-details-modal").style.display = "none";
