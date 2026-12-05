@@ -18,8 +18,8 @@
 
     <style>
         :root {
-            --primary: #0056b3; --primary-light: #e6f0fa;
-            --success: #10b981; --success-light: #d1fae5;
+            --primary: #0056b3; --primary-light: #e6f0fa; --primary-soft: #eff6ff;
+            --success: #10b981; --success-dark: #059669; --success-light: #d1fae5;
             --warning: #f59e0b; --warning-light: #fef3c7;
             --danger: #ef4444; --danger-light: #fee2e2;
             --bg-color: #eef3f9; --card-bg: #ffffff;
@@ -248,6 +248,132 @@
         .q-btn .icon-circle { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; }
         .q-btn span { font-size: 11px; font-weight: 700; color: var(--text-main); text-align: center; }
 
+        /* ===================================================== */
+        /* FAMILY MEMBERS & SAVED ADDRESSES OVERVIEW CARD        */
+        /* ===================================================== */
+        .fam-addr-overview-card {
+            background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
+            border: 1.5px solid #bae6fd;
+            border-radius: 18px;
+            padding: 15px 16px;
+            margin-bottom: 18px;
+            box-shadow: 0 6px 18px rgba(2, 132, 199, 0.07);
+        }
+        .fam-chip-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            margin-top: 8px;
+        }
+        .fam-member-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            color: #0f172a;
+            font-size: 11.5px;
+            font-weight: 800;
+            padding: 5px 10px;
+            border-radius: 999px;
+        }
+        .fam-member-pill.vip {
+            background: #fffbeb;
+            border-color: #fde68a;
+            color: #92400e;
+        }
+        .addr-preview-strip {
+            margin-top: 11px;
+            padding-top: 11px;
+            border-top: 1px dashed #bae6fd;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .btn-mini-manage {
+            background: var(--primary-light);
+            color: var(--primary);
+            border: 1px solid #bfdbfe;
+            padding: 6px 11px;
+            border-radius: 8px;
+            font-size: 11.5px;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+        .btn-mini-manage:hover { background: #dbeafe; }
+
+        /* PROFILE TAB: SAVED MEMBER & ADDRESS CARDS */
+        .saved-entity-card {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 13px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 13px;
+            margin-bottom: 9px;
+            background: #ffffff;
+            transition: 0.18s;
+        }
+        .saved-entity-card.default-addr {
+            border-color: var(--primary);
+            background: var(--primary-soft);
+        }
+        .entity-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .btn-entity-icon {
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            color: #334155;
+            padding: 6px 9px;
+            border-radius: 8px;
+            font-size: 11.5px;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .btn-entity-icon.edit { color: var(--primary); border-color: #bfdbfe; background: #eff6ff; }
+        .btn-entity-icon.del { color: var(--danger); border-color: #fecaca; background: #fef2f2; }
+        .btn-entity-icon.default-btn { color: #059669; border-color: #a7f3d0; background: #ecfdf5; }
+
+        .btn-outline-add-dash {
+            width: 100%;
+            background: #f8fafc;
+            color: var(--primary);
+            border: 1.5px dashed #3b82f6;
+            padding: 11px 14px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            margin-top: 4px;
+        }
+        .btn-outline-add-dash:hover { background: #eff6ff; }
+
+        .dash-inline-form {
+            background: #f8fafc;
+            border: 1.5px solid #93c5fd;
+            border-radius: 14px;
+            padding: 14px;
+            margin-top: 10px;
+        }
+
         /* COMPACT WALLET & VIP CARDS */
         .compact-cards-row { display: flex; gap: 14px; margin-bottom: 20px; }
         .compact-card { flex: 1; border-radius: 16px; padding: 16px; position: relative; overflow: hidden; color: white; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 10px 20px rgba(0,0,0,0.08); }
@@ -385,7 +511,7 @@
         }
         .menu-zoom-btn.active { background: #0056b3; color: #ffffff; border-color: #0056b3; }
 
-        /* PACKAGE CARDS SLIDER */
+        /* PACKAGE CARDS SLIDER (RATE ON TOP, DISCOUNT BELOW) */
         .dash-cat-nav { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 12px; white-space: nowrap; -webkit-overflow-scrolling: touch; }
         .dash-cat-nav::-webkit-scrollbar { display: none; }
         .dash-cat-btn { background: #ffffff; border: 1px solid #cbd5e1; color: #475569; padding: 7px 15px; border-radius: 20px; font-size: 12px; font-weight: 700; cursor: pointer; flex: 0 0 auto; }
@@ -405,12 +531,16 @@
         .pkg-meta-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 6px; }
         .pkg-meta-fasting { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
         .pkg-meta-report { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
-        .pkg-footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: auto; padding-top: 6px; }
-        .pkg-price-area { display: flex; flex-direction: column; gap: 2px; }
-        .pkg-total-mrp { font-size: 11px; color: #94a3b8; font-weight: 600; }
-        .pkg-basic-price { font-size: 19px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 6px; line-height: 1.1; }
+        .pkg-footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: auto; padding-top: 6px; border-top: 1px dashed #e2e8f0; }
+
+        /* RATE ON TOP (ORDER 1), DISCOUNT & MRP BELOW (ORDER 2) */
+        .pkg-price-area { display: flex; flex-direction: column; gap: 3px; }
+        .pkg-basic-price { order: 1; font-size: 19px; font-weight: 900; color: #0f172a; display: flex; align-items: center; gap: 6px; line-height: 1.15; }
+        .pkg-total-mrp { order: 2; font-size: 11px; color: #059669; font-weight: 700; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 2px 7px; border-radius: 6px; width: max-content; }
+        .pkg-total-mrp del { color: #64748b; font-weight: 600; }
         .pkg-basic-badge { font-size: 9.5px; font-weight: 800; background: #e0f2fe; color: #0284c7; padding: 2px 6px; border-radius: 5px; }
-        .pkg-vip-pill { background: #ffffff; color: #475569; font-size: 10.5px; font-weight: 700; padding: 4px 9px; border-radius: 10px; display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; border: 1px solid #cbd5e1; width: max-content; cursor: pointer; }
+        .pkg-vip-pill { order: 3; background: #fffbeb; color: #92400e; font-size: 10.5px; font-weight: 800; padding: 4px 9px; border-radius: 8px; display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; border: 1px dashed #f59e0b; width: max-content; cursor: pointer; }
+
         .btn-add-cart { background: white; color: var(--primary); border: 2px solid var(--primary); padding: 8px 16px; border-radius: 9px; font-size: 12.5px; font-weight: 800; cursor: pointer; }
         .qty-control { display: flex; align-items: center; background: white; border: 2px solid var(--primary); border-radius: 9px; overflow: hidden; }
         .qty-control button { background: var(--primary-light); color: var(--primary); border: none; padding: 7px 10px; font-weight: bold; cursor: pointer; font-size: 13px; }
@@ -491,12 +621,6 @@
 
         .gps-btn { width: 100%; background: #eff6ff; color: var(--primary); border: 1.5px dashed #3b82f6; padding: 12px 14px; border-radius: 12px; font-weight: 800; font-size: 13.5px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; }
         .gps-btn:hover:not(:disabled) { background: #dbeafe; }
-
-        .btn-skip-profile {
-            background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;
-            padding: 7px 14px; border-radius: 9px; font-size: 12.5px; font-weight: 800;
-            cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
-        }
 
         .legal-inline-links { text-align: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-light); }
         .legal-inline-links a { color: var(--primary); text-decoration: none; font-weight: 700; margin: 0 6px; }
@@ -630,7 +754,7 @@
         <a class="nav-item mobile-only" onclick="toggleMobileMenu(); setTimeout(syncDashMenuControls, 40);"><i class="fas fa-bars"></i> <span>Menu</span></a>
 
         <a class="nav-item desktop-only" data-tab="wallet" onclick="switchTab('wallet', this)"><i class="fas fa-wallet"></i> <span>Wallet &amp; Withdraw</span></a>
-        <a class="nav-item desktop-only" data-tab="profile" onclick="switchTab('profile', this)"><i class="fas fa-user-circle"></i> <span>Profile</span></a>
+        <a class="nav-item desktop-only" data-tab="profile" onclick="switchTab('profile', this)"><i class="fas fa-user-circle"></i> <span>Profile &amp; Family</span></a>
 
         <!-- DESKTOP SIDEBAR: TRANSLATOR, TEXT ZOOM & ALERTS -->
         <div class="desktop-only notranslate" style="flex-direction:column; margin-top:10px; padding:11px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:13px; gap:8px;">
@@ -655,13 +779,12 @@
         <a class="nav-item desktop-only" style="color: var(--danger); margin-top: auto;" onclick="logoutDashboard()"><i class="fas fa-sign-out-alt"></i> <span>Logout</span></a>
     </nav>
 
-    <!-- MOBILE FOOTER MENU BOTTOM SHEET (TRANSLATOR + ZOOM + ALERTS + OPTIONS) -->
+    <!-- MOBILE FOOTER MENU BOTTOM SHEET -->
     <div class="sheet-backdrop" id="menuBackdrop" onclick="toggleMobileMenu()"></div>
     <div class="bottom-sheet" id="mobileMenuSheet">
         <div class="sheet-handle"></div>
         <h3 style="margin: 0 0 12px 0; color: var(--text-main); font-size: 17px; font-weight: 800;">Menu &amp; Settings</h3>
 
-        <!-- TRANSLATOR, TEXT ZOOM & ALERTS INSIDE FOOTER MENU -->
         <div class="menu-tools-card notranslate">
             <div class="menu-tools-title">Language, Text Size &amp; Notifications</div>
             <div class="menu-tool-row">
@@ -696,8 +819,8 @@
                 <span style="font-size: 13.5px; color:#0056b3;">Get Bhavya Diagnostics App</span>
             </button>
             <button class="q-btn" style="border-color:#e2e8f0; flex-direction:row; padding:12px; justify-content: flex-start;" onclick="toggleMobileMenu(); switchTab('profile')">
-                <div class="icon-circle" style="background:#f1f5f9; color:#475569; width: 34px; height: 34px;"><i class="fas fa-user"></i></div>
-                <span style="font-size: 13.5px;">My Profile &amp; Date of Birth</span>
+                <div class="icon-circle" style="background:#f1f5f9; color:#475569; width: 34px; height: 34px;"><i class="fas fa-users"></i></div>
+                <span style="font-size: 13.5px;">My Profile, Family &amp; Addresses</span>
             </button>
             <button class="q-btn" style="border-color:#fecaca; background:#fff5f5; flex-direction:row; padding:12px; justify-content: flex-start;" onclick="logoutDashboard()">
                 <div class="icon-circle" style="background:#fee2e2; color:#dc2626; width: 34px; height: 34px;"><i class="fas fa-sign-out-alt"></i></div>
@@ -719,7 +842,7 @@
 
     <main class="main-content">
 
-        <!-- SINGLE-LINE DESIGNER MOBILE HEADER: LOGO + BHAVYA DIAGNOSTICS + PATIENT NAME/IMG + LOGOUT -->
+        <!-- SINGLE-LINE DESIGNER MOBILE HEADER -->
         <header class="mobile-header">
             <a href="../index.html" class="brand notranslate">
                 <img src="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" onerror="this.src='../image/logo.jpeg'" alt="Bhavya Diagnostics Logo" class="mobile-brand-logo">
@@ -736,12 +859,7 @@
             </div>
         </header>
 
-        <div id="profileBanner" style="display:none; background: var(--warning-light); color: #b45309; padding: 11px 15px; font-size: 12.5px; font-weight: 600; text-align: center; border-radius: 12px; margin-bottom: 14px; border: 1px dashed #fcd34d;">
-            ⚠️ <strong>Profile Incomplete:</strong> Complete your Date of Birth, Gender, Area &amp; Address for faster home collection &amp; accurate reports.
-            <button onclick="switchTab('profile')" style="background: #b45309; color: white; border: none; padding: 5px 12px; border-radius: 7px; margin-left: 8px; cursor: pointer; font-weight: bold; font-size: 12px;">Complete Now</button>
-        </div>
-
-        <!-- DESKTOP TOP HEADER (SAME BRAND + PATIENT NAME/IMG + LOGOUT) -->
+        <!-- DESKTOP TOP HEADER -->
         <div class="desktop-header">
             <div style="display:flex; align-items:center; gap:12px;">
                 <img src="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" onerror="this.src='../image/logo.jpeg'" alt="Bhavya Diagnostics" style="width:48px; height:48px; border-radius:12px; object-fit:cover; border:1.5px solid #bfdbfe;">
@@ -761,7 +879,9 @@
             </div>
         </div>
 
-        <!-- TAB 1: OVERVIEW -->
+        <!-- ===================================================== -->
+        <!-- TAB 1: OVERVIEW (NO FORCED PROFILE BANNER ON LOAD)    -->
+        <!-- ===================================================== -->
         <div id="overview" class="tab-content active">
 
             <!-- LIVE HEALTH CAMP BANNER -->
@@ -798,7 +918,7 @@
                 </div>
             </div>
 
-            <!-- DISTINCT HIGHLIGHTED SEARCH BAR (TESTS + RELATED PACKAGES) -->
+            <!-- DISTINCT HIGHLIGHTED SEARCH BAR -->
             <div class="global-search-box" id="dashSearchBoxWrap">
                 <i class="fas fa-search"></i>
                 <input type="search" id="globalTestSearch" class="notranslate" aria-label="Search Lab Tests and Health Packages" placeholder="Search CBC, Thyroid, Vitamin D3, Full Body Packages..." onkeyup="handleDashLiveSearch()" onfocus="handleDashLiveSearch()" onkeypress="handleGlobalSearch(event)">
@@ -819,6 +939,35 @@
                 <button class="q-btn" onclick="window.open('https://wa.me/918950112467', '_blank', 'noopener,noreferrer')">
                     <div class="icon-circle" style="background:#dcfce7; color:#25D366;"><i class="fab fa-whatsapp"></i></div><span>WhatsApp</span>
                 </button>
+            </div>
+
+            <!-- ===================================================== -->
+            <!-- SAVED FAMILY MEMBERS & ADDRESSES OVERVIEW CARD        -->
+            <!-- ===================================================== -->
+            <div id="dashFamilyAddressCard" class="fam-addr-overview-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <div style="font-size:14px; font-weight:800; color:#0f172a;">
+                        <i class="fas fa-users" style="color:var(--primary); margin-right:5px;"></i> Saved Family Members (<span id="dashOverviewMemberCount">1</span>)
+                    </div>
+                    <button type="button" class="btn-mini-manage" onclick="openDashManagerSection('members')">
+                        <i class="fas fa-user-edit"></i> Add / Edit Members
+                    </button>
+                </div>
+                <div class="fam-chip-wrap notranslate" id="dashOverviewMemberChips"></div>
+
+                <div class="addr-preview-strip">
+                    <div style="min-width:0; flex:1;">
+                        <div style="font-size:11px; font-weight:800; color:#0369a1; text-transform:uppercase; letter-spacing:0.3px;">
+                            <i class="fas fa-map-marker-alt" style="color:#dc2626;"></i> Default #1 Collection Address (<span id="dashOverviewAddrCount">0</span> Saved)
+                        </div>
+                        <div id="dashOverviewPrimaryAddr" class="notranslate" style="font-size:12.5px; font-weight:700; color:#1e293b; margin-top:2px; line-height:1.4;">
+                            No saved address yet — tap Edit to add your home address.
+                        </div>
+                    </div>
+                    <button type="button" class="btn-mini-manage" onclick="openDashManagerSection('addresses')">
+                        <i class="fas fa-edit"></i> Add / Edit Address
+                    </button>
+                </div>
             </div>
 
             <!-- VIP COMPLIMENTARY PACKAGES DETAILS & MEMBER-WISE CLAIM SECTION -->
@@ -985,18 +1134,152 @@
             </div>
         </div>
 
-        <!-- TAB 6: PROFILE (EASY VISIBLE DATE OF BIRTH + DOB->AGE + ENGLISH GPS AREA) -->
+        <!-- ===================================================== -->
+        <!-- TAB 6: PROFILE, SAVED FAMILY MEMBERS & ADDRESSES      -->
+        <!-- ===================================================== -->
         <div id="profile" class="tab-content">
-            <div class="data-box">
-                <div class="section-title" style="align-items: center;">
-                    <span style="font-size: 18px;">Complete Your Profile</span>
-                    <button type="button" id="btnSkipProfileTop" class="btn-skip-profile" onclick="skipProfileCompletion()">
-                        Skip for Now <i class="fas fa-arrow-right"></i>
+
+            <!-- 1. SAVED FAMILY MEMBERS MANAGER -->
+            <div class="data-box" id="dashSavedMembersSection">
+                <div class="section-title">
+                    <span><i class="fas fa-users" style="color:var(--primary); margin-right:6px;"></i> Saved Family Members</span>
+                    <span id="dashMembersCountPill" style="font-size:11px; background:#eff6ff; color:var(--primary); padding:3px 10px; border-radius:999px; font-weight:800;">0 Members</span>
+                </div>
+                <p style="margin:-6px 0 12px; font-size:12px; color:var(--text-light); font-weight:500;">
+                    VIP Members enjoy VIP discounted rates; other family members can be booked anytime at Standard Basic rates.
+                </p>
+
+                <div id="dashSavedMembersList"></div>
+
+                <button type="button" id="btnDashShowAddMember" class="btn-outline-add-dash" onclick="openDashMemberForm()">
+                    <i class="fas fa-user-plus"></i> + Add Family Member
+                </button>
+
+                <!-- ADD / EDIT MEMBER INLINE FORM -->
+                <div id="dashMemberFormBox" class="dash-inline-form" style="display:none;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <strong id="dashMemFormTitle" style="font-size:13.5px; color:var(--primary);"><i class="fas fa-user-plus"></i> Add Family Member</strong>
+                        <button type="button" onclick="closeDashMemberForm()" style="background:#ffffff; border:1px solid #cbd5e1; color:#64748b; width:26px; height:26px; border-radius:50%; font-weight:800; cursor:pointer;">✖</button>
+                    </div>
+                    <input type="hidden" id="dashMemEditId" value="">
+
+                    <div class="form-group" style="margin-top:0;">
+                        <div class="field-mini-label"><span>Member Full Name <span style="color:var(--danger);">*</span></span></div>
+                        <input type="text" id="dashMemName" class="input-box notranslate" placeholder="Enter member full name">
+                    </div>
+
+                    <div class="dob-easy-card">
+                        <div class="field-mini-label">
+                            <span style="color:#0f172a; font-size:12px; font-weight:800;"><i class="fas fa-birthday-cake" style="color:var(--primary);"></i> Date of Birth <span style="color:var(--danger);">*</span></span>
+                            <span id="dashMemAgeDisplay" class="age-pill-badge" style="display:none;">0 Yrs</span>
+                        </div>
+                        <div class="dob-visible-bar notranslate" onclick="openNativeDashMemberDobPicker()">
+                            <span id="dashMemDobFormattedLabel" class="dob-visible-text empty">
+                                <i class="far fa-calendar-alt" style="color:var(--primary);"></i> Tap to select Date of Birth
+                            </span>
+                            <span style="font-size:11px; font-weight:800; color:var(--primary); background:#eff6ff; padding:3px 8px; border-radius:6px;">Calendar</span>
+                        </div>
+                        <input type="date" id="dashMemDob" class="dob-native-input notranslate" onclick="openNativeDashMemberDobPicker()" onchange="onDashMemberDobUpdated()">
+                        <div class="dob-quick-selects notranslate">
+                            <select id="dashMemDobDay" onchange="syncDashMemberDobFromDropdowns()"><option value="">Day</option></select>
+                            <select id="dashMemDobMonth" onchange="syncDashMemberDobFromDropdowns()">
+                                <option value="">Month</option>
+                                <option value="01">01 - Jan</option><option value="02">02 - Feb</option><option value="03">03 - Mar</option>
+                                <option value="04">04 - Apr</option><option value="05">05 - May</option><option value="06">06 - Jun</option>
+                                <option value="07">07 - Jul</option><option value="08">08 - Aug</option><option value="09">09 - Sep</option>
+                                <option value="10">10 - Oct</option><option value="11">11 - Nov</option><option value="12">12 - Dec</option>
+                            </select>
+                            <select id="dashMemDobYear" onchange="syncDashMemberDobFromDropdowns()"><option value="">Year</option></select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <div class="field-mini-label"><span>Gender <span style="color:var(--danger);">*</span></span></div>
+                        <select id="dashMemGender" class="input-box">
+                            <option value="">Select Gender</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+
+                    <button type="button" id="btnSaveDashMember" onclick="saveDashFamilyMember()" style="background:var(--primary); width:100%; color:#fff; border:none; margin-top:12px; padding:12px; border-radius:11px; font-weight:800; font-size:13.5px; cursor:pointer;">
+                        <i class="fas fa-check"></i> Save Member
                     </button>
                 </div>
-                <p style="margin: -6px 0 14px; font-size: 12.5px; color: var(--text-light); font-weight: 500;">
-                    Fill in your Date of Birth, Gender &amp; Area once so every future test booking is 1-tap fast.
+            </div>
+
+            <!-- 2. SAVED COLLECTION ADDRESSES MANAGER -->
+            <div class="data-box" id="dashSavedAddressesSection">
+                <div class="section-title">
+                    <span><i class="fas fa-map-marked-alt" style="color:var(--primary); margin-right:6px;"></i> Saved Collection Addresses</span>
+                    <span id="dashAddressesCountPill" style="font-size:11px; background:#ecfdf5; color:#059669; padding:3px 10px; border-radius:999px; font-weight:800;">0 Addresses</span>
+                </div>
+                <p style="margin:-6px 0 12px; font-size:12px; color:var(--text-light); font-weight:500;">
+                    Address #1 is automatically pre-selected during checkout. Set your preferred address as Default #1 anytime.
                 </p>
+
+                <div id="dashSavedAddressesList"></div>
+
+                <button type="button" id="btnDashShowAddAddress" class="btn-outline-add-dash" onclick="openDashAddressForm()">
+                    <i class="fas fa-plus-circle"></i> + Add New Address
+                </button>
+
+                <!-- ADD / EDIT ADDRESS INLINE FORM -->
+                <div id="dashAddressFormBox" class="dash-inline-form" style="display:none;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <strong id="dashAddrFormTitle" style="font-size:13.5px; color:var(--primary);"><i class="fas fa-home"></i> Add New Address</strong>
+                        <button type="button" onclick="closeDashAddressForm()" style="background:#ffffff; border:1px solid #cbd5e1; color:#64748b; width:26px; height:26px; border-radius:50%; font-weight:800; cursor:pointer;">✖</button>
+                    </div>
+                    <input type="hidden" id="dashAddrEditId" value="">
+
+                    <button type="button" id="btnDashAddrDetectGps" class="gps-btn" onclick="detectDashAddressLocation()">
+                        <i class="fas fa-crosshairs"></i> Detect Current Location (GPS)
+                    </button>
+                    <div id="dashAddrGpsStatus" style="font-size:11px; margin-top:5px; font-weight:600; color:var(--text-light);"></div>
+
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:10px;">
+                        <div>
+                            <div class="field-mini-label"><span>Address Tag</span></div>
+                            <select id="dashAddrLabel" class="input-box">
+                                <option value="Home">Home</option>
+                                <option value="Office">Office</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div>
+                            <div class="field-mini-label"><span>Pincode <span style="color:var(--danger);">*</span></span></div>
+                            <input type="tel" id="dashAddrPincode" inputmode="numeric" maxlength="6" class="input-box notranslate" placeholder="e.g. 124507">
+                        </div>
+                    </div>
+
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:10px;">
+                        <div>
+                            <div class="field-mini-label"><span>Sector / Area <span style="color:var(--danger);">*</span></span></div>
+                            <input type="text" id="dashAddrArea" class="input-box notranslate" placeholder="e.g. Sector-6, Model Town">
+                        </div>
+                        <div>
+                            <div class="field-mini-label"><span>City <span style="color:var(--danger);">*</span></span></div>
+                            <input type="text" id="dashAddrCity" class="input-box notranslate" placeholder="e.g. Bahadurgarh">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <div class="field-mini-label"><span>House No, Street &amp; Landmark <span style="color:var(--danger);">*</span></span></div>
+                        <input type="text" id="dashAddrLine" class="input-box notranslate" placeholder="House No, Street, Near Landmark">
+                    </div>
+
+                    <button type="button" id="btnSaveDashAddress" onclick="saveDashCollectionAddress()" style="background:var(--primary); width:100%; color:#fff; border:none; margin-top:12px; padding:12px; border-radius:11px; font-weight:800; font-size:13.5px; cursor:pointer;">
+                        <i class="fas fa-check"></i> Save Address
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3. PRIMARY ACCOUNT PROFILE -->
+            <div class="data-box">
+                <div class="section-title">
+                    <span style="font-size: 17px;"><i class="fas fa-user-circle" style="color:var(--primary); margin-right:6px;"></i> Primary Account Profile</span>
+                </div>
 
                 <div style="text-align: center; margin-bottom: 16px;">
                     <img id="editProfilePreview" src="" alt="Profile Preview" style="width: 84px; height: 84px; border-radius: 50%; object-fit: cover; border: 4px solid var(--primary-light); margin-bottom: 8px;"><br>
@@ -1011,16 +1294,14 @@
                     </div>
                 </div>
 
-                <h5 style="margin: 0 0 6px 0; color: var(--primary); font-size: 11.5px; text-transform: uppercase;">Personal &amp; Address Details</h5>
+                <h5 style="margin: 0 0 6px 0; color: var(--primary); font-size: 11.5px; text-transform: uppercase;">Personal &amp; Contact Details</h5>
 
-                <!-- EASY DATE OF BIRTH PICKER (VISIBLE FORMATTED DATE ON FIELD + CALENDAR + QUICK DAY/MONTH/YEAR) -->
                 <div class="dob-easy-card">
                     <div class="field-mini-label">
                         <span style="color:#0f172a; font-size:12px; font-weight:800;"><i class="fas fa-birthday-cake" style="color:var(--primary);"></i> Date of Birth</span>
                         <span id="infoAgeDisplay" class="age-pill-badge" style="display:none;">0 Yrs</span>
                     </div>
 
-                    <!-- Prominent readable date box on the field itself -->
                     <div class="dob-visible-bar notranslate" onclick="openNativeDobPicker()">
                         <span id="dobFormattedLabel" class="dob-visible-text empty">
                             <i class="far fa-calendar-alt" style="color:var(--primary);"></i> Tap to select Date of Birth
@@ -1028,11 +1309,9 @@
                         <span style="font-size:11px; font-weight:800; color:var(--primary); background:#eff6ff; padding:3px 8px; border-radius:6px;">Calendar</span>
                     </div>
 
-                    <!-- Native Date Input (opens directly on tap + displays selected date) -->
                     <input type="date" id="infoDob" class="dob-native-input notranslate" onclick="openNativeDobPicker()" onchange="onDobFieldUpdated()">
                     <input type="hidden" id="infoAge" value="">
 
-                    <!-- Easy Day / Month / Year Quick Dropdowns (synced 2-way with #infoDob) -->
                     <div class="dob-quick-selects notranslate" aria-label="Quick Date of Birth Selector">
                         <select id="dobQuickDay" onchange="syncDobFromDropdowns()">
                             <option value="">Day</option>
@@ -1070,7 +1349,6 @@
 
                 <div class="form-group"><input type="email" id="infoEmail" class="input-box notranslate" placeholder="Email Address (For Digital Reports & Receipts)"></div>
 
-                <!-- AUTOMATIC GPS LOCATION DETECTOR -->
                 <div class="form-group">
                     <button type="button" id="btnProfileDetectLocation" class="gps-btn" onclick="detectProfileLocation()">
                         <i class="fas fa-crosshairs"></i> Detect My Current Location (GPS)
@@ -1094,10 +1372,6 @@
 
                 <input type="hidden" id="infoImageBase64" value="">
                 <button id="btnSaveProfile" style="background:var(--success); width:100%; color:white; border:none; margin-top:18px; font-weight:800; padding:14px; border-radius:12px; cursor:pointer; font-size: 15px;" onclick="savePatientProfile()">Save &amp; Update Profile</button>
-
-                <button type="button" id="btnSkipProfileBottom" onclick="skipProfileCompletion()" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; width:100%; margin-top:10px; font-weight:800; padding:12px; border-radius:12px; cursor:pointer; font-size:13.5px;">
-                    Skip for Now &amp; Go to Dashboard
-                </button>
 
                 <button type="button" onclick="logoutDashboard()" style="background:var(--danger-light); color:var(--danger); border:1.5px solid #fecaca; width:100%; margin-top:12px; font-weight:800; padding:13px; border-radius:12px; cursor:pointer; font-size:14px; display:flex; align-items:center; justify-content:center; gap:8px;">
                     <i class="fas fa-sign-out-alt"></i> Logout Securely
@@ -1329,13 +1603,13 @@
     <script src="../bhavya-utils.js"></script>
     <script src="patient_dashboard.js"></script>
 
-    <!-- DASHBOARD MENU SYNC & EASY DATE OF BIRTH HELPER -->
+    <!-- DASHBOARD MENU SYNC & EASY DATE OF BIRTH HELPERS -->
     <script>
         const MONTH_SHORT_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-        function initEasyDobDropdowns() {
-            const daySel = document.getElementById("dobQuickDay");
-            const yearSel = document.getElementById("dobQuickYear");
+        function populateDayYearOptions(dayId, yearId) {
+            const daySel = document.getElementById(dayId);
+            const yearSel = document.getElementById(yearId);
             if (daySel && daySel.options.length <= 1) {
                 for (let d = 1; d <= 31; d++) {
                     const val = String(d).padStart(2, "0");
@@ -1348,6 +1622,11 @@
                     yearSel.add(new Option(String(y), String(y)));
                 }
             }
+        }
+
+        function initEasyDobDropdowns() {
+            populateDayYearOptions("dobQuickDay", "dobQuickYear");
+            populateDayYearOptions("dashMemDobDay", "dashMemDobYear");
         }
 
         function openNativeDobPicker() {
@@ -1379,6 +1658,9 @@
             } else {
                 labelEl.classList.add("empty");
                 labelEl.innerHTML = `<i class="far fa-calendar-alt" style="color:var(--primary);"></i> Tap to select Date of Birth`;
+                if (daySel) daySel.value = "";
+                if (monthSel) monthSel.value = "";
+                if (yearSel) yearSel.value = "";
             }
         }
 
@@ -1397,6 +1679,67 @@
             if (daySel.value && monthSel.value && yearSel.value) {
                 dobInput.value = `${yearSel.value}-${monthSel.value}-${daySel.value}`;
                 onDobFieldUpdated();
+            }
+        }
+
+        /* FAMILY MEMBER FORM EASY DOB HELPERS */
+        function openNativeDashMemberDobPicker() {
+            const dobInput = document.getElementById("dashMemDob");
+            if (!dobInput) return;
+            dobInput.focus();
+            if (typeof dobInput.showPicker === "function") {
+                try { dobInput.showPicker(); } catch (e) {}
+            }
+        }
+
+        function onDashMemberDobUpdated() {
+            const dobInput = document.getElementById("dashMemDob");
+            const labelEl = document.getElementById("dashMemDobFormattedLabel");
+            const ageBadge = document.getElementById("dashMemAgeDisplay");
+            const daySel = document.getElementById("dashMemDobDay");
+            const monthSel = document.getElementById("dashMemDobMonth");
+            const yearSel = document.getElementById("dashMemDobYear");
+            if (!dobInput || !labelEl) return;
+
+            const val = String(dobInput.value || "").trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+                const [yyyy, mm, dd] = val.split("-");
+                const mName = MONTH_SHORT_NAMES[parseInt(mm, 10) - 1] || mm;
+                labelEl.classList.remove("empty");
+                labelEl.innerHTML = `<i class="far fa-calendar-check" style="color:#059669;"></i> ${dd}-${mName}-${yyyy} (${dd}/${mm}/${yyyy})`;
+                if (daySel) daySel.value = dd;
+                if (monthSel) monthSel.value = mm;
+                if (yearSel) yearSel.value = yyyy;
+
+                if (ageBadge && typeof window.bhavyaCalcAgeFromDob === "function") {
+                    const age = window.bhavyaCalcAgeFromDob(val);
+                    if (age !== "" && age >= 0 && age <= 120) {
+                        ageBadge.innerText = `${age} Yrs`;
+                        ageBadge.style.display = "inline-block";
+                    } else {
+                        ageBadge.style.display = "none";
+                    }
+                }
+            } else {
+                labelEl.classList.add("empty");
+                labelEl.innerHTML = `<i class="far fa-calendar-alt" style="color:var(--primary);"></i> Tap to select Date of Birth`;
+                if (daySel) daySel.value = "";
+                if (monthSel) monthSel.value = "";
+                if (yearSel) yearSel.value = "";
+                if (ageBadge) ageBadge.style.display = "none";
+            }
+        }
+
+        function syncDashMemberDobFromDropdowns() {
+            const daySel = document.getElementById("dashMemDobDay");
+            const monthSel = document.getElementById("dashMemDobMonth");
+            const yearSel = document.getElementById("dashMemDobYear");
+            const dobInput = document.getElementById("dashMemDob");
+            if (!daySel || !monthSel || !yearSel || !dobInput) return;
+
+            if (daySel.value && monthSel.value && yearSel.value) {
+                dobInput.value = `${yearSel.value}-${monthSel.value}-${daySel.value}`;
+                onDashMemberDobUpdated();
             }
         }
 
