@@ -45,9 +45,6 @@ let dashSavedAddresses = [];
 let dashVipMembersList = [];
 let dashAddrTempGps = { lat: "", lng: "", map_link: "" };
 
-// Profile GPS coordinates state
-let profileGeoData = { lat: "", lng: "", map_link: "" };
-
 // Live listener unsubscribers
 let unsubPatient = null;
 let unsubWallet = null;
@@ -243,92 +240,10 @@ function showToast(message, type = "success") {
 }
 
 // =======================================================
-// 3. DOB -> AUTO AGE CALCULATOR + FULL VISUAL SYNC
-// =======================================================
-const DASH_MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-function syncDobVisualElements(dobVal) {
-    const labelEl = document.getElementById("dobFormattedLabel");
-    const daySel = document.getElementById("dobQuickDay");
-    const monthSel = document.getElementById("dobQuickMonth");
-    const yearSel = document.getElementById("dobQuickYear");
-
-    const clean = String(dobVal || "").trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
-        const [yyyy, mm, dd] = clean.split("-");
-        const mName = DASH_MONTH_NAMES[parseInt(mm, 10) - 1] || mm;
-        if (labelEl) {
-            labelEl.classList.remove("empty");
-            labelEl.innerHTML = `<i class="far fa-calendar-check" style="color:#059669;"></i> ${dd}-${mName}-${yyyy} (${dd}/${mm}/${yyyy})`;
-        }
-        if (daySel) daySel.value = dd;
-        if (monthSel) monthSel.value = mm;
-        if (yearSel) yearSel.value = yyyy;
-    } else {
-        if (labelEl) {
-            labelEl.classList.add("empty");
-            labelEl.innerHTML = `<i class="far fa-calendar-alt" style="color:var(--primary);"></i> Tap to select Date of Birth`;
-        }
-        if (daySel) daySel.value = "";
-        if (monthSel) monthSel.value = "";
-        if (yearSel) yearSel.value = "";
-    }
-}
-
-function handleProfileDobChange() {
-    const dobInput = document.getElementById("infoDob");
-    const ageHidden = document.getElementById("infoAge");
-    const ageBadge = document.getElementById("infoAgeDisplay");
-    if (!dobInput) return;
-
-    const dobVal = dobInput.value;
-    syncDobVisualElements(dobVal);
-
-    const calcAge = calcAgeFromDob(dobVal);
-
-    if (calcAge !== "" && calcAge >= 0 && calcAge <= 120) {
-        if (ageHidden) ageHidden.value = String(calcAge);
-        if (ageBadge) {
-            ageBadge.innerText = `${calcAge} Yrs`;
-            ageBadge.style.display = "inline-block";
-        }
-    } else {
-        if (ageHidden) ageHidden.value = "";
-        if (ageBadge) ageBadge.style.display = "none";
-    }
-}
-
-function setProfileDobAndAge(dobStr, fallbackAgeStr) {
-    const dobInput = document.getElementById("infoDob");
-    const ageHidden = document.getElementById("infoAge");
-    const ageBadge = document.getElementById("infoAgeDisplay");
-
-    if (dobInput && dobStr) {
-        dobInput.value = dobStr;
-        handleProfileDobChange();
-    } else if (fallbackAgeStr) {
-        if (dobInput) dobInput.value = "";
-        syncDobVisualElements("");
-        if (ageHidden) ageHidden.value = String(fallbackAgeStr);
-        if (ageBadge) {
-            ageBadge.innerText = `${fallbackAgeStr} Yrs`;
-            ageBadge.style.display = "inline-block";
-        }
-    } else {
-        if (dobInput) dobInput.value = "";
-        syncDobVisualElements("");
-        if (ageHidden) ageHidden.value = "";
-        if (ageBadge) ageBadge.style.display = "none";
-    }
-}
-
-// =======================================================
-// 4. INITIALIZATION & AUTH STATE
+// 3. INITIALIZATION & AUTH STATE
 // =======================================================
 document.addEventListener("DOMContentLoaded", () => {
     const maxToday = new Date().toISOString().split("T")[0];
-    const dobEl = document.getElementById("infoDob");
-    if (dobEl) dobEl.max = maxToday;
     const memDobEl = document.getElementById("dashMemDob");
     if (memDobEl) memDobEl.max = maxToday;
 
@@ -473,6 +388,8 @@ function switchTab(tabId, clickedEl) {
         const activeNav = document.querySelector(`.nav-item[data-tab="${tabId}"]`);
         if (activeNav) activeNav.classList.add("active");
     }
+    const mainEl = document.querySelector(".main-content");
+    if (mainEl) mainEl.scrollTop = 0;
 }
 
 function openDashManagerSection(sectionType) {
@@ -483,14 +400,16 @@ function openDashManagerSection(sectionType) {
         if (el) {
             el.scrollIntoView({ behavior: "smooth", block: "start" });
         }
-        if (sectionType === "addresses" && dashSavedAddresses.length === 0) {
+        if (sectionType === "members" && dashSavedMembers.length === 0) {
+            openDashMemberForm();
+        } else if (sectionType === "addresses" && dashSavedAddresses.length === 0) {
             openDashAddressForm();
         }
     }, 80);
 }
 
 // =======================================================
-// 5. FIRST-LETTER SMART DASHBOARD SEARCH + RELATED PACKAGES
+// 4. FIRST-LETTER SMART DASHBOARD SEARCH + RELATED PACKAGES
 // =======================================================
 function handleGlobalSearch(e) {
     if (e.key === "Enter") executeGlobalSearch();
@@ -675,7 +594,7 @@ document.addEventListener("click", (e) => {
 });
 
 // =======================================================
-// 6. SAVED FAMILY MEMBERS & MULTIPLE ADDRESSES SYNC
+// 5. SAVED FAMILY MEMBERS & MULTIPLE ADDRESSES SYNC
 // =======================================================
 function buildDashMergedMembers(data) {
     const primaryName = data.name || data.patient_name || localStorage.getItem("bhavya_name") || "";
@@ -760,49 +679,16 @@ function buildDashMergedAddresses(data) {
     return list;
 }
 
-function renderDashOverviewFamilyAndAddress() {
-    const memCountEl = document.getElementById("dashOverviewMemberCount");
-    const memChipsEl = document.getElementById("dashOverviewMemberChips");
-    const addrCountEl = document.getElementById("dashOverviewAddrCount");
-    const primaryAddrEl = document.getElementById("dashOverviewPrimaryAddr");
-
-    if (memCountEl) memCountEl.innerText = dashSavedMembers.length;
-
-    if (memChipsEl) {
-        if (dashSavedMembers.length === 0) {
-            memChipsEl.innerHTML = `<span style="font-size:12px; color:var(--text-light);">No family members saved yet.</span>`;
-        } else {
-            const isAccountVip = (currentPlanStatus === "vip" || currentPlanStatus === "pending");
-            memChipsEl.innerHTML = dashSavedMembers.map(m => {
-                const ageVal = m.age || calcAgeFromDob(m.dob);
-                const sub = [ageVal ? `${ageVal}Y` : "", m.gender || ""].filter(Boolean).join("/");
-                const isVipMem = isAccountVip && (m.is_vip_member || dashVipMembersList.some(v => String(v).trim().toLowerCase() === String(m.name || "").trim().toLowerCase()));
-                return `<span class="fam-member-pill ${isVipMem ? "vip" : ""}">
-                    ${isVipMem ? '<i class="fas fa-crown" style="color:#d97706;"></i>' : '<i class="fas fa-user" style="color:var(--primary);"></i>'}
-                    ${escapeHtml(m.name)}${sub ? ` <span style="opacity:0.75; font-weight:600;">(${escapeHtml(sub)})</span>` : ""}
-                </span>`;
-            }).join("");
-        }
-    }
-
-    if (addrCountEl) addrCountEl.innerText = dashSavedAddresses.length;
-
-    if (primaryAddrEl) {
-        if (dashSavedAddresses.length === 0) {
-            primaryAddrEl.innerText = "No saved address yet — tap Edit to add your home address.";
-        } else {
-            const first = dashSavedAddresses[0];
-            const okPin = isPincodeHomeAvailable(first.pincode);
-            const pinTag = okPin
-                ? `<span style="background:#dcfce7; color:#166534; font-size:10px; font-weight:800; padding:1px 7px; border-radius:999px; margin-left:5px;">Home Collection ✓</span>`
-                : `<span style="background:#fef3c7; color:#92400e; font-size:10px; font-weight:800; padding:1px 7px; border-radius:999px; margin-left:5px;">Centre Visit Only</span>`;
-            primaryAddrEl.innerHTML = `<strong>${escapeHtml(first.label || "Home")}:</strong> ${escapeHtml(first.address_line)}${first.area ? ", " + escapeHtml(first.area) : ""}, ${escapeHtml(first.city)} - <b>${escapeHtml(first.pincode)}</b> ${pinTag}`;
-        }
-    }
-}
-
 function renderDashProfileMembersAndAddresses() {
-    renderDashOverviewFamilyAndAddress();
+    // Update side-by-side button subtitles on Overview
+    const memSubEl = document.getElementById("dashOverviewMemberSub");
+    if (memSubEl) {
+        memSubEl.innerText = `${dashSavedMembers.length} Saved Member${dashSavedMembers.length === 1 ? "" : "s"}`;
+    }
+    const addrSubEl = document.getElementById("dashOverviewAddrSub");
+    if (addrSubEl) {
+        addrSubEl.innerText = `${dashSavedAddresses.length} Saved Address${dashSavedAddresses.length === 1 ? "" : "es"}`;
+    }
 
     // 1. Render Members List in Profile Tab
     const memListEl = document.getElementById("dashSavedMembersList");
@@ -1237,6 +1123,65 @@ window.deleteDashCollectionAddress = async function (addrId) {
 };
 
 // =======================================================
+// 6. PROFILE PHOTO UPLOAD HANDLER (TOP CARD ONLY)
+// =======================================================
+const fileInput = document.getElementById("profileImageInput");
+if (fileInput) {
+    fileInput.addEventListener("change", function (e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = function (event) {
+            const img = new Image();
+            img.src = event.target.result;
+            img.onload = function () {
+                const canvas = document.createElement("canvas");
+                const scaleSize = 200 / img.width;
+                canvas.width = 200;
+                canvas.height = img.height * scaleSize;
+                canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+                const compressedBase64 = canvas.toDataURL("image/jpeg", 0.65);
+                document.getElementById("editProfilePreview").src = compressedBase64;
+                document.getElementById("infoImageBase64").value = compressedBase64;
+            };
+        };
+    });
+}
+
+async function saveProfilePhotoOnly() {
+    if (!db || !currentAuthUser) {
+        showToast("Please login again.", "error");
+        return;
+    }
+
+    const newImg = String(document.getElementById("infoImageBase64")?.value || "").trim();
+    if (!newImg || !newImg.startsWith("data:image")) {
+        showToast("Please select a photo first using 'Upload Photo'.", "error");
+        return;
+    }
+
+    const btn = document.getElementById("btnSaveProfilePhoto");
+    if (btn) { btn.disabled = true; btn.innerText = "Saving..."; }
+
+    try {
+        await db.collection("patients").doc(currentAuthUser.uid).set({
+            image: newImg,
+            patient_image: newImg,
+            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+
+        document.querySelectorAll(".profile-img").forEach(img => { img.src = newImg; });
+        document.getElementById("infoImageBase64").value = "";
+        showToast("Profile photo updated!", "success");
+    } catch (err) {
+        showToast("Could not update photo: " + err.message, "error");
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-check"></i> Save Photo'; }
+    }
+}
+
+// =======================================================
 // 7. REAL-TIME FIRESTORE LISTENERS (STAYS ON HOME OVERVIEW)
 // =======================================================
 function startRealtimeDashboard(user) {
@@ -1248,7 +1193,6 @@ function startRealtimeDashboard(user) {
     const patientRef = db.collection("patients").doc(user.uid);
     let mobileListenersStarted = false;
 
-    // 1. Real-time Patient Document Listener
     unsubPatient = patientRef.onSnapshot(async (docSnap) => {
         try {
             let patient = {};
@@ -1324,12 +1268,6 @@ function startRealtimeDashboard(user) {
             safeSetText("infoName", pName);
             safeSetText("infoMobile", pMobile);
 
-            profileGeoData = {
-                lat: patient.location_lat || "",
-                lng: patient.location_lng || "",
-                map_link: patient.map_link || ""
-            };
-
             const btnWithdraw = document.getElementById("btn-withdraw");
             if (btnWithdraw) {
                 const isWithdrawActive = String(patient.withdraw || "").toLowerCase() === "active";
@@ -1358,7 +1296,6 @@ function startRealtimeDashboard(user) {
                 }
             }
 
-            // Build & render Saved Family Members and Multiple Addresses
             dashSavedMembers = buildDashMergedMembers(patient);
             dashSavedAddresses = buildDashMergedAddresses(patient);
             renderDashProfileMembersAndAddresses();
@@ -1368,18 +1305,8 @@ function startRealtimeDashboard(user) {
             const profileImages = document.querySelectorAll(".profile-img");
             const editPreview = document.getElementById("editProfilePreview");
             const fallbackUrl = createLocalAvatarSvg(pName);
-
-            setProfileDobAndAge(patient.dob || "", patient.age || "");
-            safeSetValue("infoGender", patient.gender || "");
-            safeSetValue("infoEmail", patient.email || "");
-            safeSetValue("infoArea", patient.area || "");
-            safeSetValue("infoAddress", patient.address || "");
-            safeSetValue("infoCity", patient.city || patient.city_village || "");
-            safeSetValue("infoDistrict", patient.district || "");
-            safeSetValue("infoState", patient.state || "");
-            safeSetValue("infoPincode", patient.pincode || "");
-
             const pImage = patient.image || patient.patient_image || "";
+
             if (pImage && String(pImage).startsWith("data:image")) {
                 profileImages.forEach(img => img.src = pImage);
                 if (editPreview) editPreview.src = pImage;
@@ -1402,7 +1329,6 @@ function startRealtimeDashboard(user) {
         }
     });
 
-    // 2. Real-time Wallet History Listener
     unsubWallet = db.collection("wallet_transactions").where("uid", "==", user.uid).onSnapshot((snap) => {
         const container = document.getElementById("walletHistoryContainer");
         if (!container) return;
@@ -1435,7 +1361,6 @@ function startRealtimeDashboard(user) {
         }).join("");
     });
 
-    // 3. Real-time Bookings Listener (UID)
     unsubBookingsUid = db.collection("bookings").where("uid", "==", user.uid).onSnapshot((snap) => {
         bookingsByUidMap.clear();
         snap.forEach(doc => {
@@ -1444,7 +1369,6 @@ function startRealtimeDashboard(user) {
         mergeAndRenderAllBookings();
     });
 
-    // 4. Real-time Re-test Requests Listener
     unsubRetests = db.collection("retest_requests").where("uid", "==", user.uid).onSnapshot((snap) => {
         retestByOrderMap.clear();
         const docs = [];
@@ -1461,7 +1385,6 @@ function startRealtimeDashboard(user) {
         renderFilteredReports(globalCompletedReports);
     }, (err) => console.warn("Retest listener skipped:", err.message));
 
-    // 5. Real-time Support Tickets Listener (UID)
     unsubTicketsUid = db.collection("support_queries").where("uid", "==", user.uid).onSnapshot((snap) => {
         ticketsByUidMap.clear();
         snap.forEach(doc => {
@@ -1743,227 +1666,7 @@ function handleVipCardClick() {
 }
 
 // =======================================================
-// 11. PRIMARY ACCOUNT PROFILE GPS & SAVE
-// =======================================================
-function detectProfileLocation() {
-    const btn = document.getElementById("btnProfileDetectLocation");
-    const statusMsg = document.getElementById("profileLocationStatus");
-
-    if (!navigator.geolocation) {
-        statusMsg.style.color = "var(--danger)";
-        statusMsg.innerText = "GPS location is not supported by your browser. Please enter address manually below.";
-        return;
-    }
-
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Detecting Exact Location...';
-    statusMsg.style.color = "var(--primary)";
-    statusMsg.innerText = "Please allow location access on your device...";
-
-    navigator.geolocation.getCurrentPosition(
-        async (position) => {
-            const lat = position.coords.latitude.toFixed(6);
-            const lng = position.coords.longitude.toFixed(6);
-            profileGeoData = {
-                lat: lat,
-                lng: lng,
-                map_link: `https://www.google.com/maps?q=${lat},${lng}`
-            };
-
-            try {
-                const geo = (typeof window.bhavyaReverseGeocodeEnglish === "function")
-                    ? await window.bhavyaReverseGeocodeEnglish(lat, lng)
-                    : null;
-
-                if (geo) {
-                    if (geo.area) safeSetValue("infoArea", geo.area);
-                    if (geo.fullAddress) safeSetValue("infoAddress", geo.fullAddress);
-                    if (geo.city) safeSetValue("infoCity", geo.city);
-                    if (geo.district) safeSetValue("infoDistrict", geo.district);
-                    if (geo.state) safeSetValue("infoState", geo.state);
-                    if (geo.pincode) safeSetValue("infoPincode", geo.pincode);
-
-                    statusMsg.style.color = "var(--success)";
-                    statusMsg.innerHTML = '<i class="fas fa-check-circle"></i> GPS location detected in English! Verify Sector/Area and House No. before saving.';
-                } else {
-                    statusMsg.style.color = "var(--warning)";
-                    statusMsg.innerText = "GPS pin captured! Please verify Sector/Area, City & Pincode manually below.";
-                }
-            } catch (e) {
-                statusMsg.style.color = "var(--warning)";
-                statusMsg.innerText = "GPS pin captured! Please enter Sector/Area, City & Pincode manually below.";
-            } finally {
-                btn.disabled = false;
-                btn.innerHTML = '<i class="fas fa-check"></i> Location Detected (Re-detect)';
-            }
-        },
-        (err) => {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-crosshairs"></i> Detect My Current Location (GPS)';
-            statusMsg.style.color = "var(--danger)";
-            statusMsg.innerText = err.code === 1
-                ? "Location permission denied. Please turn on GPS or enter your address manually below."
-                : "Could not detect location. Please enter your address manually below.";
-        },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-    );
-}
-
-const fileInput = document.getElementById("profileImageInput");
-if (fileInput) {
-    fileInput.addEventListener("change", function (e) {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        reader.onload = function (event) {
-            const img = new Image();
-            img.src = event.target.result;
-            img.onload = function () {
-                const canvas = document.createElement("canvas");
-                const scaleSize = 200 / img.width;
-                canvas.width = 200;
-                canvas.height = img.height * scaleSize;
-                canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-                const compressedBase64 = canvas.toDataURL("image/jpeg", 0.65);
-                document.getElementById("editProfilePreview").src = compressedBase64;
-                document.getElementById("infoImageBase64").value = compressedBase64;
-            };
-        };
-    });
-}
-
-async function savePatientProfile() {
-    if (!db || !currentAuthUser) {
-        showToast("Please login again.", "error");
-        return;
-    }
-
-    const dobInput = document.getElementById("infoDob");
-    const daySel = document.getElementById("dobQuickDay");
-    const monthSel = document.getElementById("dobQuickMonth");
-    const yearSel = document.getElementById("dobQuickYear");
-
-    let dobVal = dobInput ? dobInput.value.trim() : "";
-    if (!dobVal && daySel && monthSel && yearSel && daySel.value && monthSel.value && yearSel.value) {
-        dobVal = `${yearSel.value}-${monthSel.value}-${daySel.value}`;
-        if (dobInput) dobInput.value = dobVal;
-    }
-    if (dobVal) handleProfileDobChange();
-
-    const ageRaw = document.getElementById("infoAge") ? document.getElementById("infoAge").value.trim() : "";
-    const ageNum = ageRaw !== "" ? parseInt(ageRaw, 10) : "";
-    if (ageRaw !== "" && (isNaN(ageNum) || ageNum < 0 || ageNum > 120)) {
-        showToast("Please enter a valid Date of Birth.", "error");
-        return;
-    }
-
-    const btn = document.getElementById("btnSaveProfile");
-    btn.innerText = "Saving Please Wait...";
-    btn.disabled = true;
-
-    try {
-        const gender = document.getElementById("infoGender") ? document.getElementById("infoGender").value.trim() : "";
-        const email = document.getElementById("infoEmail").value.trim().toLowerCase();
-        const area = document.getElementById("infoArea") ? document.getElementById("infoArea").value.trim() : "";
-        const address = document.getElementById("infoAddress").value.trim();
-        const city = document.getElementById("infoCity").value.trim();
-        const district = document.getElementById("infoDistrict").value.trim();
-        const state = document.getElementById("infoState").value.trim();
-        const pincode = document.getElementById("infoPincode").value.trim().replace(/\D/g, "");
-        const newImg = document.getElementById("infoImageBase64").value;
-
-        const pName = (currentPatientDoc && (currentPatientDoc.name || currentPatientDoc.patient_name)) || localStorage.getItem("bhavya_name") || "Patient";
-
-        // Sync primary member entry in saved_members
-        const selfMemIdx = dashSavedMembers.findIndex(m => String(m.name || "").trim().toLowerCase() === pName.trim().toLowerCase());
-        if (selfMemIdx > -1) {
-            dashSavedMembers[selfMemIdx] = {
-                ...dashSavedMembers[selfMemIdx],
-                dob: dobVal || dashSavedMembers[selfMemIdx].dob || "",
-                age: ageNum !== "" ? ageNum : dashSavedMembers[selfMemIdx].age,
-                gender: gender || dashSavedMembers[selfMemIdx].gender || ""
-            };
-        }
-
-        // Sync Default #1 address in saved_addresses if address fields provided
-        if (address && pincode.length === 6) {
-            const addrObj = {
-                id: (dashSavedAddresses[0] && dashSavedAddresses[0].id) || "addr_default_1",
-                label: (dashSavedAddresses[0] && dashSavedAddresses[0].label) || "Home",
-                area: area,
-                city: city || "Bahadurgarh",
-                pincode: pincode,
-                address_line: address,
-                full_address: `${address}${area ? ", " + area : ""}`,
-                lat: profileGeoData.lat || (dashSavedAddresses[0] && dashSavedAddresses[0].lat) || "",
-                lng: profileGeoData.lng || (dashSavedAddresses[0] && dashSavedAddresses[0].lng) || "",
-                map_link: profileGeoData.map_link || (dashSavedAddresses[0] && dashSavedAddresses[0].map_link) || ""
-            };
-            if (dashSavedAddresses.length > 0) {
-                dashSavedAddresses[0] = addrObj;
-            } else {
-                dashSavedAddresses.push(addrObj);
-            }
-        }
-
-        const updatePayload = {
-            dob: dobVal,
-            age: ageNum,
-            gender: gender,
-            email: email,
-            area: area,
-            address: address,
-            city: city,
-            city_village: city,
-            district: district,
-            state: state,
-            pincode: pincode,
-            saved_members: dashSavedMembers,
-            saved_addresses: dashSavedAddresses,
-            updated_at: firebase.firestore.FieldValue.serverTimestamp()
-        };
-
-        if (profileGeoData.lat && profileGeoData.lng) {
-            updatePayload.location_lat = profileGeoData.lat;
-            updatePayload.location_lng = profileGeoData.lng;
-            updatePayload.map_link = profileGeoData.map_link;
-        }
-
-        if (newImg && newImg.length > 50) {
-            updatePayload.image = newImg;
-            updatePayload.patient_image = newImg;
-        }
-
-        const alreadyWelcomed = currentPatientDoc && currentPatientDoc.welcome_email_sent === true;
-        if (email && email.includes("@") && !alreadyWelcomed) {
-            updatePayload.welcome_email_sent = true;
-            await sendAutoEmail({
-                type: "contact",
-                to: email,
-                subject: "Welcome to Bhavya Diagnostics!",
-                html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;border:1px solid #e2e8f0;border-radius:12px;padding:20px;">
-                        <h2 style="color:#0056b3;margin-top:0;">Welcome to Bhavya Diagnostics!</h2>
-                        <p>Dear <b>${escapeHtml(pName)}</b>,</p>
-                        <p>Your profile is updated on <b>Bhavya Diagnostics</b> (Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh). You can book 700+ NABL certified tests, full body packages, ECG &amp; PFT and download reports online.</p>
-                        <p style="font-size:13px;color:#64748b;">Need help? Call/WhatsApp <b>89501 12467</b>.</p>
-                       </div>`
-            });
-        }
-
-        await db.collection("patients").doc(currentAuthUser.uid).set(updatePayload, { merge: true });
-        showToast("Profile Details Saved!", "success");
-        switchTab("overview");
-    } catch (error) {
-        showToast("Failed to save profile: " + error.message, "error");
-    } finally {
-        btn.innerText = "Save & Update Profile";
-        btn.disabled = false;
-    }
-}
-
-// =======================================================
-// 12. BOOKINGS, PRINTABLE RECEIPT, BOOK AGAIN & RE-TEST
+// 11. BOOKINGS, PRINTABLE RECEIPT, BOOK AGAIN & RE-TEST
 // =======================================================
 function normalizeBookingDoc(docId, d) {
     const items = Array.isArray(d.cart_items) ? d.cart_items : [];
@@ -2251,7 +1954,7 @@ function renderBookingCards(bookings) {
 }
 
 // =======================================================
-// 13. PRINTABLE DIAGNOSTIC BILL / PAYMENT RECEIPT
+// 12. PRINTABLE DIAGNOSTIC BILL / PAYMENT RECEIPT
 // =======================================================
 function openBillPreview(orderId) {
     const bk = globalBookingsData.find(b => normalizeOrderId(b.order_id) === normalizeOrderId(orderId));
@@ -2391,7 +2094,7 @@ function printCurrentBill() {
 }
 
 // =======================================================
-// 14. 1-CLICK "BOOK AGAIN" (REPEAT PREVIOUS TESTS)
+// 13. 1-CLICK "BOOK AGAIN" (REPEAT PREVIOUS TESTS)
 // =======================================================
 function bookAgainOrder(orderId) {
     const bk = globalBookingsData.find(b => normalizeOrderId(b.order_id) === normalizeOrderId(orderId));
@@ -2905,7 +2608,7 @@ function updateRecentActivity() {
 }
 
 // =======================================================
-// 15. RATING & FEEDBACK + 4★/5★ GOOGLE MAPS REVIEW REDIRECT
+// 14. RATING & FEEDBACK + 4★/5★ GOOGLE MAPS REVIEW REDIRECT
 // =======================================================
 let currentFeedbackOrderId = null;
 
@@ -2973,7 +2676,7 @@ async function submitFeedback() {
 }
 
 // =======================================================
-// 16. VIP SPECIAL OFFERS & TRENDING PACKAGES (RATE ON TOP, DISCOUNT BELOW)
+// 15. VIP SPECIAL OFFERS & TRENDING PACKAGES (RATE ON TOP, DISCOUNT BELOW)
 // =======================================================
 function loadDashboardPackages() {
     try {
@@ -3048,7 +2751,6 @@ function buildPackageCardHtml(pkg, isVip, isSpecialOffer = false) {
     const savedAmt = Math.max(0, Math.round(totalMrp - applicablePrice));
     const savedPct = totalMrp > 0 ? Math.round((savedAmt / totalMrp) * 100) : 0;
 
-    // Rate on Top (.pkg-basic-price), Discount & MRP Below (.pkg-total-mrp)
     let pricingHtml = isVip
         ? `<div class="pkg-basic-price" style="color:#059669;">₹${vipPrice} <i class="fas fa-crown" style="color:var(--warning); font-size:13px;"></i></div>
            ${savedAmt > 0 ? `<span class="pkg-total-mrp">Save ₹${savedAmt} (${savedPct}% OFF) • MRP: <del>₹${totalMrp}</del></span>` : ""}`
@@ -3198,7 +2900,7 @@ window.copyDashReferralCode = function () {
 };
 
 // =======================================================
-// 17. PROFESSIONAL VIP PRIVILEGE ID CARD (WITH BHAVYA LOGO)
+// 16. PROFESSIONAL VIP PRIVILEGE ID CARD (WITH BHAVYA LOGO)
 // =======================================================
 function generateAndShowVipCard() {
     document.getElementById("vip-details-modal").style.display = "none";
