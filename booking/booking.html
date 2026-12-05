@@ -92,8 +92,8 @@
       --bg-color: #eef3f9; --card-bg: #ffffff;
       --text-main: #0f172a; --text-muted: #64748b;
       --border: #dbe4f0;
-      --shadow-sm: 0 3px 10px rgba(15, 23, 42, 0.04);
-      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.07);
+      --shadow-sm: 0 3px 12px rgba(15, 23, 42, 0.045);
+      --shadow-md: 0 10px 26px rgba(15, 23, 42, 0.075);
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -109,7 +109,7 @@
       font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       background-color: var(--bg-color);
       margin: 0;
-      padding: 0 0 94px;
+      padding: 0 0 96px;
       color: var(--text-main);
       overflow-x: clip;
     }
@@ -150,7 +150,7 @@
     .header-left-brand img {
       height: 40px;
       width: 40px;
-      border-radius: 10px;
+      border-radius: 11px;
       object-fit: cover;
       border: 1.5px solid #dbeafe;
       flex-shrink: 0;
@@ -266,7 +266,7 @@
     .header-pin-status {
       font-size: 10.5px;
       font-weight: 800;
-      padding: 3px 8px;
+      padding: 3px 9px;
       border-radius: 999px;
       white-space: nowrap;
     }
@@ -316,11 +316,11 @@
     .vip-claim-btn { border: none; padding: 8px 13px; border-radius: 9px; font-weight: 800; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 
     /* SHARED BUTTONS & INPUTS */
-    .btn-main { background: linear-gradient(135deg, #0056b3 0%, #1d4ed8 100%); color: white; border: none; padding: 13px 16px; border-radius: 12px; font-weight: 800; font-size: 14px; width: 100%; cursor: pointer; transition: 0.2s; box-shadow: 0 5px 14px rgba(0, 86, 179, 0.22); font-family: inherit; }
+    .btn-main { background: linear-gradient(135deg, #0056b3 0%, #1d4ed8 100%); color: white; border: none; padding: 13px 16px; border-radius: 12px; font-weight: 800; font-size: 14px; width: 100%; cursor: pointer; transition: 0.2s; box-shadow: 0 5px 14px rgba(0, 86, 179, 0.22); font-family: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
     .btn-main:hover:not(:disabled) { transform: translateY(-1px); background: var(--primary-hover); }
     .btn-main:disabled { opacity: 0.65; cursor: not-allowed; box-shadow: none; }
 
-    .btn-orange { background: linear-gradient(135deg, #ea580c 0%, #f97316 100%); color: #ffffff; border: none; padding: 12px 24px; border-radius: 12px; font-weight: 800; font-size: 14px; cursor: pointer; transition: 0.2s; box-shadow: 0 5px 14px rgba(234, 88, 12, 0.26); font-family: inherit; }
+    .btn-orange { background: linear-gradient(135deg, #ea580c 0%, #f97316 100%); color: #ffffff; border: none; padding: 12px 24px; border-radius: 12px; font-weight: 800; font-size: 14px; cursor: pointer; transition: 0.2s; box-shadow: 0 5px 14px rgba(234, 88, 12, 0.26); font-family: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
     .btn-orange:hover:not(:disabled) { background: var(--accent-orange-hover); transform: translateY(-1px); }
     .btn-orange:disabled { opacity: 0.6; cursor: not-allowed; }
 
@@ -345,15 +345,15 @@
 
     /* SEARCH BAR + INLINE ADD SUGGESTIONS (BOOKING CATALOG) */
     .search-container { padding: 14px 16px 6px; position: relative; max-width: 820px; margin: 0 auto; }
-    .search-container input { width: 100%; padding: 13px 14px 13px 42px; border: 1.5px solid #93c5fd; border-radius: 14px; font-size: 14.5px; background: var(--card-bg); box-shadow: 0 4px 14px rgba(37, 99, 235, 0.08); outline: none; font-weight: 600; font-family: inherit; }
+    .search-container input { width: 100%; padding: 13px 14px 13px 42px; border: 1.5px solid #93c5fd; border-radius: 15px; font-size: 14.5px; background: var(--card-bg); box-shadow: 0 4px 16px rgba(37, 99, 235, 0.08); outline: none; font-weight: 600; font-family: inherit; }
     .search-container input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
     .search-icon { position: absolute; left: 30px; top: 28px; color: var(--primary); font-size: 15px; pointer-events: none; }
 
-    #autoSuggestBox { display: none; position: absolute; top: calc(100% + 4px); left: 16px; right: 16px; background: white; border-radius: 14px; box-shadow: 0 14px 35px rgba(15,23,42,0.16); z-index: 1000; max-height: 360px; overflow-y: auto; border: 1px solid #cbd5e1; }
-    .suggest-row { padding: 10px 14px; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    #autoSuggestBox { display: none; position: absolute; top: calc(100% + 4px); left: 16px; right: 16px; background: white; border-radius: 15px; box-shadow: 0 14px 35px rgba(15,23,42,0.16); z-index: 1000; max-height: 360px; overflow-y: auto; border: 1.5px solid #cbd5e1; }
+    .suggest-row { padding: 11px 14px; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .suggest-left { flex: 1; min-width: 0; cursor: pointer; }
     .suggest-name { font-size: 13.5px; font-weight: 700; color: var(--text-main); display: block; line-height: 1.3; }
-    .suggest-price { font-size: 12.5px; font-weight: 800; color: var(--success-dark); margin-top: 2px; display: inline-block; }
+    .suggest-price { font-size: 13px; font-weight: 800; color: var(--success-dark); margin-top: 2px; display: inline-block; }
     .suggest-add-btn { background: var(--primary-light); color: var(--primary); border: 1.5px solid var(--primary); padding: 6px 12px; border-radius: 8px; font-weight: 800; font-size: 12px; cursor: pointer; white-space: nowrap; }
     .suggest-qty { display: flex; align-items: center; background: var(--success-dark); color: white; border-radius: 8px; overflow: hidden; height: 30px; }
     .suggest-qty button { background: transparent; border: none; color: white; width: 26px; height: 100%; font-weight: 800; cursor: pointer; }
@@ -368,13 +368,13 @@
     .b-chip-btn {
       background: #ffffff; color: #1e293b; border: 1px solid #cbd5e1;
       padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
-      cursor: pointer; flex: 0 0 auto; transition: 0.2s;
+      cursor: pointer; flex: 0 0 auto; transition: 0.2s; box-shadow: 0 1px 4px rgba(15,23,42,0.03);
     }
     .b-chip-btn.active { background: #0f172a; color: #ffffff; border-color: #0f172a; }
 
     /* CATEGORIES & SUB-CATEGORIES */
     .category-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 10px 16px; max-width: 820px; margin: 0 auto; }
-    .cat-card { background: var(--card-bg); border-radius: 14px; padding: 10px 4px; text-align: center; cursor: pointer; border: 2px solid transparent; transition: 0.2s; box-shadow: var(--shadow-sm); }
+    .cat-card { background: var(--card-bg); border-radius: 15px; padding: 11px 4px; text-align: center; cursor: pointer; border: 2px solid transparent; transition: 0.2s; box-shadow: var(--shadow-sm); }
     .cat-card.selected { border-color: var(--primary); background: var(--primary-light); transform: translateY(-2px); }
     .cat-icon { font-size: 24px; margin-bottom: 4px; }
     .cat-name { font-size: 11.5px; font-weight: 800; color: var(--text-main); }
@@ -387,7 +387,7 @@
     .services-container { padding: 0 16px 20px; display: flex; flex-direction: column; gap: 12px; max-width: 820px; margin: 0 auto; }
 
     /* SKELETON LOADERS */
-    .skeleton-card { background: #fff; border-radius: 14px; padding: 15px; height: 130px; border: 1px solid #e2e8f0; position: relative; overflow: hidden; }
+    .skeleton-card { background: #fff; border-radius: 16px; padding: 15px; height: 130px; border: 1px solid #e2e8f0; position: relative; overflow: hidden; }
     .skeleton-card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(241, 245, 249, 0.85), transparent); animation: shimmer 1.4s infinite; }
     @keyframes shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
 
@@ -410,10 +410,10 @@
     .meta-pill-fast { color: #c2410c; font-size: 10px; font-weight: 700; background: #fff7ed; padding: 3px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; border: 1px solid #fed7aa; }
     .meta-pill-report { color: #15803d; font-size: 10px; font-weight: 700; background: #f0fdf4; padding: 3px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; border: 1px solid #bbf7d0; }
 
-    .price-action-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin-top: 4px; padding-top: 8px; border-top: 1px dashed #e2e8f0; }
+    .price-action-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin-top: 4px; padding-top: 9px; border-top: 1px dashed #e2e8f0; }
 
     /* RATE FIRST (ORDER 1), DISCOUNT / MRP BELOW RATE (ORDER 2) */
-    .price-box { display: flex; flex-direction: column; gap: 3px; }
+    .price-box { display: flex; flex-direction: column; gap: 4px; }
     .final-price { order: 1; color: var(--text-main); font-weight: 900; font-size: 19px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; line-height: 1.15; }
     .mrp-row { order: 2; font-size: 11.5px; color: #059669; font-weight: 700; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 2px 8px; border-radius: 6px; width: max-content; }
     .mrp-row .mrp { color: #64748b; text-decoration: line-through; font-weight: 600; }
@@ -428,9 +428,10 @@
     .qty-control button { background: transparent; border: none; color: white; width: 30px; height: 100%; cursor: pointer; }
     .qty-text { flex-grow: 1; text-align: center; font-size: 14px; }
 
-    .service-item { background: var(--card-bg); border-radius: 16px; padding: 14px; display: flex; flex-direction: row; gap: 12px; box-shadow: var(--shadow-sm); border: 1.5px solid var(--border); align-items: center; }
+    .service-item { background: var(--card-bg); border-radius: 17px; padding: 14px; display: flex; flex-direction: row; gap: 12px; box-shadow: var(--shadow-sm); border: 1.5px solid var(--border); align-items: center; transition: 0.2s; }
+    .service-item:hover { box-shadow: var(--shadow-md); border-color: #bfdbfe; }
     .service-item.camp-highlight { border: 1.5px solid #34d399; background: #f0fdf4; }
-    .service-img-box { width: 50px; height: 50px; border-radius: 12px; background: var(--primary-light); display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+    .service-img-box { width: 52px; height: 52px; border-radius: 13px; background: linear-gradient(135deg, #e0f2fe 0%, #eff6ff 100%); display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; border: 1px solid #bae6fd; }
     .service-info-normal { flex-grow: 1; min-width: 0; }
 
     .bottom-cart-bar { position: fixed; bottom: 0; left: 0; width: 100%; background: var(--text-main); color: white; padding: 15px 18px; display: flex; justify-content: space-between; align-items: center; z-index: 100; cursor: pointer; box-shadow: 0 -8px 20px rgba(0,0,0,0.15); transform: translateY(100%); transition: transform 0.35s; border-top-left-radius: 18px; border-top-right-radius: 18px; }
@@ -439,13 +440,45 @@
     .cart-action { font-size: 14px; font-weight: 800; background: var(--primary); padding: 9px 16px; border-radius: 10px; }
 
     /* ===================================================== */
+    /* STYLISH SURPRISE TEST CARD (SHIFTED TO TOP OF CART)   */
+    /* ===================================================== */
+    .surprise-banner {
+      background: linear-gradient(135deg, #6d28d9 0%, #a21caf 55%, #db2777 100%);
+      color: white;
+      padding: 15px 16px;
+      border-radius: 17px;
+      margin-bottom: 15px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 10px 24px rgba(147, 51, 234, 0.25);
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
+      position: relative;
+      overflow: hidden;
+    }
+    .surprise-icon-pill {
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+
+    /* ===================================================== */
     /* PROFESSIONAL 4-STEP CHECKOUT ACCORDION CARDS          */
     /* ===================================================== */
     .checkout-container { max-width: 640px; margin: 0 auto; padding: 14px 12px 26px; }
 
     .acc-card {
       background: #ffffff;
-      border-radius: 16px;
+      border-radius: 17px;
       margin-bottom: 14px;
       box-shadow: var(--shadow-md);
       border: 1.5px solid var(--border);
@@ -473,9 +506,9 @@
       min-width: 0;
     }
     .acc-num {
-      width: 26px;
-      height: 26px;
-      border-radius: 8px;
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
       background: var(--primary-light);
       color: var(--primary);
       font-size: 13px;
@@ -499,6 +532,9 @@
       font-weight: 800;
       color: var(--text-main);
       margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 7px;
     }
     .acc-card.active .acc-title {
       color: #ffffff;
@@ -511,7 +547,7 @@
       border: 1px solid #cbd5e1;
       padding: 4px 10px;
       border-radius: 999px;
-      max-width: 50%;
+      max-width: 48%;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -527,7 +563,7 @@
       display: block;
     }
 
-    /* EASY DATE OF BIRTH & COLLECTION DATE CARD (MATCHING PATIENT DASHBOARD) */
+    /* EASY DATE OF BIRTH & COLLECTION DATE CARD */
     .dob-easy-card {
       background: #f8fafc;
       border: 1.5px solid #cbd5e1;
@@ -680,7 +716,21 @@
     .switch-wrap input:checked + .switch-slider { background-color: #059669; }
     .switch-wrap input:checked + .switch-slider:before { transform: translateX(22px); }
 
-    /* SAVED MEMBER CARDS & SAVED ADDRESS CARDS */
+    /* MULTIPLE MEMBER SELECTION & SAVED ADDRESS CARDS */
+    .multi-member-hint-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      padding: 8px 12px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+    }
     .saved-item-card {
       display: flex;
       align-items: center;
@@ -700,8 +750,8 @@
       box-shadow: 0 4px 12px rgba(0, 86, 179, 0.1);
     }
     .saved-radio-dot {
-      width: 20px;
-      height: 20px;
+      width: 21px;
+      height: 21px;
       border-radius: 50%;
       border: 2px solid #94a3b8;
       display: inline-flex;
@@ -710,6 +760,23 @@
       flex-shrink: 0;
     }
     .saved-item-card.selected .saved-radio-dot {
+      border-color: var(--primary);
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 11px;
+    }
+    .saved-check-box {
+      width: 21px;
+      height: 21px;
+      border-radius: 6px;
+      border: 2px solid #94a3b8;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: #ffffff;
+    }
+    .saved-item-card.selected .saved-check-box {
       border-color: var(--primary);
       background: var(--primary);
       color: #ffffff;
@@ -745,6 +812,36 @@
     .input-group:last-child { margin-bottom: 0; }
     .input-label { font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center; }
     .grid-2-col { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+
+    /* SELECTED LAB HIGHLIGHT CARD IN STEP 3 */
+    .selected-lab-showcase {
+      background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+      border: 1.5px solid #7dd3fc;
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 3px 10px rgba(2, 132, 199, 0.08);
+    }
+    .lab-choice-pill {
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: 0.18s;
+    }
+    .lab-choice-pill.active {
+      border-color: var(--primary);
+      background: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(0, 86, 179, 0.22);
+    }
 
     /* QUICK DATE CHIPS (TODAY / TOMORROW) */
     .quick-date-chips {
@@ -785,17 +882,17 @@
     .gps-btn { width: 100%; background: #eff6ff; color: var(--primary); border: 1.5px dashed #3b82f6; padding: 10px 12px; border-radius: 11px; font-weight: 800; font-size: 12.5px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; }
 
     /* ===================================================== */
-    /* SELECTED PACKAGE / TESTS CARDS (RATE TOP, DISC BELOW) */
+    /* SELECTED PACKAGE / TESTS CARDS                        */
     /* ===================================================== */
     .selected-pkg-section {
-      margin-top: 16px;
+      margin-top: 6px;
       margin-bottom: 14px;
     }
     .selected-pkg-banner {
       background: linear-gradient(135deg, #004494 0%, #0d9488 100%);
       color: #ffffff;
       padding: 12px 15px;
-      border-radius: 12px;
+      border-radius: 13px;
       font-size: 13.5px;
       font-weight: 800;
       letter-spacing: 0.4px;
@@ -822,7 +919,7 @@
     }
     .sel-item-card {
       background: #ffffff;
-      border-radius: 15px;
+      border-radius: 16px;
       padding: 15px;
       margin-bottom: 11px;
       border: 1.5px solid var(--border);
@@ -844,13 +941,14 @@
     .sel-lab-tag {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
       font-size: 11px;
       font-weight: 800;
       color: #0369a1;
       background: #e0f2fe;
-      padding: 3px 9px;
-      border-radius: 6px;
+      border: 1px solid #bae6fd;
+      padding: 4px 10px;
+      border-radius: 7px;
       margin-bottom: 8px;
     }
 
@@ -858,10 +956,10 @@
     .sel-offer-strip {
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 4px;
       background: #f8fafc;
-      border-radius: 10px;
-      padding: 9px 12px;
+      border-radius: 11px;
+      padding: 10px 12px;
       border: 1px solid #e2e8f0;
       margin-top: 6px;
     }
@@ -873,7 +971,7 @@
       color: #0f172a;
     }
     .sel-offer-right strong {
-      font-size: 17px;
+      font-size: 17.5px;
       font-weight: 900;
       color: #059669;
     }
@@ -894,15 +992,56 @@
       font-size: 11.5px;
       color: #059669;
       font-weight: 700;
-      padding-top: 3px;
+      padding-top: 4px;
       border-top: 1px dashed #cbd5e1;
+    }
+
+    /* ===================================================== */
+    /* RATE & DISCOUNT SUMMARY CARD (BELOW SELECTED ITEMS)   */
+    /* ===================================================== */
+    .rate-summary-card {
+      background: #ffffff;
+      border: 1.5px solid #bfdbfe;
+      border-radius: 17px;
+      padding: 16px;
+      margin-bottom: 15px;
+      box-shadow: var(--shadow-md);
+    }
+    .rate-summary-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      margin-bottom: 11px;
+      border-bottom: 1.5px solid #f1f5f9;
+      font-family: 'Outfit', sans-serif;
+      font-size: 15.5px;
+      font-weight: 800;
+      color: var(--primary);
+    }
+    .bill-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #475569;
+    }
+    .bill-row.discount {
+      color: #059669;
+      font-weight: 700;
+    }
+    .bill-row.vip-disc {
+      color: #b45309;
+      font-weight: 800;
     }
 
     /* ADD MORE PATHOLOGY TESTS & PACKAGES + SEARCH BAR */
     .add-more-teal-card {
       background: linear-gradient(135deg, #004494 0%, #0f766e 100%);
       color: #ffffff;
-      border-radius: 16px;
+      border-radius: 17px;
       padding: 15px;
       margin-bottom: 16px;
       box-shadow: 0 6px 18px rgba(0, 86, 179, 0.18);
@@ -929,6 +1068,7 @@
     }
     .cart-end-search-wrap {
       position: relative;
+      cursor: pointer;
     }
     .cart-end-search-wrap input {
       width: 100%;
@@ -940,6 +1080,7 @@
       background: #ffffff;
       color: var(--text-main);
       outline: none;
+      cursor: pointer;
     }
     .cart-end-search-wrap i.fa-search {
       position: absolute;
@@ -950,53 +1091,110 @@
       font-size: 14px;
       pointer-events: none;
     }
-    #cartEndSearchResults {
+
+    /* ===================================================== */
+    /* TOP-SCREEN SEARCH OVERLAY WHEN SEARCHING FROM CART    */
+    /* ===================================================== */
+    .cart-search-overlay {
       display: none;
-      margin-top: 8px;
+      position: fixed;
+      inset: 0;
+      background: #eef3f9;
+      z-index: 9998;
+      flex-direction: column;
+    }
+    .cart-search-overlay.active {
+      display: flex;
+    }
+    .cso-top-bar {
       background: #ffffff;
-      color: var(--text-main);
-      border-radius: 12px;
-      max-height: 280px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1.5px solid #cbd5e1;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+    }
+    .cso-back-btn {
+      background: var(--primary-light);
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .cso-input-wrap {
+      position: relative;
+      flex: 1;
+    }
+    .cso-input-wrap input {
+      width: 100%;
+      padding: 11px 14px 11px 38px;
+      border: 2px solid var(--primary);
+      border-radius: 11px;
+      font-size: 14.5px;
+      font-weight: 600;
+      outline: none;
+      background: #ffffff;
+    }
+    .cso-input-wrap i {
+      position: absolute;
+      left: 13px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--primary);
+      font-size: 14px;
+    }
+    .cso-done-btn {
+      background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+      color: #ffffff;
+      border: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .cso-results-body {
+      flex: 1;
       overflow-y: auto;
-      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22);
+      padding: 12px 14px 30px;
+      max-width: 720px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    #overlayCartSearchResults {
+      background: #ffffff;
+      border-radius: 15px;
+      border: 1.5px solid #cbd5e1;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
     }
 
     /* RECOMMENDED PACKAGES & TESTS IN CART */
-    .rec-section { background: #ffffff; border: 1.5px solid var(--border); border-radius: 16px; padding: 15px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
+    .rec-section { background: #ffffff; border: 1.5px solid var(--border); border-radius: 17px; padding: 15px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
     .rec-slider { display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 6px; -webkit-overflow-scrolling: touch; }
     .rec-slider::-webkit-scrollbar { display: none; }
-    .rec-card { min-width: 230px; max-width: 250px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 13px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; flex: 0 0 auto; }
+    .rec-card { min-width: 230px; max-width: 250px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; flex: 0 0 auto; }
     .rec-badge { display: inline-block; font-size: 9.5px; font-weight: 800; padding: 3px 7px; border-radius: 6px; text-transform: uppercase; width: max-content; }
     .rec-title { font-size: 13px; font-weight: 800; color: var(--text-main); margin: 0; line-height: 1.35; display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
     .rec-info-btn { background: #eff6ff; color: var(--primary); border: 1px solid #bfdbfe; width: 23px; height: 23px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; cursor: pointer; flex-shrink: 0; }
     .rec-foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 4px; }
     .rec-add-btn { background: var(--primary); color: white; border: none; padding: 7px 13px; border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer; }
 
-    /* BILL & DISCOUNT BREAKDOWN (RATE ABOVE, DISCOUNTS BELOW) */
-    .bill-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      color: #475569;
-    }
-    .bill-row.discount {
-      color: #059669;
-      font-weight: 700;
-    }
-    .bill-row.vip-disc {
-      color: #b45309;
-      font-weight: 800;
-    }
-
     .checkout-bottom-bar { position: fixed; bottom: 0; left: 0; width: 100%; background: rgba(255, 255, 255, 0.97); padding: 12px 18px; box-shadow: 0 -8px 22px rgba(0,0,0,0.08); display: flex; justify-content: space-between; align-items: center; gap: 12px; border-radius: 18px 18px 0 0; z-index: 100; backdrop-filter: blur(10px); border-top: 1px solid var(--border); }
     .proceed-btn { background: linear-gradient(135deg, #059669 0%, #10b981 100%); color: white; border: none; padding: 13px 24px; border-radius: 12px; font-size: 15px; font-weight: 800; cursor: pointer; font-family: inherit; white-space: nowrap; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.28); }
     .proceed-btn:disabled { background: #cbd5e1; cursor: not-allowed; box-shadow: none; }
 
-    /* SURPRISE SCRATCH CARD */
-    .surprise-banner { background: linear-gradient(135deg, #8b5cf6 0%, #d946ef 100%); color: white; padding: 14px 16px; border-radius: 15px; margin-bottom: 14px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; box-shadow: 0 6px 16px rgba(139, 92, 246, 0.22); }
+    /* SCRATCH CARD CANVAS */
     .scratch-card-container { position: relative; width: 100%; height: 220px; border-radius: 16px; overflow: hidden; background: #fff; margin-top: 14px; }
     .scratch-result { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 18px; text-align: center; background: #f0fdf4; border: 2px dashed #22c55e; border-radius: 16px; }
     #scratchCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 10; cursor: pointer; touch-action: none; border-radius: 16px; }
@@ -1140,6 +1338,20 @@
       <div id="cartCheckoutProcess">
         <div class="checkout-container">
 
+          <!-- ===================================================== -->
+          <!-- 1. SURPRISE TEST SCRATCH CARD OFFER (SHIFTED TO TOP)  -->
+          <!-- ===================================================== -->
+          <div id="surpriseOfferBanner" class="surprise-banner" style="display:none;" onclick="openSurpriseModal()">
+            <div style="display:flex; align-items:center; gap:11px; min-width:0;">
+              <div class="surprise-icon-pill"><i class="fas fa-gift"></i></div>
+              <div>
+                <h4 style="margin: 0 0 3px; font-size: 14.5px; font-weight: 800;"><i class="fas fa-sparkles"></i> Add a Surprise Package / Test</h4>
+                <p style="margin: 0; font-size: 11.5px; opacity: 0.94; font-weight: 500;">Pay only ₹100 &amp; unlock a non-duplicate premium test!</p>
+              </div>
+            </div>
+            <button type="button" style="background: #ffffff; color: #9333ea; border: none; padding: 9px 14px; border-radius: 10px; font-weight: 900; font-size: 12.5px; white-space:nowrap; box-shadow:0 3px 8px rgba(0,0,0,0.14);">+ ₹100</button>
+          </div>
+
           <!-- PENDING VIP WARNING -->
           <div id="cartPendingVipWarning" class="cart-vip-warning">
             <i class="fas fa-exclamation-triangle" style="color:#d97706; font-size:16px; margin-top:2px; flex-shrink:0;"></i>
@@ -1155,7 +1367,7 @@
             <div class="acc-header" onclick="toggleAccordionStep(1)">
               <div class="acc-left">
                 <span class="acc-num" id="accNum1">1</span>
-                <h2 class="acc-title">Login/Register</h2>
+                <h2 class="acc-title"><i class="fas fa-mobile-alt"></i> Login/Register</h2>
               </div>
               <span class="acc-summary-pill" id="accSum1">Not logged in</span>
             </div>
@@ -1180,7 +1392,7 @@
                 </div>
 
                 <div style="margin-top:14px;">
-                  <button type="button" id="step1ContinueBtn" class="btn-orange" style="width:100%;" onclick="sendInlineStep1Otp()">Continue</button>
+                  <button type="button" id="step1ContinueBtn" class="btn-orange" style="width:100%;" onclick="sendInlineStep1Otp()">Continue <i class="fas fa-arrow-right"></i></button>
                 </div>
 
                 <div class="login-adv-box">
@@ -1218,28 +1430,33 @@
                 </div>
 
                 <button type="button" class="btn-orange" style="width:100%;" onclick="submitPostLoginPrefs()">
-                  Save &amp; Continue to Add Member <i class="fas fa-arrow-right" style="margin-left:5px;"></i>
+                  Save &amp; Continue to Add Member <i class="fas fa-arrow-right"></i>
                 </button>
               </div>
             </div>
           </div>
 
           <!-- ===================================================== -->
-          <!-- STEP 2: ADD MEMBER (EASY DOB LIKE MY PROFILE + VIP)   -->
+          <!-- STEP 2: ADD MEMBER (MULTIPLE MEMBER SELECT + VIP)     -->
           <!-- ===================================================== -->
           <div class="acc-card" id="accStep2">
             <div class="acc-header" onclick="toggleAccordionStep(2)">
               <div class="acc-left">
                 <span class="acc-num" id="accNum2">2</span>
-                <h2 class="acc-title">Add Member</h2>
+                <h2 class="acc-title"><i class="fas fa-users"></i> Add Member</h2>
               </div>
               <span class="acc-summary-pill" id="accSum2">Select Member</span>
             </div>
 
             <div class="acc-body" id="accBody2">
+              <div class="multi-member-hint-bar">
+                <span><i class="fas fa-check-double" style="color:var(--primary);"></i> Select 1 or Multiple Family Members</span>
+                <span id="selectedMembersCountBadge" style="background:var(--primary); color:#fff; padding:2px 9px; border-radius:999px; font-size:11px;">1 Selected</span>
+              </div>
+
               <div id="vipPricingStatusNote" style="display:none; margin-bottom:10px; padding:9px 12px; border-radius:10px; font-size:12px; font-weight:700;"></div>
 
-              <!-- SAVED MEMBERS LIST (SHOWN DIRECTLY ON REPEAT VISITS) -->
+              <!-- SAVED MEMBERS LIST (MULTI-SELECT CHECKBOX CARDS) -->
               <div id="savedMembersListContainer"></div>
 
               <!-- + ADD NEW MEMBER BUTTON -->
@@ -1247,7 +1464,7 @@
                 <i class="fas fa-user-plus"></i> + Add Member
               </button>
 
-              <!-- INLINE ADD MEMBER FORM WITH EASY DATE OF BIRTH (LIKE MY PROFILE) -->
+              <!-- INLINE ADD MEMBER FORM WITH EASY DATE OF BIRTH -->
               <div id="addMemberSubform" class="inline-subform" style="display:none;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
                   <strong style="font-size:13.5px; color:var(--primary);"><i class="fas fa-user-plus"></i> Family Member Details</strong>
@@ -1259,7 +1476,7 @@
                   <input type="text" id="newMemberName" class="form-input notranslate" placeholder="Enter member full name">
                 </div>
 
-                <!-- EASY DATE OF BIRTH PICKER (MATCHING MY PROFILE IN PATIENT DASHBOARD) -->
+                <!-- EASY DATE OF BIRTH PICKER -->
                 <div class="dob-easy-card">
                   <div class="dob-header-row">
                     <span style="font-size:12px; font-weight:800; color:#0f172a;"><i class="fas fa-birthday-cake" style="color:var(--primary);"></i> Date of Birth <span style="color:var(--danger)">*</span></span>
@@ -1316,30 +1533,36 @@
               </div>
 
               <button type="button" class="btn-orange" style="width:100%; margin-top:14px;" onclick="confirmStep2Member()">
-                Continue to Address &amp; Slot <i class="fas fa-arrow-right" style="margin-left:5px;"></i>
+                Continue to Address &amp; Slot <i class="fas fa-arrow-right"></i>
               </button>
             </div>
           </div>
 
           <!-- ===================================================== -->
-          <!-- STEP 3: ADD SAMPLE COLLECTION ADDRESS, DATE & TIME    -->
+          <!-- STEP 3: SAMPLE COLLECTION ADDRESS (1ST PRE-SELECTED), -->
+          <!--         SELECTED LAB SHOWCASE & DATE / TIME           -->
           <!-- ===================================================== -->
           <div class="acc-card" id="accStep3">
             <div class="acc-header" onclick="toggleAccordionStep(3)">
               <div class="acc-left">
                 <span class="acc-num" id="accNum3">3</span>
-                <h2 class="acc-title">Add Sample Collection Address, Date &amp; Time</h2>
+                <h2 class="acc-title"><i class="fas fa-map-marked-alt"></i> Add Sample Collection Address, Date &amp; Time</h2>
               </div>
-              <span class="acc-summary-pill" id="accSum3">Address &amp; Slot</span>
+              <span class="acc-summary-pill" id="accSum3">1st Address Ready</span>
             </div>
 
             <div class="acc-body" id="accBody3">
-              <!-- COLLECTION TYPE & LAB SELECTOR -->
+              <!-- COLLECTION TYPE & STYLISH SELECTED LAB SHOWCASE -->
               <div id="step3CollectionModeBox"></div>
 
-              <!-- SAVED ADDRESSES LIST (SHOWN DIRECTLY ON REPEAT VISITS) -->
-              <div style="font-size:12px; font-weight:800; color:#334155; margin:10px 0 7px; text-transform:uppercase;">
-                <i class="fas fa-map-marker-alt" style="color:var(--primary);"></i> Sample Collection Address
+              <!-- SAVED ADDRESSES LIST (1ST ADDRESS PRE-SELECTED AUTOMATICALLY) -->
+              <div style="display:flex; justify-content:space-between; align-items:center; margin:12px 0 7px;">
+                <span style="font-size:12px; font-weight:800; color:#334155; text-transform:uppercase;">
+                  <i class="fas fa-home" style="color:var(--primary);"></i> Sample Collection Address
+                </span>
+                <span style="font-size:10.5px; font-weight:700; color:#059669; background:#ecfdf5; padding:2px 8px; border-radius:999px; border:1px solid #a7f3d0;">
+                  <i class="fas fa-check-circle"></i> Primary Auto-Selected
+                </span>
               </div>
               <div id="savedAddressesListContainer"></div>
 
@@ -1398,14 +1621,13 @@
                 </button>
               </div>
 
-              <!-- EASY COLLECTION DATE & TIME CARD (LIKE MY PROFILE DATE PICKER) -->
+              <!-- EASY COLLECTION DATE & TIME CARD -->
               <div class="dob-easy-card" style="margin-top:16px;">
                 <div class="dob-header-row">
                   <span style="font-size:12.5px; font-weight:800; color:#0f172a;"><i class="far fa-calendar-alt" style="color:var(--primary);"></i> Sample Collection Date &amp; Time</span>
                   <span style="font-size:10.5px; font-weight:800; color:#059669; background:#dcfce7; padding:2px 8px; border-radius:999px;">7:00 AM – 8:00 PM</span>
                 </div>
 
-                <!-- Visible Readable Date Display Bar -->
                 <div class="dob-visible-bar notranslate" onclick="openNativeCollectionDatePicker()">
                   <span id="step3DateFormattedLabel" class="dob-visible-text">
                     <i class="far fa-calendar-check" style="color:#059669;"></i> Today
@@ -1413,7 +1635,6 @@
                   <span style="font-size:11px; font-weight:800; color:var(--primary); background:#eff6ff; padding:3px 8px; border-radius:6px;">Change Date</span>
                 </div>
 
-                <!-- Quick Date Chips (Today / Tomorrow) + Calendar Input -->
                 <div class="quick-date-chips notranslate" id="quickDateChipsRow">
                   <button type="button" class="q-date-chip" id="chipDateToday" onclick="selectQuickDateChip('today')">Today</button>
                   <button type="button" class="q-date-chip" id="chipDateTomorrow" onclick="selectQuickDateChip('tomorrow')">Tomorrow</button>
@@ -1425,19 +1646,84 @@
               </div>
 
               <button type="button" class="btn-orange" style="width:100%; margin-top:14px;" onclick="confirmStep3AddressSlot()">
-                Continue to Payment Option <i class="fas fa-arrow-right" style="margin-left:5px;"></i>
+                Continue to Payment Option <i class="fas fa-arrow-right"></i>
               </button>
             </div>
           </div>
 
           <!-- ===================================================== -->
-          <!-- STEP 4: PAYMENT OPTION, WALLET, REFERRAL & DISCOUNTS  -->
+          <!-- SELECTED PACKAGE / TESTS + DUPLICATE WARNING + LAB    -->
+          <!-- ===================================================== -->
+          <div class="selected-pkg-section">
+            <div class="selected-pkg-banner">
+              <span><i class="fas fa-vials" style="margin-right:6px;"></i> SELECTED PACKAGE / TESTS</span>
+              <span id="selectedPkgCountBadge" style="font-size:11.5px; background:rgba(255,255,255,0.22); padding:3px 10px; border-radius:999px;">0 Items</span>
+            </div>
+
+            <!-- DUPLICATE TEST / PACKAGE WARNING -->
+            <div id="duplicateTestWarningBox" class="dup-warning-box" style="display:none;"></div>
+
+            <!-- SELECTED ITEMS CARDS WITH STYLISH LAB BADGE & RATE ABOVE / DISCOUNT BELOW -->
+            <div id="selectedPackagesCardsList"></div>
+          </div>
+
+          <!-- ===================================================== -->
+          <!-- RATE & DISCOUNT SUMMARY (DIRECTLY BELOW SELECTED TESTS)-->
+          <!-- ===================================================== -->
+          <div class="rate-summary-card" id="rateDiscountSummaryCard">
+            <div class="rate-summary-head">
+              <span><i class="fas fa-file-invoice-dollar"></i> Rate &amp; Discount Summary</span>
+              <span style="font-size:11px; background:#ecfdf5; color:#059669; padding:3px 9px; border-radius:999px; font-weight:800; border:1px solid #a7f3d0;">Best Price Applied</span>
+            </div>
+
+            <div class="bill-row" style="font-size:14px; font-weight:800; color:var(--text-main);">
+              <span>Package / Test Rate (<span id="summaryItemCount">0</span> Item)</span>
+              <span>₹<span id="summaryMrpAmt">0</span></span>
+            </div>
+
+            <div class="bill-row">
+              <span>Home Sample Collection Charge</span>
+              <span id="summaryChargeTxt">FREE</span>
+            </div>
+
+            <div style="border-top:1px dashed #cbd5e1; margin:8px 0; padding-top:8px;">
+              <div class="bill-row discount" id="rowMrpDiscount" style="display:none;">
+                <span><i class="fas fa-tag"></i> MRP Discount</span>
+                <span>-₹<span id="summaryMrpDiscAmt">0</span></span>
+              </div>
+
+              <div class="bill-row vip-disc" id="rowVipDiscount" style="display:none;">
+                <span><i class="fas fa-crown"></i> VIP Member Discount</span>
+                <span>-₹<span id="summaryVipDiscAmt">0</span></span>
+              </div>
+
+              <div class="bill-row discount" id="rowFreeCollectionDiscount" style="display:none;">
+                <span><i class="fas fa-truck"></i> Free Collection Discount</span>
+                <span>-₹<span id="summaryFreeCollDiscAmt">50</span></span>
+              </div>
+
+              <div class="bill-row discount" id="summaryDiscountRow" style="display:none;">
+                <span><i class="fas fa-wallet"></i> Wallet / Referral Discount</span>
+                <span id="summaryDiscountTxt">-₹0</span>
+              </div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; padding-top:10px; border-top:1.5px solid #e2e8f0; font-size:16px; font-weight:900; color:var(--text-main);">
+              <span>Net Payable Amount</span>
+              <span style="color:var(--primary); font-size:19.5px;">₹<span id="summaryTotalAmt">0</span></span>
+            </div>
+
+            <div id="billSavingsBox" style="display:none; margin-top:10px; background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:9px 11px; border-radius:9px; font-size:12.5px; font-weight:800; text-align:center;"></div>
+          </div>
+
+          <!-- ===================================================== -->
+          <!-- STEP 4: PAYMENT OPTION, WALLET & REFERRAL CODE        -->
           <!-- ===================================================== -->
           <div class="acc-card" id="accStep4">
             <div class="acc-header" onclick="toggleAccordionStep(4)">
               <div class="acc-left">
                 <span class="acc-num" id="accNum4">4</span>
-                <h2 class="acc-title">Payment Option</h2>
+                <h2 class="acc-title"><i class="fas fa-wallet"></i> Payment Option</h2>
               </div>
               <span class="acc-summary-pill" id="accSum4">Cash on Collection</span>
             </div>
@@ -1447,13 +1733,13 @@
               <div style="background:#f0fdf4; border:1.5px solid #86efac; padding:12px 14px; border-radius:12px; display:flex; align-items:center; gap:11px; margin-bottom:14px;">
                 <input type="radio" checked style="width:18px; height:18px; accent-color:#059669; flex-shrink:0;">
                 <div>
-                  <div style="font-size:13.5px; font-weight:800; color:#166534;">Cash / UPI on Collection Time / Centre</div>
+                  <div style="font-size:13.5px; font-weight:800; color:#166534;"><i class="fas fa-hand-holding-usd"></i> Cash / UPI on Collection Time / Centre</div>
                   <div style="font-size:11.5px; color:#15803d; font-weight:600; margin-top:2px;">Pay Cash or UPI directly to sample collector or at Bhavya Diagnostics Centre.</div>
                 </div>
               </div>
 
               <!-- WALLET & REFERRAL / PROMO CODE APPLY -->
-              <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:13px; border-radius:12px; margin-bottom:14px;">
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:13px; border-radius:12px;">
                 <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:800; cursor:pointer; margin-bottom:10px; color:var(--text-main);">
                   <input type="checkbox" id="useWalletCb" onchange="calculateFinalBill()" style="width:16px; height:16px; cursor:pointer;">
                   Apply Wallet Balance (Available: ₹<span id="walletBalTxt">0</span>)
@@ -1466,84 +1752,11 @@
                 </div>
                 <div id="refMessage" style="font-size:11.5px; margin-top:6px; font-weight:700;"></div>
               </div>
-
-              <!-- RATE & DISCOUNT BREAKDOWN (RATE ON TOP, DISCOUNTS BELOW) -->
-              <div style="background:#ffffff; border:1.5px dashed #cbd5e1; padding:15px; border-radius:13px;">
-                <div style="font-size:12px; font-weight:800; color:var(--text-main); text-transform:uppercase; margin-bottom:10px; letter-spacing:0.3px;">
-                  Rate &amp; Discount Summary
-                </div>
-
-                <div class="bill-row" style="font-size:14px; font-weight:800; color:var(--text-main);">
-                  <span>Package / Test Rate (<span id="summaryItemCount">0</span> Item)</span>
-                  <span>₹<span id="summaryMrpAmt">0</span></span>
-                </div>
-
-                <div class="bill-row">
-                  <span>Home Sample Collection Charge</span>
-                  <span id="summaryChargeTxt">FREE</span>
-                </div>
-
-                <div style="border-top:1px dashed #e2e8f0; margin:8px 0; padding-top:8px;">
-                  <div class="bill-row discount" id="rowMrpDiscount" style="display:none;">
-                    <span><i class="fas fa-tag"></i> MRP Discount</span>
-                    <span>-₹<span id="summaryMrpDiscAmt">0</span></span>
-                  </div>
-
-                  <div class="bill-row vip-disc" id="rowVipDiscount" style="display:none;">
-                    <span><i class="fas fa-crown"></i> VIP Member Discount</span>
-                    <span>-₹<span id="summaryVipDiscAmt">0</span></span>
-                  </div>
-
-                  <div class="bill-row discount" id="rowFreeCollectionDiscount" style="display:none;">
-                    <span><i class="fas fa-truck"></i> Free Collection Discount</span>
-                    <span>-₹<span id="summaryFreeCollDiscAmt">50</span></span>
-                  </div>
-
-                  <div class="bill-row discount" id="summaryDiscountRow" style="display:none;">
-                    <span><i class="fas fa-wallet"></i> Wallet / Referral Discount</span>
-                    <span id="summaryDiscountTxt">-₹0</span>
-                  </div>
-                </div>
-
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; padding-top:10px; border-top:1.5px solid #e2e8f0; font-size:16px; font-weight:900; color:var(--text-main);">
-                  <span>Net Payable Amount</span>
-                  <span style="color:var(--primary); font-size:19px;">₹<span id="summaryTotalAmt">0</span></span>
-                </div>
-
-                <div id="billSavingsBox" style="display:none; margin-top:10px; background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:9px 11px; border-radius:9px; font-size:12.5px; font-weight:800; text-align:center;"></div>
-              </div>
             </div>
           </div>
 
           <!-- ===================================================== -->
-          <!-- SURPRISE TEST SCRATCH CARD OFFER                      -->
-          <!-- ===================================================== -->
-          <div id="surpriseOfferBanner" class="surprise-banner" style="display:none;" onclick="openSurpriseModal()">
-            <div>
-              <h4 style="margin: 0 0 3px; font-size: 14px; font-weight: 800;"><i class="fas fa-gift"></i> Add a Surprise Test</h4>
-              <p style="margin: 0; font-size: 11.5px; opacity: 0.92; font-weight: 500;">Pay only ₹100 &amp; unlock a non-duplicate premium test!</p>
-            </div>
-            <button type="button" style="background: white; color: #a21caf; border: none; padding: 8px 13px; border-radius: 9px; font-weight: 800; font-size: 12.5px; white-space:nowrap;">+ ₹100</button>
-          </div>
-
-          <!-- ===================================================== -->
-          <!-- SELECTED PACKAGE / TESTS + DUPLICATE WARNING + LAB    -->
-          <!-- ===================================================== -->
-          <div class="selected-pkg-section">
-            <div class="selected-pkg-banner">
-              <span>SELECTED PACKAGE / TESTS</span>
-              <span id="selectedPkgCountBadge" style="font-size:11.5px; background:rgba(255,255,255,0.22); padding:3px 10px; border-radius:999px;">0 Items</span>
-            </div>
-
-            <!-- DUPLICATE TEST / PACKAGE WARNING -->
-            <div id="duplicateTestWarningBox" class="dup-warning-box" style="display:none;"></div>
-
-            <!-- SELECTED ITEMS CARDS WITH LAB NAME & RATE ABOVE / DISCOUNT BELOW -->
-            <div id="selectedPackagesCardsList"></div>
-          </div>
-
-          <!-- ===================================================== -->
-          <!-- ADD MORE PATHOLOGY TESTS & PACKAGES (WITH SEARCH BAR) -->
+          <!-- ADD MORE PATHOLOGY TESTS & PACKAGES (OPENS TOP SEARCH)-->
           <!-- ===================================================== -->
           <div class="add-more-teal-card" id="cartEndSearchSection">
             <div class="add-more-header">
@@ -1559,11 +1772,10 @@
               </button>
             </div>
 
-            <div class="cart-end-search-wrap">
+            <div class="cart-end-search-wrap" onclick="openCartTopSearchOverlay()">
               <i class="fas fa-search"></i>
-              <input type="search" id="cartEndSearchInput" class="notranslate" placeholder="Search CBC, Thyroid, Vitamin D3, Full Body Package..." onkeyup="handleCartEndSearch()" onfocus="handleCartEndSearch()">
+              <input type="search" id="cartEndSearchInput" class="notranslate" readonly placeholder="Tap to search CBC, Thyroid, Vitamin D3, Full Body..." onclick="openCartTopSearchOverlay()" onfocus="openCartTopSearchOverlay()">
             </div>
-            <div id="cartEndSearchResults"></div>
           </div>
 
           <!-- ===================================================== -->
@@ -1590,6 +1802,27 @@
       </div>
     </div>
   </main>
+
+  <!-- ===================================================== -->
+  <!-- TOP-OF-SCREEN SEARCH OVERLAY (OPENS FROM CART SEARCH) -->
+  <!-- ===================================================== -->
+  <div id="cartSearchOverlay" class="cart-search-overlay">
+    <div class="cso-top-bar">
+      <button type="button" class="cso-back-btn" onclick="closeCartTopSearchOverlay()" aria-label="Back to Cart">
+        <i class="fas fa-arrow-left"></i>
+      </button>
+      <div class="cso-input-wrap">
+        <i class="fas fa-search"></i>
+        <input type="search" id="overlayCartSearchInput" class="notranslate" placeholder="Search CBC, Thyroid, Vitamin D3, Full Body..." onkeyup="handleOverlayCartSearchInput()">
+      </div>
+      <button type="button" class="cso-done-btn" onclick="closeCartTopSearchOverlay()">
+        <i class="fas fa-shopping-cart"></i> Cart (<span id="overlayCartCountPill">0</span>)
+      </button>
+    </div>
+    <div class="cso-results-body">
+      <div id="overlayCartSearchResults"></div>
+    </div>
+  </div>
 
   <!-- MODALS -->
   <div id="loadingOverlay" class="modal-overlay" style="background: rgba(255,255,255,0.92);">
@@ -1630,7 +1863,7 @@
       </div>
 
       <button type="button" onclick="window.location.href='../patient_dashboard/patient_dashboard.html'" class="btn-main" style="background: var(--primary);">
-        Go to My Dashboard <i class="fas fa-arrow-right" style="margin-left: 5px;"></i>
+        Go to My Dashboard <i class="fas fa-arrow-right"></i>
       </button>
     </div>
   </div>
@@ -1697,7 +1930,7 @@
   <script src="../bhavya-utils.js"></script>
   <script src="booking.js"></script>
 
-  <!-- EASY DATE OF BIRTH & COLLECTION DATE VISUAL SYNC HELPER (LIKE MY PROFILE) -->
+  <!-- EASY DATE OF BIRTH, COLLECTION DATE & TOP-SEARCH OVERLAY HELPERS -->
   <script>
     const BOOKING_MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     const BOOKING_DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -1801,6 +2034,35 @@
         const dName = BOOKING_DAY_NAMES[dObj.getDay()] || "";
         labelEl.innerHTML = `<i class="far fa-calendar-check" style="color:#059669;"></i> ${dd}-${mName}-${yyyy} (${dName})`;
       }
+    }
+
+    /* TOP-SCREEN SEARCH OVERLAY CONTROLS FOR CART PAGE */
+    function openCartTopSearchOverlay() {
+      const overlay = document.getElementById("cartSearchOverlay");
+      const inp = document.getElementById("overlayCartSearchInput");
+      if (!overlay) return;
+      overlay.classList.add("active");
+      updateOverlayCartCount();
+      if (typeof handleOverlayCartSearchInput === "function") {
+        handleOverlayCartSearchInput();
+      }
+      if (inp) {
+        setTimeout(() => inp.focus(), 60);
+      }
+    }
+
+    function closeCartTopSearchOverlay() {
+      const overlay = document.getElementById("cartSearchOverlay");
+      if (overlay) overlay.classList.remove("active");
+      if (typeof renderSelectedPackagesSection === "function") renderSelectedPackagesSection();
+      if (typeof calculateFinalBill === "function") calculateFinalBill();
+    }
+
+    function updateOverlayCartCount() {
+      const pill = document.getElementById("overlayCartCountPill");
+      if (!pill || typeof cart === "undefined") return;
+      const total = Array.isArray(cart) ? cart.reduce((s, i) => s + (Number(i.qty) || 1), 0) : 0;
+      pill.innerText = total;
     }
 
     document.addEventListener("DOMContentLoaded", () => {
