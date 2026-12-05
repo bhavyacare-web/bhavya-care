@@ -179,10 +179,12 @@ let selectedVipClaimMember = "";
 
 let savedMembers = [];
 let selectedMemberIds = [];
+let editingMemberId = "";
 
 // Saved Multiple Addresses State (1st Address Pre-Selected by Default)
 let savedAddresses = [];
 let selectedAddressId = "";
+let editingAddressId = "";
 
 // Step 4 Date & Time State (Common Labs + Separate VIP ECG/PFT Slot)
 let selectedCollectionDate = "";
@@ -264,6 +266,7 @@ function handleHeaderPincodeChange(rawVal, silent = false) {
     if (cleanPin.length < 6) {
         statusEl.className = "header-pin-status empty";
         statusEl.innerText = "Check Home Collection";
+        validateCheckout();
         return;
     }
 
@@ -288,6 +291,7 @@ function handleHeaderPincodeChange(rawVal, silent = false) {
     if (currentView === "cart" && cart.length > 0) {
         renderStep3AddressMode();
         calculateFinalBill();
+        validateCheckout();
     }
 }
 
@@ -545,16 +549,33 @@ function buildMergedSavedMembers(data) {
 }
 
 function buildMergedSavedAddresses(data) {
-    const list = Array.isArray(data.saved_addresses) ? [...data.saved_addresses] : [];
-    if (list.length === 0 && data.address && data.pincode) {
+    const rawList = Array.isArray(data.saved_addresses) ? data.saved_addresses : [];
+    const list = rawList.map((a, idx) => {
+        const line = String(a.address_line || a.address || a.full_address || a.area || "").trim();
+        const area = String(a.area || "").trim();
+        const pin = String(a.pincode || data.pincode || "").replace(/\D/g, "");
+        return {
+            ...a,
+            id: a.id || ("addr_" + (idx + 1)),
+            label: a.label || "Home",
+            area: area,
+            city: a.city || a.city_village || data.city || "Bahadurgarh",
+            pincode: pin,
+            address_line: line,
+            full_address: a.full_address || (line && area && !line.includes(area) ? `${line}, ${area}` : line)
+        };
+    });
+
+    if (list.length === 0 && (data.address || data.area)) {
+        const line = String(data.address || data.area || "").trim();
         list.push({
             id: "addr_default_1",
             label: "Home",
             area: data.area || "",
             city: data.city || data.city_village || "Bahadurgarh",
             pincode: String(data.pincode || "").replace(/\D/g, ""),
-            address_line: data.address,
-            full_address: `${data.address}${data.area ? ", " + data.area : ""}`,
+            address_line: line,
+            full_address: `${line}${data.area && !line.includes(data.area) ? ", " + data.area : ""}`,
             lat: data.location_lat || "",
             lng: data.location_lng || "",
             map_link: data.map_link || ""
@@ -566,7 +587,6 @@ function buildMergedSavedAddresses(data) {
 function ensureFirstAddressPreselected() {
     if (savedAddresses.length === 0) return null;
     if (!selectedAddressId || !savedAddresses.some(a => a.id === selectedAddressId)) {
-        // Pre-select the 1st saved address automatically
         selectedAddressId = savedAddresses[0].id;
     }
     const firstOrSelected = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
@@ -574,7 +594,7 @@ function ensureFirstAddressPreselected() {
         bookingData.area = firstOrSelected.area || "";
         bookingData.city = String(firstOrSelected.city || "Bahadurgarh").toLowerCase();
         bookingData.pincode = firstOrSelected.pincode || "";
-        bookingData.address = firstOrSelected.full_address || `${firstOrSelected.address_line}, ${firstOrSelected.area}`;
+        bookingData.address = firstOrSelected.full_address || firstOrSelected.address_line || firstOrSelected.area || "";
         bookingData.lat = firstOrSelected.lat || "";
         bookingData.lng = firstOrSelected.lng || "";
         bookingData.map_link = firstOrSelected.map_link || "";
@@ -629,6 +649,7 @@ async function startRealtimePatientSync() {
             const plan = String(data.current_plan_status || data.plan || "basic").toLowerCase().trim();
             userPlanStatus = plan;
 
+            localStorage.setItem("bhavya_uid", authUser.uid);
             localStorage.setItem("bhavya_plan_cache", plan);
             localStorage.setItem("bhavya_user_id", pUserId);
             if (pName) localStorage.setItem("bhavya_name", pName);
@@ -1508,7 +1529,8 @@ function toggleView(view) {
 // 12. 5-STEP ACCORDION CHECKOUT CONTROLLER
 // =======================================================
 function toggleAccordionStep(stepNum) {
-    const isLoggedIn = !!(localStorage.getItem("bhavya_uid") || localStorage.getItem("bhavya_user_id"));
+    const fbUser = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
+    const isLoggedIn = !!(fbUser || localStorage.getItem("bhavya_uid") || localStorage.getItem("bhavya_user_id") || document.getElementById("accStep1")?.classList.contains("done"));
     if (stepNum > 1 && !isLoggedIn) {
         showToast("Please complete Step 1 (Mobile Login) first.", "error");
         setActiveAccordionStep(1);
@@ -1556,6 +1578,7 @@ async function syncLoggedInAccordionState() {
         try {
             const authUser = await getAuthUser();
             if (authUser) {
+                localStorage.setItem("bhavya_uid", authUser.uid);
                 const doc = await db.collection("patients").doc(authUser.uid).get();
                 if (doc.exists) {
                     const data = doc.data();
@@ -1811,7 +1834,7 @@ async function submitPostLoginPrefs() {
 }
 
 // =======================================================
-// 14. STEP 2: MULTIPLE MEMBER SELECTION + VIP vs BASIC PRICING
+// 14. STEP 2: MULTIPLE MEMBER SELECTION + EDIT MEMBER + VIP/BASIC
 // =======================================================
 function renderSavedMembersList() {
     const container = document.getElementById("savedMembersListContainer");
@@ -1834,15 +1857,17 @@ function renderSavedMembersList() {
         return;
     }
 
-    toggleAddMemberSubform(false);
+    if (!editingMemberId) {
+        toggleAddMemberSubform(false);
+    }
 
     const isAccountVip = (userPlanStatus === "vip" || userPlanStatus === "pending");
 
     let html = "";
     savedMembers.forEach(m => {
         const isSel = selectedMemberIds.includes(m.id);
-        const ageVal = m.age || calcAgeFromDob(m.dob);
-        const subMeta = [ageVal ? `${ageVal} Yrs` : "", m.gender || ""].filter(Boolean).join(" • ") || "Complete DOB & Gender to select";
+        const ageVal = (m.age !== undefined && m.age !== null && m.age !== "") ? m.age : calcAgeFromDob(m.dob);
+        const subMeta = [ageVal !== "" ? `${ageVal} Yrs` : "", m.gender || ""].filter(Boolean).join(" • ") || "Tap Edit to complete DOB & Gender";
         const isVipMem = isAccountVip && (m.is_vip_member || vipMembersList.some(v => String(v).trim().toLowerCase() === String(m.name || "").trim().toLowerCase()));
 
         const badgeHtml = isVipMem
@@ -1851,9 +1876,11 @@ function renderSavedMembersList() {
                 ? `<span style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; font-size:10px; font-weight:800; padding:2px 8px; border-radius:999px;">Basic Rate</span>`
                 : "");
 
+        const safeId = escapeHtml(m.id).replace(/'/g, "\\'");
+
         html += `
-            <div class="saved-item-card ${isSel ? "selected" : ""}" onclick="toggleSavedMemberSelection('${escapeHtml(m.id)}')">
-                <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+            <div class="saved-item-card ${isSel ? "selected" : ""}" onclick="toggleSavedMemberSelection('${safeId}')">
+                <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
                     <span class="saved-check-box">${isSel ? "✓" : ""}</span>
                     <div style="min-width:0;">
                         <div style="font-size:14px; font-weight:800; color:var(--text-main); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
@@ -1863,6 +1890,9 @@ function renderSavedMembersList() {
                         <div style="font-size:11.5px; color:var(--text-muted); font-weight:600; margin-top:2px;">${escapeHtml(subMeta)}</div>
                     </div>
                 </div>
+                <button type="button" onclick="event.stopPropagation(); editBookingMember('${safeId}');" title="Edit Member" style="background:#eff6ff; color:var(--primary); border:1px solid #bfdbfe; padding:6px 10px; border-radius:8px; font-size:11.5px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:4px; flex-shrink:0;">
+                    <i class="fas fa-pen" style="font-size:10px;"></i> Edit
+                </button>
             </div>`;
     });
 
@@ -1921,27 +1951,61 @@ function toggleSavedMemberSelection(memberId) {
     validateCheckout();
 }
 
-function toggleAddMemberSubform(show) {
+function toggleAddMemberSubform(show, isEditMode = false) {
     const form = document.getElementById("addMemberSubform");
     const btn = document.getElementById("btnShowAddMemberForm");
     if (!form) return;
 
-    if (show) {
-        const nInp = document.getElementById("newMemberName");
-        const dInp = document.getElementById("newMemberDob");
-        const gInp = document.getElementById("newMemberGender");
-        if (nInp) nInp.value = "";
-        if (dInp) dInp.value = "";
-        if (gInp) gInp.value = "";
-        if (typeof onMemberDobUpdated === "function") onMemberDobUpdated();
+    const headingEl = form.querySelector("strong");
+    const saveBtn = form.querySelector("button.btn-main");
 
+    if (show) {
+        if (!isEditMode) {
+            editingMemberId = "";
+            const nInp = document.getElementById("newMemberName");
+            const dInp = document.getElementById("newMemberDob");
+            const gInp = document.getElementById("newMemberGender");
+            if (nInp) nInp.value = "";
+            if (dInp) dInp.value = "";
+            if (gInp) gInp.value = "";
+            if (typeof onMemberDobUpdated === "function") onMemberDobUpdated();
+            if (headingEl) headingEl.innerHTML = '<i class="fas fa-user-plus"></i> Family Member Details';
+            if (saveBtn) saveBtn.innerHTML = '<i class="fas fa-check"></i> Save Member';
+        }
         form.style.display = "block";
         if (btn) btn.style.display = "none";
     } else {
+        editingMemberId = "";
         form.style.display = "none";
         if (btn) btn.style.display = "flex";
+        if (headingEl) headingEl.innerHTML = '<i class="fas fa-user-plus"></i> Family Member Details';
+        if (saveBtn) saveBtn.innerHTML = '<i class="fas fa-check"></i> Save Member';
     }
 }
+
+window.editBookingMember = function (memberId) {
+    const member = savedMembers.find(m => String(m.id) === String(memberId));
+    if (!member) return;
+
+    editingMemberId = member.id;
+    toggleAddMemberSubform(true, true);
+
+    const form = document.getElementById("addMemberSubform");
+    const headingEl = form ? form.querySelector("strong") : null;
+    const saveBtn = form ? form.querySelector("button.btn-main") : null;
+    if (headingEl) headingEl.innerHTML = '<i class="fas fa-user-edit"></i> Edit Family Member';
+    if (saveBtn) saveBtn.innerHTML = '<i class="fas fa-check"></i> Update Member';
+
+    const nInp = document.getElementById("newMemberName");
+    const dInp = document.getElementById("newMemberDob");
+    const gInp = document.getElementById("newMemberGender");
+    if (nInp) nInp.value = member.name || "";
+    if (dInp) dInp.value = member.dob || "";
+    if (gInp) gInp.value = member.gender || "";
+
+    if (typeof onMemberDobUpdated === "function") onMemberDobUpdated();
+    if (form) form.scrollIntoView({ behavior: "smooth", block: "nearest" });
+};
 
 async function saveNewFamilyMember() {
     const name = String(document.getElementById("newMemberName")?.value || "").trim();
@@ -1967,9 +2031,14 @@ async function saveNewFamilyMember() {
         return showMsg("Please select a valid Date of Birth.", "Invalid Date of Birth");
     }
 
-    const isVipMatch = vipMembersList.some(v => String(v).trim().toLowerCase() === name.toLowerCase());
-    const existingIdx = savedMembers.findIndex(m => String(m.name || "").trim().toLowerCase() === name.toLowerCase());
+    const isEditing = !!editingMemberId;
+    let existingIdx = isEditing
+        ? savedMembers.findIndex(m => String(m.id) === String(editingMemberId))
+        : savedMembers.findIndex(m => String(m.name || "").trim().toLowerCase() === name.toLowerCase());
+
     const memberId = existingIdx > -1 ? savedMembers[existingIdx].id : ("mem_" + Date.now());
+    const isVipMatch = vipMembersList.some(v => String(v).trim().toLowerCase() === name.toLowerCase()) ||
+        (existingIdx > -1 && !!savedMembers[existingIdx].is_vip_member && vipMembersList.some(v => String(v).trim().toLowerCase() === String(savedMembers[existingIdx].name || "").trim().toLowerCase()));
 
     const memberObj = {
         id: memberId,
@@ -2010,7 +2079,8 @@ async function saveNewFamilyMember() {
 
     toggleAddMemberSubform(false);
     renderSavedMembersList();
-    showToast(`${name} added & selected!`, "success");
+    validateCheckout();
+    showToast(isEditing ? `${name} updated!` : `${name} added & selected!`, "success");
 }
 
 function confirmStep2Member() {
@@ -2020,15 +2090,13 @@ function confirmStep2Member() {
     }
 
     const incompleteMember = selectedList.find(m => {
-        const ageVal = m.age || calcAgeFromDob(m.dob);
+        const ageVal = (m.age !== undefined && m.age !== null && m.age !== "") ? m.age : calcAgeFromDob(m.dob);
         return !m.dob || !m.gender || ageVal === "";
     });
 
     if (incompleteMember) {
-        toggleAddMemberSubform(true);
-        const nInp = document.getElementById("newMemberName");
-        if (nInp) nInp.value = incompleteMember.name;
-        return showMsg(`Please complete Date of Birth and Gender for ${incompleteMember.name} and click Save Member.`, "DOB & Gender Required");
+        editBookingMember(incompleteMember.id);
+        return showMsg(`Please complete Date of Birth and Gender for ${incompleteMember.name} and click Update Member.`, "DOB & Gender Required");
     }
 
     applySelectedMembersPricing(true);
@@ -2036,7 +2104,7 @@ function confirmStep2Member() {
 
     if (selectedList.length === 1) {
         const m = selectedList[0];
-        const ageVal = m.age || calcAgeFromDob(m.dob);
+        const ageVal = (m.age !== undefined && m.age !== null && m.age !== "") ? m.age : calcAgeFromDob(m.dob);
         document.getElementById("accSum2").innerText = `${m.name} (${ageVal}Y, ${m.gender})`;
     } else {
         document.getElementById("accSum2").innerText = `${selectedList.length} Members (${selectedList.map(m => m.name.split(" ")[0]).join(", ")})`;
@@ -2050,7 +2118,7 @@ function confirmStep2Member() {
 }
 
 // =======================================================
-// 15. STEP 3: ADDRESS ONLY (PATIENT ADDRESS OR CENTRE VISIT)
+// 15. STEP 3: ADDRESS ONLY (PATIENT ADDRESS + EDIT OR CENTRE VISIT)
 // =======================================================
 function renderStep3AddressMode() {
     const box = document.getElementById("step3CollectionModeBox");
@@ -2092,7 +2160,6 @@ function renderStep3AddressMode() {
 
     box.innerHTML = html;
 
-    // Show Patient Address OR Centre Address Card cleanly
     if (isHomeSelected) {
         if (patientWrap) patientWrap.style.display = "block";
         if (centreCard) centreCard.style.display = "none";
@@ -2140,7 +2207,9 @@ function renderSavedAddressesList() {
         return;
     }
 
-    toggleAddAddressSubform(false);
+    if (!editingAddressId) {
+        toggleAddAddressSubform(false);
+    }
 
     let html = "";
     savedAddresses.forEach((addr, index) => {
@@ -2153,9 +2222,12 @@ function renderSavedAddressesList() {
             ? `<span style="background:#dcfce7; color:#166534; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;">Home Collection ✓</span>`
             : `<span style="background:#fef3c7; color:#92400e; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;">Centre Visit Only</span>`;
 
+        const safeId = escapeHtml(addr.id).replace(/'/g, "\\'");
+        const lineText = addr.address_line || addr.full_address || addr.area || "";
+
         html += `
-            <div class="saved-item-card ${isSel ? "selected" : ""}" onclick="selectSavedAddress('${escapeHtml(addr.id)}')">
-                <div style="display:flex; align-items:flex-start; gap:10px; min-width:0;">
+            <div class="saved-item-card ${isSel ? "selected" : ""}" onclick="selectSavedAddress('${safeId}')">
+                <div style="display:flex; align-items:flex-start; gap:10px; min-width:0; flex:1;">
                     <span class="saved-radio-dot" style="margin-top:2px;">${isSel ? "✓" : ""}</span>
                     <div style="min-width:0;">
                         <div style="font-size:13.5px; font-weight:800; color:var(--text-main); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
@@ -2164,10 +2236,13 @@ function renderSavedAddressesList() {
                             ${pinBadge}
                         </div>
                         <div style="font-size:11.5px; color:var(--text-muted); font-weight:600; margin-top:2px; line-height:1.4;">
-                            ${escapeHtml(addr.address_line)}${addr.area ? ", " + escapeHtml(addr.area) : ""}, ${escapeHtml(addr.city)} - <b>${escapeHtml(addr.pincode)}</b>
+                            ${escapeHtml(lineText)}${addr.area && !lineText.includes(addr.area) ? ", " + escapeHtml(addr.area) : ""}, ${escapeHtml(addr.city)} - <b>${escapeHtml(addr.pincode)}</b>
                         </div>
                     </div>
                 </div>
+                <button type="button" onclick="event.stopPropagation(); editBookingAddress('${safeId}');" title="Edit Address" style="background:#eff6ff; color:var(--primary); border:1px solid #bfdbfe; padding:6px 10px; border-radius:8px; font-size:11.5px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:4px; flex-shrink:0;">
+                    <i class="fas fa-pen" style="font-size:10px;"></i> Edit
+                </button>
             </div>`;
     });
 
@@ -2181,7 +2256,7 @@ function selectSavedAddress(addrId) {
         bookingData.area = addr.area || "";
         bookingData.city = String(addr.city || "Bahadurgarh").toLowerCase();
         bookingData.pincode = addr.pincode || "";
-        bookingData.address = addr.full_address || `${addr.address_line}, ${addr.area}`;
+        bookingData.address = addr.full_address || addr.address_line || addr.area || "";
         bookingData.lat = addr.lat || "";
         bookingData.lng = addr.lng || "";
         bookingData.map_link = addr.map_link || "";
@@ -2196,30 +2271,76 @@ function selectSavedAddress(addrId) {
     validateCheckout();
 }
 
-function toggleAddAddressSubform(show) {
+function toggleAddAddressSubform(show, isEditMode = false) {
     const form = document.getElementById("addAddressSubform");
     const btn = document.getElementById("btnShowAddAddressForm");
     if (!form) return;
 
-    if (show) {
-        const headerPin = document.getElementById("headerPincodeInput")?.value || "";
-        const pinInp = document.getElementById("newAddrPincode");
-        const areaInp = document.getElementById("newAddrArea");
-        const cityInp = document.getElementById("newAddrCity");
-        const lineInp = document.getElementById("newAddrLine");
-        if (pinInp) pinInp.value = headerPin.length === 6 ? headerPin : "";
-        if (areaInp) areaInp.value = "";
-        if (cityInp) cityInp.value = "";
-        if (lineInp) lineInp.value = "";
-        pendingTempGps = { lat: "", lng: "", map_link: "" };
+    const headingEl = form.querySelector("strong");
+    const saveBtn = form.querySelector("button.btn-main");
 
+    if (show) {
+        if (!isEditMode) {
+            editingAddressId = "";
+            const headerPin = document.getElementById("headerPincodeInput")?.value || "";
+            const lblInp = document.getElementById("newAddrLabel");
+            const pinInp = document.getElementById("newAddrPincode");
+            const areaInp = document.getElementById("newAddrArea");
+            const cityInp = document.getElementById("newAddrCity");
+            const lineInp = document.getElementById("newAddrLine");
+            if (lblInp) lblInp.value = "Home";
+            if (pinInp) pinInp.value = headerPin.length === 6 ? headerPin : "";
+            if (areaInp) areaInp.value = "";
+            if (cityInp) cityInp.value = "";
+            if (lineInp) lineInp.value = "";
+            pendingTempGps = { lat: "", lng: "", map_link: "" };
+            if (headingEl) headingEl.innerHTML = '<i class="fas fa-home"></i> Add New Address';
+            if (saveBtn) saveBtn.innerHTML = '<i class="fas fa-check"></i> Save Address';
+        }
         form.style.display = "block";
         if (btn) btn.style.display = "none";
     } else {
+        editingAddressId = "";
         form.style.display = "none";
         if (btn) btn.style.display = "flex";
+        if (headingEl) headingEl.innerHTML = '<i class="fas fa-home"></i> Add New Address';
+        if (saveBtn) saveBtn.innerHTML = '<i class="fas fa-check"></i> Save Address';
     }
 }
+
+window.editBookingAddress = function (addrId) {
+    const addr = savedAddresses.find(a => String(a.id) === String(addrId));
+    if (!addr) return;
+
+    editingAddressId = addr.id;
+    toggleAddAddressSubform(true, true);
+
+    const form = document.getElementById("addAddressSubform");
+    const headingEl = form ? form.querySelector("strong") : null;
+    const saveBtn = form ? form.querySelector("button.btn-main") : null;
+    if (headingEl) headingEl.innerHTML = '<i class="fas fa-edit"></i> Edit Collection Address';
+    if (saveBtn) saveBtn.innerHTML = '<i class="fas fa-check"></i> Update Address';
+
+    const lblInp = document.getElementById("newAddrLabel");
+    const pinInp = document.getElementById("newAddrPincode");
+    const areaInp = document.getElementById("newAddrArea");
+    const cityInp = document.getElementById("newAddrCity");
+    const lineInp = document.getElementById("newAddrLine");
+
+    if (lblInp) lblInp.value = addr.label || "Home";
+    if (pinInp) pinInp.value = addr.pincode || "";
+    if (areaInp) areaInp.value = addr.area || "";
+    if (cityInp) cityInp.value = addr.city || "Bahadurgarh";
+    if (lineInp) lineInp.value = addr.address_line || addr.address || addr.full_address || "";
+
+    pendingTempGps = {
+        lat: addr.lat || "",
+        lng: addr.lng || "",
+        map_link: addr.map_link || ""
+    };
+
+    if (form) form.scrollIntoView({ behavior: "smooth", block: "nearest" });
+};
 
 function detectPatientLocation() {
     const btn = document.getElementById("btnDetectLocation");
@@ -2307,7 +2428,12 @@ async function saveNewCollectionAddress() {
         return showMsg("Please enter 6-digit Pincode, Sector/Area, City, and Complete House/Street Address.", "Incomplete Address");
     }
 
-    const addrId = "addr_" + Date.now();
+    const isEditing = !!editingAddressId;
+    const existingIdx = isEditing
+        ? savedAddresses.findIndex(a => String(a.id) === String(editingAddressId))
+        : -1;
+    const addrId = existingIdx > -1 ? savedAddresses[existingIdx].id : ("addr_" + Date.now());
+
     const addrObj = {
         id: addrId,
         label: label,
@@ -2321,25 +2447,38 @@ async function saveNewCollectionAddress() {
         map_link: pendingTempGps.map_link || ""
     };
 
-    savedAddresses.push(addrObj);
+    if (existingIdx > -1) {
+        savedAddresses[existingIdx] = addrObj;
+    } else {
+        savedAddresses.push(addrObj);
+    }
     selectedAddressId = addrId;
+
+    bookingData.area = addrObj.area;
+    bookingData.city = addrObj.city.toLowerCase();
+    bookingData.pincode = addrObj.pincode;
+    bookingData.address = addrObj.full_address;
+    bookingData.lat = addrObj.lat;
+    bookingData.lng = addrObj.lng;
+    bookingData.map_link = addrObj.map_link;
 
     handleHeaderPincodeChange(pincode, true);
 
     const authUser = await getAuthUser();
     if (db && authUser) {
+        const primaryAddr = savedAddresses[0] || addrObj;
         await savePatientToFirebase({
             saved_addresses: savedAddresses,
-            area: area,
-            city: city,
-            city_village: city,
-            pincode: pincode,
-            address: addrLine
+            area: primaryAddr.area,
+            city: primaryAddr.city,
+            city_village: primaryAddr.city,
+            pincode: primaryAddr.pincode,
+            address: primaryAddr.address_line
         });
         db.collection("patients").doc(authUser.uid).collection("addresses").doc(addrId).set({
             ...addrObj,
             uid: authUser.uid,
-            created_at: firebase.firestore.FieldValue.serverTimestamp()
+            updated_at: firebase.firestore.FieldValue.serverTimestamp()
         }, { merge: true }).catch(() => {});
     }
 
@@ -2347,7 +2486,8 @@ async function saveNewCollectionAddress() {
     renderSavedAddressesList();
     renderStep3AddressMode();
     calculateFinalBill();
-    showToast("Address saved!", "success");
+    validateCheckout();
+    showToast(isEditing ? "Address updated!" : "Address saved!", "success");
 }
 
 function confirmStep3Address() {
@@ -2368,16 +2508,25 @@ function confirmStep3Address() {
         if (!addr) {
             return showMsg("Please add a Patient Address or choose Centre Visit.", "Address Required");
         }
+        const headerPin = String(document.getElementById("headerPincodeInput")?.value || "").replace(/\D/g, "");
+        const effPin = String(addr.pincode || headerPin || "").replace(/\D/g, "");
+        const effLine = String(addr.address_line || addr.full_address || addr.address || addr.area || "").trim();
+
+        if (effPin.length !== 6 || !effLine) {
+            editBookingAddress(addr.id);
+            return showMsg("Please complete Pincode and House/Street Address, then tap Update Address.", "Address Incomplete");
+        }
+
         bookingData.area = addr.area || "";
         bookingData.city = String(addr.city || "Bahadurgarh").toLowerCase();
-        bookingData.pincode = addr.pincode || "";
-        bookingData.address = addr.full_address || `${addr.address_line}, ${addr.area}`;
+        bookingData.pincode = effPin;
+        bookingData.address = addr.full_address || `${effLine}${addr.area ? ", " + addr.area : ""}`;
         bookingData.lat = addr.lat || "";
         bookingData.lng = addr.lng || "";
         bookingData.map_link = addr.map_link || "";
 
         document.getElementById("accStep3").classList.add("done");
-        document.getElementById("accSum3").innerText = `${addr.label || "Home"} • ${addr.area || addr.pincode}`;
+        document.getElementById("accSum3").innerText = `${addr.label || "Home"} • ${addr.area || effPin}`;
     }
 
     initDefaultStep4DateSlots();
@@ -2413,7 +2562,6 @@ function initDefaultStep4DateSlots() {
 
     renderStep4DateTimeVisibility();
 
-    // 1. Common Labs Date & Time
     const dateInp = document.getElementById("step4DateInput");
     if (dateInp) dateInp.min = todayIso;
     if (!selectedCollectionDate) selectedCollectionDate = todayIso;
@@ -2423,7 +2571,6 @@ function initDefaultStep4DateSlots() {
     if (typeof refreshCollectionDateVisualBar === "function") refreshCollectionDateVisualBar();
     renderStep4TimeSlots(selectedCollectionDate);
 
-    // 2. Separate VIP ECG + PFT + 50+ Body Parameters Date & Time
     const vipDateInp = document.getElementById("vipEcgDateInput");
     if (vipDateInp) vipDateInp.min = todayIso;
     if (!vipEcgCollectionDate) vipEcgCollectionDate = todayIso;
@@ -2531,7 +2678,6 @@ function selectStep4TimeSlot(timeStr) {
     validateCheckout();
 }
 
-// Separate VIP ECG + PFT + 50+ Body Parameters Date & Time Handlers
 function updateVipEcgQuickDateHighlight(todayIso, tomorrowIso) {
     const cToday = document.getElementById("vipChipDateToday");
     const cTomorrow = document.getElementById("vipChipDateTomorrow");
@@ -2581,7 +2727,6 @@ function selectVipEcgTimeSlot(timeStr) {
 
 function syncLabSlotsMap() {
     labSlots = {};
-    // All pathology / regular labs share the exact same Date & Time
     cart.forEach(item => {
         if (isVipEcgPftItem(item)) return;
         const lid = item.selected_lab_id || "BHAVYA_DIAGNOSTICS";
@@ -2592,7 +2737,6 @@ function syncLabSlotsMap() {
         };
     });
 
-    // VIP ECG + PFT + 50+ Body Parameters uses its own separate slot entry
     if (hasVipEcgPftInCart()) {
         labSlots["VIP_ECG_PFT_CENTRE"] = {
             date: vipEcgCollectionDate || "",
@@ -2743,7 +2887,6 @@ function autoAssignGroupLabs() {
         cluster.items.forEach(ci => {
             const orig = cart[ci.originalIndex];
             if (!orig) return;
-            // Preserve individual user override if still valid for this item
             const itemLabs = getLabsForService(orig);
             const curItemLabValid = itemLabs.find(l => l.lab_id === orig.selected_lab_id);
             if (curItemLabValid) {
@@ -2813,7 +2956,6 @@ window.applyLabChangeForCartItem = function (cartIdx, labId, rawLabel) {
     cart[cartIdx].selected_lab_id = labId;
     cart[cartIdx].selected_lab_name = rawLabel;
 
-    // Both labs keep the exact same Step 4 Date & Time
     syncLabSlotsMap();
     localStorage.setItem("bhavyaCart", JSON.stringify(cart));
 
@@ -2950,7 +3092,6 @@ function renderSelectedPackagesSection() {
         const hasMultipleLabs = availableLabs.length > 1 && !isVipEcgPftItem(item);
         const labDisplay = item.selected_lab_name || (availableLabs[0] && availableLabs[0].raw_label) || "Bhavya Diagnostics (NABL)";
 
-        // Show "Change Lab" button ONLY when >1 labs are available for this item
         const changeLabBtnHtml = hasMultipleLabs
             ? `<button type="button" class="btn-change-lab" onclick="openChangeLabModal(${idx})"><i class="fas fa-exchange-alt"></i> Change Lab</button>`
             : "";
@@ -3427,7 +3568,6 @@ function calculateFinalBill() {
     finalBill.promoCode = promoCode;
     finalBill.totalPayable = totalPayable;
 
-    // Update Rate & Discount Summary Card (Directly below Selected Package/Tests)
     const tAmt = document.getElementById("totalAmt");
     if (tAmt) tAmt.innerText = totalPayable;
 
@@ -3515,21 +3655,36 @@ function validateCheckout() {
         return;
     }
 
-    const isLoggedIn = !!(localStorage.getItem("bhavya_uid") || localStorage.getItem("bhavya_user_id"));
+    const fbUser = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
+    const isLoggedIn = !!(
+        fbUser ||
+        localStorage.getItem("bhavya_uid") ||
+        localStorage.getItem("bhavya_user_id") ||
+        document.getElementById("accStep1")?.classList.contains("done")
+    );
+
     const selectedList = getSelectedMembersObjects();
-    const hasValidMembers = selectedList.length > 0 && selectedList.every(m => m.name && (m.dob || m.age !== "") && m.gender);
+    const hasValidMembers = selectedList.length > 0 && selectedList.every(m => {
+        const ageVal = (m.age !== undefined && m.age !== null && m.age !== "") ? m.age : calcAgeFromDob(m.dob);
+        return !!(m.name && m.gender && (m.dob || ageVal !== ""));
+    });
 
     const campActive = isCampBookingMode && campConfig && campConfig.active;
     const isCentreMode = campActive || selectedFulfillmentGlobal === "center" || !hasNonVipEcgItemsInCart();
     const addr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
-    const hasValidAddr = isCentreMode ? true : !!(addr && addr.pincode && addr.address_line);
+    const headerPin = String(document.getElementById("headerPincodeInput")?.value || "").replace(/\D/g, "");
+    const effectivePin = String((addr && addr.pincode) || bookingData.pincode || headerPin || "").replace(/\D/g, "");
+    const effectiveAddrText = String((addr && (addr.address_line || addr.full_address || addr.address || addr.area)) || bookingData.address || "").trim();
+    const hasValidAddr = isCentreMode ? true : !!(effectivePin.length === 6 && effectiveAddrText);
 
     const hasRegular = hasNonVipEcgItemsInCart();
     const hasVipEcg = hasVipEcgPftInCart();
     const hasRegularSlot = !hasRegular || !!(selectedCollectionDate && selectedCollectionTime);
     const hasVipSlot = !hasVipEcg || !!(vipEcgCollectionDate && vipEcgCollectionTime);
 
-    btn.disabled = !(isLoggedIn && hasValidMembers && hasValidAddr && hasRegularSlot && hasVipSlot);
+    const ready = isLoggedIn && hasValidMembers && hasValidAddr && hasRegularSlot && hasVipSlot;
+    btn.disabled = !ready;
+    if (ready) btn.removeAttribute("disabled");
 }
 
 // =======================================================
@@ -3551,18 +3706,23 @@ async function finalizeBooking() {
     }
 
     const selectedList = getSelectedMembersObjects();
-    const invalidMem = selectedList.find(m => !m.name || (!m.dob && m.age === "") || !m.gender);
+    const invalidMem = selectedList.find(m => {
+        const ageVal = (m.age !== undefined && m.age !== null && m.age !== "") ? m.age : calcAgeFromDob(m.dob);
+        return !m.name || !m.gender || (!m.dob && ageVal === "");
+    });
     if (selectedList.length === 0 || invalidMem) {
         showMsg("Please select or complete Member Details (Name, DOB, Gender) in Step 2.", "Member Required");
         setActiveAccordionStep(2);
+        if (invalidMem) editBookingMember(invalidMem.id);
         return;
     }
 
     const campActive = isCampBookingMode && campConfig && campConfig.active;
     const isCentreMode = campActive || selectedFulfillmentGlobal === "center" || !hasNonVipEcgItemsInCart();
     const addr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
+    const headerPin = String(document.getElementById("headerPincodeInput")?.value || "").replace(/\D/g, "");
 
-    if (!isCentreMode && !addr) {
+    if (!isCentreMode && !addr && !bookingData.address) {
         showMsg("Please select or add a Patient Address in Step 3.", "Address Required");
         setActiveAccordionStep(3);
         return;
@@ -3592,7 +3752,7 @@ async function finalizeBooking() {
             id: m.id,
             name: m.name,
             dob: m.dob || "",
-            age: m.age || calcAgeFromDob(m.dob),
+            age: (m.age !== undefined && m.age !== null && m.age !== "") ? m.age : calcAgeFromDob(m.dob),
             gender: m.gender || "",
             is_vip_member: !!m.is_vip_member
         }));
@@ -3648,14 +3808,16 @@ async function finalizeBooking() {
         const totalLabCost = enrichedCart.reduce((sum, item) => sum + ((Number(item.lab_cost) || 0) * (Number(item.qty) || 1)), 0);
         const effectivePricingTier = campActive ? "camp" : (isBookingForOtherPatient ? "basic" : userPlanStatus);
         const finalNetPayable = finalBill.totalPayable;
-        const primaryAge = primaryMember.age || calcAgeFromDob(primaryMember.dob);
+        const primaryAge = (primaryMember.age !== undefined && primaryMember.age !== null && primaryMember.age !== "") ? primaryMember.age : calcAgeFromDob(primaryMember.dob);
 
         syncLabSlotsMap();
 
-        const finalArea = isCentreMode ? "Main Jhajjar Road" : (addr.area || "");
-        const finalCity = isCentreMode ? "bahadurgarh" : String(addr.city || "Bahadurgarh").toLowerCase();
-        const finalPin = isCentreMode ? "124507" : (addr.pincode || "");
-        const finalAddress = isCentreMode ? BHAVYA_CENTRE_ADDRESS : (addr.full_address || `${addr.address_line}, ${addr.area}`);
+        const finalArea = isCentreMode ? "Main Jhajjar Road" : ((addr && addr.area) || bookingData.area || "");
+        const finalCity = isCentreMode ? "bahadurgarh" : String((addr && addr.city) || bookingData.city || "Bahadurgarh").toLowerCase();
+        const finalPin = isCentreMode ? "124507" : String((addr && addr.pincode) || bookingData.pincode || headerPin || "").replace(/\D/g, "");
+        const finalAddress = isCentreMode
+            ? BHAVYA_CENTRE_ADDRESS
+            : ((addr && (addr.full_address || addr.address_line || addr.address || addr.area)) || bookingData.address || "");
 
         await db.collection("bookings").doc(orderId).set({
             order_id: orderId,
@@ -3679,9 +3841,9 @@ async function finalizeBooking() {
             city: finalCity,
             pincode: finalPin,
             address: finalAddress,
-            location_lat: isCentreMode ? "" : (addr.lat || ""),
-            location_lng: isCentreMode ? "" : (addr.lng || ""),
-            map_link: isCentreMode ? "" : (addr.map_link || ""),
+            location_lat: isCentreMode ? "" : ((addr && addr.lat) || bookingData.lat || ""),
+            location_lng: isCentreMode ? "" : ((addr && addr.lng) || bookingData.lng || ""),
+            map_link: isCentreMode ? "" : ((addr && addr.map_link) || bookingData.map_link || ""),
             pricing_tier: effectivePricingTier,
             is_vip_pending_booking: !campActive && !isBookingForOtherPatient && userPlanStatus === "pending",
             cart_items: enrichedCart,
