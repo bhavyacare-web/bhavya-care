@@ -240,7 +240,6 @@ function isPincodeServiceable(pincode) {
     if (cleanPin.length !== 6) return false;
     const rawPins = String(appRules.serviceable_pincodes || "").trim();
     if (!rawPins) {
-        // Default Bahadurgarh & nearby serviceable pincodes if sheet rule is empty
         return cleanPin.startsWith("1245");
     }
     const allowedList = rawPins.split(",").map(p => p.trim()).filter(Boolean);
@@ -260,21 +259,21 @@ function handleHeaderPincodeChange(rawVal, silent = false) {
 
     if (cleanPin.length < 6) {
         statusEl.className = "header-pin-status empty";
-        statusEl.innerText = "Check";
+        statusEl.innerText = "Check Home Collection";
         return;
     }
 
     const ok = isPincodeServiceable(cleanPin);
     if (ok) {
         statusEl.className = "header-pin-status ok";
-        statusEl.innerText = "Home ✓";
+        statusEl.innerText = "Home Collection ✓";
         bookingData.pincode = cleanPin;
         const newPinEl = document.getElementById("newAddrPincode");
         if (newPinEl && !newPinEl.value) newPinEl.value = cleanPin;
         if (!silent) showToast(`Home Sample Collection available at ${cleanPin}!`, "success");
     } else {
         statusEl.className = "header-pin-status no";
-        statusEl.innerText = "Center Only";
+        statusEl.innerText = "Center Visit Only";
         bookingData.pincode = cleanPin;
         selectedFulfillmentGlobal = "center";
         cart.forEach(item => { item.fulfillment = "center"; });
@@ -341,6 +340,16 @@ function getEffectiveItemPrice(serviceObj, forCart = false) {
     const basicP = formatPrice(serviceObj.basic_price || serviceObj.service_price);
     const vipP = formatPrice(serviceObj.vip_price || basicP);
     return useVipRate ? vipP : basicP;
+}
+
+function buildDiscountSublineHtml(mrpPrice, finalPrice, prefixNote = "") {
+    const mrp = Math.round(Number(mrpPrice || 0));
+    const rate = Math.round(Number(finalPrice || 0));
+    const saved = Math.max(0, mrp - rate);
+    if (saved <= 0) return "";
+    const pct = mrp > 0 ? Math.round((saved / mrp) * 100) : 0;
+    const prefix = prefixNote ? `${escapeHtml(prefixNote)} • ` : "";
+    return `<div class="mrp-row">${prefix}Save ₹${saved} (${pct}% OFF) • MRP: <span class="mrp">₹${mrp}</span></div>`;
 }
 
 // =======================================================
@@ -466,7 +475,6 @@ function buildMergedSavedMembers(data) {
     const existingSaved = Array.isArray(data.saved_members) ? [...data.saved_members] : [];
     const seenLower = new Set(existingSaved.map(m => String(m.name || "").trim().toLowerCase()));
 
-    // Ensure VIP members from VIP membership form always appear first with VIP flag
     const vipMerged = [];
     vipMembersList.forEach((vName, idx) => {
         const cleanV = String(vName || "").trim();
@@ -489,7 +497,6 @@ function buildMergedSavedMembers(data) {
         seenLower.add(low);
     });
 
-    // Ensure primary account holder is present if not already in VIP list
     if (primaryName && !seenLower.has(primaryName.trim().toLowerCase())) {
         vipMerged.push({
             id: "self_mem_1",
@@ -502,7 +509,6 @@ function buildMergedSavedMembers(data) {
         seenLower.add(primaryName.trim().toLowerCase());
     }
 
-    // Append all other family members saved previously
     existingSaved.forEach(m => {
         const low = String(m.name || "").trim().toLowerCase();
         if (!low) return;
@@ -521,7 +527,6 @@ function buildMergedSavedMembers(data) {
 
 function buildMergedSavedAddresses(data) {
     const list = Array.isArray(data.saved_addresses) ? [...data.saved_addresses] : [];
-    // Backward compatibility: if old single profile address exists and saved_addresses is empty
     if (list.length === 0 && data.address && data.pincode) {
         list.push({
             id: "addr_default_1",
@@ -588,14 +593,12 @@ async function startRealtimePatientSync() {
 
             welcomeEmailAlreadySent = !!data.welcome_email_sent;
 
-            // Merge saved members & VIP members
             savedMembers = buildMergedSavedMembers(data);
             if (savedMembers.length > 0 && (!selectedMemberId || !savedMembers.some(m => m.id === selectedMemberId))) {
                 selectedMemberId = savedMembers[0].id;
             }
             applySelectedMemberPricing(false);
 
-            // Merge saved multiple addresses
             savedAddresses = buildMergedSavedAddresses(data);
             if (savedAddresses.length > 0 && (!selectedAddressId || !savedAddresses.some(a => a.id === selectedAddressId))) {
                 selectedAddressId = savedAddresses[0].id;
@@ -620,7 +623,6 @@ async function startRealtimePatientSync() {
                 syncCartPricesWithCurrentPlan();
             }
 
-            // Pre-fill Step 1 preferences UI if user edits Step 1 later
             const notifEl = document.getElementById("postLoginNotifToggle");
             if (notifEl && typeof data.push_enabled === "boolean") notifEl.checked = data.push_enabled;
             const gmailEl = document.getElementById("postLoginGmailInput");
@@ -986,6 +988,7 @@ function handleAutoSuggest() {
     const renderRow = (m, isPkg) => {
         const priceToShow = getEffectiveItemPrice(m, false);
         const mrpToShow = formatPrice(m.service_price);
+        const saved = Math.max(0, Math.round(mrpToShow - priceToShow));
         const sId = String(m.service_id).replace(/'/g, "\\'");
         const safeName = formatText(m.service_name).replace(/'/g, "\\'").replace(/"/g, "&quot;");
         const safeType = String(m.service_type || "").replace(/'/g, "\\'");
@@ -1003,7 +1006,8 @@ function handleAutoSuggest() {
         return `<div class="suggest-row">
                     <div class="suggest-left" onclick="selectSuggested('${safeName}')">
                         <span class="suggest-name">${escapeHtml(formatText(m.service_name))}${badge}</span>
-                        <span class="suggest-price">₹${priceToShow} ${mrpToShow > priceToShow ? `<del style="color:#94a3b8; font-size:11px; margin-left:4px;">₹${mrpToShow}</del>` : ""}</span>
+                        <span class="suggest-price">₹${priceToShow}</span>
+                        ${saved > 0 ? `<div style="font-size:10.5px; color:#059669; font-weight:700;">Save ₹${saved} • <del style="color:#94a3b8;">MRP ₹${mrpToShow}</del></div>` : ""}
                     </div>
                     ${actionHtml}
                 </div>`;
@@ -1053,6 +1057,7 @@ function handleCartEndSearch() {
     const renderRow = (m, isPkg, includesTag = false) => {
         const priceToShow = getEffectiveItemPrice(m, true);
         const mrpToShow = formatPrice(m.service_price);
+        const saved = Math.max(0, Math.round(mrpToShow - priceToShow));
         const sId = String(m.service_id).replace(/'/g, "\\'");
         const safeName = formatText(m.service_name).replace(/'/g, "\\'").replace(/"/g, "&quot;");
         const safeType = String(m.service_type || "").replace(/'/g, "\\'");
@@ -1075,7 +1080,8 @@ function handleCartEndSearch() {
         return `<div class="suggest-row">
                     <div class="suggest-left" onclick="openServiceDetailsById('${sId}')">
                         <span class="suggest-name">${escapeHtml(formatText(m.service_name))}${badge}</span>
-                        <span class="suggest-price">₹${priceToShow} ${mrpToShow > priceToShow ? `<del style="color:#94a3b8; font-size:11px; margin-left:4px;">₹${mrpToShow}</del>` : ""}</span>
+                        <span class="suggest-price">₹${priceToShow}</span>
+                        ${saved > 0 ? `<div style="font-size:10.5px; color:#059669; font-weight:700;">Save ₹${saved} • <del style="color:#94a3b8;">MRP ₹${mrpToShow}</del></div>` : ""}
                         ${incNote}
                     </div>
                     ${actionHtml}
@@ -1154,7 +1160,7 @@ document.addEventListener("click", function (e) {
 });
 
 // =======================================================
-// 10. RENDER CATALOG SERVICES
+// 10. RENDER CATALOG SERVICES (RATE ON TOP, DISCOUNT BELOW)
 // =======================================================
 function renderServices(searchQuery = "") {
     const container = document.getElementById("servicesList");
@@ -1237,22 +1243,36 @@ function renderServices(searchQuery = "") {
             ? `<div class="qty-control"><button onclick="updateQty('${s_id}', -1, ${applicablePrice}, '${cleanName}', '${cleanType}')"><i class="fas fa-minus"></i></button><span class="qty-text">${currentQty}</span><button onclick="updateQty('${s_id}', 1, ${applicablePrice}, '${cleanName}', '${cleanType}')"><i class="fas fa-plus"></i></button></div>`
             : `<button class="add-to-cart-btn" onclick="updateQty('${s_id}', 1, ${applicablePrice}, '${cleanName}', '${cleanType}')">ADD +</button>`;
 
+        // RATE ALWAYS ON TOP, DISCOUNT & MRP BELOW RATE
         let pricingHtml = "";
         if (hasCampDiscount) {
+            const campSaved = Math.max(0, Math.round(totalMrp - campPrice));
             pricingHtml = `
-                <div class="camp-4price-box">
-                    <span class="c4-pill">MRP: <del>₹${totalMrp}</del></span>
-                    <span class="c4-pill">Basic: <del>₹${basicPrice}</del></span>
-                    <span class="c4-pill" style="background:#fef3c7; color:#92400e; border-color:#fde68a;">VIP: ₹${vipPrice}</span>
-                </div>
                 <div class="final-price" style="color:#059669;">
                     ₹${campPrice}
                     <span style="font-size:10px; font-weight:800; background:#d1fae5; color:#065f46; padding:2px 7px; border-radius:5px; border:1px solid #6ee7b7;">CAMP PRICE</span>
+                </div>
+                ${buildDiscountSublineHtml(totalMrp, campPrice, campSaved > 0 ? "Camp Discount" : "")}
+                <div class="camp-4price-box">
+                    <span class="c4-pill">Basic: <del>₹${basicPrice}</del></span>
+                    <span class="c4-pill" style="background:#fef3c7; color:#92400e; border-color:#fde68a;">VIP: ₹${vipPrice}</span>
                 </div>`;
         } else if (isVip) {
-            pricingHtml = `<div class="mrp-row"><span>MRP: <span class="mrp">₹${totalMrp}</span></span><span style="margin-left:8px;">Basic: <span class="mrp">₹${basicPrice}</span></span></div><div class="final-price">₹${vipPrice} <i class="fas fa-crown" style="color:var(--warning); font-size:14px;"></i></div>`;
+            const extraVipSave = Math.max(0, Math.round(basicPrice - vipPrice));
+            pricingHtml = `
+                <div class="final-price" style="color:#059669;">
+                    ₹${vipPrice} <i class="fas fa-crown" style="color:var(--warning); font-size:14px;"></i>
+                    <span style="font-size:10px; font-weight:800; background:#fef3c7; color:#92400e; padding:2px 7px; border-radius:5px; border:1px solid #fde68a;">VIP RATE</span>
+                </div>
+                ${buildDiscountSublineHtml(totalMrp, vipPrice, extraVipSave > 0 ? `VIP Saves ₹${extraVipSave} extra` : "")}`;
         } else {
-            pricingHtml = `<div class="mrp-row"><span>MRP: <span class="mrp">₹${totalMrp}</span></span></div><div class="final-price">₹${basicPrice} <span style="font-size:10px; font-weight:800; background:var(--primary-light); color:var(--primary); padding:2px 6px; border-radius:4px;">BASIC</span></div><div class="locked-price" onclick="openVipPromo()"><i class="fas fa-lock" style="font-size:10px;"></i> VIP Rate: ₹${vipPrice}</div>`;
+            pricingHtml = `
+                <div class="final-price">
+                    ₹${basicPrice}
+                    <span style="font-size:10px; font-weight:800; background:var(--primary-light); color:var(--primary); padding:2px 6px; border-radius:4px;">BASIC</span>
+                </div>
+                ${buildDiscountSublineHtml(totalMrp, basicPrice)}
+                ${vipPrice < basicPrice ? `<div class="locked-price" onclick="openVipPromo()"><i class="fas fa-crown" style="font-size:10px; color:#d97706;"></i> VIP Rate: ₹${vipPrice} (Save ₹${Math.round(basicPrice - vipPrice)} more)</div>` : ""}`;
         }
 
         let sTypeLowerCase = String(service.service_type || "").toLowerCase().trim();
@@ -1293,7 +1313,7 @@ function renderServices(searchQuery = "") {
             htmlContent += `<div class="profile-item ${hasCampDiscount ? "camp-highlight" : ""}"><div class="profile-header"><div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;"><span class="profile-badge">${escapeHtml(cleanCat)}</span>${campTopBadge}</div>${service.number_of_test ? `<span class="param-badge"><i class="fas fa-microscope"></i> ${escapeHtml(service.number_of_test)} Tests</span>` : ""}</div><div class="service-info"><h3>${escapeHtml(formatText(service.service_name))} ${infoIconHtml}</h3>${metaHtml}${descPreviewHtml}</div><div class="price-action-row"><div class="price-box">${pricingHtml}</div><div class="action-container">${actionBtnHtml}</div></div></div>`;
         } else {
             let catIcon = categoryConfig[sTypeLowerCase]?.icon || defaultIcon;
-            htmlContent += `<div class="service-item ${hasCampDiscount ? "camp-highlight" : ""}"><div class="service-img-box">${catIcon}</div><div class="service-info-normal"><div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;"><h3 style="font-size:14px; margin:0 0 2px;">${escapeHtml(formatText(service.service_name))} ${infoIconHtml}</h3>${campTopBadge}</div>${metaHtml}<div class="price-box" style="margin-top:6px;">${pricingHtml}</div></div><div class="action-container">${actionBtnHtml}</div></div>`;
+            htmlContent += `<div class="service-item ${hasCampDiscount ? "camp-highlight" : ""}"><div class="service-img-box">${catIcon}</div><div class="service-info-normal"><div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;"><h3 style="font-size:14.5px; margin:0 0 2px;">${escapeHtml(formatText(service.service_name))} ${infoIconHtml}</h3>${campTopBadge}</div>${metaHtml}<div class="price-box" style="margin-top:6px;">${pricingHtml}</div></div><div class="action-container">${actionBtnHtml}</div></div>`;
         }
     });
 
@@ -1422,7 +1442,7 @@ function toggleView(view) {
         document.getElementById("bookingView").style.display = "block";
         document.getElementById("topCartBtn").style.display = "inline-block";
         document.getElementById("navBackText").innerText = "Home";
-        document.getElementById("pageMainTitle").innerText = "Bhavya Diagnostics";
+        document.getElementById("pageMainTitle").innerText = "Book Lab Tests & Packages";
         window.scrollTo(0, 0);
         updateCartUI();
 
@@ -1469,7 +1489,6 @@ async function initCartCheckout4Step() {
     if (isLoggedIn) {
         await syncLoggedInAccordionState();
     } else {
-        // Fresh user: blank fields in Step 1, Step 1 open
         document.getElementById("step1LoginFormBox").style.display = "block";
         document.getElementById("step1PostLoginPrefsBox").style.display = "none";
         document.getElementById("accSum1").innerText = "Not logged in";
@@ -1505,7 +1524,6 @@ async function syncLoggedInAccordionState() {
         } catch (e) {}
     }
 
-    // Fallback from cache if Firestore offline
     if (savedMembers.length === 0) {
         try {
             const c = JSON.parse(localStorage.getItem("bhavya_profile_cache") || "null");
@@ -1523,7 +1541,6 @@ async function syncLoggedInAccordionState() {
     document.getElementById("accSum1").innerText = displayMob ? `${displayUser} • +91 ${displayMob}` : displayUser;
     document.getElementById("prefsVerifiedUserLabel").innerText = `${displayUser} (+91 ${displayMob})`;
 
-    // Keep Step 1 ready with Notification + Gmail prefs in case user clicks Step 1 to edit
     document.getElementById("step1LoginFormBox").style.display = "none";
     document.getElementById("step1PostLoginPrefsBox").style.display = "block";
 
@@ -1532,7 +1549,6 @@ async function syncLoggedInAccordionState() {
     renderStep3CollectionAndLabs();
     initDefaultStep3DateSlots();
 
-    // Auto-open Step 2 (Add Member) on repeat visit so user sees saved names + "+ Add Member" button
     if (activeAccordionStep === 1 && !step1PrefsCompleted) {
         setActiveAccordionStep(2);
     }
@@ -1655,7 +1671,6 @@ function verifyInlineStep1Otp() {
             const ex = existingSnap.data();
             accountHolderName = ex.name || ex.patient_name || typedName;
             savedMembers = buildMergedSavedMembers(ex);
-            // Also ensure typed name is in savedMembers if user entered a new name at login
             if (typedName && !savedMembers.some(m => m.name.toLowerCase() === typedName.toLowerCase())) {
                 savedMembers.push({
                     id: "mem_" + Date.now(),
@@ -1675,7 +1690,6 @@ function verifyInlineStep1Otp() {
             showToast("Mobile Verified!", "success");
         }
 
-        // Immediately show Notification ON/OFF first, then Gmail option!
         document.getElementById("prefsVerifiedUserLabel").innerText = `${accountHolderName} (+91 ${cleanMob})`;
         document.getElementById("step1LoginFormBox").style.display = "none";
         document.getElementById("step1PostLoginPrefsBox").style.display = "block";
@@ -1730,14 +1744,13 @@ async function submitPostLoginPrefs() {
     document.getElementById("accStep1").classList.add("done");
     document.getElementById("accSum1").innerText = `${displayUser} • +91 ${displayMob}`;
 
-    // Move smoothly to Step 2 (Add Member)
     renderSavedMembersList();
     setActiveAccordionStep(2);
     validateCheckout();
 }
 
 // =======================================================
-// 14. STEP 2: ADD MEMBER (VIP vs BASIC PRICING + FIRESTORE)
+// 14. STEP 2: ADD MEMBER (EASY DOB + VIP vs BASIC PRICING)
 // =======================================================
 function renderSavedMembersList() {
     const container = document.getElementById("savedMembersListContainer");
@@ -1750,12 +1763,10 @@ function renderSavedMembersList() {
 
     if (savedMembers.length === 0) {
         container.innerHTML = `<p style="font-size:12.5px; color:var(--text-muted); margin:0 0 10px;">No saved member yet. Click <b>+ Add Member</b> below.</p>`;
-        // Automatically open add member form only when 0 members exist
         toggleAddMemberSubform(true);
         return;
     }
 
-    // Keep add member subform collapsed on repeat visits!
     toggleAddMemberSubform(false);
 
     const isAccountVip = (userPlanStatus === "vip" || userPlanStatus === "pending");
@@ -1764,13 +1775,13 @@ function renderSavedMembersList() {
     savedMembers.forEach(m => {
         const isSel = m.id === selectedMemberId;
         const ageVal = m.age || calcAgeFromDob(m.dob);
-        const subMeta = [ageVal ? `${ageVal} Yrs` : "", m.gender || ""].filter(Boolean).join(" • ") || "Tap + Add Member or complete DOB/Gender";
+        const subMeta = [ageVal ? `${ageVal} Yrs` : "", m.gender || ""].filter(Boolean).join(" • ") || "Complete DOB & Gender to select";
         const isVipMem = isAccountVip && (m.is_vip_member || vipMembersList.some(v => String(v).trim().toLowerCase() === String(m.name || "").trim().toLowerCase()));
 
         const badgeHtml = isVipMem
-            ? `<span style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;"><i class="fas fa-crown"></i> VIP Member</span>`
+            ? `<span style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-size:10px; font-weight:800; padding:2px 8px; border-radius:999px;"><i class="fas fa-crown"></i> VIP Member</span>`
             : (isAccountVip
-                ? `<span style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;">Basic Rate</span>`
+                ? `<span style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; font-size:10px; font-weight:800; padding:2px 8px; border-radius:999px;">Basic Rate</span>`
                 : "");
 
         html += `
@@ -1839,13 +1850,14 @@ function toggleAddMemberSubform(show) {
     if (!form) return;
 
     if (show) {
-        // Keep fields blank when opening
         const nInp = document.getElementById("newMemberName");
         const dInp = document.getElementById("newMemberDob");
         const gInp = document.getElementById("newMemberGender");
         if (nInp) nInp.value = "";
         if (dInp) dInp.value = "";
         if (gInp) gInp.value = "";
+        if (typeof onMemberDobUpdated === "function") onMemberDobUpdated();
+
         form.style.display = "block";
         if (btn) btn.style.display = "none";
     } else {
@@ -1856,7 +1868,17 @@ function toggleAddMemberSubform(show) {
 
 async function saveNewFamilyMember() {
     const name = String(document.getElementById("newMemberName")?.value || "").trim();
-    const dob = String(document.getElementById("newMemberDob")?.value || "").trim();
+    const dobInp = document.getElementById("newMemberDob");
+    const daySel = document.getElementById("newMemberDobDay");
+    const monthSel = document.getElementById("newMemberDobMonth");
+    const yearSel = document.getElementById("newMemberDobYear");
+
+    let dob = String(dobInp?.value || "").trim();
+    if (!dob && daySel && monthSel && yearSel && daySel.value && monthSel.value && yearSel.value) {
+        dob = `${yearSel.value}-${monthSel.value}-${daySel.value}`;
+        if (dobInp) dobInp.value = dob;
+    }
+
     const gender = String(document.getElementById("newMemberGender")?.value || "").trim();
 
     if (!name || !dob || !gender) {
@@ -1890,7 +1912,6 @@ async function saveNewFamilyMember() {
     selectedMemberId = memberId;
     applySelectedMemberPricing(true);
 
-    // Save to Firestore for Admin visibility (both on patient doc & subcollection)
     const authUser = await getAuthUser();
     if (db && authUser) {
         const updatePayload = { saved_members: savedMembers };
@@ -1921,7 +1942,6 @@ function confirmStep2Member() {
 
     const ageVal = member.age || calcAgeFromDob(member.dob);
     if (!member.dob || !member.gender || ageVal === "") {
-        // Pre-fill only the name so user can complete missing DOB & Gender for this member
         toggleAddMemberSubform(true);
         const nInp = document.getElementById("newMemberName");
         if (nInp) nInp.value = member.name;
@@ -1955,7 +1975,6 @@ function renderSavedAddressesList() {
         return;
     }
 
-    // Keep add address form closed on repeat visits!
     toggleAddAddressSubform(false);
 
     let html = "";
@@ -1963,8 +1982,8 @@ function renderSavedAddressesList() {
         const isSel = addr.id === selectedAddressId;
         const okPin = isPincodeServiceable(addr.pincode);
         const pinBadge = okPin
-            ? `<span style="background:#dcfce7; color:#166534; font-size:10px; font-weight:800; padding:2px 6px; border-radius:5px;">Home Collection ✓</span>`
-            : `<span style="background:#fef3c7; color:#92400e; font-size:10px; font-weight:800; padding:2px 6px; border-radius:5px;">Center Visit Only</span>`;
+            ? `<span style="background:#dcfce7; color:#166534; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;">Home Collection ✓</span>`
+            : `<span style="background:#fef3c7; color:#92400e; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;">Center Visit Only</span>`;
 
         html += `
             <div class="saved-item-card ${isSel ? "selected" : ""}" onclick="selectSavedAddress('${escapeHtml(addr.id)}')">
@@ -2014,7 +2033,6 @@ function toggleAddAddressSubform(show) {
     if (!form) return;
 
     if (show) {
-        // Keep fields blank when opening (except header pincode if user already typed it in header)
         const headerPin = document.getElementById("headerPincodeInput")?.value || "";
         const pinInp = document.getElementById("newAddrPincode");
         const areaInp = document.getElementById("newAddrArea");
@@ -2078,7 +2096,7 @@ function detectPatientLocation() {
                     if (geo.fullAddress && document.getElementById("newAddrLine")) document.getElementById("newAddrLine").value = geo.fullAddress;
 
                     if (statusMsg) {
-                        statusMsg.style.color = "var(--success)";
+                        statusMsg.style.color = "var(--success-dark)";
                         statusMsg.innerHTML = '<i class="fas fa-check-circle"></i> GPS location detected! Verify House No &amp; Sector below.';
                     }
                 } else if (statusMsg) {
@@ -2300,7 +2318,6 @@ function renderStep3CollectionAndLabs() {
 
     let html = "";
 
-    // 1. Collection Mode Toggle (Home Sample Collection vs Center Visit)
     if (campActive) {
         html += `<div style="background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:9px 11px; border-radius:9px; font-size:12px; font-weight:700; margin-bottom:11px;">
             <i class="fas fa-campground"></i> Health Camp (${escapeHtml(campConfig.area_name || "Camp")}) — Sample collected at Camp Desk
@@ -2323,19 +2340,18 @@ function renderStep3CollectionAndLabs() {
         </div>`;
     }
 
-    // 2. Processing Lab Selection Chips
     const primaryCluster = renderedLabClusters[0];
     if (primaryCluster && primaryCluster.commonLabs && primaryCluster.commonLabs.length > 0) {
         const curLabId = cart[primaryCluster.items[0].originalIndex]?.selected_lab_id || primaryCluster.commonLabs[0].lab_id;
         html += `<div style="font-size:11.5px; font-weight:800; color:#334155; margin-bottom:6px; text-transform:uppercase;">
-                    <i class="fas fa-flask" style="color:#0d9488;"></i> Processing Partner Lab
+                    <i class="fas fa-flask" style="color:var(--primary);"></i> Processing Partner Lab
                  </div>
                  <div style="display:flex; flex-wrap:wrap; gap:7px; margin-bottom:10px;">`;
 
         primaryCluster.commonLabs.forEach(lab => {
             const isSel = String(lab.lab_id) === String(curLabId);
             const badges = lab.tags.length > 0 ? ` (${lab.tags.join(", ")})` : "";
-            html += `<button type="button" onclick="selectGlobalProcessingLab('${lab.lab_id}', '${lab.raw_label.replace(/'/g, "\\'")}')" style="padding:7px 11px; border-radius:8px; border:1.5px solid ${isSel ? "#0d9488" : "#cbd5e1"}; background:${isSel ? "#f0fdfa" : "#ffffff"}; color:${isSel ? "#0f766e" : "#334155"}; font-size:12px; font-weight:800; cursor:pointer;">
+            html += `<button type="button" onclick="selectGlobalProcessingLab('${lab.lab_id}', '${lab.raw_label.replace(/'/g, "\\'")}')" style="padding:8px 12px; border-radius:9px; border:1.5px solid ${isSel ? "var(--primary)" : "#cbd5e1"}; background:${isSel ? "var(--primary-soft)" : "#ffffff"}; color:${isSel ? "var(--primary)" : "#334155"}; font-size:12px; font-weight:800; cursor:pointer;">
                         ${isSel ? "✓ " : ""}${escapeHtml(lab.lab_name)}${escapeHtml(badges)}
                      </button>`;
         });
@@ -2406,6 +2422,7 @@ function initDefaultStep3DateSlots() {
     if (dateInp) dateInp.value = selectedCollectionDate;
 
     updateQuickDateChipHighlight(todayIso, tomorrowIso);
+    if (typeof refreshCollectionDateVisualBar === "function") refreshCollectionDateVisualBar();
     renderStep3TimeSlots(selectedCollectionDate);
 }
 
@@ -2426,6 +2443,7 @@ function selectQuickDateChip(which) {
     if (dateInp) dateInp.value = selectedCollectionDate;
 
     updateQuickDateChipHighlight(todayIso, tomorrowIso);
+    if (typeof refreshCollectionDateVisualBar === "function") refreshCollectionDateVisualBar();
     renderStep3TimeSlots(selectedCollectionDate);
     syncLabSlotsMap();
     validateCheckout();
@@ -2436,6 +2454,7 @@ function onStep3DateInputChange(val) {
     selectedCollectionDate = val;
     selectedCollectionTime = "";
     updateQuickDateChipHighlight(getLocalIsoDateOffset(0), getLocalIsoDateOffset(1));
+    if (typeof refreshCollectionDateVisualBar === "function") refreshCollectionDateVisualBar();
     renderStep3TimeSlots(val);
     syncLabSlotsMap();
     validateCheckout();
@@ -2548,7 +2567,7 @@ function confirmStep3AddressSlot() {
 }
 
 // =======================================================
-// 18. SELECTED PACKAGE / TESTS + DUPLICATE WARNING + LAB NAME
+// 18. SELECTED PACKAGE / TESTS + DUPLICATE WARNING + RATE TOP / DISCOUNT BELOW
 // =======================================================
 function detectCartDuplicatesAndOverlaps() {
     const warnings = [];
@@ -2561,7 +2580,7 @@ function detectCartDuplicatesAndOverlaps() {
             warnings.push({
                 type: "qty",
                 index: idx,
-                message: `Duplicate Selection: <b>${escapeHtml(item.service_name)}</b> is added <b>${item.qty} times</b> for 1 member (<b>${escapeHtml(memberLabel)}</b>).`,
+                message: `Duplicate Selection: <b>${escapeHtml(item.service_name)}</b> is selected <b>${item.qty} times</b> for 1 member (<b>${escapeHtml(memberLabel)}</b>).`,
                 btnLabel: "Set Qty to 1"
             });
         }
@@ -2635,7 +2654,6 @@ function renderSelectedPackagesSection() {
     const totalItems = cart.reduce((sum, item) => sum + (item.qty || 1), 0);
     if (countBadge) countBadge.innerText = `${totalItems} Item${totalItems > 1 ? "s" : ""}`;
 
-    // Render Duplicate Warnings if any
     const warnings = detectCartDuplicatesAndOverlaps();
     if (warnBox) {
         if (warnings.length > 0) {
@@ -2666,6 +2684,7 @@ function renderSelectedPackagesSection() {
         const liveSvc = findCatalogServiceById(item.service_id);
         const unitMrp = Math.max(Number(item.mrp_price || (liveSvc ? liveSvc.service_price : unitPrice) || unitPrice), unitPrice);
         const totalItemMrp = unitMrp * qty;
+        const totalSaved = Math.max(0, Math.round(totalItemMrp - totalItemPrice));
 
         const labDisplay = item.selected_lab_name || selectedLabNameGlobal || "Bhavya Diagnostics (NABL)";
         const sId = String(item.service_id).replace(/'/g, "\\'");
@@ -2690,6 +2709,17 @@ function renderSelectedPackagesSection() {
                 <button type="button" onclick="updateQty('${sId}', 1, ${unitPrice}, '${safeName}', '${safeType}')" style="border:none; background:#f1f5f9; width:26px; height:100%; font-weight:800; cursor:pointer;">+</button>
                </div>`;
 
+        // RATE ON TOP (.sel-offer-right), DISCOUNT & MRP BELOW (.sel-offer-left)
+        const discountBottomHtml = totalSaved > 0
+            ? `<div class="sel-offer-left">
+                <span><i class="fas fa-tag"></i> Discount: Save ₹${totalSaved} (${discountPct}% OFF)</span>
+                <del style="color:#64748b;">MRP ₹${Math.round(totalItemMrp)}</del>
+               </div>`
+            : `<div class="sel-offer-left" style="color:#64748b;">
+                <span>Standard Lab Rate</span>
+                <span>MRP ₹${Math.round(totalItemMrp)}</span>
+               </div>`;
+
         html += `
             <div class="sel-item-card">
                 <div class="sel-item-top">
@@ -2708,14 +2738,11 @@ function renderSelectedPackagesSection() {
                 </div>
 
                 <div class="sel-offer-strip">
-                    <div class="sel-offer-left">
-                        <span style="font-size:10px; color:#64748b; font-weight:700; text-transform:uppercase;">MRP Price</span>
-                        <strong style="font-size:13.5px; color:#475569; text-decoration:${totalItemMrp > totalItemPrice ? "line-through" : "none"};">₹${Math.round(totalItemMrp)}</strong>
-                    </div>
                     <div class="sel-offer-right">
-                        <span style="font-size:9.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.3px;">${escapeHtml(rateLabel)}</span>
-                        <strong style="font-size:15px; font-weight:900;">₹${Math.round(totalItemPrice)}</strong>
+                        <strong>₹${Math.round(totalItemPrice)}</strong>
+                        <span>${escapeHtml(rateLabel)}</span>
                     </div>
+                    ${discountBottomHtml}
                 </div>
             </div>`;
     });
@@ -2819,6 +2846,7 @@ function renderCartRecommendations() {
     finalRecs.forEach(({ svc, isPkg }) => {
         const priceToUse = getEffectiveItemPrice(svc, true);
         const mrp = formatPrice(svc.service_price);
+        const saved = Math.max(0, Math.round(mrp - priceToUse));
         const sId = String(svc.service_id).replace(/'/g, "\\'");
         const safeName = formatText(svc.service_name).replace(/'/g, "\\'").replace(/"/g, "&quot;");
         const safeType = String(svc.service_type || "").replace(/'/g, "\\'");
@@ -2832,6 +2860,7 @@ function renderCartRecommendations() {
             ? `<button type="button" class="rec-info-btn" onclick="openServiceDetailsById('${sId}')" title="View Details"><i class="fas fa-info"></i></button>`
             : "";
 
+        // Rate on top, discount & MRP below
         cardsHtml += `
             <div class="rec-card">
                 <div>
@@ -2843,8 +2872,8 @@ function renderCartRecommendations() {
                 </div>
                 <div class="rec-foot">
                     <div>
-                        <strong style="color:#0f766e; font-size:14.5px;">₹${priceToUse}</strong>
-                        ${mrp > priceToUse ? `<del style="color:#94a3b8; font-size:11px; margin-left:4px;">₹${mrp}</del>` : ""}
+                        <strong style="color:#059669; font-size:15.5px; display:block; line-height:1.15;">₹${priceToUse}</strong>
+                        ${saved > 0 ? `<span style="font-size:10px; color:#059669; font-weight:700;">Save ₹${saved} • <del style="color:#94a3b8;">₹${mrp}</del></span>` : ""}
                     </div>
                     <button type="button" class="rec-add-btn" onclick="updateQty('${sId}', 1, ${priceToUse}, '${safeName}', '${safeType}')">+ Add</button>
                 </div>
@@ -2854,7 +2883,7 @@ function renderCartRecommendations() {
     container.innerHTML = `
         <div class="rec-section">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <h4 style="margin:0; font-size:13.5px; font-weight:800; color:var(--text-main);"><i class="fas fa-stethoscope" style="color:#0f766e; margin-right:6px;"></i> Recommended Packages &amp; Tests</h4>
+                <h4 style="margin:0; font-size:13.5px; font-weight:800; color:var(--text-main);"><i class="fas fa-stethoscope" style="color:var(--primary); margin-right:6px;"></i> Recommended Packages &amp; Tests</h4>
             </div>
             <div class="rec-slider">${cardsHtml}</div>
         </div>`;
@@ -2862,7 +2891,7 @@ function renderCartRecommendations() {
 }
 
 // =======================================================
-// 20. PROMO CODE, REFERRAL & LAB-STYLE BILL BREAKDOWN
+// 20. PROMO CODE, REFERRAL & RATE-FIRST BILL BREAKDOWN
 // =======================================================
 function getEligibleReferralAndWalletSubtotal() {
     let allowedTypesStr = appRules.wallet_applicable_services_type || appRules.referral_applicable_services_type || "pathology, test, blood test, profile, package";
@@ -2941,7 +2970,7 @@ async function applyCodeOrReferral() {
                 : `₹${appliedPromo.discount_value} OFF`;
 
             msg.innerHTML = `<i class="fas fa-check-circle"></i> Coupon Applied! ${label} discount added.`;
-            msg.style.color = "var(--success)";
+            msg.style.color = "var(--success-dark)";
             input.readOnly = true;
             btn.style.display = "none";
             if (remBtn) remBtn.style.display = "inline-block";
@@ -2982,7 +3011,7 @@ async function applyCodeOrReferral() {
             finalBill.refDiscount = Number(appRules.referral_bonus || 50);
 
             msg.innerHTML = `<i class="fas fa-check-circle"></i> Referral Code Applied! ₹${finalBill.refDiscount} off on eligible Tests/Packages.`;
-            msg.style.color = "var(--success)";
+            msg.style.color = "var(--success-dark)";
             input.readOnly = true;
             btn.style.display = "none";
             if (remBtn) remBtn.style.display = "inline-block";
@@ -3128,7 +3157,7 @@ function calculateFinalBill() {
     finalBill.promoCode = promoCode;
     finalBill.totalPayable = totalPayable;
 
-    // Update UI Elements in Step 4 & Sticky Bottom Bar
+    // Update Step 4 UI (Rate on Top, Discounts Below)
     const tAmt = document.getElementById("totalAmt");
     if (tAmt) tAmt.innerText = totalPayable;
 
@@ -3141,7 +3170,6 @@ function calculateFinalBill() {
     const sumMrp = document.getElementById("summaryMrpAmt");
     if (sumMrp) sumMrp.innerText = Math.round(totalMrp);
 
-    // MRP Discount Row
     const rowMrpDisc = document.getElementById("rowMrpDiscount");
     const mrpDiscAmtEl = document.getElementById("summaryMrpDiscAmt");
     if (rowMrpDisc && mrpDiscAmtEl) {
@@ -3153,7 +3181,6 @@ function calculateFinalBill() {
         }
     }
 
-    // VIP Member Discount Row
     const rowVipDisc = document.getElementById("rowVipDiscount");
     const vipDiscAmtEl = document.getElementById("summaryVipDiscAmt");
     if (rowVipDisc && vipDiscAmtEl) {
@@ -3165,7 +3192,6 @@ function calculateFinalBill() {
         }
     }
 
-    // Collection Charge & Free Collection Discount Row
     const chargeUI = document.getElementById("summaryChargeTxt");
     const rowFreeColl = document.getElementById("rowFreeCollectionDiscount");
     const freeCollAmtEl = document.getElementById("summaryFreeCollDiscAmt");
@@ -3185,7 +3211,6 @@ function calculateFinalBill() {
         }
     }
 
-    // Wallet / Referral / Promo Row
     const discRow = document.getElementById("summaryDiscountRow");
     const discTxt = document.getElementById("summaryDiscountTxt");
     if (discRow && discTxt) {
@@ -3197,7 +3222,6 @@ function calculateFinalBill() {
         }
     }
 
-    // Total Savings Box
     const totalSaved = Math.max(0, Math.round((totalMrp - subtotal) + freeCollectionDiscount + extraDiscount));
     const billBox = document.getElementById("billSavingsBox");
     if (billBox) {
@@ -3588,12 +3612,7 @@ function closeVipPromo() { document.getElementById("vipPromoModal").classList.re
 
 function goToVipPage() {
     closeVipPromo();
-    const userId = localStorage.getItem("bhavya_user_id");
-    if (userId) {
-        window.location.href = "../vip/vip_member.html";
-    } else {
-        window.location.href = "../vip/vip_member.html";
-    }
+    window.location.href = "../vip/vip_member.html";
 }
 
 function claimVipPackage(pkgId, targetMember = "") {
