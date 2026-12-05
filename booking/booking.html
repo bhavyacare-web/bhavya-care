@@ -472,14 +472,14 @@
     }
 
     /* ===================================================== */
-    /* PROFESSIONAL 4-STEP CHECKOUT ACCORDION CARDS          */
+    /* PROFESSIONAL 5-STEP CHECKOUT ACCORDION CARDS          */
     /* ===================================================== */
     .checkout-container { max-width: 640px; margin: 0 auto; padding: 14px 12px 26px; }
 
     .acc-card {
       background: #ffffff;
       border-radius: 17px;
-      margin-bottom: 14px;
+      margin-bottom: 13px;
       box-shadow: var(--shadow-md);
       border: 1.5px solid var(--border);
       overflow: hidden;
@@ -800,6 +800,16 @@
     }
     .btn-outline-add:hover { background: #eff6ff; }
 
+    /* CENTRE VISIT ADDRESS CARD */
+    .centre-address-card {
+      background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+      border: 1.5px solid #38bdf8;
+      border-radius: 14px;
+      padding: 14px 15px;
+      margin-bottom: 10px;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.1);
+    }
+
     .inline-subform {
       background: #ffffff;
       border: 1.5px solid #93c5fd;
@@ -812,36 +822,6 @@
     .input-group:last-child { margin-bottom: 0; }
     .input-label { font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center; }
     .grid-2-col { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-
-    /* SELECTED LAB HIGHLIGHT CARD IN STEP 3 */
-    .selected-lab-showcase {
-      background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
-      border: 1.5px solid #7dd3fc;
-      border-radius: 14px;
-      padding: 12px 14px;
-      margin-bottom: 12px;
-      box-shadow: 0 3px 10px rgba(2, 132, 199, 0.08);
-    }
-    .lab-choice-pill {
-      padding: 8px 12px;
-      border-radius: 10px;
-      border: 1.5px solid #cbd5e1;
-      background: #ffffff;
-      color: #334155;
-      font-size: 12px;
-      font-weight: 800;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: 0.18s;
-    }
-    .lab-choice-pill.active {
-      border-color: var(--primary);
-      background: var(--primary);
-      color: #ffffff;
-      box-shadow: 0 3px 10px rgba(0, 86, 179, 0.22);
-    }
 
     /* QUICK DATE CHIPS (TODAY / TOMORROW) */
     .quick-date-chips {
@@ -875,6 +855,15 @@
     .slot-btn { padding: 9px 4px; border: 1.5px solid var(--border); border-radius: 9px; background: white; font-size: 11.5px; font-weight: 700; cursor: pointer; text-align: center; color: var(--text-main); font-family: inherit; transition: 0.15s; }
     .slot-btn.selected { background: var(--success-dark); color: white; border-color: var(--success-dark); box-shadow: 0 3px 8px rgba(5, 150, 105, 0.24); }
 
+    /* SEPARATE VIP ECG+PFT DATE & TIME BOX IN STEP 4 */
+    .vip-ecg-slot-card {
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      border: 1.5px solid #f59e0b;
+      border-radius: 14px;
+      padding: 13px;
+      margin-top: 14px;
+    }
+
     .service-toggle-box { background: #f1f5f9; border-radius: 11px; padding: 4px; display: flex; gap: 4px; border: 1px solid var(--border); margin-bottom: 12px; }
     .toggle-btn { flex: 1; padding: 9px 8px; font-size: 12px; font-weight: 700; border: none; background: transparent; color: var(--text-muted); border-radius: 8px; cursor: pointer; transition: 0.2s; }
     .toggle-btn.active { background: white; color: var(--primary); box-shadow: var(--shadow-sm); border: 1px solid #bfdbfe; }
@@ -882,7 +871,7 @@
     .gps-btn { width: 100%; background: #eff6ff; color: var(--primary); border: 1.5px dashed #3b82f6; padding: 10px 12px; border-radius: 11px; font-weight: 800; font-size: 12.5px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; }
 
     /* ===================================================== */
-    /* SELECTED PACKAGE / TESTS CARDS                        */
+    /* SELECTED PACKAGE / TESTS CARDS + CHANGE LAB BUTTON    */
     /* ===================================================== */
     .selected-pkg-section {
       margin-top: 6px;
@@ -938,6 +927,13 @@
       margin: 0 0 6px 0;
       line-height: 1.35;
     }
+    .sel-lab-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 8px;
+    }
     .sel-lab-tag {
       display: inline-flex;
       align-items: center;
@@ -949,7 +945,23 @@
       border: 1px solid #bae6fd;
       padding: 4px 10px;
       border-radius: 7px;
-      margin-bottom: 8px;
+    }
+    .btn-change-lab {
+      background: #ffffff;
+      color: var(--primary);
+      border: 1.5px solid #93c5fd;
+      padding: 4px 10px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: 0.18s;
+    }
+    .btn-change-lab:hover {
+      background: var(--primary-light);
     }
 
     /* RATE ON TOP, DISCOUNT / MRP BELOW IN CART CARDS */
@@ -1093,7 +1105,7 @@
     }
 
     /* ===================================================== */
-    /* TOP-SCREEN SEARCH OVERLAY WHEN SEARCHING FROM CART    */
+    /* TOP-SCREEN SEARCH OVERLAY (OPENS FROM CART SEARCH)    */
     /* ===================================================== */
     .cart-search-overlay {
       display: none;
@@ -1325,7 +1337,7 @@
     </div>
 
     <!-- ===================================================== -->
-    <!-- CART & 4-STEP PROFESSIONAL CHECKOUT VIEW              -->
+    <!-- CART & 5-STEP PROFESSIONAL CHECKOUT VIEW              -->
     <!-- ===================================================== -->
     <div id="cartView" style="display: none; padding-bottom: 50px;">
       <div id="emptyCartDesign" style="display:none; text-align:center; padding:70px 20px;">
@@ -1339,7 +1351,7 @@
         <div class="checkout-container">
 
           <!-- ===================================================== -->
-          <!-- 1. SURPRISE TEST SCRATCH CARD OFFER (SHIFTED TO TOP)  -->
+          <!-- SURPRISE TEST SCRATCH CARD OFFER (AT TOP OF CART)     -->
           <!-- ===================================================== -->
           <div id="surpriseOfferBanner" class="surprise-banner" style="display:none;" onclick="openSurpriseModal()">
             <div style="display:flex; align-items:center; gap:11px; min-width:0;">
@@ -1373,7 +1385,6 @@
             </div>
 
             <div class="acc-body" id="accBody1">
-              <!-- A. MOBILE & NAME + INLINE OTP -->
               <div id="step1LoginFormBox">
                 <div class="input-group">
                   <input type="text" id="step1UserName" class="line-input notranslate" placeholder="Enter Full Name (Adds to Member List)">
@@ -1405,13 +1416,12 @@
                 </div>
               </div>
 
-              <!-- B. POST-LOGIN: FIRST NOTIFICATION ON/OFF THEN GMAIL -->
+              <!-- POST-LOGIN: FIRST NOTIFICATION ON/OFF THEN GMAIL -->
               <div id="step1PostLoginPrefsBox" style="display:none;">
                 <div style="background:#ecfdf5; border:1px solid #86efac; color:#065f46; padding:9px 12px; border-radius:10px; font-size:12.5px; font-weight:800; margin-bottom:12px;">
                   <i class="fas fa-check-circle"></i> Verified: <span id="prefsVerifiedUserLabel">Patient</span>
                 </div>
 
-                <!-- 1. NOTIFICATION ON / OFF -->
                 <div class="notif-toggle-row">
                   <div>
                     <div style="font-size:13.5px; font-weight:800; color:#0f172a;"><i class="fas fa-bell" style="color:#f59e0b;"></i> Report &amp; Sample Alerts</div>
@@ -1423,7 +1433,6 @@
                   </label>
                 </div>
 
-                <!-- 2. GMAIL OPTION -->
                 <div class="input-group" style="margin-bottom:14px;">
                   <label class="input-label"><i class="fas fa-envelope" style="color:var(--primary);"></i> Gmail ID (For Digital PDF Reports &amp; Receipt)</label>
                   <input type="email" id="postLoginGmailInput" class="form-input notranslate" placeholder="e.g. yourname@gmail.com">
@@ -1456,10 +1465,8 @@
 
               <div id="vipPricingStatusNote" style="display:none; margin-bottom:10px; padding:9px 12px; border-radius:10px; font-size:12px; font-weight:700;"></div>
 
-              <!-- SAVED MEMBERS LIST (MULTI-SELECT CHECKBOX CARDS) -->
               <div id="savedMembersListContainer"></div>
 
-              <!-- + ADD NEW MEMBER BUTTON -->
               <button type="button" id="btnShowAddMemberForm" class="btn-outline-add" onclick="toggleAddMemberSubform(true)">
                 <i class="fas fa-user-plus"></i> + Add Member
               </button>
@@ -1476,7 +1483,6 @@
                   <input type="text" id="newMemberName" class="form-input notranslate" placeholder="Enter member full name">
                 </div>
 
-                <!-- EASY DATE OF BIRTH PICKER -->
                 <div class="dob-easy-card">
                   <div class="dob-header-row">
                     <span style="font-size:12px; font-weight:800; color:#0f172a;"><i class="fas fa-birthday-cake" style="color:var(--primary);"></i> Date of Birth <span style="color:var(--danger)">*</span></span>
@@ -1533,103 +1539,145 @@
               </div>
 
               <button type="button" class="btn-orange" style="width:100%; margin-top:14px;" onclick="confirmStep2Member()">
-                Continue to Address &amp; Slot <i class="fas fa-arrow-right"></i>
+                Continue to Address <i class="fas fa-arrow-right"></i>
               </button>
             </div>
           </div>
 
           <!-- ===================================================== -->
-          <!-- STEP 3: SAMPLE COLLECTION ADDRESS (1ST PRE-SELECTED), -->
-          <!--         SELECTED LAB SHOWCASE & DATE / TIME           -->
+          <!-- STEP 3: ADDRESS ONLY (PATIENT ADDRESS OR CENTRE VISIT) -->
           <!-- ===================================================== -->
           <div class="acc-card" id="accStep3">
             <div class="acc-header" onclick="toggleAccordionStep(3)">
               <div class="acc-left">
                 <span class="acc-num" id="accNum3">3</span>
-                <h2 class="acc-title"><i class="fas fa-map-marked-alt"></i> Add Sample Collection Address, Date &amp; Time</h2>
+                <h2 class="acc-title"><i class="fas fa-map-marker-alt"></i> Address</h2>
               </div>
               <span class="acc-summary-pill" id="accSum3">1st Address Ready</span>
             </div>
 
             <div class="acc-body" id="accBody3">
-              <!-- COLLECTION TYPE & STYLISH SELECTED LAB SHOWCASE -->
+              <!-- HOME COLLECTION VS CENTRE VISIT TOGGLE -->
               <div id="step3CollectionModeBox"></div>
 
-              <!-- SAVED ADDRESSES LIST (1ST ADDRESS PRE-SELECTED AUTOMATICALLY) -->
-              <div style="display:flex; justify-content:space-between; align-items:center; margin:12px 0 7px;">
-                <span style="font-size:12px; font-weight:800; color:#334155; text-transform:uppercase;">
-                  <i class="fas fa-home" style="color:var(--primary);"></i> Sample Collection Address
-                </span>
-                <span style="font-size:10.5px; font-weight:700; color:#059669; background:#ecfdf5; padding:2px 8px; border-radius:999px; border:1px solid #a7f3d0;">
-                  <i class="fas fa-check-circle"></i> Primary Auto-Selected
-                </span>
-              </div>
-              <div id="savedAddressesListContainer"></div>
-
-              <!-- + ADD NEW ADDRESS BUTTON -->
-              <button type="button" id="btnShowAddAddressForm" class="btn-outline-add" onclick="toggleAddAddressSubform(true)">
-                <i class="fas fa-plus-circle"></i> + Add Address
-              </button>
-
-              <!-- INLINE ADD ADDRESS FORM -->
-              <div id="addAddressSubform" class="inline-subform" style="display:none;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                  <strong style="font-size:13.5px; color:var(--primary);"><i class="fas fa-home"></i> Add New Collection Address</strong>
-                  <button type="button" onclick="toggleAddAddressSubform(false)" style="background:#f1f5f9; border:none; color:#64748b; width:26px; height:26px; border-radius:50%; font-weight:800; cursor:pointer; font-size:13px;">✖</button>
+              <!-- PATIENT ADDRESS SECTION (SHOWN WHEN HOME COLLECTION SELECTED) -->
+              <div id="patientAddressSectionWrap">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin:8px 0 7px;">
+                  <span style="font-size:12px; font-weight:800; color:#334155; text-transform:uppercase;">
+                    <i class="fas fa-home" style="color:var(--primary);"></i> Patient Address
+                  </span>
+                  <span style="font-size:10.5px; font-weight:700; color:#059669; background:#ecfdf5; padding:2px 8px; border-radius:999px; border:1px solid #a7f3d0;">
+                    <i class="fas fa-check-circle"></i> 1st Address Pre-Selected
+                  </span>
                 </div>
 
-                <div class="input-group">
-                  <button type="button" id="btnDetectLocation" class="gps-btn" onclick="detectPatientLocation()">
-                    <i class="fas fa-crosshairs"></i> Detect Current Location (GPS)
-                  </button>
-                  <div id="locationStatusMsg" style="font-size:11px; margin-top:4px; font-weight:600; color:var(--text-muted);"></div>
-                </div>
+                <div id="savedAddressesListContainer"></div>
 
-                <div class="grid-2-col">
-                  <div class="input-group">
-                    <label class="input-label">Address Tag</label>
-                    <select id="newAddrLabel" class="form-input">
-                      <option value="Home">Home</option>
-                      <option value="Office">Office</option>
-                      <option value="Other">Other</option>
-                    </select>
-                  </div>
-                  <div class="input-group">
-                    <label class="input-label">Pincode <span style="color:var(--danger)">*</span></label>
-                    <input type="tel" id="newAddrPincode" class="form-input notranslate" inputmode="numeric" maxlength="6" placeholder="e.g. 124507">
-                  </div>
-                </div>
-
-                <div class="grid-2-col">
-                  <div class="input-group">
-                    <label class="input-label">Sector / Local Area <span style="color:var(--danger)">*</span></label>
-                    <input type="text" id="newAddrArea" class="form-input notranslate" placeholder="e.g. Sector-6, Model Town">
-                  </div>
-                  <div class="input-group">
-                    <label class="input-label">City <span style="color:var(--danger)">*</span></label>
-                    <input type="text" id="newAddrCity" class="form-input notranslate" placeholder="e.g. Bahadurgarh">
-                  </div>
-                </div>
-
-                <div class="input-group">
-                  <label class="input-label">Complete House No, Street &amp; Landmark <span style="color:var(--danger)">*</span></label>
-                  <input type="text" id="newAddrLine" class="form-input notranslate" placeholder="House No, Street, Near Landmark">
-                </div>
-
-                <button type="button" class="btn-main" style="margin-top:8px; padding:11px;" onclick="saveNewCollectionAddress()">
-                  <i class="fas fa-check"></i> Save Address
+                <button type="button" id="btnShowAddAddressForm" class="btn-outline-add" onclick="toggleAddAddressSubform(true)">
+                  <i class="fas fa-plus-circle"></i> + Add Address
                 </button>
+
+                <!-- INLINE ADD ADDRESS FORM -->
+                <div id="addAddressSubform" class="inline-subform" style="display:none;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <strong style="font-size:13.5px; color:var(--primary);"><i class="fas fa-home"></i> Add New Address</strong>
+                    <button type="button" onclick="toggleAddAddressSubform(false)" style="background:#f1f5f9; border:none; color:#64748b; width:26px; height:26px; border-radius:50%; font-weight:800; cursor:pointer; font-size:13px;">✖</button>
+                  </div>
+
+                  <div class="input-group">
+                    <button type="button" id="btnDetectLocation" class="gps-btn" onclick="detectPatientLocation()">
+                      <i class="fas fa-crosshairs"></i> Detect Current Location (GPS)
+                    </button>
+                    <div id="locationStatusMsg" style="font-size:11px; margin-top:4px; font-weight:600; color:var(--text-muted);"></div>
+                  </div>
+
+                  <div class="grid-2-col">
+                    <div class="input-group">
+                      <label class="input-label">Address Tag</label>
+                      <select id="newAddrLabel" class="form-input">
+                        <option value="Home">Home</option>
+                        <option value="Office">Office</option>
+                        <option value="Other">Other</option>
+                      </select>
+                    </div>
+                    <div class="input-group">
+                      <label class="input-label">Pincode <span style="color:var(--danger)">*</span></label>
+                      <input type="tel" id="newAddrPincode" class="form-input notranslate" inputmode="numeric" maxlength="6" placeholder="e.g. 124507">
+                    </div>
+                  </div>
+
+                  <div class="grid-2-col">
+                    <div class="input-group">
+                      <label class="input-label">Sector / Local Area <span style="color:var(--danger)">*</span></label>
+                      <input type="text" id="newAddrArea" class="form-input notranslate" placeholder="e.g. Sector-6, Model Town">
+                    </div>
+                    <div class="input-group">
+                      <label class="input-label">City <span style="color:var(--danger)">*</span></label>
+                      <input type="text" id="newAddrCity" class="form-input notranslate" placeholder="e.g. Bahadurgarh">
+                    </div>
+                  </div>
+
+                  <div class="input-group">
+                    <label class="input-label">Complete House No, Street &amp; Landmark <span style="color:var(--danger)">*</span></label>
+                    <input type="text" id="newAddrLine" class="form-input notranslate" placeholder="House No, Street, Near Landmark">
+                  </div>
+
+                  <button type="button" class="btn-main" style="margin-top:8px; padding:11px;" onclick="saveNewCollectionAddress()">
+                    <i class="fas fa-check"></i> Save Address
+                  </button>
+                </div>
               </div>
 
-              <!-- EASY COLLECTION DATE & TIME CARD -->
-              <div class="dob-easy-card" style="margin-top:16px;">
+              <!-- CENTRE ADDRESS CARD (SHOWN WHEN CENTRE VISIT IS SELECTED) -->
+              <div id="centreVisitAddressCard" class="centre-address-card" style="display:none;">
+                <div style="display:flex; align-items:flex-start; gap:11px;">
+                  <div style="width:42px; height:42px; border-radius:11px; background:#0284c7; color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0;">
+                    <i class="fas fa-hospital"></i>
+                  </div>
+                  <div style="min-width:0; flex:1;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                      <strong style="font-size:14.5px; color:#0f172a;">Bhavya Diagnostics Centre</strong>
+                      <span style="background:#dcfce7; color:#166534; font-size:10px; font-weight:800; padding:2px 8px; border-radius:999px; border:1px solid #86efac;">Centre Visit Selected ✓</span>
+                    </div>
+                    <div style="font-size:12.5px; color:#1e293b; font-weight:600; margin-top:4px; line-height:1.45;">
+                      <i class="fas fa-map-pin" style="color:#dc2626;"></i> Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Haryana - 124507
+                    </div>
+                    <div style="font-size:11.5px; color:#475569; font-weight:700; margin-top:5px; display:flex; flex-wrap:wrap; gap:10px;">
+                      <span><i class="far fa-clock" style="color:#059669;"></i> 07:00 AM – 08:00 PM</span>
+                      <span><i class="fas fa-phone-alt" style="color:var(--primary);"></i> +91 89501 12467</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <button type="button" class="btn-orange" style="width:100%; margin-top:14px;" onclick="confirmStep3Address()">
+                Continue to Date &amp; Time <i class="fas fa-arrow-right"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- ===================================================== -->
+          <!-- STEP 4: DATE & TIME (COMMON LABS + SEPARATE VIP ECG/PFT) -->
+          <!-- ===================================================== -->
+          <div class="acc-card" id="accStep4">
+            <div class="acc-header" onclick="toggleAccordionStep(4)">
+              <div class="acc-left">
+                <span class="acc-num" id="accNum4">4</span>
+                <h2 class="acc-title"><i class="far fa-calendar-check"></i> Date &amp; Time</h2>
+              </div>
+              <span class="acc-summary-pill" id="accSum4">Select Date &amp; Slot</span>
+            </div>
+
+            <div class="acc-body" id="accBody4">
+              <!-- COMMON DATE & TIME FOR ALL SELECTED LABS -->
+              <div class="dob-easy-card" id="regularDateTimeBox" style="margin-bottom:0;">
                 <div class="dob-header-row">
-                  <span style="font-size:12.5px; font-weight:800; color:#0f172a;"><i class="far fa-calendar-alt" style="color:var(--primary);"></i> Sample Collection Date &amp; Time</span>
-                  <span style="font-size:10.5px; font-weight:800; color:#059669; background:#dcfce7; padding:2px 8px; border-radius:999px;">7:00 AM – 8:00 PM</span>
+                  <span style="font-size:12.5px; font-weight:800; color:#0f172a;"><i class="fas fa-vials" style="color:var(--primary);"></i> Sample Collection / Visit Date &amp; Time</span>
+                  <span style="font-size:10.5px; font-weight:800; color:#059669; background:#dcfce7; padding:2px 8px; border-radius:999px;">All Selected Labs</span>
                 </div>
 
                 <div class="dob-visible-bar notranslate" onclick="openNativeCollectionDatePicker()">
-                  <span id="step3DateFormattedLabel" class="dob-visible-text">
+                  <span id="step4DateFormattedLabel" class="dob-visible-text">
                     <i class="far fa-calendar-check" style="color:#059669;"></i> Today
                   </span>
                   <span style="font-size:11px; font-weight:800; color:var(--primary); background:#eff6ff; padding:3px 8px; border-radius:6px;">Change Date</span>
@@ -1638,21 +1686,82 @@
                 <div class="quick-date-chips notranslate" id="quickDateChipsRow">
                   <button type="button" class="q-date-chip" id="chipDateToday" onclick="selectQuickDateChip('today')">Today</button>
                   <button type="button" class="q-date-chip" id="chipDateTomorrow" onclick="selectQuickDateChip('tomorrow')">Tomorrow</button>
-                  <input type="date" id="step3DateInput" class="form-input notranslate" style="flex:1 1 135px; padding:9px 10px; font-size:13px;" onchange="onStep3DateInputChange(this.value)">
+                  <input type="date" id="step4DateInput" class="form-input notranslate" style="flex:1 1 135px; padding:9px 10px; font-size:13px;" onchange="onStep4DateInputChange(this.value)">
                 </div>
 
-                <div style="font-size:11.5px; font-weight:700; color:#475569; margin:6px 0 4px;">Select Preferred Time Slot:</div>
-                <div class="slot-grid" id="step3TimeSlotsGrid"></div>
+                <div style="font-size:11.5px; font-weight:700; color:#475569; margin:6px 0 4px;">Select Preferred Time Slot (Same for All Selected Labs):</div>
+                <div class="slot-grid" id="step4TimeSlotsGrid"></div>
               </div>
 
-              <button type="button" class="btn-orange" style="width:100%; margin-top:14px;" onclick="confirmStep3AddressSlot()">
+              <!-- SEPARATE DATE & TIME ONLY FOR VIP ECG + PFT + 50+ BODY PARAMETERS -->
+              <div id="vipEcgPftSlotSection" class="vip-ecg-slot-card" style="display:none;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; flex-wrap:wrap;">
+                  <span style="font-size:12.5px; font-weight:800; color:#92400e;">
+                    <i class="fas fa-heartbeat" style="color:#dc2626;"></i> VIP ECG + PFT + 50+ Parameters Time
+                  </span>
+                  <span style="font-size:10px; font-weight:800; background:#ffffff; color:#b45309; padding:2px 8px; border-radius:999px; border:1px solid #fde68a;">
+                    Bhavya Diagnostics Centre
+                  </span>
+                </div>
+                <p style="margin:0 0 8px; font-size:11px; color:#78350f; font-weight:600;">
+                  Book a separate Centre Visit date &amp; time slot for your complimentary ECG, PFT &amp; 50+ Body Parameters checkup:
+                </p>
+
+                <div class="quick-date-chips notranslate" style="margin-top:4px;">
+                  <button type="button" class="q-date-chip" id="vipChipDateToday" onclick="selectVipEcgQuickDate('today')">Today</button>
+                  <button type="button" class="q-date-chip" id="vipChipDateTomorrow" onclick="selectVipEcgQuickDate('tomorrow')">Tomorrow</button>
+                  <input type="date" id="vipEcgDateInput" class="form-input notranslate" style="flex:1 1 135px; padding:9px 10px; font-size:13px;" onchange="onVipEcgDateChange(this.value)">
+                </div>
+
+                <div class="slot-grid" id="vipEcgTimeSlotsGrid"></div>
+              </div>
+
+              <button type="button" class="btn-orange" style="width:100%; margin-top:14px;" onclick="confirmStep4DateTime()">
                 Continue to Payment Option <i class="fas fa-arrow-right"></i>
               </button>
             </div>
           </div>
 
           <!-- ===================================================== -->
-          <!-- SELECTED PACKAGE / TESTS + DUPLICATE WARNING + LAB    -->
+          <!-- STEP 5: PAYMENT OPTION (PLACED ABOVE SELECTED PACKAGE)-->
+          <!-- ===================================================== -->
+          <div class="acc-card" id="accStep5">
+            <div class="acc-header" onclick="toggleAccordionStep(5)">
+              <div class="acc-left">
+                <span class="acc-num" id="accNum5">5</span>
+                <h2 class="acc-title"><i class="fas fa-wallet"></i> Payment Option</h2>
+              </div>
+              <span class="acc-summary-pill" id="accSum5">Cash on Collection</span>
+            </div>
+
+            <div class="acc-body" id="accBody5">
+              <div style="background:#f0fdf4; border:1.5px solid #86efac; padding:12px 14px; border-radius:12px; display:flex; align-items:center; gap:11px; margin-bottom:14px;">
+                <input type="radio" checked style="width:18px; height:18px; accent-color:#059669; flex-shrink:0;">
+                <div>
+                  <div style="font-size:13.5px; font-weight:800; color:#166534;"><i class="fas fa-hand-holding-usd"></i> Cash / UPI on Collection Time / Centre</div>
+                  <div style="font-size:11.5px; color:#15803d; font-weight:600; margin-top:2px;">Pay Cash or UPI directly to sample collector or at Bhavya Diagnostics Centre.</div>
+                </div>
+              </div>
+
+              <!-- WALLET & REFERRAL / PROMO CODE APPLY -->
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:13px; border-radius:12px;">
+                <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:800; cursor:pointer; margin-bottom:10px; color:var(--text-main);">
+                  <input type="checkbox" id="useWalletCb" onchange="calculateFinalBill()" style="width:16px; height:16px; cursor:pointer;">
+                  Apply Wallet Balance (Available: ₹<span id="walletBalTxt">0</span>)
+                </label>
+
+                <div style="display:flex; gap:7px; align-items:center;">
+                  <input type="text" id="refCodeInput" class="form-input notranslate" placeholder="Enter Referral or Promo Code" style="padding:10px 11px; text-transform:uppercase; font-size:13px;" oninput="this.value = this.value.toUpperCase()">
+                  <button type="button" id="applyRefBtn" class="btn-main" style="width:auto; padding:10px 16px; font-size:13px;" onclick="applyCodeOrReferral()">Apply</button>
+                  <button type="button" id="removeRefBtn" style="display:none; background:#fee2e2; color:#dc2626; border:1px solid #fecaca; padding:10px 11px; border-radius:10px; font-weight:800; font-size:12px; cursor:pointer;" onclick="removeAppliedCode()">Remove</button>
+                </div>
+                <div id="refMessage" style="font-size:11.5px; margin-top:6px; font-weight:700;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ===================================================== -->
+          <!-- SELECTED PACKAGE / TESTS (WITH CHANGE LAB BUTTON)     -->
           <!-- ===================================================== -->
           <div class="selected-pkg-section">
             <div class="selected-pkg-banner">
@@ -1663,7 +1772,7 @@
             <!-- DUPLICATE TEST / PACKAGE WARNING -->
             <div id="duplicateTestWarningBox" class="dup-warning-box" style="display:none;"></div>
 
-            <!-- SELECTED ITEMS CARDS WITH STYLISH LAB BADGE & RATE ABOVE / DISCOUNT BELOW -->
+            <!-- SELECTED ITEMS CARDS WITH LAB NAME, CHANGE LAB (IF >1 LAB), RATE & DISCOUNT -->
             <div id="selectedPackagesCardsList"></div>
           </div>
 
@@ -1714,45 +1823,6 @@
             </div>
 
             <div id="billSavingsBox" style="display:none; margin-top:10px; background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:9px 11px; border-radius:9px; font-size:12.5px; font-weight:800; text-align:center;"></div>
-          </div>
-
-          <!-- ===================================================== -->
-          <!-- STEP 4: PAYMENT OPTION, WALLET & REFERRAL CODE        -->
-          <!-- ===================================================== -->
-          <div class="acc-card" id="accStep4">
-            <div class="acc-header" onclick="toggleAccordionStep(4)">
-              <div class="acc-left">
-                <span class="acc-num" id="accNum4">4</span>
-                <h2 class="acc-title"><i class="fas fa-wallet"></i> Payment Option</h2>
-              </div>
-              <span class="acc-summary-pill" id="accSum4">Cash on Collection</span>
-            </div>
-
-            <div class="acc-body" id="accBody4">
-              <!-- PAYMENT MODE: CASH ON COLLECTION TIME / CENTRE -->
-              <div style="background:#f0fdf4; border:1.5px solid #86efac; padding:12px 14px; border-radius:12px; display:flex; align-items:center; gap:11px; margin-bottom:14px;">
-                <input type="radio" checked style="width:18px; height:18px; accent-color:#059669; flex-shrink:0;">
-                <div>
-                  <div style="font-size:13.5px; font-weight:800; color:#166534;"><i class="fas fa-hand-holding-usd"></i> Cash / UPI on Collection Time / Centre</div>
-                  <div style="font-size:11.5px; color:#15803d; font-weight:600; margin-top:2px;">Pay Cash or UPI directly to sample collector or at Bhavya Diagnostics Centre.</div>
-                </div>
-              </div>
-
-              <!-- WALLET & REFERRAL / PROMO CODE APPLY -->
-              <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:13px; border-radius:12px;">
-                <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:800; cursor:pointer; margin-bottom:10px; color:var(--text-main);">
-                  <input type="checkbox" id="useWalletCb" onchange="calculateFinalBill()" style="width:16px; height:16px; cursor:pointer;">
-                  Apply Wallet Balance (Available: ₹<span id="walletBalTxt">0</span>)
-                </label>
-
-                <div style="display:flex; gap:7px; align-items:center;">
-                  <input type="text" id="refCodeInput" class="form-input notranslate" placeholder="Enter Referral or Promo Code" style="padding:10px 11px; text-transform:uppercase; font-size:13px;" oninput="this.value = this.value.toUpperCase()">
-                  <button type="button" id="applyRefBtn" class="btn-main" style="width:auto; padding:10px 16px; font-size:13px;" onclick="applyCodeOrReferral()">Apply</button>
-                  <button type="button" id="removeRefBtn" style="display:none; background:#fee2e2; color:#dc2626; border:1px solid #fecaca; padding:10px 11px; border-radius:10px; font-weight:800; font-size:12px; cursor:pointer;" onclick="removeAppliedCode()">Remove</button>
-                </div>
-                <div id="refMessage" style="font-size:11.5px; margin-top:6px; font-weight:700;"></div>
-              </div>
-            </div>
           </div>
 
           <!-- ===================================================== -->
@@ -1821,6 +1891,23 @@
     </div>
     <div class="cso-results-body">
       <div id="overlayCartSearchResults"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- CHANGE LAB MODAL (WHEN >1 LABS AVAILABLE FOR A TEST)  -->
+  <!-- ===================================================== -->
+  <div id="labSwitchModal" class="modal-overlay">
+    <div class="modal-content" style="padding: 20px; text-align: left;">
+      <span class="close-modal" onclick="document.getElementById('labSwitchModal').classList.remove('active')" style="position:absolute; right:16px; top:14px;">&times;</span>
+      <h3 style="margin:0 0 4px; font-size:16.5px; font-weight:800; color:var(--text-main); padding-right:24px;">
+        <i class="fas fa-flask" style="color:var(--primary);"></i> Choose Processing Lab
+      </h3>
+      <p id="labSwitchItemTitle" style="margin:0 0 12px; font-size:12px; color:var(--text-muted); font-weight:600;"></p>
+      <div id="labSwitchOptionsList" style="display:flex; flex-direction:column; gap:9px; max-height:55vh; overflow-y:auto;"></div>
+      <p style="margin:12px 0 0; font-size:11px; color:#059669; font-weight:700;">
+        <i class="far fa-clock"></i> Same appointment Date &amp; Time from Step 4 applies to all selected labs.
+      </p>
     </div>
   </div>
 
@@ -2013,7 +2100,7 @@
     }
 
     function openNativeCollectionDatePicker() {
-      const dateInp = document.getElementById("step3DateInput");
+      const dateInp = document.getElementById("step4DateInput");
       if (!dateInp) return;
       dateInp.focus();
       if (typeof dateInp.showPicker === "function") {
@@ -2022,8 +2109,8 @@
     }
 
     function refreshCollectionDateVisualBar() {
-      const dateInp = document.getElementById("step3DateInput");
-      const labelEl = document.getElementById("step3DateFormattedLabel");
+      const dateInp = document.getElementById("step4DateInput");
+      const labelEl = document.getElementById("step4DateFormattedLabel");
       if (!dateInp || !labelEl) return;
 
       const val = String(dateInp.value || "").trim();
@@ -2067,9 +2154,9 @@
 
     document.addEventListener("DOMContentLoaded", () => {
       initMemberDobDropdowns();
-      const s3Date = document.getElementById("step3DateInput");
-      if (s3Date) {
-        s3Date.addEventListener("change", refreshCollectionDateVisualBar);
+      const s4Date = document.getElementById("step4DateInput");
+      if (s4Date) {
+        s4Date.addEventListener("change", refreshCollectionDateVisualBar);
       }
       ["chipDateToday", "chipDateTomorrow"].forEach(id => {
         const el = document.getElementById(id);
