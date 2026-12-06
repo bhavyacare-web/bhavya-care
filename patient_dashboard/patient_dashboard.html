@@ -29,10 +29,8 @@
         }
         * { box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
 
-        /* HIDE TOP UTILITY STRIP COMPLETELY (TRANSLATOR, ZOOM & ALERTS ARE IN MENU) */
         #bhavyaTopUtilityBar { display: none !important; }
 
-        /* HIDE GET APP BUTTONS INSIDE INSTALLED PWA */
         @media (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui) {
             .bhavya-app-only-hide, .bhavya-get-app-btn { display: none !important; }
         }
@@ -46,7 +44,7 @@
         @keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 
         /* ===================================================== */
-        /* SINGLE-LINE DESIGNER HEADER (SAME STYLE AS INDEX)     */
+        /* SINGLE-LINE DESIGNER HEADER                           */
         /* ===================================================== */
         .mobile-header {
             background: #ffffff;
@@ -105,7 +103,7 @@
         .header-right-cluster {
             display: flex;
             align-items: center;
-            gap: 7px;
+            gap: 6px;
             flex-shrink: 0;
             flex-wrap: nowrap;
         }
@@ -121,8 +119,44 @@
             border-radius: 999px;
         }
         .user-profile-mini .greeting { font-size: 9.5px; color: var(--text-light); text-align: right; font-weight: 600; line-height: 1.15; }
-        .user-profile-mini .name { font-size: 12px; font-weight: 800; color: var(--text-main); margin: 0; max-width: 76px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .user-profile-mini .name { font-size: 12px; font-weight: 800; color: var(--text-main); margin: 0; max-width: 72px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .profile-img { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #bfdbfe; object-fit: cover; flex-shrink: 0; }
+
+        /* NOTIFICATION BELL BUTTON (VISIBLE WHEN NOTIFICATIONS ARE ON) */
+        .btn-notif-bell {
+            display: none;
+            position: relative;
+            background: #fffbeb;
+            color: #d97706;
+            border: 1.5px solid #fde68a;
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 15px;
+            flex-shrink: 0;
+            transition: 0.2s;
+        }
+        .btn-notif-bell:hover { background: #fef3c7; }
+        .notif-bell-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: var(--danger);
+            color: #ffffff;
+            font-size: 9.5px;
+            font-weight: 800;
+            min-width: 17px;
+            height: 17px;
+            padding: 0 4px;
+            border-radius: 999px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #ffffff;
+        }
 
         .btn-logout-icon {
             background: var(--danger-light); color: var(--danger); border: 1px solid #fecaca;
@@ -135,15 +169,15 @@
             cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
         }
 
-        @media (max-width: 370px) {
+        @media (max-width: 380px) {
             .mobile-header { padding: 8px 9px; gap: 5px; }
-            .mobile-brand-logo { height: 35px; width: 35px; }
-            .brand-designer-title { font-size: 14px; }
+            .mobile-brand-logo { height: 34px; width: 34px; }
+            .brand-designer-title { font-size: 13.5px; }
             .user-profile-mini .greeting { display: none; }
             .user-profile-mini { padding: 3px 6px 3px 8px; gap: 5px; }
-            .user-profile-mini .name { max-width: 58px; font-size: 11px; }
-            .profile-img { width: 28px; height: 28px; }
-            .btn-logout-icon { width: 32px; height: 32px; font-size: 13px; }
+            .user-profile-mini .name { max-width: 52px; font-size: 11px; }
+            .profile-img { width: 27px; height: 27px; }
+            .btn-logout-icon, .btn-notif-bell { width: 32px; height: 32px; font-size: 13px; }
         }
 
         /* LIVE HEALTH CAMP BANNER */
@@ -238,9 +272,7 @@
         .ds-name { font-size: 13.5px; font-weight: 700; color: var(--text-main); display: block; line-height: 1.35; }
         .ds-price { font-size: 12.5px; font-weight: 800; color: var(--success); margin-top: 2px; display: inline-block; }
         .ds-add-btn { background: var(--primary-light); color: var(--primary); border: 1.5px solid var(--primary); padding: 6px 12px; border-radius: 8px; font-weight: 800; font-size: 12px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
-        .ds-qty { display: flex; align-items: center; background: var(--success); color: white; border-radius: 8px; overflow: hidden; height: 30px; flex-shrink: 0; }
-        .ds-qty button { background: transparent; border: none; color: white; width: 26px; height: 100%; font-weight: 800; cursor: pointer; }
-        .ds-qty span { font-size: 12.5px; font-weight: 800; min-width: 22px; text-align: center; }
+        .ds-added-btn { background: #dcfce7; color: #166534; border: 1.5px solid #86efac; padding: 6px 11px; border-radius: 8px; font-weight: 800; font-size: 12px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
 
         /* QUICK ACTIONS GRID */
         .quick-actions-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
@@ -249,9 +281,7 @@
         .q-btn .icon-circle { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; }
         .q-btn span { font-size: 11px; font-weight: 700; color: var(--text-main); text-align: center; }
 
-        /* ===================================================== */
-        /* SIDE-BY-SIDE ADD/EDIT MEMBER & ADDRESS BUTTONS        */
-        /* ===================================================== */
+        /* SIDE-BY-SIDE ADD/EDIT MEMBER & ADDRESS BUTTONS */
         .fam-addr-dual-btns {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -271,22 +301,9 @@
             box-shadow: 0 4px 12px rgba(0, 86, 179, 0.06);
             transition: 0.2s;
         }
-        .fa-dual-btn:hover {
-            border-color: var(--primary);
-            background: var(--primary-soft);
-            transform: translateY(-1px);
-        }
+        .fa-dual-btn:hover { border-color: var(--primary); background: var(--primary-soft); transform: translateY(-1px); }
         .fa-dual-btn:active { transform: scale(0.98); }
-        .fa-icon-box {
-            width: 38px;
-            height: 38px;
-            border-radius: 11px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 16px;
-            flex-shrink: 0;
-        }
+        .fa-icon-box { width: 38px; height: 38px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
         .fa-dual-btn.members .fa-icon-box { background: #eff6ff; color: #0056b3; border: 1px solid #bfdbfe; }
         .fa-dual-btn.addresses .fa-icon-box { background: #f0fdfa; color: #0f766e; border: 1px solid #99f6e4; }
         .fa-text-stack { display: flex; flex-direction: column; min-width: 0; }
@@ -346,144 +363,25 @@
             gap: 16px;
             flex-wrap: wrap;
         }
-        .avatar-upload-ring {
-            position: relative;
-            width: 86px;
-            height: 86px;
-            flex-shrink: 0;
-            cursor: pointer;
-        }
-        .avatar-upload-ring img {
-            width: 86px;
-            height: 86px;
-            border-radius: 50%;
-            object-fit: cover;
-            border: 3.5px solid #3b82f6;
-            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.2);
-        }
-        .avatar-cam-badge {
-            position: absolute;
-            right: 0;
-            bottom: 0;
-            width: 28px;
-            height: 28px;
-            border-radius: 50%;
-            background: var(--primary);
-            color: #ffffff;
-            border: 2px solid #ffffff;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 12px;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
-        }
-        .photo-card-details {
-            flex: 1;
-            min-width: 190px;
-        }
-        .photo-action-row {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-            margin-top: 10px;
-        }
-        .btn-choose-photo {
-            background: var(--primary-light);
-            color: var(--primary);
-            border: 1.5px solid #93c5fd;
-            padding: 8px 13px;
-            border-radius: 10px;
-            font-size: 12px;
-            font-weight: 800;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .btn-save-photo {
-            background: linear-gradient(135deg, #059669 0%, #10b981 100%);
-            color: #ffffff;
-            border: none;
-            padding: 8px 15px;
-            border-radius: 10px;
-            font-size: 12px;
-            font-weight: 800;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            box-shadow: 0 3px 10px rgba(16, 185, 129, 0.25);
-        }
+        .avatar-upload-ring { position: relative; width: 86px; height: 86px; flex-shrink: 0; cursor: pointer; }
+        .avatar-upload-ring img { width: 86px; height: 86px; border-radius: 50%; object-fit: cover; border: 3.5px solid #3b82f6; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.2); }
+        .avatar-cam-badge { position: absolute; right: 0; bottom: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: #ffffff; border: 2px solid #ffffff; display: flex; align-items: center; justify-content: center; font-size: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
+        .photo-card-details { flex: 1; min-width: 190px; }
+        .photo-action-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+        .btn-choose-photo { background: var(--primary-light); color: var(--primary); border: 1.5px solid #93c5fd; padding: 8px 13px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+        .btn-save-photo { background: linear-gradient(135deg, #059669 0%, #10b981 100%); color: #ffffff; border: none; padding: 8px 15px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 3px 10px rgba(16, 185, 129, 0.25); }
 
-        /* PROFILE TAB: SAVED MEMBER & ADDRESS CARDS */
-        .saved-entity-card {
-            display: flex;
-            align-items: flex-start;
-            justify-content: space-between;
-            gap: 10px;
-            padding: 13px 14px;
-            border: 1.5px solid #cbd5e1;
-            border-radius: 14px;
-            margin-bottom: 10px;
-            background: #ffffff;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
-            transition: 0.18s;
-        }
-        .saved-entity-card.default-addr {
-            border-color: var(--primary);
-            background: var(--primary-soft);
-        }
-        .entity-actions {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            flex-shrink: 0;
-        }
-        .btn-entity-icon {
-            border: 1px solid #cbd5e1;
-            background: #f8fafc;
-            color: #334155;
-            padding: 6px 10px;
-            border-radius: 8px;
-            font-size: 11.5px;
-            font-weight: 800;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-        }
+        .saved-entity-card { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 13px 14px; border: 1.5px solid #cbd5e1; border-radius: 14px; margin-bottom: 10px; background: #ffffff; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03); transition: 0.18s; }
+        .saved-entity-card.default-addr { border-color: var(--primary); background: var(--primary-soft); }
+        .entity-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+        .btn-entity-icon { border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; padding: 6px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
         .btn-entity-icon.edit { color: var(--primary); border-color: #bfdbfe; background: #eff6ff; }
         .btn-entity-icon.del { color: var(--danger); border-color: #fecaca; background: #fef2f2; }
         .btn-entity-icon.default-btn { color: #059669; border-color: #a7f3d0; background: #ecfdf5; }
 
-        .btn-outline-add-dash {
-            width: 100%;
-            background: #f8fafc;
-            color: var(--primary);
-            border: 1.5px dashed #3b82f6;
-            padding: 12px 14px;
-            border-radius: 12px;
-            font-size: 13px;
-            font-weight: 800;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 7px;
-            margin-top: 4px;
-            transition: 0.18s;
-        }
+        .btn-outline-add-dash { width: 100%; background: #f8fafc; color: var(--primary); border: 1.5px dashed #3b82f6; padding: 12px 14px; border-radius: 12px; font-size: 13px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 4px; transition: 0.18s; }
         .btn-outline-add-dash:hover { background: #eff6ff; }
-
-        .dash-inline-form {
-            background: #f8fafc;
-            border: 1.5px solid #93c5fd;
-            border-radius: 15px;
-            padding: 15px;
-            margin-top: 10px;
-            box-shadow: 0 6px 18px rgba(37, 99, 235, 0.08);
-        }
+        .dash-inline-form { background: #f8fafc; border: 1.5px solid #93c5fd; border-radius: 15px; padding: 15px; margin-top: 10px; box-shadow: 0 6px 18px rgba(37, 99, 235, 0.08); }
 
         /* COMPACT WALLET & VIP CARDS */
         .compact-cards-row { display: flex; gap: 14px; margin-bottom: 20px; }
@@ -496,38 +394,19 @@
         .cc-icon { position: absolute; right: -14px; bottom: -18px; font-size: 74px; opacity: 0.14; }
 
         /* SPLIT VIP COMPLIMENTARY PACKAGES BOX */
-        .vip-pkg-box {
-            display: none; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-            color: #ffffff; border-radius: 18px; padding: 16px; margin-bottom: 18px;
-            border: 1.5px solid rgba(250, 204, 21, 0.4); box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
-        }
+        .vip-pkg-box { display: none; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #ffffff; border-radius: 18px; padding: 16px; margin-bottom: 18px; border: 1.5px solid rgba(250, 204, 21, 0.4); box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16); }
         .vip-pkg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
-        .vip-pkg-item {
-            background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16);
-            border-radius: 14px; padding: 13px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
-        }
+        .vip-pkg-item { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 14px; padding: 13px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
         .vip-pkg-item h5 { margin: 0 0 5px; font-size: 13.5px; font-weight: 800; color: #facc15; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
         .vip-pkg-item p { margin: 0; font-size: 11.5px; color: #cbd5e1; line-height: 1.45; }
-        .vip-member-row {
-            display: flex; justify-content: space-between; align-items: center; gap: 8px;
-            background: rgba(15, 23, 42, 0.45); border: 1px solid rgba(255, 255, 255, 0.12);
-            padding: 7px 10px; border-radius: 9px; margin-top: 6px; font-size: 12px;
-        }
-        .vip-pkg-claim-btn {
-            border: none; padding: 6px 11px; border-radius: 7px; font-size: 11px;
-            font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
-        }
+        .vip-member-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: rgba(15, 23, 42, 0.45); border: 1px solid rgba(255, 255, 255, 0.12); padding: 7px 10px; border-radius: 9px; margin-top: 6px; font-size: 12px; }
+        .vip-pkg-claim-btn { border: none; padding: 6px 11px; border-radius: 7px; font-size: 11px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
         .vip-pkg-claim-btn:disabled { cursor: not-allowed; opacity: 0.75; }
 
         /* EXCLUSIVE VIP SPECIAL OFFERS */
-        .vip-offers-box {
-            display: none;
-            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
-            border: 1.5px solid #f59e0b; padding: 16px 18px; border-radius: 20px; margin-bottom: 20px;
-            box-shadow: 0 6px 20px rgba(245, 158, 11, 0.12);
-        }
+        .vip-offers-box { display: none; background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border: 1.5px solid #f59e0b; padding: 16px 18px; border-radius: 20px; margin-bottom: 20px; box-shadow: 0 6px 20px rgba(245, 158, 11, 0.12); }
 
-        /* PARTNER WITHDRAW BANNER IN WALLET TAB */
+        /* PARTNER WITHDRAW BANNER */
         .withdraw-promo-box { background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border: 1px solid #86efac; border-radius: 16px; padding: 18px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; }
         .withdraw-promo-btn { background: #059669; color: #ffffff; padding: 11px 18px; border-radius: 10px; font-weight: 800; font-size: 13px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(5, 150, 105, 0.25); }
 
@@ -559,70 +438,22 @@
         .nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #94a3b8; text-decoration: none; font-size: 10px; font-weight: 700; gap: 4px; padding: 6px 6px; border-radius: 12px; transition: 0.25s; cursor: pointer; position: relative; flex: 1; }
         .nav-item i { font-size: 18px; }
         .nav-item.active { color: var(--primary); }
-        .nav-badge {
-            position: absolute; top: 2px; right: 12%;
-            background: var(--danger); color: #fff; font-size: 9px; font-weight: 800;
-            min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
-            display: none; align-items: center; justify-content: center;
-        }
+        .nav-badge { position: absolute; top: 2px; right: 12%; background: var(--danger); color: #fff; font-size: 9px; font-weight: 800; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; display: none; align-items: center; justify-content: center; }
 
-        /* MENU TOOLS CARD (TRANSLATOR + TEXT ZOOM + ALERTS) */
-        .menu-tools-card {
-            background: #f8fafc;
-            border: 1px solid #cbd5e1;
-            border-radius: 14px;
-            padding: 12px;
-            margin-bottom: 12px;
-        }
-        .menu-tools-title {
-            font-size: 10.5px;
-            font-weight: 800;
-            color: #64748b;
-            text-transform: uppercase;
-            letter-spacing: 0.6px;
-            margin-bottom: 9px;
-        }
-        .menu-tool-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            margin-bottom: 9px;
-        }
+        /* MENU TOOLS CARD */
+        .menu-tools-card { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+        .menu-tools-title { font-size: 10.5px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 9px; }
+        .menu-tool-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
         .menu-tool-row:last-child { margin-bottom: 0; }
-        .menu-tool-lbl {
-            font-size: 12.5px;
-            font-weight: 700;
-            color: var(--text-main);
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-        }
-        .menu-lang-btn {
-            background: #2563eb;
-            color: #ffffff;
-            border: none;
-            padding: 6px 12px;
-            border-radius: 8px;
-            font-size: 12px;
-            font-weight: 800;
-            cursor: pointer;
-            white-space: nowrap;
-        }
+        .menu-tool-lbl { font-size: 12.5px; font-weight: 700; color: var(--text-main); display: inline-flex; align-items: center; gap: 7px; }
+        .menu-lang-btn { background: #2563eb; color: #ffffff; border: none; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
         .menu-zoom-group { display: flex; gap: 5px; }
-        .menu-zoom-btn {
-            border: 1px solid #cbd5e1;
-            background: #ffffff;
-            color: #0f172a;
-            padding: 5px 9px;
-            border-radius: 7px;
-            font-size: 12px;
-            font-weight: 800;
-            cursor: pointer;
-        }
+        .menu-zoom-btn { border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a; padding: 5px 9px; border-radius: 7px; font-size: 12px; font-weight: 800; cursor: pointer; }
         .menu-zoom-btn.active { background: #0056b3; color: #ffffff; border-color: #0056b3; }
 
-        /* PACKAGE CARDS SLIDER (RATE ON TOP, DISCOUNT BELOW) */
+        /* ===================================================== */
+        /* PACKAGE CARDS SLIDER (ONLY ADD/ADDED + VIP BASIC COMP)*/
+        /* ===================================================== */
         .dash-cat-nav { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 12px; white-space: nowrap; -webkit-overflow-scrolling: touch; }
         .dash-cat-nav::-webkit-scrollbar { display: none; }
         .dash-cat-btn { background: #ffffff; border: 1px solid #cbd5e1; color: #475569; padding: 7px 15px; border-radius: 20px; font-size: 12px; font-weight: 700; cursor: pointer; flex: 0 0 auto; }
@@ -642,20 +473,36 @@
         .pkg-meta-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 6px; }
         .pkg-meta-fasting { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
         .pkg-meta-report { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
-        .pkg-footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: auto; padding-top: 6px; border-top: 1px dashed #e2e8f0; }
+        .pkg-footer { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin-top: auto; padding-top: 8px; border-top: 1px dashed #e2e8f0; }
 
-        /* RATE ON TOP (ORDER 1), DISCOUNT & MRP BELOW (ORDER 2) */
-        .pkg-price-area { display: flex; flex-direction: column; gap: 3px; }
-        .pkg-basic-price { order: 1; font-size: 19px; font-weight: 900; color: #0f172a; display: flex; align-items: center; gap: 6px; line-height: 1.15; }
-        .pkg-total-mrp { order: 2; font-size: 11px; color: #059669; font-weight: 700; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 2px 7px; border-radius: 6px; width: max-content; }
+        .pkg-price-area { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+        .pkg-basic-price { order: 1; font-size: 19px; font-weight: 900; color: #0f172a; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; line-height: 1.15; }
+        .pkg-vip-basic-compare {
+            order: 2;
+            display: inline-flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 4px;
+            font-size: 10.5px;
+            font-weight: 800;
+            color: #92400e;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            padding: 3px 7px;
+            border-radius: 6px;
+            width: fit-content;
+            max-width: 100%;
+            line-height: 1.3;
+        }
+        .pkg-vip-basic-compare del { color: #64748b; font-weight: 700; }
+        .pkg-total-mrp { order: 3; font-size: 10.5px; color: #059669; font-weight: 700; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 2px 7px; border-radius: 6px; width: fit-content; max-width: 100%; line-height: 1.3; }
         .pkg-total-mrp del { color: #64748b; font-weight: 600; }
         .pkg-basic-badge { font-size: 9.5px; font-weight: 800; background: #e0f2fe; color: #0284c7; padding: 2px 6px; border-radius: 5px; }
-        .pkg-vip-pill { order: 3; background: #fffbeb; color: #92400e; font-size: 10.5px; font-weight: 800; padding: 4px 9px; border-radius: 8px; display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; border: 1px dashed #f59e0b; width: max-content; cursor: pointer; }
+        .pkg-vip-pill { order: 4; background: #fffbeb; color: #92400e; font-size: 10.5px; font-weight: 800; padding: 4px 9px; border-radius: 8px; display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; border: 1px dashed #f59e0b; width: fit-content; max-width: 100%; cursor: pointer; }
 
-        .btn-add-cart { background: white; color: var(--primary); border: 2px solid var(--primary); padding: 8px 16px; border-radius: 9px; font-size: 12.5px; font-weight: 800; cursor: pointer; }
-        .qty-control { display: flex; align-items: center; background: white; border: 2px solid var(--primary); border-radius: 9px; overflow: hidden; }
-        .qty-control button { background: var(--primary-light); color: var(--primary); border: none; padding: 7px 10px; font-weight: bold; cursor: pointer; font-size: 13px; }
-        .qty-text { font-size: 13px; font-weight: 800; width: 26px; text-align: center; color: var(--text-main); }
+        /* ONLY ADD + / ✓ ADDED BUTTONS (NO QUANTITY STEPPER) */
+        .btn-add-cart { background: white; color: var(--primary); border: 2px solid var(--primary); padding: 8px 15px; border-radius: 9px; font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+        .btn-added-cart { background: linear-gradient(135deg, #059669 0%, #10b981 100%); color: #ffffff; border: none; padding: 9px 13px; border-radius: 9px; font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex-shrink: 0; box-shadow: 0 3px 8px rgba(16, 185, 129, 0.25); }
 
         @keyframes shimmerDash { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
         .dash-skel { background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%); background-size: 200% 100%; animation: shimmerDash 1.5s infinite; border-radius: 8px; }
@@ -670,65 +517,19 @@
         .field-mini-label { font-size: 11.5px; font-weight: 700; color: var(--text-light); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
         .age-pill-badge { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
 
-        /* EASY DATE OF BIRTH PICKER CARD */
-        .dob-easy-card {
-            background: #ffffff;
-            border: 1.5px solid #cbd5e1;
-            border-radius: 13px;
-            padding: 11px 12px;
-            margin-top: 12px;
-        }
-        .dob-visible-bar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            background: #eff6ff;
-            border: 1.5px solid #93c5fd;
-            border-radius: 10px;
-            padding: 9px 12px;
-            margin-top: 6px;
-            cursor: pointer;
-        }
-        .dob-visible-text {
-            font-size: 13.5px;
-            font-weight: 800;
-            color: #0f172a;
-            display: flex;
-            align-items: center;
-            gap: 7px;
-        }
+        /* DOB OR DIRECT AGE CARD (BOTH VISIBLE, ANY ONE MANDATORY) */
+        .dob-easy-card { background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 13px; padding: 11px 12px; margin-top: 12px; }
+        .dob-visible-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #eff6ff; border: 1.5px solid #93c5fd; border-radius: 10px; padding: 9px 12px; margin-top: 6px; cursor: pointer; }
+        .dob-visible-text { font-size: 13.5px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 7px; }
         .dob-visible-text.empty { color: #64748b; font-weight: 600; }
-        .dob-native-input {
-            width: 100%;
-            min-height: 42px;
-            padding: 9px 11px;
-            margin-top: 7px;
-            border: 1.5px solid #cbd5e1;
-            border-radius: 10px;
-            font-size: 13.5px;
-            font-weight: 800;
-            color: #0f172a;
-            background: #f8fafc;
-            cursor: pointer;
-        }
-        .dob-quick-selects {
-            display: grid;
-            grid-template-columns: 0.9fr 1.2fr 1.1fr;
-            gap: 7px;
-            margin-top: 7px;
-        }
-        .dob-quick-selects select {
-            padding: 8px 6px;
-            border: 1.5px solid #cbd5e1;
-            border-radius: 9px;
-            background: #ffffff;
-            color: #0f172a;
-            font-size: 12px;
-            font-weight: 700;
-            outline: none;
-        }
+        .dob-native-input { width: 100%; min-height: 42px; padding: 9px 11px; margin-top: 7px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 13.5px; font-weight: 800; color: #0f172a; background: #f8fafc; cursor: pointer; }
+        .dob-quick-selects { display: grid; grid-template-columns: 0.9fr 1.2fr 1.1fr; gap: 7px; margin-top: 7px; }
+        .dob-quick-selects select { padding: 8px 6px; border: 1.5px solid #cbd5e1; border-radius: 9px; background: #ffffff; color: #0f172a; font-size: 12px; font-weight: 700; outline: none; }
         .dob-quick-selects select:focus { border-color: var(--primary); }
+        .direct-age-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 5px; }
+        .direct-age-field label { display: block; font-size: 10.5px; font-weight: 800; color: #475569; margin-bottom: 3px; }
+        .direct-age-field input { width: 100%; padding: 9px 8px; border: 1.5px solid #cbd5e1; border-radius: 9px; font-size: 13.5px; font-weight: 800; color: #0f172a; background: #ffffff; outline: none; text-align: center; }
+        .direct-age-field input:focus { border-color: var(--primary); box-shadow: 0 0 0 2.5px var(--primary-light); }
 
         .gps-btn { width: 100%; background: #eff6ff; color: var(--primary); border: 1.5px dashed #3b82f6; padding: 11px 14px; border-radius: 12px; font-weight: 800; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; }
         .gps-btn:hover:not(:disabled) { background: #dbeafe; }
@@ -736,16 +537,35 @@
         .legal-inline-links { text-align: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-light); }
         .legal-inline-links a { color: var(--primary); text-decoration: none; font-weight: 700; margin: 0 6px; }
 
-        /* BOOKING ACTION STRIP */
+        /* BOOKING ACTION STRIP + RESCHEDULE BUTTON */
         .booking-action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
         .btn-bill-print { background: #eff6ff; color: var(--primary); border: 1.5px solid #bfdbfe; padding: 9px 10px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
         .btn-book-again { background: #f0fdf4; color: #059669; border: 1.5px solid #a7f3d0; padding: 9px 10px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+        .btn-reschedule-slot { background: #fffbeb; color: #b45309; border: 1.5px solid #fcd34d; padding: 10px 12px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer; width: 100%; margin-top: 9px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+        .btn-reschedule-slot:hover { background: #fef3c7; }
 
-        /* Filter Bar */
-        .filter-bar { display: flex; gap: 10px; margin-bottom: 16px; background: #ffffff; padding: 12px; border-radius: 14px; border: 1px solid var(--border); align-items: center; }
+        /* RESCHEDULE DATE & TIME PICKER INSIDE MODAL */
+        .resched-chip-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 10px; }
+        .resched-chip { flex: 1 1 90px; padding: 9px 10px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #ffffff; font-size: 12.5px; font-weight: 800; color: var(--text-main); cursor: pointer; text-align: center; }
+        .resched-chip.selected { background: var(--primary); color: #ffffff; border-color: var(--primary); }
+        .resched-slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 7px; margin-top: 8px; max-height: 210px; overflow-y: auto; padding: 2px; }
+        .resched-slot-btn { padding: 8px 4px; border: 1.5px solid var(--border); border-radius: 9px; background: #ffffff; font-size: 11px; font-weight: 700; cursor: pointer; text-align: center; color: var(--text-main); }
+        .resched-slot-btn.selected { background: var(--success-dark); color: #ffffff; border-color: var(--success-dark); }
+
+        /* NOTIFICATION BELL MODAL LIST */
+        .notif-item { background: #f8fafc; border: 1px solid #e2e8f0; border-left: 3.5px solid var(--primary); border-radius: 11px; padding: 10px 12px; margin-bottom: 9px; text-align: left; }
+        .notif-item.unread { background: #eff6ff; border-color: #bfdbfe; }
+        .notif-item-title { font-size: 13px; font-weight: 800; color: var(--text-main); margin-bottom: 3px; }
+        .notif-item-body { font-size: 11.5px; color: #334155; line-height: 1.45; margin-bottom: 4px; }
+        .notif-item-time { font-size: 10.5px; color: var(--text-light); font-weight: 600; }
+
+        /* Filter Bar with "Select Date and Time" label */
+        .filter-bar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; background: #f8fafc; padding: 12px; border-radius: 14px; border: 1.5px solid var(--border); }
+        .filter-card-title { font-size: 12px; font-weight: 800; color: var(--primary); display: flex; align-items: center; gap: 6px; }
+        .filter-row-inner { display: flex; gap: 10px; align-items: center; width: 100%; }
         .search-wrapper { flex: 2; position: relative; }
         .search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 14px; }
-        .filter-input { width: 100%; padding: 11px 12px 11px 36px; border: 1px solid var(--border); border-radius: 10px; font-size: 13.5px; outline: none; font-family: inherit; font-weight: 500; }
+        .filter-input { width: 100%; padding: 11px 12px 11px 36px; border: 1px solid var(--border); border-radius: 10px; font-size: 13.5px; outline: none; font-family: inherit; font-weight: 500; background: #ffffff; }
         .filter-actions { display: flex; gap: 8px; flex: 1.5; }
         .date-input { flex: 1; padding-left: 12px; }
         .filter-btn { background: var(--primary-light); color: var(--primary); border: none; padding: 10px 16px; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 13px; white-space: nowrap; }
@@ -773,12 +593,7 @@
         .vip-card-wrapper { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.88); z-index: 9999; align-items: center; justify-content: center; backdrop-filter: blur(6px); padding: 16px; overflow-y: auto; }
         .vip-card-wrapper.active { display: flex; }
         .vip-card-modal-inner { width: 100%; max-width: 400px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
-        .premium-vip-card {
-            width: 100%;
-            background: linear-gradient(145deg, #0b1933 0%, #0f294d 55%, #091529 100%);
-            border-radius: 20px; color: #ffffff; position: relative; overflow: hidden;
-            box-shadow: 0 24px 50px rgba(0,0,0,0.55); border: 1.5px solid rgba(250, 204, 21, 0.55);
-        }
+        .premium-vip-card { width: 100%; background: linear-gradient(145deg, #0b1933 0%, #0f294d 55%, #091529 100%); border-radius: 20px; color: #ffffff; position: relative; overflow: hidden; box-shadow: 0 24px 50px rgba(0,0,0,0.55); border: 1.5px solid rgba(250, 204, 21, 0.55); }
         .vip-card-gold-stripe { height: 5px; width: 100%; background: linear-gradient(90deg, #f59e0b 0%, #fde047 50%, #10b981 100%); }
         .vip-card-pad { padding: 18px 20px 14px; position: relative; z-index: 2; }
         .vip-card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-bottom: 13px; margin-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.14); }
@@ -840,7 +655,7 @@
             .cc-value { font-size: 19px; }
             .vip-pkg-grid { grid-template-columns: 1fr; }
             .pkg-card { min-width: 82vw; max-width: 330px; padding: 15px; }
-            .filter-bar { flex-direction: column; padding: 10px; gap: 10px; }
+            .filter-row-inner { flex-direction: column; gap: 10px; }
             .search-wrapper { width: 100%; }
             .filter-actions { width: 100%; display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
         }
@@ -887,7 +702,7 @@
             </button>
         </div>
 
-        <a class="nav-item desktop-only" style="color: var(--danger); margin-top: auto;" onclick="logoutDashboard()"><i class="fas fa-sign-out-alt"></i> <span>Logout</span></a>
+        <a class="nav-item desktop-only" style="color: var(--danger); margin-top: auto;" onclick="promptLogoutConfirm()"><i class="fas fa-sign-out-alt"></i> <span>Logout</span></a>
     </nav>
 
     <!-- MOBILE FOOTER MENU BOTTOM SHEET -->
@@ -933,7 +748,7 @@
                 <div class="icon-circle" style="background:#f1f5f9; color:#475569; width: 34px; height: 34px;"><i class="fas fa-users"></i></div>
                 <span style="font-size: 13.5px;">My Profile, Family &amp; Address</span>
             </button>
-            <button class="q-btn" style="border-color:#fecaca; background:#fff5f5; flex-direction:row; padding:12px; justify-content: flex-start;" onclick="logoutDashboard()">
+            <button class="q-btn" style="border-color:#fecaca; background:#fff5f5; flex-direction:row; padding:12px; justify-content: flex-start;" onclick="toggleMobileMenu(); promptLogoutConfirm();">
                 <div class="icon-circle" style="background:#fee2e2; color:#dc2626; width: 34px; height: 34px;"><i class="fas fa-sign-out-alt"></i></div>
                 <span style="color:#dc2626; font-size: 13.5px; font-weight:800;">Logout Securely</span>
             </button>
@@ -953,24 +768,28 @@
 
     <main class="main-content">
 
-        <!-- SINGLE-LINE DESIGNER MOBILE HEADER -->
+        <!-- SINGLE-LINE DESIGNER MOBILE HEADER (WITH NOTIFICATION BELL) -->
         <header class="mobile-header">
             <a href="../index.html" class="brand notranslate">
                 <img src="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" onerror="this.src='../image/logo.jpeg'" alt="Bhavya Diagnostics Logo" class="mobile-brand-logo">
                 <h2 class="brand-designer-title">Bhavya <span>Diagnostics</span></h2>
             </a>
             <div class="header-right-cluster">
+                <button type="button" id="mobileNotifBellBtn" class="btn-notif-bell" onclick="openNotificationsModal()" title="Recent Notifications" aria-label="Recent Notifications">
+                    <i class="fas fa-bell"></i>
+                    <span id="mobileNotifBadge" class="notif-bell-badge">0</span>
+                </button>
                 <div class="user-profile-mini" onclick="switchTab('profile')">
                     <div class="greeting"><p style="margin:0;">Hello,</p><p class="name notranslate" id="userNameMobile">Loading...</p></div>
                     <img src="" alt="Patient Profile" class="profile-img" id="mobileProfileImg">
                 </div>
-                <button type="button" class="btn-logout-icon" onclick="logoutDashboard()" title="Logout" aria-label="Logout">
+                <button type="button" class="btn-logout-icon" onclick="promptLogoutConfirm()" title="Logout" aria-label="Logout">
                     <i class="fas fa-sign-out-alt"></i>
                 </button>
             </div>
         </header>
 
-        <!-- DESKTOP TOP HEADER -->
+        <!-- DESKTOP TOP HEADER (WITH NOTIFICATION BELL) -->
         <div class="desktop-header">
             <div style="display:flex; align-items:center; gap:12px;">
                 <img src="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" onerror="this.src='../image/logo.jpeg'" alt="Bhavya Diagnostics" style="width:48px; height:48px; border-radius:12px; object-fit:cover; border:1.5px solid #bfdbfe;">
@@ -980,18 +799,22 @@
                 </div>
             </div>
             <div style="display: flex; align-items: center; gap: 10px;">
+                <button type="button" id="desktopNotifBellBtn" class="btn-notif-bell" style="width:40px; height:40px; font-size:16px;" onclick="openNotificationsModal()" title="Recent 10 Notifications" aria-label="Recent Notifications">
+                    <i class="fas fa-bell"></i>
+                    <span id="desktopNotifBadge" class="notif-bell-badge">0</span>
+                </button>
                 <div class="user-profile-mini" style="background: white; padding: 6px 16px 6px 8px; border-radius: 30px; border: 1px solid var(--border);" onclick="switchTab('profile')">
                     <img src="" alt="Patient Profile" class="profile-img" id="desktopProfileImg">
                     <span class="notranslate" style="font-weight: 700; color: var(--text-main); margin-left: 6px; font-size: 13.5px;" id="userIdDisplay">Loading...</span>
                 </div>
-                <button type="button" class="btn-logout-desktop" onclick="logoutDashboard()">
+                <button type="button" class="btn-logout-desktop" onclick="promptLogoutConfirm()">
                     <i class="fas fa-sign-out-alt"></i> Logout
                 </button>
             </div>
         </div>
 
         <!-- ===================================================== -->
-        <!-- TAB 1: OVERVIEW (ONLY SIDE-BY-SIDE ADD/EDIT BUTTONS)  -->
+        <!-- TAB 1: OVERVIEW                                       -->
         <!-- ===================================================== -->
         <div id="overview" class="tab-content active">
 
@@ -1021,7 +844,7 @@
                 </button>
             </div>
 
-            <!-- PENDING VIP ENGLISH WARNING BANNER -->
+            <!-- PENDING VIP WARNING BANNER -->
             <div id="dashPendingVipWarning" class="dash-vip-warning">
                 <i class="fas fa-exclamation-triangle"></i>
                 <div>
@@ -1052,7 +875,7 @@
                 </button>
             </div>
 
-            <!-- ONLY TWO SIDE-BY-SIDE BUTTONS ON DASHBOARD: ADD/EDIT MEMBER & ADD/EDIT ADDRESS -->
+            <!-- ADD/EDIT MEMBER & ADD/EDIT ADDRESS BUTTONS -->
             <div class="fam-addr-dual-btns">
                 <button type="button" class="fa-dual-btn members" onclick="openDashManagerSection('members')">
                     <span class="fa-icon-box"><i class="fas fa-user-plus"></i></span>
@@ -1070,7 +893,7 @@
                 </button>
             </div>
 
-            <!-- VIP COMPLIMENTARY PACKAGES DETAILS & MEMBER-WISE CLAIM SECTION -->
+            <!-- VIP COMPLIMENTARY PACKAGES -->
             <div id="vipPackagesCard" class="vip-pkg-box">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                     <div>
@@ -1152,18 +975,21 @@
             </div>
         </div>
 
-        <!-- TAB 2: BOOKINGS -->
+        <!-- TAB 2: BOOKINGS (WITH "SELECT DATE AND TIME" FILTER LABEL) -->
         <div id="bookings" class="tab-content">
             <div class="data-box">
                 <div class="section-title">My Lab Tests &amp; Bookings</div>
                 <div class="filter-bar">
-                    <div class="search-wrapper">
-                        <i class="fas fa-search search-icon"></i>
-                        <input type="text" id="searchBookingText" class="filter-input notranslate" placeholder="Search Lab, Order ID or Test Name..." onkeyup="filterMyBookings()">
-                    </div>
-                    <div class="filter-actions">
-                        <input type="date" id="searchBookingDate" class="filter-input date-input notranslate" onchange="filterMyBookings()">
-                        <button class="filter-btn" onclick="clearBookingFilters()">Clear</button>
+                    <div class="filter-card-title"><i class="far fa-calendar-check"></i> Select Date and Time</div>
+                    <div class="filter-row-inner">
+                        <div class="search-wrapper">
+                            <i class="fas fa-search search-icon"></i>
+                            <input type="text" id="searchBookingText" class="filter-input notranslate" placeholder="Search Lab, Order ID or Test Name..." onkeyup="filterMyBookings()">
+                        </div>
+                        <div class="filter-actions">
+                            <input type="date" id="searchBookingDate" class="filter-input date-input notranslate" aria-label="Select Date and Time" onchange="filterMyBookings()">
+                            <button class="filter-btn" onclick="clearBookingFilters()">Clear</button>
+                        </div>
                     </div>
                 </div>
                 <div id="patientBookingsContainer">
@@ -1172,7 +998,7 @@
             </div>
         </div>
 
-        <!-- TAB 3: REPORTS -->
+        <!-- TAB 3: REPORTS (WITH "SELECT DATE AND TIME" FILTER LABEL) -->
         <div id="reports" class="tab-content">
             <div class="data-box">
                 <div class="section-title">
@@ -1180,13 +1006,16 @@
                     <span style="font-size:11px; background:#eff6ff; color:var(--primary); padding:4px 9px; border-radius:999px; font-weight:800;"><i class="fas fa-shield-alt"></i> Triple Protection</span>
                 </div>
                 <div class="filter-bar">
-                    <div class="search-wrapper">
-                        <i class="fas fa-search search-icon"></i>
-                        <input type="text" id="searchReportText" class="filter-input notranslate" placeholder="Search Test, Order ID or Lab Name..." onkeyup="filterPatientReports()">
-                    </div>
-                    <div class="filter-actions">
-                        <input type="date" id="searchReportDate" class="filter-input date-input notranslate" onchange="filterPatientReports()">
-                        <button class="filter-btn" onclick="clearReportFilters()">Clear</button>
+                    <div class="filter-card-title"><i class="far fa-calendar-check"></i> Select Date and Time</div>
+                    <div class="filter-row-inner">
+                        <div class="search-wrapper">
+                            <i class="fas fa-search search-icon"></i>
+                            <input type="text" id="searchReportText" class="filter-input notranslate" placeholder="Search Test, Order ID or Lab Name..." onkeyup="filterPatientReports()">
+                        </div>
+                        <div class="filter-actions">
+                            <input type="date" id="searchReportDate" class="filter-input date-input notranslate" aria-label="Select Date and Time" onchange="filterPatientReports()">
+                            <button class="filter-btn" onclick="clearReportFilters()">Clear</button>
+                        </div>
                     </div>
                 </div>
                 <div id="reportsTabContainer">
@@ -1235,11 +1064,10 @@
         </div>
 
         <!-- ===================================================== -->
-        <!-- TAB 6: MY PROFILE, FAMILY & ADDRESS (STYLISH HUB)     -->
+        <!-- TAB 6: MY PROFILE, FAMILY & ADDRESS                   -->
         <!-- ===================================================== -->
         <div id="profile" class="tab-content">
 
-            <!-- HERO HEADER WITH BACK TO DASHBOARD BUTTON -->
             <div class="profile-hub-hero">
                 <div style="display:flex; align-items:center; gap:10px;">
                     <button type="button" class="btn-back-dash" onclick="switchTab('overview')">
@@ -1256,7 +1084,7 @@
                 </div>
             </div>
 
-            <!-- 1. TOP CARD: ONLY PROFILE IMAGE UPLOAD + ACCOUNT BADGE -->
+            <!-- 1. PROFILE IMAGE UPLOAD -->
             <div class="photo-upload-card">
                 <div class="avatar-upload-ring" onclick="document.getElementById('profileImageInput').click()" title="Tap to change profile photo">
                     <img id="editProfilePreview" src="" alt="Profile Photo">
@@ -1283,7 +1111,7 @@
                 </div>
             </div>
 
-            <!-- 2. SAVED FAMILY MEMBERS MANAGER -->
+            <!-- 2. SAVED FAMILY MEMBERS MANAGER (DOB OR AGE — ANY ONE MANDATORY) -->
             <div class="data-box" id="dashSavedMembersSection">
                 <div class="section-title">
                     <span><i class="fas fa-users" style="color:var(--primary); margin-right:6px;"></i> Family Members</span>
@@ -1299,24 +1127,31 @@
                     <i class="fas fa-user-plus"></i> + Add Family Member
                 </button>
 
-                <!-- ADD / EDIT MEMBER INLINE FORM -->
+                <!-- ADD / EDIT MEMBER INLINE FORM (DOB OR DIRECT AGE) -->
                 <div id="dashMemberFormBox" class="dash-inline-form" style="display:none;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
                         <strong id="dashMemFormTitle" style="font-size:13.5px; color:var(--primary);"><i class="fas fa-user-plus"></i> Add Family Member</strong>
                         <button type="button" onclick="closeDashMemberForm()" style="background:#ffffff; border:1px solid #cbd5e1; color:#64748b; width:26px; height:26px; border-radius:50%; font-weight:800; cursor:pointer;">✖</button>
                     </div>
                     <input type="hidden" id="dashMemEditId" value="">
+                    <input type="hidden" id="dashMemAgeMode" value="dob">
 
                     <div class="form-group" style="margin-top:0;">
                         <div class="field-mini-label"><span>Member Full Name <span style="color:var(--danger);">*</span></span></div>
                         <input type="text" id="dashMemName" class="input-box notranslate" placeholder="Enter member full name">
                     </div>
 
+                    <!-- DATE OF BIRTH OR AGE (ANY ONE MANDATORY) -->
                     <div class="dob-easy-card">
                         <div class="field-mini-label">
-                            <span style="color:#0f172a; font-size:12px; font-weight:800;"><i class="fas fa-birthday-cake" style="color:var(--primary);"></i> Date of Birth <span style="color:var(--danger);">*</span></span>
-                            <span id="dashMemAgeDisplay" class="age-pill-badge" style="display:none;">0 Yrs</span>
+                            <span style="color:#0f172a; font-size:12px; font-weight:800;"><i class="fas fa-birthday-cake" style="color:var(--primary);"></i> Date of Birth <u>or</u> Age <span style="color:var(--danger);">*</span></span>
+                            <span id="dashMemAgeDisplay" class="age-pill-badge" style="display:none;">0 Yrs 0 Mos</span>
                         </div>
+                        <div style="font-size:11px; color:#64748b; font-weight:600; margin:4px 0 8px;">
+                            Enter either <strong>Date of Birth</strong> or <strong>Age</strong> (any one is required).
+                        </div>
+
+                        <div style="font-size:11px; font-weight:800; color:#334155;">Date of Birth (Optional)</div>
                         <div class="dob-visible-bar notranslate" onclick="openNativeDashMemberDobPicker()">
                             <span id="dashMemDobFormattedLabel" class="dob-visible-text empty">
                                 <i class="far fa-calendar-alt" style="color:var(--primary);"></i> Tap to select Date of Birth
@@ -1334,6 +1169,33 @@
                                 <option value="10">10 - Oct</option><option value="11">11 - Nov</option><option value="12">12 - Dec</option>
                             </select>
                             <select id="dashMemDobYear" onchange="syncDashMemberDobFromDropdowns()"><option value="">Year</option></select>
+                        </div>
+
+                        <!-- OR DIVIDER -->
+                        <div style="display:flex; align-items:center; gap:8px; margin:11px 0 9px;">
+                            <div style="flex:1; height:1px; background:#cbd5e1;"></div>
+                            <span style="font-size:10.5px; font-weight:900; color:#64748b; background:#e2e8f0; padding:2px 9px; border-radius:999px;">OR</span>
+                            <div style="flex:1; height:1px; background:#cbd5e1;"></div>
+                        </div>
+
+                        <!-- DIRECT AGE FIELDS -->
+                        <div style="font-size:11px; font-weight:800; color:#334155;">Enter Age Directly (Optional)</div>
+                        <div class="direct-age-grid">
+                            <div class="direct-age-field">
+                                <label for="dashMemAgeYears">Years</label>
+                                <input type="number" id="dashMemAgeYears" inputmode="numeric" min="0" max="120" placeholder="0" oninput="onDashDirectAgeUpdated()">
+                            </div>
+                            <div class="direct-age-field">
+                                <label for="dashMemAgeMonths">Months</label>
+                                <input type="number" id="dashMemAgeMonths" inputmode="numeric" min="0" max="11" placeholder="0" oninput="onDashDirectAgeUpdated()">
+                            </div>
+                            <div class="direct-age-field">
+                                <label for="dashMemAgeDays">Days (&lt;1M)</label>
+                                <input type="number" id="dashMemAgeDays" inputmode="numeric" min="0" max="30" placeholder="0" oninput="onDashDirectAgeUpdated()">
+                            </div>
+                        </div>
+                        <div style="font-size:10.5px; color:#64748b; font-weight:600; margin-top:6px;">
+                            <i class="fas fa-info-circle" style="color:var(--primary);"></i> Enter Years &amp; Months (or only <strong>Days</strong> if age is under 1 month).
                         </div>
                     </div>
 
@@ -1425,7 +1287,7 @@
                     <i class="fas fa-arrow-left"></i> Back to Dashboard
                 </button>
 
-                <button type="button" onclick="logoutDashboard()" style="background:var(--danger-light); color:var(--danger); border:1.5px solid #fecaca; width:100%; margin-top:10px; font-weight:800; padding:12px; border-radius:12px; cursor:pointer; font-size:14px; display:flex; align-items:center; justify-content:center; gap:8px;">
+                <button type="button" onclick="promptLogoutConfirm()" style="background:var(--danger-light); color:var(--danger); border:1.5px solid #fecaca; width:100%; margin-top:10px; font-weight:800; padding:12px; border-radius:12px; cursor:pointer; font-size:14px; display:flex; align-items:center; justify-content:center; gap:8px;">
                     <i class="fas fa-sign-out-alt"></i> Logout Securely
                 </button>
 
@@ -1438,6 +1300,90 @@
         </div>
     </main>
   </div>
+
+    <!-- ===================================================== -->
+    <!-- RECENT 10 NOTIFICATIONS MODAL (BELL ICON)             -->
+    <!-- ===================================================== -->
+    <div id="notificationsModal" class="modal-overlay" style="max-width: 460px;">
+        <button class="close-btn-modal" onclick="document.getElementById('notificationsModal').style.display='none'">✖</button>
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px; padding-right:28px;">
+            <div style="width:40px; height:40px; border-radius:12px; background:#fffbeb; border:1px solid #fde68a; color:#d97706; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0;">
+                <i class="fas fa-bell"></i>
+            </div>
+            <div>
+                <h3 style="margin:0; font-size:16.5px; font-weight:800; color:var(--text-main);">Recent Notifications</h3>
+                <p id="notifUnreadSummary" style="margin:2px 0 0; font-size:11.5px; color:var(--text-light); font-weight:600;">Latest 10 updates from Bhavya Diagnostics</p>
+            </div>
+        </div>
+        <div id="notifModalList" style="max-height:58vh; overflow-y:auto;">
+            <div style="text-align:center; padding:26px; color:#94a3b8; font-size:13px; font-weight:600;">No notifications yet.</div>
+        </div>
+    </div>
+
+    <!-- ===================================================== -->
+    <!-- LOGOUT CONFIRMATION MODAL (YES / NO)                  -->
+    <!-- ===================================================== -->
+    <div id="logoutConfirmModal" class="modal-overlay" style="max-width: 380px; text-align:center;">
+        <button class="close-btn-modal" onclick="closeLogoutConfirmModal()">✖</button>
+        <div style="background:#fee2e2; width:56px; height:56px; border-radius:50%; display:flex; align-items:center; justify-content:center; margin:0 auto 12px;">
+            <i class="fas fa-sign-out-alt" style="font-size:24px; color:#dc2626;"></i>
+        </div>
+        <h3 style="margin:0 0 6px; font-size:18px; font-weight:800; color:var(--text-main);">Confirm Logout</h3>
+        <p style="margin:0 0 18px; font-size:13px; color:var(--text-light); line-height:1.5;">
+            Are you sure you want to logout from your Bhavya Diagnostics account?
+        </p>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <button type="button" onclick="closeLogoutConfirmModal()" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:12px; border-radius:11px; font-weight:800; font-size:14px; cursor:pointer;">
+                No
+            </button>
+            <button type="button" id="btnConfirmLogoutYes" onclick="confirmLogoutDashboard()" style="background:#dc2626; color:#ffffff; border:none; padding:12px; border-radius:11px; font-weight:800; font-size:14px; cursor:pointer;">
+                Yes, Logout
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================================================== -->
+    <!-- RESCHEDULE COLLECTION DATE & TIME MODAL (30 MIN RULE) -->
+    <!-- ===================================================== -->
+    <div id="rescheduleModal" class="modal-overlay" style="max-width: 450px;">
+        <button class="close-btn-modal" onclick="document.getElementById('rescheduleModal').style.display='none'">✖</button>
+        <div style="margin-bottom:12px; padding-right:28px;">
+            <h3 style="margin:0 0 4px; font-size:17px; font-weight:800; color:var(--primary);">
+                <i class="far fa-calendar-check"></i> Select Date and Time
+            </h3>
+            <p style="margin:0; font-size:12px; color:var(--text-light); font-weight:600;">
+                Order <strong id="reschedOrderIdTxt" style="color:var(--text-main);">#---</strong> • Current: <strong id="reschedCurrentSlotTxt" style="color:#b45309;">---</strong>
+            </p>
+        </div>
+
+        <input type="hidden" id="reschedOrderIdHidden">
+
+        <div style="background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:8px 11px; border-radius:10px; font-size:11.5px; font-weight:700; margin-bottom:12px; line-height:1.45;">
+            <i class="fas fa-clock"></i> You can change collection date &amp; time up to <b>30 minutes before</b> the scheduled slot.
+        </div>
+
+        <div style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:13px; padding:12px;">
+            <div style="font-size:12.5px; font-weight:900; color:var(--primary); margin-bottom:6px;">
+                <i class="far fa-calendar-alt"></i> Select Date and Time
+            </div>
+
+            <div class="resched-chip-row notranslate">
+                <button type="button" id="reschedChipToday" class="resched-chip" onclick="selectReschedQuickDate('today')">Today</button>
+                <button type="button" id="reschedChipTomorrow" class="resched-chip" onclick="selectReschedQuickDate('tomorrow')">Tomorrow</button>
+                <input type="date" id="reschedDateInput" class="input-box notranslate" style="margin-top:0; flex:1 1 130px; padding:8px 10px; font-size:12.5px;" onchange="onReschedDateChange(this.value)">
+            </div>
+
+            <div style="font-size:11.5px; font-weight:700; color:#475569; margin:8px 0 4px;">Select New Time Slot (7:00 AM – 8:00 PM):</div>
+            <div id="reschedTimeSlotsGrid" class="resched-slot-grid"></div>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:14px;">
+            <button type="button" onclick="document.getElementById('rescheduleModal').style.display='none'" style="flex:0.7; background:#f1f5f9; color:#475569; border:none; padding:12px; border-radius:11px; font-weight:800; cursor:pointer;">Cancel</button>
+            <button type="button" id="btnConfirmReschedule" onclick="submitRescheduleSlot()" style="flex:1.3; background:var(--primary); color:#ffffff; border:none; padding:12px; border-radius:11px; font-weight:800; cursor:pointer;">
+                <i class="fas fa-check"></i> Save New Time
+            </button>
+        </div>
+    </div>
 
     <!-- VIP DETAILS MODAL -->
     <div id="vip-details-modal" class="modal-overlay">
@@ -1655,9 +1601,71 @@
     <script src="../bhavya-utils.js"></script>
     <script src="patient_dashboard.js"></script>
 
-    <!-- DASHBOARD MENU SYNC & EASY DATE OF BIRTH HELPERS -->
+    <!-- DASHBOARD MENU SYNC, DOB/DIRECT AGE (YRS/MOS/DAYS) & BELL HELPERS -->
     <script>
         const MONTH_SHORT_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+        function getDashExactAgeParts(dobStr) {
+            if (!dobStr || !/^\d{4}-\d{2}-\d{2}$/.test(String(dobStr).trim())) return null;
+            const [y, m, d] = String(dobStr).trim().split("-").map(Number);
+            const dob = new Date(y, m - 1, d);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            if (isNaN(dob.getTime()) || dob > today) return null;
+
+            let years = today.getFullYear() - dob.getFullYear();
+            let months = today.getMonth() - dob.getMonth();
+            let days = today.getDate() - dob.getDate();
+
+            if (days < 0) {
+                months--;
+                days += new Date(today.getFullYear(), today.getMonth(), 0).getDate();
+            }
+            if (months < 0) {
+                years--;
+                months += 12;
+            }
+            if (years < 0 || years > 120) return null;
+            return { years, months, days };
+        }
+
+        function formatDashDetailedAgeLabel(years, months, days) {
+            const y = Math.max(0, Number(years) || 0);
+            const m = Math.max(0, Number(months) || 0);
+            const d = Math.max(0, Number(days) || 0);
+
+            if (y === 0 && m === 0) {
+                const safeD = Math.max(1, d);
+                return `${safeD} ${safeD === 1 ? "Day" : "Days"}`;
+            }
+            if (y === 0) {
+                return `${m} ${m === 1 ? "Month" : "Months"}`;
+            }
+            return `${y} ${y === 1 ? "Yr" : "Yrs"} ${m} ${m === 1 ? "Mo" : "Mos"}`;
+        }
+
+        window.bhavyaGetDetailedAgeFromDob = function (dobStr) {
+            const parts = getDashExactAgeParts(dobStr);
+            if (!parts) return null;
+            return {
+                ...parts,
+                label: formatDashDetailedAgeLabel(parts.years, parts.months, parts.days)
+            };
+        };
+
+        window.bhavyaFormatMemberAge = function (member) {
+            if (!member) return "";
+            if (member.dob) {
+                const det = window.bhavyaGetDetailedAgeFromDob(member.dob);
+                if (det) return det.label;
+            }
+            if (member.age_display) return String(member.age_display);
+            const y = Number(member.age_years ?? member.age ?? 0) || 0;
+            const m = Number(member.age_months ?? 0) || 0;
+            const d = Number(member.age_days ?? 0) || 0;
+            if (y > 0 || m > 0 || d > 0) return formatDashDetailedAgeLabel(y, m, d);
+            return "";
+        };
 
         function populateDayYearOptions(dayId, yearId) {
             const daySel = document.getElementById(dayId);
@@ -1689,6 +1697,42 @@
             }
         }
 
+        function onDashDirectAgeUpdated() {
+            const yEl = document.getElementById("dashMemAgeYears");
+            const mEl = document.getElementById("dashMemAgeMonths");
+            const dEl = document.getElementById("dashMemAgeDays");
+            const ageBadge = document.getElementById("dashMemAgeDisplay");
+            const modeEl = document.getElementById("dashMemAgeMode");
+
+            const dobInput = document.getElementById("dashMemDob");
+            const daySel = document.getElementById("dashMemDobDay");
+            const monthSel = document.getElementById("dashMemDobMonth");
+            const yearSel = document.getElementById("dashMemDobYear");
+            const labelEl = document.getElementById("dashMemDobFormattedLabel");
+
+            if (modeEl) modeEl.value = "age";
+            if (dobInput) dobInput.value = "";
+            if (daySel) daySel.value = "";
+            if (monthSel) monthSel.value = "";
+            if (yearSel) yearSel.value = "";
+            if (labelEl) {
+                labelEl.classList.add("empty");
+                labelEl.innerHTML = `<i class="far fa-calendar-alt" style="color:var(--primary);"></i> Tap to select Date of Birth`;
+            }
+
+            if (!ageBadge) return;
+            const y = parseInt(yEl?.value || "0", 10) || 0;
+            const m = parseInt(mEl?.value || "0", 10) || 0;
+            const d = parseInt(dEl?.value || "0", 10) || 0;
+
+            if (y === 0 && m === 0 && d === 0) {
+                ageBadge.style.display = "none";
+                return;
+            }
+            ageBadge.innerText = formatDashDetailedAgeLabel(y, m, d);
+            ageBadge.style.display = "inline-block";
+        }
+
         function onDashMemberDobUpdated() {
             const dobInput = document.getElementById("dashMemDob");
             const labelEl = document.getElementById("dashMemDobFormattedLabel");
@@ -1696,6 +1740,10 @@
             const daySel = document.getElementById("dashMemDobDay");
             const monthSel = document.getElementById("dashMemDobMonth");
             const yearSel = document.getElementById("dashMemDobYear");
+            const modeEl = document.getElementById("dashMemAgeMode");
+            const yEl = document.getElementById("dashMemAgeYears");
+            const mEl = document.getElementById("dashMemAgeMonths");
+            const dEl = document.getElementById("dashMemAgeDays");
             if (!dobInput || !labelEl) return;
 
             const val = String(dobInput.value || "").trim();
@@ -1707,15 +1755,19 @@
                 if (daySel) daySel.value = dd;
                 if (monthSel) monthSel.value = mm;
                 if (yearSel) yearSel.value = yyyy;
+                if (modeEl) modeEl.value = "dob";
 
-                if (ageBadge && typeof window.bhavyaCalcAgeFromDob === "function") {
-                    const age = window.bhavyaCalcAgeFromDob(val);
-                    if (age !== "" && age >= 0 && age <= 120) {
-                        ageBadge.innerText = `${age} Yrs`;
+                const det = window.bhavyaGetDetailedAgeFromDob(val);
+                if (det) {
+                    if (yEl) yEl.value = det.years > 0 ? det.years : "";
+                    if (mEl) mEl.value = det.months > 0 ? det.months : "";
+                    if (dEl) dEl.value = (det.years === 0 && det.months === 0) ? Math.max(1, det.days) : "";
+                    if (ageBadge) {
+                        ageBadge.innerText = det.label;
                         ageBadge.style.display = "inline-block";
-                    } else {
-                        ageBadge.style.display = "none";
                     }
+                } else if (ageBadge) {
+                    ageBadge.style.display = "none";
                 }
             } else {
                 labelEl.classList.add("empty");
@@ -1758,6 +1810,10 @@
             document.querySelectorAll(".dash-alert-label").forEach((lbl) => {
                 lbl.innerText = granted ? "Report Alerts Active ✓" : "Enable Report & Offer Alerts";
             });
+
+            if (typeof refreshDashNotificationBellVisibility === "function") {
+                refreshDashNotificationBellVisibility();
+            }
         }
 
         async function triggerDashPushAlerts() {
