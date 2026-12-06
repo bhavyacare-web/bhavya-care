@@ -40,10 +40,11 @@ let dashPageCart = [];
 let currentPrintableBillHtml = "";
 let currentPrintableOrderId = "";
 
-// Saved Family Members & Multiple Collection Addresses State
+// Saved Family Members, VIP Edit Requests & Multiple Collection Addresses State
 let dashSavedMembers = [];
 let dashSavedAddresses = [];
 let dashVipMembersList = [];
+let dashVipEditRequests = [];
 let dashAddrTempGps = { lat: "", lng: "", map_link: "" };
 
 // Live listener unsubscribers
@@ -55,6 +56,7 @@ let unsubRetests = null;
 let unsubTicketsUid = null;
 let unsubTicketsMobile = null;
 let unsubCampMode = null;
+let unsubVipEdits = null;
 
 let bookingsByUidMap = new Map();
 let bookingsByMobileMap = new Map();
@@ -94,6 +96,14 @@ function calcAgeFromDob(dobStr) {
     const m = today.getMonth() - dob.getMonth();
     if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
     return (age >= 0 && age <= 120) ? age : "";
+}
+
+function formatDashShortDob(dobStr) {
+    if (!dobStr) return "";
+    const m = String(dobStr).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return String(dobStr);
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return `${m[3]}-${months[parseInt(m[2], 10) - 1] || m[2]}-${m[1]}`;
 }
 
 function isPincodeHomeAvailable(pin) {
@@ -349,7 +359,7 @@ function initAuthAndDashboard() {
 }
 
 function stopRealtimeListeners() {
-    [unsubPatient, unsubWallet, unsubBookingsUid, unsubBookingsMobile, unsubRetests, unsubTicketsUid, unsubTicketsMobile, unsubCampMode].forEach(fn => {
+    [unsubPatient, unsubWallet, unsubBookingsUid, unsubBookingsMobile, unsubRetests, unsubTicketsUid, unsubTicketsMobile, unsubCampMode, unsubVipEdits].forEach(fn => {
         try { if (typeof fn === "function") fn(); } catch (e) {}
     });
 }
@@ -621,8 +631,236 @@ document.addEventListener("click", (e) => {
 });
 
 // =======================================================
-// 5. SAVED FAMILY MEMBERS (WITH VIP LOCK) & MULTIPLE ADDRESSES
+// 5. SAVED FAMILY MEMBERS (WITH VIP LOCK & EDIT REQUEST) & ADDRESSES
 // =======================================================
+function getLatestVipEditReqForMember(member) {
+    if (!member || !Array.isArray(dashVipEditRequests) || dashVipEditRequests.length === 0) return null;
+    const mid = String(member.id || "").trim();
+    const mNameLow = String(member.name || "").trim().toLowerCase();
+
+    return dashVipEditRequests.find(r => {
+        if (mid && r.member_id && String(r.member_id) === mid) return true;
+        if (mNameLow && r.old_name && String(r.old_name).trim().toLowerCase() === mNameLow) return true;
+        if (mNameLow && r.applied_name && String(r.applied_name).trim().toLowerCase() === mNameLow) return true;
+        return false;
+    }) || null;
+}
+
+function ensureDashVipEditModal() {
+    if (document.getElementById("dashVipEditReqModal")) return;
+
+    const maxToday = new Date().toISOString().split("T")[0];
+    const overlay = document.createElement("div");
+    overlay.id = "dashVipEditReqModal";
+    overlay.style.cssText =
+        "display:none; position:fixed; inset:0; background:rgba(15,23,42,0.68); z-index:99995; align-items:center; justify-content:center; padding:14px; backdrop-filter:blur(4px);";
+    overlay.innerHTML = `
+        <div style="background:#ffffff; width:100%; max-width:440px; border-radius:20px; padding:22px 20px; max-height:90vh; overflow-y:auto; position:relative; box-shadow:0 24px 55px rgba(15,23,42,0.32); font-family:'Inter',sans-serif;">
+            <button type="button" onclick="closeDashVipEditRequestModal()" aria-label="Close" style="position:absolute; top:14px; right:14px; border:none; background:#f1f5f9; color:#64748b; width:32px; height:32px; border-radius:50%; font-size:16px; cursor:pointer; font-weight:800;">&times;</button>
+            <h3 style="margin:0 0 6px; font-size:17.5px; font-weight:800; color:#0056b3;">
+                <i class="fas fa-user-edit" style="color:#d97706;"></i> Request VIP Member Correction
+            </h3>
+            <p style="margin:0 0 12px; font-size:12px; color:#64748b; line-height:1.5;">
+                VIP members are locked for security. Submit a correction request below — once approved by Admin, your Profile &amp; VIP ID Card will update automatically.
+            </p>
+
+            <input type="hidden" id="dverMemberId">
+            <input type="hidden" id="dverOldName">
+            <input type="hidden" id="dverOldDob">
+            <input type="hidden" id="dverOldGender">
+
+            <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:11px; padding:10px 12px; margin-bottom:12px; font-size:12px; color:#92400e; line-height:1.55;">
+                <div style="font-size:10.5px; font-weight:800; text-transform:uppercase; margin-bottom:3px;"><i class="fas fa-lock"></i> Current Locked Details</div>
+                <div id="dverCurrentSummary">-</div>
+            </div>
+
+            <label style="display:block; font-size:12px; font-weight:700; color:#334155; margin:8px 0 4px;">Corrected Full Name *</label>
+            <input type="text" id="dverNewName" placeholder="Enter corrected full name" style="width:100%; padding:11px 12px; border:1.5px solid #cbd5e1; border-radius:10px; font-size:13.5px; font-weight:600; outline:none; background:#f8fafc; color:#0f172a; box-sizing:border-box;">
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:4px;">
+                <div>
+                    <label style="display:block; font-size:12px; font-weight:700; color:#334155; margin:8px 0 4px;">Corrected DOB</label>
+                    <input type="date" id="dverNewDob" max="${maxToday}" style="width:100%; padding:10px 10px; border:1.5px solid #cbd5e1; border-radius:10px; font-size:13px; font-weight:600; outline:none; background:#f8fafc; color:#0f172a; box-sizing:border-box;">
+                </div>
+                <div>
+                    <label style="display:block; font-size:12px; font-weight:700; color:#334155; margin:8px 0 4px;">Corrected Gender</label>
+                    <select id="dverNewGender" style="width:100%; padding:10px 10px; border:1.5px solid #cbd5e1; border-radius:10px; font-size:13px; font-weight:600; outline:none; background:#f8fafc; color:#0f172a; box-sizing:border-box;">
+                        <option value="">Keep Existing</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+            </div>
+
+            <label style="display:block; font-size:12px; font-weight:700; color:#334155; margin:10px 0 4px;">Reason for Correction *</label>
+            <textarea id="dverReason" rows="2" placeholder="e.g. Spelling mistake in name / Wrong DOB entered" style="width:100%; padding:10px 12px; border:1.5px solid #cbd5e1; border-radius:10px; font-size:13px; font-weight:600; outline:none; background:#f8fafc; color:#0f172a; box-sizing:border-box; resize:vertical;"></textarea>
+
+            <div style="font-size:11px; color:#64748b; margin-top:8px; line-height:1.45;">
+                <i class="fas fa-info-circle" style="color:#0056b3;"></i> Note: Only spelling, DOB, or gender corrections for the same covered VIP person are permitted (transferring VIP to a different person is not allowed).
+            </div>
+
+            <div style="display:flex; gap:10px; margin-top:14px;">
+                <button type="button" onclick="closeDashVipEditRequestModal()" style="flex:0.7; border:none; background:#f1f5f9; color:#475569; padding:12px; border-radius:11px; font-size:13.5px; font-weight:800; cursor:pointer;">Cancel</button>
+                <button type="button" id="btnSubmitDashVipEdit" onclick="submitDashVipEditRequest()" style="flex:1.4; border:none; background:linear-gradient(135deg,#0056b3 0%,#1d4ed8 100%); color:#ffffff; padding:12px; border-radius:11px; font-size:13.5px; font-weight:800; cursor:pointer;">
+                    <i class="fas fa-paper-plane"></i> Submit Request
+                </button>
+            </div>
+        </div>
+    `;
+
+    overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) closeDashVipEditRequestModal();
+    });
+    document.body.appendChild(overlay);
+}
+
+window.openDashVipEditRequestModal = function (memberId) {
+    const member = dashSavedMembers.find(m => String(m.id) === String(memberId));
+    if (!member) {
+        showToast("VIP member details not found.", "error");
+        return;
+    }
+
+    const existingReq = getLatestVipEditReqForMember(member);
+    if (existingReq && String(existingReq.status || "").toLowerCase() === "pending") {
+        showToast("An edit request for this VIP member is already pending Admin approval.", "info");
+        return;
+    }
+
+    ensureDashVipEditModal();
+
+    document.getElementById("dverMemberId").value = member.id || "";
+    document.getElementById("dverOldName").value = member.name || "";
+    document.getElementById("dverOldDob").value = member.dob || "";
+    document.getElementById("dverOldGender").value = member.gender || "";
+
+    const oldMetaParts = [
+        `<strong>Name:</strong> ${escapeHtml(member.name || "-")}`,
+        `<strong>DOB:</strong> ${escapeHtml(member.dob ? formatDashShortDob(member.dob) : "Not set")}`,
+        `<strong>Gender:</strong> ${escapeHtml(member.gender || "Not set")}`
+    ];
+    document.getElementById("dverCurrentSummary").innerHTML = oldMetaParts.join(" &nbsp;|&nbsp; ");
+
+    document.getElementById("dverNewName").value = member.name || "";
+    document.getElementById("dverNewDob").value = member.dob || "";
+    document.getElementById("dverNewGender").value = member.gender || "";
+    document.getElementById("dverReason").value = "";
+
+    const modal = document.getElementById("dashVipEditReqModal");
+    if (modal) modal.style.display = "flex";
+};
+
+window.openDashVipEditByName = function (memberName) {
+    const low = String(memberName || "").trim().toLowerCase();
+    const found = dashSavedMembers.find(m => String(m.name || "").trim().toLowerCase() === low);
+    const vipModal = document.getElementById("vip-details-modal");
+    if (vipModal) vipModal.style.display = "none";
+
+    if (found) {
+        window.openDashVipEditRequestModal(found.id);
+    } else {
+        openDashManagerSection("members");
+    }
+};
+
+window.closeDashVipEditRequestModal = function () {
+    const modal = document.getElementById("dashVipEditReqModal");
+    if (modal) modal.style.display = "none";
+};
+
+window.submitDashVipEditRequest = async function () {
+    if (!db || !currentAuthUser) {
+        showToast("Please login again to submit request.", "error");
+        return;
+    }
+
+    const memberId = String(document.getElementById("dverMemberId")?.value || "").trim();
+    const oldName = String(document.getElementById("dverOldName")?.value || "").trim();
+    const oldDob = String(document.getElementById("dverOldDob")?.value || "").trim();
+    const oldGender = String(document.getElementById("dverOldGender")?.value || "").trim();
+
+    const newName = String(document.getElementById("dverNewName")?.value || "").trim();
+    const newDob = String(document.getElementById("dverNewDob")?.value || "").trim();
+    const newGender = String(document.getElementById("dverNewGender")?.value || "").trim();
+    const reason = String(document.getElementById("dverReason")?.value || "").trim();
+
+    if (!newName) {
+        showToast("Please enter the corrected Full Name.", "error");
+        return;
+    }
+    if (!reason) {
+        showToast("Please enter a short reason for this correction.", "error");
+        return;
+    }
+
+    const sameName = newName.toLowerCase() === oldName.toLowerCase();
+    const sameDob = newDob === oldDob;
+    const sameGender = (newGender || oldGender) === oldGender;
+    if (sameName && sameDob && sameGender) {
+        showToast("Please modify at least one detail (Name, DOB, or Gender) before submitting.", "error");
+        return;
+    }
+
+    const btn = document.getElementById("btnSubmitDashVipEdit");
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting...';
+    }
+
+    try {
+        const pData = currentPatientDoc || {};
+        const pName = pData.name || pData.patient_name || localStorage.getItem("bhavya_name") || oldName || "Patient";
+        const pMobile = pData.mobile || pData.mobile_number || currentAuthUser.phoneNumber || "";
+        const pEmail = pData.email || "";
+        const pUserId = pData.user_id || localStorage.getItem("bhavya_user_id") || currentAuthUser.uid;
+
+        await db.collection("vip_edit_requests").add({
+            uid: currentAuthUser.uid,
+            user_id: pUserId,
+            patient_name: pName,
+            mobile: pMobile,
+            email: pEmail,
+            member_id: memberId,
+            old_name: oldName,
+            old_dob: oldDob,
+            old_gender: oldGender,
+            new_name: newName,
+            new_dob: newDob,
+            new_gender: newGender || oldGender,
+            reason: reason,
+            status: "pending",
+            admin_remarks: "",
+            created_at: firebase.firestore.FieldValue.serverTimestamp(),
+            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        await sendAutoEmail({
+            type: "contact",
+            to: "contact@bhavyadiagnostics.com",
+            subject: `✏️ VIP Member Edit Request: ${oldName} → ${newName} (${pUserId})`,
+            html: `<div style="font-family:Arial,sans-serif;padding:16px;border:1px solid #e2e8f0;border-radius:10px;">
+                    <h3 style="color:#0056b3;margin-top:0;">VIP Member Detail Change Request</h3>
+                    <p><b>Account:</b> ${escapeHtml(pName)} (${escapeHtml(pUserId)}) • ${escapeHtml(pMobile)}</p>
+                    <p><b>Old Details:</b> ${escapeHtml(oldName)} | DOB: ${escapeHtml(oldDob || "-")} | Gender: ${escapeHtml(oldGender || "-")}</p>
+                    <p><b>Requested Details:</b> ${escapeHtml(newName)} | DOB: ${escapeHtml(newDob || "-")} | Gender: ${escapeHtml(newGender || oldGender || "-")}</p>
+                    <p><b>Reason:</b> ${escapeHtml(reason)}</p>
+                    <p style="font-size:12px;color:#64748b;">Open Admin Panel → Patients &amp; VIP → VIP Name / Edit Requests to Accept &amp; Apply.</p>
+                   </div>`
+        });
+
+        closeDashVipEditRequestModal();
+        showToast("Correction request sent! Admin will review & update your VIP Card.", "success");
+    } catch (err) {
+        showToast("Could not submit request: " + err.message, "error");
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Request';
+        }
+    }
+};
+
 function buildDashMergedMembers(data) {
     const primaryName = data.name || data.patient_name || localStorage.getItem("bhavya_name") || "";
     const planStr = String(data.current_plan_status || data.plan || "basic").toLowerCase().trim();
@@ -723,7 +961,7 @@ function renderDashProfileMembersAndAddresses() {
         addrSubEl.innerText = `${dashSavedAddresses.length} Saved Address${dashSavedAddresses.length === 1 ? "" : "es"}`;
     }
 
-    // 1. Render Family Members List (VIP Members Locked — No Edit/Delete)
+    // 1. Render Family Members List (VIP Members Locked + Request Edit Button & Status)
     const memListEl = document.getElementById("dashSavedMembersList");
     const memPillEl = document.getElementById("dashMembersCountPill");
     if (memPillEl) memPillEl.innerText = `${dashSavedMembers.length} Member${dashSavedMembers.length === 1 ? "" : "s"}`;
@@ -734,7 +972,7 @@ function renderDashProfileMembersAndAddresses() {
         } else {
             memListEl.innerHTML = dashSavedMembers.map(m => {
                 const ageVal = (m.age !== undefined && m.age !== null && m.age !== "") ? m.age : calcAgeFromDob(m.dob);
-                const meta = [m.dob ? `DOB: ${m.dob}` : "", ageVal !== "" ? `${ageVal} Yrs` : "", m.gender || ""].filter(Boolean).join(" • ") || "DOB & Gender pending";
+                const meta = [m.dob ? `DOB: ${formatDashShortDob(m.dob)}` : "", ageVal !== "" ? `${ageVal} Yrs` : "", m.gender || ""].filter(Boolean).join(" • ") || "DOB & Gender pending";
                 const isLockedVip = isDashMemberVipLocked(m);
 
                 const badge = isLockedVip
@@ -742,12 +980,47 @@ function renderDashProfileMembersAndAddresses() {
                     : `<span style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;">Basic Rate</span>`;
                 const safeId = String(m.id).replace(/'/g, "\\'");
 
-                const actionsHtml = isLockedVip
-                    ? `<span title="VIP members cannot be edited or deleted by patient. Contact Admin for corrections." style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; padding:6px 10px; border-radius:8px; font-size:11px; font-weight:800; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">
-                           <i class="fas fa-lock" style="color:#d97706;"></i> VIP Locked
-                       </span>`
-                    : `<button type="button" class="btn-entity-icon edit" onclick="editDashFamilyMember('${safeId}')" title="Edit Member"><i class="fas fa-pen"></i> Edit</button>
-                       ${dashSavedMembers.length > 1 ? `<button type="button" class="btn-entity-icon del" onclick="deleteDashFamilyMember('${safeId}')" title="Delete Member"><i class="fas fa-trash"></i></button>` : ""}`;
+                let editStatusHtml = "";
+                let actionsHtml = "";
+
+                if (isLockedVip) {
+                    const latestReq = getLatestVipEditReqForMember(m);
+                    const reqSt = latestReq ? String(latestReq.status || "").toLowerCase() : "";
+
+                    if (reqSt === "pending") {
+                        editStatusHtml = `
+                            <div style="margin-top:6px; background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:6px 9px; border-radius:8px; font-size:11px; font-weight:700; line-height:1.45;">
+                                <i class="fas fa-hourglass-half"></i> <strong>Edit Request Pending:</strong> Requested → ${escapeHtml(latestReq.new_name || m.name)}${latestReq.new_dob ? ` (DOB: ${escapeHtml(formatDashShortDob(latestReq.new_dob))})` : ""}
+                            </div>`;
+                        actionsHtml = `
+                            <span style="background:#fef3c7; color:#b45309; border:1px solid #fcd34d; padding:6px 10px; border-radius:8px; font-size:11px; font-weight:800; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">
+                                <i class="fas fa-clock"></i> Edit Pending
+                            </span>`;
+                    } else {
+                        if (reqSt === "approved") {
+                            editStatusHtml = `
+                                <div style="margin-top:5px; color:#059669; font-size:10.5px; font-weight:700;">
+                                    <i class="fas fa-check-circle"></i> Correction applied${latestReq.admin_remarks ? `: ${escapeHtml(latestReq.admin_remarks)}` : ""}
+                                </div>`;
+                        } else if (reqSt === "rejected") {
+                            editStatusHtml = `
+                                <div style="margin-top:6px; background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:6px 9px; border-radius:8px; font-size:11px; font-weight:700; line-height:1.45;">
+                                    <i class="fas fa-times-circle"></i> <strong>Last Edit Rejected:</strong> ${escapeHtml(latestReq.admin_remarks || "Not approved by Admin")}
+                                </div>`;
+                        } else {
+                            editStatusHtml = `<div style="font-size:10.5px; color:#92400e; font-weight:600; margin-top:3px;"><i class="fas fa-lock"></i> VIP Locked • Need spelling/DOB fix? Tap Request Edit</div>`;
+                        }
+
+                        actionsHtml = `
+                            <button type="button" onclick="openDashVipEditRequestModal('${safeId}')" style="background:#eff6ff; color:#0056b3; border:1.5px solid #93c5fd; padding:6px 10px; border-radius:8px; font-size:11px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">
+                                <i class="fas fa-user-edit"></i> Request Edit
+                            </button>`;
+                    }
+                } else {
+                    actionsHtml = `
+                        <button type="button" class="btn-entity-icon edit" onclick="editDashFamilyMember('${safeId}')" title="Edit Member"><i class="fas fa-pen"></i> Edit</button>
+                        ${dashSavedMembers.length > 1 ? `<button type="button" class="btn-entity-icon del" onclick="deleteDashFamilyMember('${safeId}')" title="Delete Member"><i class="fas fa-trash"></i></button>` : ""}`;
+                }
 
                 return `
                     <div class="saved-entity-card" style="${isLockedVip ? "border-color:#fde68a; background:#fffdf5;" : ""}">
@@ -757,7 +1030,7 @@ function renderDashProfileMembersAndAddresses() {
                                 ${badge}
                             </div>
                             <div style="font-size:11.5px; color:var(--text-light); font-weight:600; margin-top:3px;">${escapeHtml(meta)}</div>
-                            ${isLockedVip ? `<div style="font-size:10.5px; color:#92400e; font-weight:600; margin-top:3px;"><i class="fas fa-shield-alt"></i> Locked VIP Member • For name/DOB fix, call 89501 12467</div>` : ""}
+                            ${editStatusHtml}
                         </div>
                         <div class="entity-actions">${actionsHtml}</div>
                     </div>`;
@@ -811,7 +1084,7 @@ function renderDashProfileMembersAndAddresses() {
 // Family Member Add / Edit / Delete Handlers (Strict VIP Lock Enforced)
 function openDashMemberForm(memberObj = null) {
     if (memberObj && isDashMemberVipLocked(memberObj)) {
-        showToast("VIP members are locked. Contact Admin (89501 12467) for corrections.", "error");
+        window.openDashVipEditRequestModal(memberObj.id);
         return;
     }
 
@@ -848,7 +1121,7 @@ window.editDashFamilyMember = function (memberId) {
     const found = dashSavedMembers.find(m => String(m.id) === String(memberId));
     if (!found) return;
     if (isDashMemberVipLocked(found)) {
-        showToast("VIP members are locked and cannot be edited here. Contact Admin for spelling corrections.", "error");
+        window.openDashVipEditRequestModal(found.id);
         return;
     }
     openDashMemberForm(found);
@@ -877,17 +1150,15 @@ async function saveDashFamilyMember() {
         return;
     }
 
-    // Prevent modifying any locked VIP member
     if (editId) {
         const existingTarget = dashSavedMembers.find(m => String(m.id) === editId);
         if (existingTarget && isDashMemberVipLocked(existingTarget)) {
-            showToast("VIP members are locked and cannot be modified.", "error");
+            showToast("VIP members are locked. Use 'Request Edit' to submit a correction.", "error");
             closeDashMemberForm();
             return;
         }
     }
 
-    // Prevent adding a duplicate member with same name as a locked VIP member
     const duplicateVip = dashSavedMembers.find(m =>
         String(m.name || "").trim().toLowerCase() === name.toLowerCase() &&
         isDashMemberVipLocked(m)
@@ -1259,7 +1530,7 @@ async function saveProfilePhotoOnly() {
 // =======================================================
 function startRealtimeDashboard(user) {
     if (!db || !user) return;
-    [unsubPatient, unsubWallet, unsubBookingsUid, unsubBookingsMobile, unsubRetests, unsubTicketsUid, unsubTicketsMobile].forEach(fn => {
+    [unsubPatient, unsubWallet, unsubBookingsUid, unsubBookingsMobile, unsubRetests, unsubTicketsUid, unsubTicketsMobile, unsubVipEdits].forEach(fn => {
         try { if (typeof fn === "function") fn(); } catch (e) {}
     });
 
@@ -1404,6 +1675,22 @@ function startRealtimeDashboard(user) {
             console.error("Patient snapshot error:", err);
         }
     });
+
+    // Live VIP Member Edit Requests Listener
+    unsubVipEdits = db.collection("vip_edit_requests").where("uid", "==", user.uid).onSnapshot((snap) => {
+        const list = [];
+        snap.forEach(doc => {
+            const d = doc.data();
+            list.push({
+                docId: doc.id,
+                ...d,
+                ts: getTimestampMillis(d.created_at || d.updated_at)
+            });
+        });
+        list.sort((a, b) => b.ts - a.ts);
+        dashVipEditRequests = list;
+        renderDashProfileMembersAndAddresses();
+    }, (err) => console.warn("VIP edit requests listener:", err.message));
 
     unsubWallet = db.collection("wallet_transactions").where("uid", "==", user.uid).onSnapshot((snap) => {
         const container = document.getElementById("walletHistoryContainer");
@@ -1630,7 +1917,6 @@ function renderVipPackagesSection(patient, pName, pUserId) {
     safeSetText("vd-start", vd.start_date || vd.vip_start_date || (isUserVip ? "Active" : "Pending"));
     safeSetText("vd-end", vd.end_date || vd.vip_end_date || (isUserVip ? "Active" : "Pending"));
 
-    // Entitlement-aware status in VIP Details Modal
     const pkgStatusBox = document.getElementById("vd-pkg-status");
     if (pkgStatusBox) {
         const discLine = `<div><strong>• VIP Test Discounts (Up to 50% OFF):</strong> ${ent.discount_enabled ? `<span style="color:#059669;">Active ✓</span>` : `<span style="color:#64748b;">Not Included</span>`}</div>`;
@@ -1643,7 +1929,7 @@ function renderVipPackagesSection(patient, pName, pUserId) {
         pkgStatusBox.innerHTML = discLine + bloodLine + ecgLine;
     }
 
-    // Dynamic N-Members List inside VIP Details Modal (works for 1, 2, 3, 4, 5+ members)
+    // Dynamic N-Members List inside VIP Details Modal (with quick Request Edit link)
     const mem1 = document.getElementById("vd-mem1");
     const mem2 = document.getElementById("vd-mem2");
     const mem3 = document.getElementById("vd-mem3");
@@ -1657,9 +1943,13 @@ function renderVipPackagesSection(patient, pName, pUserId) {
                 || vd[`member${idx + 1}_id`]
                 || `${pUserId}_M${idx + 1}`;
             const roleTag = idx === 0 ? `<small style="color:#64748b;"> (Self)</small>` : `<small style="color:#64748b;"> (Family)</small>`;
-            return `<div style="display:flex; justify-content:space-between; align-items:center; width:100%; background:#ffffff; border:1px solid var(--border); padding:9px 13px; border-radius:10px;">
+            const safeMName = String(mName || "").replace(/'/g, "\\'");
+            return `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; background:#ffffff; border:1px solid var(--border); padding:9px 13px; border-radius:10px;">
                         <span><strong>${escapeHtml(mName)}</strong>${roleTag}</span>
-                        <span style="font-size:11px; background:#e6f0fa; color:#0056b3; padding:3px 8px; border-radius:5px; font-weight:800;">${escapeHtml(subId)}</span>
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <span style="font-size:11px; background:#e6f0fa; color:#0056b3; padding:3px 8px; border-radius:5px; font-weight:800;">${escapeHtml(subId)}</span>
+                            <button type="button" onclick="openDashVipEditByName('${safeMName}')" title="Request Name/DOB Correction" style="border:1px solid #cbd5e1; background:#f8fafc; color:#0056b3; padding:3px 7px; border-radius:6px; font-size:10.5px; font-weight:800; cursor:pointer;"><i class="fas fa-pen"></i></button>
+                        </div>
                     </div>`;
         }).join("");
     }
@@ -1737,7 +2027,6 @@ function renderVipPackagesSection(patient, pName, pUserId) {
 function claimSplitVipPackage(pkgId, memberName = "") {
     const id = String(pkgId || "VIP-FREE-001").toUpperCase();
 
-    // Enforce Admin VIP Entitlements
     if (id === "VIP-FREE-001" && !currentVipEntitlements.include_blood_pkg) {
         showToast("Complimentary Blood Package is not included in your VIP plan.", "error");
         return;
@@ -1784,7 +2073,6 @@ function handleVipCardClick() {
         window.location.href = "../vip/vip_member.html";
     }
 }
-
 // =======================================================
 // 11. BOOKINGS, PRINTABLE RECEIPT, BOOK AGAIN & RE-TEST
 // =======================================================
