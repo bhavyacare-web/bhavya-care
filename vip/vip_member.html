@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <title>Bhavya VIP Membership | Bhavya Diagnostics Bahadurgarh</title>
-    <meta name="description" content="Join Bhavya VIP Membership in Bahadurgarh for up to 50% OFF on 700+ NABL lab tests, complimentary Platinum Blood Health Package (CBC, Liver, Kidney, Vitamins, Iron, Calcium, Urine), ECG, PFT & 50+ Body Parameters for 1 or 2 family members.">
+    <meta name="description" content="Join Bhavya VIP Membership in Bahadurgarh for up to 50% OFF on 700+ NABL lab tests, complimentary Platinum Blood Health Package (CBC, Liver, Kidney, Vitamins, Iron, Calcium, Urine), ECG, PFT & 50+ Body Parameters for 1, 2 or more family members.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://www.bhavyadiagnostics.com/vip/vip_member.html">
     <link rel="manifest" href="../manifest.json">
@@ -182,11 +182,174 @@
         .plan-option.camp-active .plan-price { color: #059669; }
         .plan-save { font-size: 11.5px; font-weight: 800; color: #059669; margin-top: 4px; }
 
+        /* ADD EXTRA FAMILY MEMBERS BAR (+₹1,800 PER PERSON) */
+        .extra-member-bar {
+            margin-top: 14px;
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+            border: 1.5px solid #f59e0b;
+            border-radius: 15px;
+            padding: 13px 15px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .extra-member-info strong { font-size: 13.5px; color: #78350f; display: block; }
+        .extra-member-info span { font-size: 11.5px; color: #92400e; font-weight: 600; display: block; margin-top: 2px; }
+        .member-stepper {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #ffffff;
+            border: 1.5px solid #f59e0b;
+            border-radius: 11px;
+            padding: 4px 6px;
+        }
+        .stepper-btn {
+            width: 32px; height: 32px; border-radius: 8px; border: none;
+            background: var(--primary); color: #ffffff; font-size: 15px; font-weight: 900;
+            cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+        }
+        .stepper-btn:disabled { background: #cbd5e1; cursor: not-allowed; }
+        .stepper-val { min-width: 26px; text-align: center; font-size: 15px; font-weight: 900; color: var(--text-main); }
+
+        /* INDIVIDUAL VIP MEMBER INPUT CARDS (NAME, EASY DOB, GENDER) */
+        .vip-lock-notice {
+            background: #eff6ff;
+            border: 1.5px solid #93c5fd;
+            color: #1e3a8a;
+            border-radius: 12px;
+            padding: 10px 13px;
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 1.5;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: flex-start;
+            gap: 9px;
+        }
+        .vip-member-card {
+            background: #f8fafc;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 15px;
+            padding: 14px;
+            margin-bottom: 13px;
+        }
+        .vip-member-card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px dashed #cbd5e1;
+        }
+        .vip-member-badge {
+            font-size: 11px;
+            font-weight: 800;
+            color: #0056b3;
+            background: #dbeafe;
+            padding: 3px 10px;
+            border-radius: 999px;
+        }
+        .vip-member-badge.extra {
+            color: #92400e;
+            background: #fef3c7;
+            border: 1px solid #fde68a;
+        }
+        .vip-lock-pill {
+            font-size: 10px;
+            font-weight: 800;
+            color: #065f46;
+            background: #d1fae5;
+            padding: 3px 8px;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* EASY DATE OF BIRTH PICKER (MATCHING DASHBOARD & BOOKING) */
+        .dob-easy-card {
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 12px;
+            padding: 10px 11px;
+            margin-top: 8px;
+        }
+        .dob-header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+        .age-pill-badge {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+            font-size: 10.5px;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+        .dob-visible-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: #eff6ff;
+            border: 1.5px solid #93c5fd;
+            border-radius: 9px;
+            padding: 8px 11px;
+            cursor: pointer;
+        }
+        .dob-visible-text {
+            font-size: 13px;
+            font-weight: 800;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .dob-visible-text.empty { color: #64748b; font-weight: 600; font-size: 12px; }
+        .dob-native-input {
+            width: 100%;
+            min-height: 40px;
+            padding: 8px 10px;
+            margin-top: 6px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 9px;
+            font-size: 13px;
+            font-weight: 800;
+            color: #0f172a;
+            background: #f8fafc;
+            cursor: pointer;
+        }
+        .dob-quick-selects {
+            display: grid;
+            grid-template-columns: 0.9fr 1.2fr 1.1fr;
+            gap: 6px;
+            margin-top: 6px;
+        }
+        .dob-quick-selects select {
+            padding: 8px 6px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 8px;
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 12px;
+            font-weight: 700;
+            outline: none;
+        }
+        .dob-quick-selects select:focus { border-color: var(--primary); }
+
         /* FORM CONTROLS */
-        .form-label { display: block; font-size: 12px; font-weight: 700; color: var(--text-muted); margin: 12px 0 5px; }
+        .form-label { display: block; font-size: 12px; font-weight: 700; color: var(--text-muted); margin: 11px 0 5px; }
         .form-input {
             width: 100%; padding: 12px 13px; border: 1.5px solid var(--border); border-radius: 11px;
-            font-size: 14px; font-weight: 600; background: #f8fafc; color: var(--text-main); outline: none;
+            font-size: 14px; font-weight: 600; background: #ffffff; color: var(--text-main); outline: none;
         }
         .form-input:focus { border-color: var(--primary); background: #ffffff; box-shadow: 0 0 0 3px var(--primary-light); }
         .form-input[readonly] { background: #e2e8f0; color: #475569; cursor: not-allowed; }
@@ -199,7 +362,7 @@
         }
         .btn-inline.remove { background: var(--danger-soft); color: var(--danger); }
 
-        /* GPS BUTTON (SAME AS DASHBOARD PROFILE) */
+        /* GPS BUTTON */
         .gps-btn {
             width: 100%; background: #eff6ff; color: var(--primary); border: 1.5px dashed #3b82f6;
             padding: 12px 14px; border-radius: 12px; font-weight: 800; font-size: 13.5px;
@@ -287,6 +450,7 @@
         @media (max-width: 600px) {
             .plan-grid { grid-template-columns: 1fr; }
             .perks-row { grid-template-columns: 1fr; }
+            .two-col-grid { grid-template-columns: 1fr; }
             .vip-hero { padding: 20px 16px; border-radius: 20px; }
             .vip-hero h1 { font-size: 20.5px; }
             .section-card { padding: 16px 14px; border-radius: 18px; }
@@ -372,12 +536,16 @@
         <!-- MAIN VIP APPLICATION FORM -->
         <div id="vipFormContainer">
 
-            <!-- STEP 1: SELECT PLAN -->
+            <!-- STEP 1: SELECT PLAN + EXTRA FAMILY MEMBERS (+₹1,800 / PERSON) -->
             <section class="section-card">
                 <h3 class="card-heading">
                     <span class="step-badge-wrap"><span class="step-num">1</span> Choose Your VIP Plan</span>
-                    <span id="campBadgeSmall" style="display:none; background:#d1fae5; color:#065f46; font-size:11px; padding:4px 9px; border-radius:999px; font-weight:800;"><i class="fas fa-campground"></i> Camp Rate Applied</span>
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        <span id="totalCoveredMembersBadge" style="background:var(--primary-light); color:var(--primary); font-size:11px; padding:4px 10px; border-radius:999px; font-weight:800;">1 Member Selected</span>
+                        <span id="campBadgeSmall" style="display:none; background:#d1fae5; color:#065f46; font-size:11px; padding:4px 9px; border-radius:999px; font-weight:800;"><i class="fas fa-campground"></i> Camp Rate Applied</span>
+                    </div>
                 </h3>
+
                 <div class="plan-grid">
                     <div id="planCard1" class="plan-option selected" onclick="selectVipPlan(1)">
                         <span id="planTag1" class="plan-tag">Individual</span>
@@ -400,7 +568,7 @@
                         <span id="planTag2" class="plan-tag">Best Value</span>
                         <div>
                             <h4 class="plan-name">2 Members Family Plan</h4>
-                            <p class="plan-sub">Valid 1 Full Year • For 2 Family Members</p>
+                            <p class="plan-sub">Valid 1 Full Year • Base 2 Family Members</p>
                             <div class="plan-pkg-mini">
                                 ✓ 2 Free Blood Packages (CBC, Liver, Kidney, Thyroid, Vitamins, Iron, Calcium, Urine)<br>
                                 ✓ 2 Free ECG + PFT + 50+ Body Scans
@@ -413,21 +581,36 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- ADD EXTRA FAMILY MEMBERS (+₹1,800 PER EXTRA PERSON) -->
+                <div class="extra-member-bar" id="extraMemberBox">
+                    <div class="extra-member-info">
+                        <strong><i class="fas fa-user-plus" style="color:#d97706;"></i> Add Extra Family Members</strong>
+                        <span id="extraMemberRateLabel">+₹1,800 per extra person • Full VIP benefits &amp; free packages included</span>
+                    </div>
+                    <div class="member-stepper notranslate">
+                        <button type="button" id="btnDecExtraMember" class="stepper-btn" onclick="changeExtraVipMembers(-1)" disabled aria-label="Remove Extra Member">−</button>
+                        <span id="extraMemberCount" class="stepper-val">0</span>
+                        <button type="button" id="btnIncExtraMember" class="stepper-btn" onclick="changeExtraVipMembers(1)" aria-label="Add Extra Member">+</button>
+                    </div>
+                </div>
             </section>
 
-            <!-- STEP 2: MEMBER DETAILS & SEPARATE ADDRESS FIELDS (SAME AS PROFILE) -->
+            <!-- STEP 2: COVERED MEMBERS (NAME + EASY DOB + GENDER) & ADDRESS -->
             <section class="section-card">
                 <h3 class="card-heading">
                     <span class="step-badge-wrap"><span class="step-num">2</span> Covered Member &amp; Address Details</span>
                 </h3>
 
-                <label class="form-label">Primary Member Name (Member 1 — Self) *</label>
-                <input type="text" id="member1Name" class="form-input notranslate" placeholder="Full Name of Member 1">
-
-                <div id="member2Wrap" style="display:none;">
-                    <label class="form-label">Family Member Name (Member 2) *</label>
-                    <input type="text" id="member2Name" class="form-input notranslate" placeholder="Full Name of Member 2 (Spouse / Parent)">
+                <div class="vip-lock-notice">
+                    <i class="fas fa-lock" style="color:var(--primary); font-size:15px; margin-top:2px; flex-shrink:0;"></i>
+                    <div>
+                        Enter exact <strong>Name, Date of Birth &amp; Gender</strong> for each VIP member. These details will be saved directly to your <strong>My Profile, Family &amp; Address</strong> and <strong>locked</strong> after submission so VIP benefits remain strictly reserved for registered members.
+                    </div>
                 </div>
+
+                <!-- DYNAMIC MEMBER INPUT CARDS (RENDERED BY vip_member.js FOR 1, 2, 3, 4... MEMBERS) -->
+                <div id="vipMembersFieldsContainer"></div>
 
                 <div class="two-col-grid">
                     <div>
@@ -440,7 +623,7 @@
                     </div>
                 </div>
 
-                <!-- AUTOMATIC GPS LOCATION DETECTOR (SAME AS DASHBOARD PROFILE) -->
+                <!-- AUTOMATIC GPS LOCATION DETECTOR -->
                 <button type="button" id="btnVipDetectLocation" class="gps-btn" onclick="detectVipLocation()">
                     <i class="fas fa-crosshairs"></i> Detect My Current Location (GPS)
                 </button>
@@ -481,7 +664,7 @@
                 </div>
                 <div id="pinStatusMsg" class="status-msg"></div>
 
-                <!-- PINCODE MISMATCH CENTER VISIT FALLBACK & PROPER CENTER ADDRESS -->
+                <!-- PINCODE MISMATCH CENTER VISIT FALLBACK -->
                 <div id="vipCenterFallbackBox" class="vip-center-fallback">
                     <div>
                         <i class="fas fa-info-circle" style="color:#d97706;"></i>
@@ -502,7 +685,7 @@
                 </div>
             </section>
 
-            <!-- STEP 3: PROMO OR REFERRAL CODE (₹100 WALLET REWARD ON COMPLETION) -->
+            <!-- STEP 3: PROMO OR REFERRAL CODE -->
             <section class="section-card" id="vipCodeSection">
                 <h3 class="card-heading">
                     <span class="step-badge-wrap"><span class="step-num">3</span> Promo Code or Referral Code (Optional)</span>
@@ -574,8 +757,12 @@
                         <strong id="sumCollectionMode" style="color:var(--primary);">Home / Center Eligible</strong>
                     </div>
                     <div class="bill-row">
-                        <span>Standard Plan Fee:</span>
+                        <span>Base Plan Fee:</span>
                         <span id="sumBasePrice">₹2,000</span>
+                    </div>
+                    <div class="bill-row" id="sumExtraMembersRow" style="display:none; color:#92400e; font-weight:700;">
+                        <span id="sumExtraMembersLabel">Extra Members (0 × ₹1,800):</span>
+                        <span id="sumExtraMembersVal">+₹0</span>
                     </div>
                     <div class="bill-row" id="sumDiscountRow" style="display:none; color:#059669; font-weight:800;">
                         <span id="sumDiscountLabel">Promo Discount:</span>
@@ -583,7 +770,7 @@
                     </div>
                     <div class="bill-total">
                         <span>Total Payable:</span>
-                        <span style="color:var(--primary);">₹<span id="sumFinalPayable">2000</span></span>
+                        <span style="color:var(--primary);">₹<span id="sumFinalPayable">2,000</span></span>
                     </div>
                 </div>
 
