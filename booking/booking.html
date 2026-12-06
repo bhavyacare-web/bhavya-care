@@ -283,7 +283,7 @@
       .pin-strip-label { font-size: 11px; }
     }
 
-    /* LIVE HEALTH CAMP & VIP BANNERS (SCROLLABLE INSIDE MAIN SO MOBILE VIEW STAYS CLEAN) */
+    /* LIVE HEALTH CAMP & VIP BANNERS (SCROLLABLE SO MOBILE VIEW STAYS CLEAN) */
     .camp-mode-banner {
       display: none;
       background: linear-gradient(135deg, #065f46 0%, #047857 100%);
@@ -371,15 +371,13 @@
     .search-container input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
     .search-icon { position: absolute; left: 28px; top: 26px; color: var(--primary); font-size: 15px; pointer-events: none; }
 
-    #autoSuggestBox { display: none; position: absolute; top: calc(100% + 4px); left: 14px; right: 14px; background: white; border-radius: 15px; box-shadow: 0 14px 35px rgba(15,23,42,0.16); z-index: 1000; max-height: 360px; overflow-y: auto; border: 1.5px solid #cbd5e1; }
+    #autoSuggestBox { display: none; position: absolute; top: calc(100% + 4px); left: 14px; right: 14px; background: white; border-radius: 15px; box-shadow: 0 14px 35px rgba(15,23,42,0.16); z-index: 1000; max-height: 390px; overflow-y: auto; border: 1.5px solid #cbd5e1; }
     .suggest-row { padding: 11px 14px; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .suggest-left { flex: 1; min-width: 0; cursor: pointer; }
     .suggest-name { font-size: 13.5px; font-weight: 700; color: var(--text-main); display: block; line-height: 1.3; word-break: break-word; }
     .suggest-price { font-size: 13px; font-weight: 800; color: var(--success-dark); margin-top: 2px; display: inline-block; }
     .suggest-add-btn { background: var(--primary-light); color: var(--primary); border: 1.5px solid var(--primary); padding: 6px 12px; border-radius: 8px; font-weight: 800; font-size: 12px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
-    .suggest-qty { display: flex; align-items: center; background: var(--success-dark); color: white; border-radius: 8px; overflow: hidden; height: 30px; flex-shrink: 0; }
-    .suggest-qty button { background: transparent; border: none; color: white; width: 26px; height: 100%; font-weight: 800; cursor: pointer; }
-    .suggest-qty span { font-size: 12.5px; font-weight: 800; min-width: 22px; text-align: center; }
+    .suggest-added-btn { background: #dcfce7; color: #166534; border: 1.5px solid #86efac; padding: 6px 11px; border-radius: 8px; font-weight: 800; font-size: 12px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
 
     /* HEALTH CHIPS STRIP IN BOOKING */
     .booking-chips-bar {
@@ -415,6 +413,7 @@
 
     /* ===================================================== */
     /* CATALOG CARDS: MOBILE-SAFE VIP & BASIC COMPARISON     */
+    /* ONLY ADD / ADDED BUTTON (NO QUANTITY STEPPER)         */
     /* ===================================================== */
     .profile-item { background: var(--card-bg); border-radius: 18px; padding: 15px; display: flex; flex-direction: column; gap: 10px; border: 1.5px solid var(--border); box-shadow: var(--shadow-sm); transition: 0.2s; min-width: 0; }
     .profile-item:hover { box-shadow: var(--shadow-md); border-color: #bfdbfe; }
@@ -434,7 +433,6 @@
 
     .price-action-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin-top: 4px; padding-top: 9px; border-top: 1px dashed #e2e8f0; min-width: 0; }
 
-    /* RATE FIRST, VIP VS BASIC COMPARISON + MRP BELOW (ZERO MOBILE OVERFLOW) */
     .price-box { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 auto; }
     .final-price { order: 1; color: var(--text-main); font-weight: 900; font-size: 18.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; line-height: 1.15; }
     .vip-basic-compare-pill {
@@ -495,11 +493,9 @@
     .action-container { flex-shrink: 0; height: 38px; min-width: 88px; display: flex; align-items: center; justify-content: flex-end; }
     .add-to-cart-btn { background: white; color: var(--primary); border: 1.5px solid var(--primary); padding: 0 16px; border-radius: 10px; font-weight: 800; font-size: 13px; height: 100%; cursor: pointer; transition: 0.18s; white-space: nowrap; }
     .add-to-cart-btn:hover { background: var(--primary-light); }
-    .qty-control { display: flex; align-items: center; justify-content: space-between; background: var(--success-dark); color: white; border-radius: 10px; height: 100%; width: 92px; font-weight: bold; overflow: hidden; }
-    .qty-control button { background: transparent; border: none; color: white; width: 30px; height: 100%; cursor: pointer; }
-    .qty-text { flex-grow: 1; text-align: center; font-size: 14px; }
+    .added-in-cart-btn { background: linear-gradient(135deg, #059669 0%, #10b981 100%); color: #ffffff; border: none; padding: 0 14px; border-radius: 10px; font-weight: 800; font-size: 12.5px; height: 100%; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; box-shadow: 0 3px 8px rgba(16, 185, 129, 0.24); }
 
-    /* SINGLE TEST CARD — CLEAN 2-ROW MOBILE LAYOUT SO VIP PRICES NEVER SQUISH */
+    /* SINGLE TEST CARD — CLEAN 2-ROW MOBILE LAYOUT */
     .service-item { background: var(--card-bg); border-radius: 17px; padding: 14px; display: flex; flex-direction: column; gap: 9px; box-shadow: var(--shadow-sm); border: 1.5px solid var(--border); transition: 0.2s; min-width: 0; }
     .service-item:hover { box-shadow: var(--shadow-md); border-color: #bfdbfe; }
     .service-item.camp-highlight { border: 1.5px solid #34d399; background: #f0fdf4; }
@@ -546,7 +542,7 @@
     }
 
     /* ===================================================== */
-    /* 5-STEP CHECKOUT ACCORDION CARDS                       */
+    /* 5-STEP CHECKOUT ACCORDION CARDS (SINGLE MEMBER MODE)  */
     /* ===================================================== */
     .checkout-container { max-width: 640px; margin: 0 auto; padding: 14px 12px 26px; }
 
@@ -739,8 +735,8 @@
     .switch-wrap input:checked + .switch-slider { background-color: #059669; }
     .switch-wrap input:checked + .switch-slider:before { transform: translateX(22px); }
 
-    /* MULTIPLE MEMBER SELECTION & SAVED ADDRESS CARDS */
-    .multi-member-hint-bar {
+    /* SINGLE MEMBER RADIO & SAVED ADDRESS CARDS */
+    .single-member-hint-bar {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       background: #f1f5f9; border: 1px solid #cbd5e1; padding: 8px 12px; border-radius: 10px;
       margin-bottom: 10px; font-size: 12px; font-weight: 700; color: #334155;
@@ -751,10 +747,8 @@
       margin-bottom: 9px; background: #ffffff; cursor: pointer; transition: 0.18s;
     }
     .saved-item-card.selected { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 4px 12px rgba(0, 86, 179, 0.1); }
-    .saved-radio-dot { width: 21px; height: 21px; border-radius: 50%; border: 2px solid #94a3b8; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .saved-radio-dot { width: 21px; height: 21px; border-radius: 50%; border: 2px solid #94a3b8; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: #ffffff; }
     .saved-item-card.selected .saved-radio-dot { border-color: var(--primary); background: var(--primary); color: #ffffff; font-size: 11px; }
-    .saved-check-box { width: 21px; height: 21px; border-radius: 6px; border: 2px solid #94a3b8; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: #ffffff; }
-    .saved-item-card.selected .saved-check-box { border-color: var(--primary); background: var(--primary); color: #ffffff; font-size: 11px; }
     .btn-outline-add { width: 100%; background: #f8fafc; color: var(--primary); border: 1.5px dashed #3b82f6; padding: 11px 14px; border-radius: 12px; font-size: 13px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 4px; }
     .btn-outline-add:hover { background: #eff6ff; }
 
@@ -784,143 +778,22 @@
     .toggle-btn.active { background: white; color: var(--primary); box-shadow: var(--shadow-sm); border: 1px solid #bfdbfe; }
     .gps-btn { width: 100%; background: #eff6ff; color: var(--primary); border: 1.5px dashed #3b82f6; padding: 10px 12px; border-radius: 11px; font-weight: 800; font-size: 12.5px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; }
 
-    /* ===================================================== */
-    /* OPTION 1: PER-TEST MEMBER CHIPS & VIP ELIGIBILITY LOCK*/
-    /* ===================================================== */
-    .test-member-assign-box {
-      background: #f8fafc;
-      border: 1px solid #dbe4f0;
-      border-radius: 11px;
-      padding: 9px 10px;
-      margin: 8px 0;
-    }
-    .test-member-assign-label {
-      font-size: 10.5px;
-      font-weight: 800;
-      color: #475569;
-      text-transform: uppercase;
-      letter-spacing: 0.3px;
-      margin-bottom: 6px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-    }
-    .test-member-chips-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .tm-chip {
-      border: 1.5px solid #cbd5e1;
-      background: #ffffff;
-      color: #334155;
-      padding: 5px 10px;
-      border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 800;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      transition: 0.15s;
-      max-width: 100%;
-    }
-    .tm-chip.selected {
-      background: #eff6ff;
-      border-color: var(--primary);
-      color: var(--primary);
-      box-shadow: 0 2px 6px rgba(0, 86, 179, 0.12);
-    }
-    .tm-chip.selected.vip-chip {
+    /* VIP PACKAGE ELIGIBILITY PROTECTION BADGE INSIDE CART */
+    .vip-elig-box {
       background: #ecfdf5;
-      border-color: #10b981;
+      border: 1px solid #86efac;
       color: #065f46;
-    }
-    .tm-chip.locked {
-      background: #f1f5f9;
-      border-color: #cbd5e1;
-      color: #94a3b8;
-      cursor: not-allowed;
-      opacity: 0.78;
-    }
-    .tm-chip-sub {
-      font-size: 9.5px;
-      font-weight: 800;
-      padding: 1px 5px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.07);
-    }
-
-    /* SMART CART SEARCH TARGET MEMBER STRIP */
-    .cart-target-member-bar {
-      display: none;
-      margin-bottom: 9px;
-      background: rgba(255, 255, 255, 0.14);
-      border: 1px solid rgba(255, 255, 255, 0.28);
       border-radius: 10px;
-      padding: 7px 9px;
-    }
-    .cart-target-label {
-      font-size: 10.5px;
-      font-weight: 800;
-      color: #e0f2fe;
-      margin-bottom: 5px;
-      display: block;
-    }
-    .cart-target-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .ct-chip {
-      border: 1px solid rgba(255, 255, 255, 0.45);
-      background: rgba(255, 255, 255, 0.12);
-      color: #ffffff;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    .ct-chip.active {
-      background: #ffffff;
-      color: var(--primary);
-      border-color: #ffffff;
-    }
-
-    /* TOP-SCREEN OVERLAY TARGET MEMBER STRIP */
-    .cso-target-bar {
-      display: none;
-      background: #eff6ff;
-      border-bottom: 1.5px solid #bfdbfe;
-      padding: 8px 14px;
-    }
-    .cso-target-inner {
-      max-width: 720px;
-      margin: 0 auto;
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 7px;
-    }
-    .cso-target-chip {
-      border: 1.5px solid #93c5fd;
-      background: #ffffff;
-      color: #1e3a8a;
-      padding: 5px 11px;
-      border-radius: 999px;
+      padding: 8px 10px;
+      margin: 7px 0;
       font-size: 11.5px;
-      font-weight: 800;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
+      font-weight: 700;
+      line-height: 1.45;
     }
-    .cso-target-chip.active {
-      background: var(--primary);
-      color: #ffffff;
-      border-color: var(--primary);
+    .vip-elig-box.blocked {
+      background: #fef2f2;
+      border-color: #fca5a5;
+      color: #991b1b;
     }
 
     /* ===================================================== */
@@ -1023,6 +896,24 @@
     .modal-content { background: white; width: 100%; max-width: 440px; border-radius: 22px; position: relative; display: flex; flex-direction: column; overflow: hidden; max-height: 90vh; text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.22); }
     .close-modal { font-size: 22px; cursor: pointer; color: #64748b; font-weight: bold; }
 
+    .btn-book-other-member {
+      width: 100%;
+      margin-top: 10px;
+      background: #eff6ff;
+      color: var(--primary);
+      border: 1.5px solid #93c5fd;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+    }
+    .btn-book-other-member:hover { background: #dbeafe; }
+
     #toast-container { position: fixed; bottom: 82px; left: 50%; transform: translateX(-50%); z-index: 10000; display: flex; flex-direction: column; gap: 8px; width: 92%; max-width: 400px; pointer-events: none; }
     .toast { background: #1e293b; color: white; padding: 12px 18px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; animation: slideUpToast 0.35s ease, fadeOutToast 0.4s ease 2.6s forwards; }
     .toast.success { background: #10b981; } .toast.error { background: #ef4444; }
@@ -1042,7 +933,7 @@
 
   <div id="toast-container"></div>
 
-  <!-- COMPACT STICKY HEADER (ONLY BRAND + PINCODE + CAMP STRIP) -->
+  <!-- COMPACT STICKY HEADER -->
   <header class="sticky-top-wrapper">
     <div class="header">
       <a href="../index.html" class="header-left-brand notranslate">
@@ -1081,7 +972,7 @@
   </header>
 
   <main>
-    <!-- SCROLLABLE VIP BANNERS (DO NOT BLOCK MOBILE VIEWPORT WHILE SCROLLING) -->
+    <!-- SCROLLABLE VIP BANNERS (MOBILE-FRIENDLY) -->
     <div class="warning-banner" id="pendingWarningBanner">
       <i class="fas fa-exclamation-triangle"></i>
       <b>VIP Activation Pending:</b> If your VIP Membership is not activated before sample collection, booking prices will convert to <b>Standard Basic rates</b>.
@@ -1091,7 +982,7 @@
       <h3 style="margin:0 0 4px; font-size:14px; font-weight:800; color:var(--warning); display:flex; justify-content:center; align-items:center; gap:7px; flex-wrap:wrap;">
         <i class="fas fa-crown"></i> Complimentary VIP Packages Available (₹0)
       </h3>
-      <p style="margin:0; font-size:11.5px; color:#cbd5e1; line-height:1.4;">Each VIP family member can claim 1 Blood Package &amp; 1 ECG/PFT/50+ Parameters Package.</p>
+      <p style="margin:0; font-size:11.5px; color:#cbd5e1; line-height:1.4;">Each VIP family member can claim 1 Blood Package &amp; 1 ECG/PFT/50+ Parameters Package from Dashboard.</p>
       <div class="vip-claim-actions" id="vipClaimButtons"></div>
     </div>
 
@@ -1140,9 +1031,8 @@
         <div class="cart-action">Proceed to Cart <i class="fas fa-arrow-right"></i></div>
       </div>
     </div>
-
     <!-- ===================================================== -->
-    <!-- CART & 5-STEP PROFESSIONAL CHECKOUT VIEW              -->
+    <!-- CART & 5-STEP CHECKOUT VIEW (SINGLE MEMBER MODE)      -->
     <!-- ===================================================== -->
     <div id="cartView" style="display: none; padding-bottom: 50px;">
       <div id="emptyCartDesign" style="display:none; text-align:center; padding:70px 20px;">
@@ -1242,28 +1132,28 @@
                 </div>
 
                 <button type="button" class="btn-orange" style="width:100%;" onclick="submitPostLoginPrefs()">
-                  Save &amp; Continue to Add Member <i class="fas fa-arrow-right"></i>
+                  Save &amp; Continue to Select Patient <i class="fas fa-arrow-right"></i>
                 </button>
               </div>
             </div>
           </div>
 
           <!-- ===================================================== -->
-          <!-- STEP 2: ADD MEMBER (MULTIPLE SELECT + DOB / AGE BOTH) -->
+          <!-- STEP 2: SELECT PATIENT (ONLY SINGLE MEMBER BOOKING)   -->
           <!-- ===================================================== -->
           <div class="acc-card" id="accStep2">
             <div class="acc-header" onclick="toggleAccordionStep(2)">
               <div class="acc-left">
                 <span class="acc-num" id="accNum2">2</span>
-                <h2 class="acc-title"><i class="fas fa-users"></i> Add Member</h2>
+                <h2 class="acc-title"><i class="fas fa-user"></i> Select Member</h2>
               </div>
-              <span class="acc-summary-pill" id="accSum2">Select Member</span>
+              <span class="acc-summary-pill" id="accSum2">Select 1 Member</span>
             </div>
 
             <div class="acc-body" id="accBody2">
-              <div class="multi-member-hint-bar">
-                <span><i class="fas fa-check-double" style="color:var(--primary);"></i> Select 1 or Multiple Family Members</span>
-                <span id="selectedMembersCountBadge" style="background:var(--primary); color:#fff; padding:2px 9px; border-radius:999px; font-size:11px;">1 Selected</span>
+              <div class="single-member-hint-bar">
+                <span><i class="fas fa-user-check" style="color:var(--primary);"></i> Select 1 Patient Member for This Booking</span>
+                <span id="selectedMembersCountBadge" style="background:var(--primary); color:#fff; padding:2px 9px; border-radius:999px; font-size:11px;">1 Member</span>
               </div>
 
               <div id="vipPricingStatusNote" style="display:none; margin-bottom:10px; padding:9px 12px; border-radius:10px; font-size:12px; font-weight:700;"></div>
@@ -1592,7 +1482,7 @@
           </div>
 
           <!-- ===================================================== -->
-          <!-- SMART CART SEARCH BAR (WITH TARGET MEMBER BAR)        -->
+          <!-- CART SEARCH BAR (OPENS TOP OVERLAY WITH PACKAGES)     -->
           <!-- ===================================================== -->
           <div class="add-more-teal-card" id="cartEndSearchSection">
             <div class="add-more-header">
@@ -1608,9 +1498,6 @@
               </button>
             </div>
 
-            <!-- TARGET MEMBER STRIP (VISIBLE WHEN 2+ MEMBERS SELECTED) -->
-            <div id="cartEndTargetMemberBar" class="cart-target-member-bar"></div>
-
             <div class="cart-end-search-wrap" onclick="openCartTopSearchOverlay()">
               <i class="fas fa-search"></i>
               <input type="search" id="cartEndSearchInput" class="notranslate" readonly placeholder="Tap to search CBC, Thyroid, Vitamin D3, Full Body..." onclick="openCartTopSearchOverlay()" onfocus="openCartTopSearchOverlay()">
@@ -1618,7 +1505,7 @@
           </div>
 
           <!-- ===================================================== -->
-          <!-- SELECTED PACKAGE / TESTS (WITH OPTION 1 MEMBER CHIPS) -->
+          <!-- SELECTED PACKAGE / TESTS (WITH VIP PROTECTION)        -->
           <!-- ===================================================== -->
           <div class="selected-pkg-section" id="selectedPackagesSection">
             <div class="selected-pkg-banner">
@@ -1626,11 +1513,10 @@
               <span id="selectedPkgCountBadge" style="font-size:11.5px; background:rgba(255,255,255,0.22); padding:3px 10px; border-radius:999px;">0 Items</span>
             </div>
 
-            <!-- UNASSIGNED MEMBER & DUPLICATE TEST WARNINGS -->
-            <div id="unassignedMemberWarningBox" class="dup-warning-box" style="display:none; background:#fef2f2; border-color:#ef4444; color:#991b1b;"></div>
+            <!-- DUPLICATE PARAMETER WARNING -->
             <div id="duplicateTestWarningBox" class="dup-warning-box" style="display:none;"></div>
 
-            <!-- SELECTED ITEMS CARDS WITH PER-TEST MEMBER CHIPS & VIP ELIGIBILITY LOCK -->
+            <!-- SELECTED ITEMS CARDS (NO QTY STEPPER, VIP PROTECTION ACTIVE) -->
             <div id="selectedPackagesCardsList"></div>
           </div>
 
@@ -1707,7 +1593,7 @@
   </main>
 
   <!-- ===================================================== -->
-  <!-- TOP-OF-SCREEN SMART CART SEARCH OVERLAY               -->
+  <!-- TOP-OF-SCREEN CART SEARCH OVERLAY                     -->
   <!-- ===================================================== -->
   <div id="cartSearchOverlay" class="cart-search-overlay">
     <div class="cso-top-bar">
@@ -1722,9 +1608,6 @@
         <i class="fas fa-shopping-cart"></i> Cart (<span id="overlayCartCountPill">0</span>)
       </button>
     </div>
-
-    <!-- SMART TARGET MEMBER SELECTOR INSIDE SEARCH OVERLAY -->
-    <div id="overlayTargetMemberBar" class="cso-target-bar"></div>
 
     <div class="cso-results-body">
       <div id="overlayCartSearchResults"></div>
@@ -1754,7 +1637,7 @@
     </div>
   </div>
 
-  <!-- FINAL BOOKING CONFIRMATION MODAL -->
+  <!-- FINAL BOOKING CONFIRMATION MODAL (WITH "BOOKING FOR OTHER MEMBER") -->
   <div id="bookingSuccessModal" class="modal-overlay">
     <div class="modal-content" style="padding: 24px 20px; text-align: center;">
       <div style="width: 64px; height: 64px; border-radius: 50%; background: #dcfce7; color: #16a34a; display: flex; align-items: center; justify-content: center; font-size: 30px; margin: 0 auto 12px;">
@@ -1786,6 +1669,10 @@
 
       <button type="button" onclick="window.location.href='../patient_dashboard/patient_dashboard.html'" class="btn-main" style="background: var(--primary);">
         Go to My Dashboard <i class="fas fa-arrow-right"></i>
+      </button>
+
+      <button type="button" onclick="bookForAnotherMember()" class="btn-book-other-member">
+        <i class="fas fa-user-plus"></i> Booking for Other Member
       </button>
     </div>
   </div>
@@ -1931,11 +1818,8 @@
       if (dobGroup) dobGroup.style.display = targetMode === "dob" ? "block" : "none";
       if (ageGroup) ageGroup.style.display = targetMode === "age" ? "block" : "none";
 
-      if (targetMode === "dob") {
-        onMemberDobUpdated();
-      } else {
-        onDirectAgeUpdated();
-      }
+      if (targetMode === "dob") onMemberDobUpdated();
+      else onDirectAgeUpdated();
     }
 
     function onDirectAgeUpdated() {
@@ -2064,11 +1948,8 @@
       if (!overlay) return;
       overlay.classList.add("active");
       updateOverlayCartCount();
-      if (typeof renderSmartCartTargetBars === "function") renderSmartCartTargetBars();
       if (typeof handleOverlayCartSearchInput === "function") handleOverlayCartSearchInput();
-      if (inp) {
-        setTimeout(() => inp.focus(), 60);
-      }
+      if (inp) setTimeout(() => inp.focus(), 60);
     }
 
     function closeCartTopSearchOverlay() {
@@ -2081,24 +1962,19 @@
     function updateOverlayCartCount() {
       const pill = document.getElementById("overlayCartCountPill");
       if (!pill || typeof cart === "undefined") return;
-      const total = Array.isArray(cart) ? cart.reduce((s, i) => s + (Number(i.qty) || 1), 0) : 0;
-      pill.innerText = total;
+      pill.innerText = Array.isArray(cart) ? cart.length : 0;
     }
 
     document.addEventListener("DOMContentLoaded", () => {
       initMemberDobDropdowns();
       const s4Date = document.getElementById("step4DateInput");
-      if (s4Date) {
-        s4Date.addEventListener("change", refreshCollectionDateVisualBar);
-      }
+      if (s4Date) s4Date.addEventListener("change", refreshCollectionDateVisualBar);
       ["chipDateToday", "chipDateTomorrow"].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener("click", () => setTimeout(refreshCollectionDateVisualBar, 30));
       });
       const btnAddMem = document.getElementById("btnShowAddMemberForm");
-      if (btnAddMem) {
-        btnAddMem.addEventListener("click", () => setTimeout(onMemberDobUpdated, 30));
-      }
+      if (btnAddMem) btnAddMem.addEventListener("click", () => setTimeout(onMemberDobUpdated, 30));
       setTimeout(refreshCollectionDateVisualBar, 500);
     });
   </script>
