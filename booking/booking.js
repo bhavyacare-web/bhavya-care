@@ -2445,7 +2445,7 @@ async function submitPostLoginPrefs() {
 }
 
 // =======================================================
-// 16. STEP 2: SINGLE MEMBER SELECTION + DUAL DOB/AGE + VIP LOCK
+// 16. STEP 2: SINGLE MEMBER SELECTION + DOB OR AGE (ANY ONE MANDATORY) + VIP LOCK
 // =======================================================
 function renderSavedMembersList() {
     const container = document.getElementById("savedMembersListContainer");
@@ -2480,7 +2480,7 @@ function renderSavedMembersList() {
         const ageLabel = formatMemberAgeDisplay(m);
         const subMeta = [ageLabel, m.gender || ""].filter(Boolean).join(" • ") || "Complete DOB / Age & Gender";
         const isLockedVip = isBookingMemberVipLocked(m);
-        const needsLegacyDob = isLockedVip && (!hasValidMemberAge(m) || !m.gender);
+        const needsLegacyAge = isLockedVip && (!hasValidMemberAge(m) || !m.gender);
 
         const badgeHtml = isLockedVip
             ? `<span style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-size:10px; font-weight:800; padding:2px 8px; border-radius:999px;"><i class="fas fa-crown"></i> VIP Member</span>`
@@ -2491,11 +2491,11 @@ function renderSavedMembersList() {
         const safeId = escapeHtml(m.id).replace(/'/g, "\\'");
 
         let rightBtnHtml = "";
-        if (isLockedVip && !needsLegacyDob) {
+        if (isLockedVip && !needsLegacyAge) {
             rightBtnHtml = `<span title="Locked VIP Member. Use Patient Dashboard → Request Edit for corrections." style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; padding:5px 9px; border-radius:8px; font-size:10.5px; font-weight:800; display:inline-flex; align-items:center; gap:4px; flex-shrink:0;">
                 <i class="fas fa-lock" style="color:#d97706;"></i> VIP Locked
             </span>`;
-        } else if (needsLegacyDob) {
+        } else if (needsLegacyAge) {
             rightBtnHtml = `<button type="button" onclick="event.stopPropagation(); editBookingMember('${safeId}');" style="background:#fef3c7; color:#92400e; border:1px solid #f59e0b; padding:6px 9px; border-radius:8px; font-size:11px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:4px; flex-shrink:0;">
                 <i class="fas fa-calendar-alt"></i> Add Age/DOB
             </button>`;
@@ -2557,7 +2557,7 @@ function toggleSavedMemberSelection(memberId) {
     const member = savedMembers.find(m => m.id === memberId);
     if (!member) return;
 
-    // Single-member radio behavior
+    // Single-member radio selection
     selectedMemberIds = [memberId];
 
     // Alert immediately if cart contains a VIP Free Package this member is NOT eligible for
@@ -2592,6 +2592,7 @@ function toggleAddMemberSubform(show, isEditMode = false) {
             const yInp = document.getElementById("newMemberAgeYears");
             const mInp = document.getElementById("newMemberAgeMonths");
             const dayInp = document.getElementById("newMemberAgeDays");
+            const ageBadge = document.getElementById("newMemberAgeDisplay");
 
             if (nInp) { nInp.value = ""; nInp.readOnly = false; nInp.style.background = ""; }
             if (dInp) dInp.value = "";
@@ -2599,7 +2600,9 @@ function toggleAddMemberSubform(show, isEditMode = false) {
             if (yInp) yInp.value = "";
             if (mInp) mInp.value = "";
             if (dayInp) dayInp.value = "";
+            if (ageBadge) ageBadge.style.display = "none";
             if (typeof switchMemberAgeInputMode === "function") switchMemberAgeInputMode("dob");
+            if (typeof onMemberDobUpdated === "function") onMemberDobUpdated();
             if (headingEl) headingEl.innerHTML = '<i class="fas fa-user-plus"></i> Family Member Details';
             if (saveBtn) saveBtn.innerHTML = '<i class="fas fa-check"></i> Save Member';
         }
@@ -2657,15 +2660,20 @@ window.editBookingMember = function (memberId) {
     if (member.dob) {
         if (dInp) dInp.value = member.dob;
         if (typeof switchMemberAgeInputMode === "function") switchMemberAgeInputMode("dob");
+        if (typeof onMemberDobUpdated === "function") onMemberDobUpdated();
     } else if (hasValidMemberAge(member)) {
         if (dInp) dInp.value = "";
-        if (yInp) yInp.value = member.age_years ?? member.age ?? "";
-        if (mInp) mInp.value = member.age_months ?? "";
-        if (dayInp) dayInp.value = member.age_days ?? "";
-        if (typeof switchMemberAgeInputMode === "function") switchMemberAgeInputMode("age");
+        if (yInp) yInp.value = (member.age_years ?? member.age ?? "") || "";
+        if (mInp) mInp.value = member.age_months || "";
+        if (dayInp) dayInp.value = member.age_days || "";
+        if (typeof onDirectAgeUpdated === "function") onDirectAgeUpdated();
     } else {
         if (dInp) dInp.value = "";
+        if (yInp) yInp.value = "";
+        if (mInp) mInp.value = "";
+        if (dayInp) dayInp.value = "";
         if (typeof switchMemberAgeInputMode === "function") switchMemberAgeInputMode("dob");
+        if (typeof onMemberDobUpdated === "function") onMemberDobUpdated();
     }
 
     if (form) form.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -2674,49 +2682,60 @@ window.editBookingMember = function (memberId) {
 async function saveNewFamilyMember() {
     const nInp = document.getElementById("newMemberName");
     let name = String(nInp?.value || "").trim();
-    const ageMode = document.getElementById("newMemberAgeMode")?.value || "dob";
     const gender = String(document.getElementById("newMemberGender")?.value || "").trim();
 
     if (!name || !gender) {
         return showMsg("Please enter Member Full Name and select Gender.", "Incomplete Member Details");
     }
 
-    let dob = "";
+    const dobInp = document.getElementById("newMemberDob");
+    const daySel = document.getElementById("newMemberDobDay");
+    const monthSel = document.getElementById("newMemberDobMonth");
+    const yearSel = document.getElementById("newMemberDobYear");
+
+    let dob = String(dobInp?.value || "").trim();
+    if (!dob && daySel && monthSel && yearSel && daySel.value && monthSel.value && yearSel.value) {
+        dob = `${yearSel.value}-${monthSel.value}-${daySel.value}`;
+        if (dobInp) dobInp.value = dob;
+    }
+
+    const inputYears = Math.max(0, parseInt(document.getElementById("newMemberAgeYears")?.value || "0", 10) || 0);
+    const inputMonths = Math.max(0, parseInt(document.getElementById("newMemberAgeMonths")?.value || "0", 10) || 0);
+    const inputDays = Math.max(0, parseInt(document.getElementById("newMemberAgeDays")?.value || "0", 10) || 0);
+    const hasDirectAge = (inputYears > 0 || inputMonths > 0 || inputDays > 0);
+
     let ageYears = 0;
     let ageMonths = 0;
     let ageDays = 0;
     let ageDisplay = "";
+    let ageMode = "dob";
 
-    if (ageMode === "dob") {
-        const dobInp = document.getElementById("newMemberDob");
-        const daySel = document.getElementById("newMemberDobDay");
-        const monthSel = document.getElementById("newMemberDobMonth");
-        const yearSel = document.getElementById("newMemberDobYear");
-
-        dob = String(dobInp?.value || "").trim();
-        if (!dob && daySel && monthSel && yearSel && daySel.value && monthSel.value && yearSel.value) {
-            dob = `${yearSel.value}-${monthSel.value}-${daySel.value}`;
-            if (dobInp) dobInp.value = dob;
-        }
+    // Either Date of Birth OR Age is mandatory (DOB is NOT mandatory)
+    if (dob) {
         const det = getDetailedAgeFromDob(dob);
         if (!det) {
-            return showMsg("Please select a valid Date of Birth (or switch to 'Enter Age Directly').", "Invalid Date of Birth");
+            return showMsg("Please select a valid Date of Birth or enter Age directly.", "Invalid Date of Birth");
         }
         ageYears = det.years;
         ageMonths = det.months;
         ageDays = det.days;
         ageDisplay = det.label;
-    } else {
-        ageYears = Math.max(0, parseInt(document.getElementById("newMemberAgeYears")?.value || "0", 10) || 0);
-        ageMonths = Math.max(0, parseInt(document.getElementById("newMemberAgeMonths")?.value || "0", 10) || 0);
-        ageDays = Math.max(0, parseInt(document.getElementById("newMemberAgeDays")?.value || "0", 10) || 0);
-
-        if (ageYears > 120 || ageMonths > 11 || ageDays > 30 || (ageYears === 0 && ageMonths === 0 && ageDays === 0)) {
+        ageMode = "dob";
+    } else if (hasDirectAge) {
+        if (inputYears > 120 || inputMonths > 11 || inputDays > 30) {
             return showMsg("Please enter a valid Age (Years 0–120, Months 0–11, or Days 1–30 for infants under 1 month).", "Invalid Age");
         }
+        ageYears = inputYears;
+        ageMonths = inputMonths;
+        ageDays = inputDays;
         ageDisplay = (ageYears === 0 && ageMonths === 0)
             ? `${ageDays} ${ageDays === 1 ? "Day" : "Days"}`
-            : `${ageYears} ${ageYears === 1 ? "Yr" : "Yrs"} ${ageMonths} ${ageMonths === 1 ? "Mo" : "Mos"}`;
+            : (ageYears === 0
+                ? `${ageMonths} ${ageMonths === 1 ? "Month" : "Months"}`
+                : `${ageYears} ${ageYears === 1 ? "Yr" : "Yrs"} ${ageMonths} ${ageMonths === 1 ? "Mo" : "Mos"}`);
+        ageMode = "age";
+    } else {
+        return showMsg("Please enter either Date of Birth or Age (any one is required).", "DOB or Age Required");
     }
 
     const isEditing = !!editingMemberId;
@@ -2754,7 +2773,7 @@ async function saveNewFamilyMember() {
     if (existingIdx > -1) savedMembers[existingIdx] = memberObj;
     else savedMembers.push(memberObj);
 
-    // Select ONLY this single member
+    // Strictly select ONLY this single member
     selectedMemberIds = [memberId];
     applySelectedMembersPricing(true);
 
@@ -2764,6 +2783,9 @@ async function saveNewFamilyMember() {
         if (accountHolderName && name.toLowerCase() === accountHolderName.toLowerCase()) {
             updatePayload.dob = dob;
             updatePayload.age = ageYears;
+            updatePayload.age_years = ageYears;
+            updatePayload.age_months = ageMonths;
+            updatePayload.age_days = ageDays;
             updatePayload.age_display = ageDisplay;
             updatePayload.gender = gender;
         }
@@ -2792,10 +2814,10 @@ function confirmStep2Member() {
 
     if (!hasValidMemberAge(singleMember) || !singleMember.gender) {
         editBookingMember(singleMember.id);
-        return showMsg(`Please complete Age/DOB and Gender for ${singleMember.name} and click Update Member.`, "Age/DOB & Gender Required");
+        return showMsg(`Please enter Date of Birth or Age and Gender for ${singleMember.name}, then click Update Member.`, "Age/DOB & Gender Required");
     }
 
-    // VIP Package Protection check before proceeding
+    // Strict VIP Package Protection check before moving to Address
     const blockedVipItem = cart.find(c => isVipFreePackage(c.service_id) && !getMemberVipPackageStatus(singleMember, c.service_id).eligible);
     if (blockedVipItem) {
         const st = getMemberVipPackageStatus(singleMember, blockedVipItem.service_id);
