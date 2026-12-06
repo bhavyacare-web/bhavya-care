@@ -28,6 +28,7 @@ const GOOGLE_REVIEW_URL = "https://www.google.com/maps/search/?api=1&query=Bhavy
 
 let isUserVip = false;
 let currentPlanStatus = "basic";
+let currentVipEntitlements = { discount_enabled: true, include_blood_pkg: true, include_ecg_pft_pkg: true };
 let currentAuthUser = null;
 let currentPatientDoc = null;
 let globalBookingsData = [];
@@ -99,6 +100,32 @@ function isPincodeHomeAvailable(pin) {
     const clean = String(pin || "").replace(/\D/g, "");
     if (clean.length !== 6) return false;
     return clean.startsWith("1245");
+}
+
+function getDashVipEntitlements(patient) {
+    const raw = (patient && patient.vip_entitlements) ? patient.vip_entitlements : {};
+    return {
+        discount_enabled: raw.discount_enabled !== false,
+        include_blood_pkg: raw.include_blood_pkg !== false,
+        include_ecg_pft_pkg: raw.include_ecg_pft_pkg !== false
+    };
+}
+
+function isDashVipDiscountEligible() {
+    const planCache = (localStorage.getItem("bhavya_plan_cache") || currentPlanStatus || "basic").toLowerCase();
+    const hasVipPlan = (isUserVip || planCache === "vip" || planCache === "pending");
+    return hasVipPlan && currentVipEntitlements.discount_enabled !== false;
+}
+
+function isDashMemberVipLocked(member) {
+    const isAccountVipOrPending = (currentPlanStatus === "vip" || currentPlanStatus === "pending");
+    if (!isAccountVipOrPending || !member) return false;
+    const nameLow = String(member.name || "").trim().toLowerCase();
+    return !!(
+        member.vip_locked === true ||
+        member.is_vip_member === true ||
+        (nameLow && dashVipMembersList.some(v => String(v || "").trim().toLowerCase() === nameLow))
+    );
 }
 
 function createLocalAvatarSvg(name) {
@@ -236,7 +263,7 @@ function showToast(message, type = "success") {
     let icon = type === "error" ? "fa-exclamation-circle" : (type === "info" ? "fa-info-circle" : "fa-check-circle");
     toast.innerHTML = `<i class="fas ${icon}"></i> <span>${escapeHtml(message)}</span>`;
     container.appendChild(toast);
-    setTimeout(() => { toast.remove(); }, 3000);
+    setTimeout(() => { toast.remove(); }, 3200);
 }
 
 // =======================================================
@@ -440,7 +467,7 @@ function handleDashLiveSearch() {
         return t === "profile" || t === "package" || t === "discount_profile" || t === "health_package";
     };
 
-    const isVip = (currentPlanStatus === "vip" || currentPlanStatus === "pending");
+    const isVip = isDashVipDiscountEligible();
 
     const renderSearchRow = (s, isPkg, includesTag = false) => {
         const price = dashFormatPrice(isVip ? (s.vip_price || s.basic_price) : (s.basic_price || s.service_price));
@@ -594,7 +621,7 @@ document.addEventListener("click", (e) => {
 });
 
 // =======================================================
-// 5. SAVED FAMILY MEMBERS & MULTIPLE ADDRESSES SYNC
+// 5. SAVED FAMILY MEMBERS (WITH VIP LOCK) & MULTIPLE ADDRESSES
 // =======================================================
 function buildDashMergedMembers(data) {
     const primaryName = data.name || data.patient_name || localStorage.getItem("bhavya_name") || "";
@@ -608,16 +635,19 @@ function buildDashMergedMembers(data) {
     dashVipMembersList = isAccountVip ? rawVip.slice(0, mCount) : [];
 
     const existingSaved = Array.isArray(data.saved_members) ? [...data.saved_members] : [];
-    const seenLower = new Set(existingSaved.map(m => String(m.name || "").trim().toLowerCase()));
-
+    const seenLower = new Set();
     const merged = [];
+
+    // 1. Add all VIP members first with vip_locked: true
     dashVipMembersList.forEach((vName, idx) => {
         const cleanV = String(vName || "").trim();
         if (!cleanV) return;
         const low = cleanV.toLowerCase();
+        if (seenLower.has(low)) return;
+
         const found = existingSaved.find(m => String(m.name || "").trim().toLowerCase() === low);
         if (found) {
-            merged.push({ ...found, is_vip_member: true });
+            merged.push({ ...found, is_vip_member: true, vip_locked: true });
         } else {
             const isPrimary = primaryName && low === primaryName.trim().toLowerCase();
             merged.push({
@@ -626,35 +656,39 @@ function buildDashMergedMembers(data) {
                 dob: isPrimary ? (data.dob || "") : "",
                 age: isPrimary ? (data.age || calcAgeFromDob(data.dob || "")) : "",
                 gender: isPrimary ? (data.gender || "") : "",
-                is_vip_member: true
+                is_vip_member: true,
+                vip_locked: true
             });
         }
         seenLower.add(low);
     });
 
+    // 2. Ensure primary account holder exists if not already in VIP list
     if (primaryName && !seenLower.has(primaryName.trim().toLowerCase())) {
-        merged.push({
+        const foundPrimary = existingSaved.find(m => String(m.name || "").trim().toLowerCase() === primaryName.trim().toLowerCase());
+        merged.push(foundPrimary ? { ...foundPrimary, is_vip_member: false, vip_locked: false } : {
             id: "self_mem_1",
             name: primaryName.trim(),
             dob: data.dob || "",
             age: data.age || calcAgeFromDob(data.dob || ""),
             gender: data.gender || "",
-            is_vip_member: false
+            is_vip_member: false,
+            vip_locked: false
         });
         seenLower.add(primaryName.trim().toLowerCase());
     }
 
+    // 3. Add all other non-VIP family members
     existingSaved.forEach(m => {
         const low = String(m.name || "").trim().toLowerCase();
-        if (!low) return;
-        const isVipMatch = dashVipMembersList.some(v => String(v).trim().toLowerCase() === low);
-        if (!merged.some(x => String(x.name || "").trim().toLowerCase() === low)) {
-            merged.push({
-                ...m,
-                id: m.id || ("mem_" + Math.random().toString(36).slice(2, 8)),
-                is_vip_member: isVipMatch
-            });
-        }
+        if (!low || seenLower.has(low)) return;
+        merged.push({
+            ...m,
+            id: m.id || ("mem_" + Math.random().toString(36).slice(2, 8)),
+            is_vip_member: false,
+            vip_locked: false
+        });
+        seenLower.add(low);
     });
 
     return merged;
@@ -680,7 +714,6 @@ function buildDashMergedAddresses(data) {
 }
 
 function renderDashProfileMembersAndAddresses() {
-    // Update side-by-side button subtitles on Overview
     const memSubEl = document.getElementById("dashOverviewMemberSub");
     if (memSubEl) {
         memSubEl.innerText = `${dashSavedMembers.length} Saved Member${dashSavedMembers.length === 1 ? "" : "s"}`;
@@ -690,7 +723,7 @@ function renderDashProfileMembersAndAddresses() {
         addrSubEl.innerText = `${dashSavedAddresses.length} Saved Address${dashSavedAddresses.length === 1 ? "" : "es"}`;
     }
 
-    // 1. Render Members List in Profile Tab
+    // 1. Render Family Members List (VIP Members Locked — No Edit/Delete)
     const memListEl = document.getElementById("dashSavedMembersList");
     const memPillEl = document.getElementById("dashMembersCountPill");
     if (memPillEl) memPillEl.innerText = `${dashSavedMembers.length} Member${dashSavedMembers.length === 1 ? "" : "s"}`;
@@ -699,35 +732,40 @@ function renderDashProfileMembersAndAddresses() {
         if (dashSavedMembers.length === 0) {
             memListEl.innerHTML = `<div style="font-size:12.5px; color:var(--text-light); padding:10px; background:#f8fafc; border-radius:10px; margin-bottom:8px;">No family members saved yet.</div>`;
         } else {
-            const isAccountVip = (currentPlanStatus === "vip" || currentPlanStatus === "pending");
             memListEl.innerHTML = dashSavedMembers.map(m => {
-                const ageVal = m.age || calcAgeFromDob(m.dob);
+                const ageVal = (m.age !== undefined && m.age !== null && m.age !== "") ? m.age : calcAgeFromDob(m.dob);
                 const meta = [m.dob ? `DOB: ${m.dob}` : "", ageVal !== "" ? `${ageVal} Yrs` : "", m.gender || ""].filter(Boolean).join(" • ") || "DOB & Gender pending";
-                const isVipMem = isAccountVip && (m.is_vip_member || dashVipMembersList.some(v => String(v).trim().toLowerCase() === String(m.name || "").trim().toLowerCase()));
-                const badge = isVipMem
+                const isLockedVip = isDashMemberVipLocked(m);
+
+                const badge = isLockedVip
                     ? `<span style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;"><i class="fas fa-crown"></i> VIP Member</span>`
                     : `<span style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;">Basic Rate</span>`;
                 const safeId = String(m.id).replace(/'/g, "\\'");
 
+                const actionsHtml = isLockedVip
+                    ? `<span title="VIP members cannot be edited or deleted by patient. Contact Admin for corrections." style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; padding:6px 10px; border-radius:8px; font-size:11px; font-weight:800; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">
+                           <i class="fas fa-lock" style="color:#d97706;"></i> VIP Locked
+                       </span>`
+                    : `<button type="button" class="btn-entity-icon edit" onclick="editDashFamilyMember('${safeId}')" title="Edit Member"><i class="fas fa-pen"></i> Edit</button>
+                       ${dashSavedMembers.length > 1 ? `<button type="button" class="btn-entity-icon del" onclick="deleteDashFamilyMember('${safeId}')" title="Delete Member"><i class="fas fa-trash"></i></button>` : ""}`;
+
                 return `
-                    <div class="saved-entity-card">
+                    <div class="saved-entity-card" style="${isLockedVip ? "border-color:#fde68a; background:#fffdf5;" : ""}">
                         <div style="min-width:0; flex:1;">
                             <div style="font-size:14px; font-weight:800; color:var(--text-main); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                                 <span>${escapeHtml(m.name)}</span>
                                 ${badge}
                             </div>
                             <div style="font-size:11.5px; color:var(--text-light); font-weight:600; margin-top:3px;">${escapeHtml(meta)}</div>
+                            ${isLockedVip ? `<div style="font-size:10.5px; color:#92400e; font-weight:600; margin-top:3px;"><i class="fas fa-shield-alt"></i> Locked VIP Member • For name/DOB fix, call 89501 12467</div>` : ""}
                         </div>
-                        <div class="entity-actions">
-                            <button type="button" class="btn-entity-icon edit" onclick="editDashFamilyMember('${safeId}')" title="Edit Member"><i class="fas fa-pen"></i> Edit</button>
-                            ${dashSavedMembers.length > 1 ? `<button type="button" class="btn-entity-icon del" onclick="deleteDashFamilyMember('${safeId}')" title="Delete Member"><i class="fas fa-trash"></i></button>` : ""}
-                        </div>
+                        <div class="entity-actions">${actionsHtml}</div>
                     </div>`;
             }).join("");
         }
     }
 
-    // 2. Render Multiple Addresses List in Profile Tab
+    // 2. Render Multiple Addresses List
     const addrListEl = document.getElementById("dashSavedAddressesList");
     const addrPillEl = document.getElementById("dashAddressesCountPill");
     if (addrPillEl) addrPillEl.innerText = `${dashSavedAddresses.length} Address${dashSavedAddresses.length === 1 ? "" : "es"}`;
@@ -770,8 +808,13 @@ function renderDashProfileMembersAndAddresses() {
     }
 }
 
-// Family Member Add / Edit / Delete Handlers
+// Family Member Add / Edit / Delete Handlers (Strict VIP Lock Enforced)
 function openDashMemberForm(memberObj = null) {
+    if (memberObj && isDashMemberVipLocked(memberObj)) {
+        showToast("VIP members are locked. Contact Admin (89501 12467) for corrections.", "error");
+        return;
+    }
+
     const box = document.getElementById("dashMemberFormBox");
     const addBtn = document.getElementById("btnDashShowAddMember");
     const titleEl = document.getElementById("dashMemFormTitle");
@@ -803,7 +846,12 @@ function closeDashMemberForm() {
 
 window.editDashFamilyMember = function (memberId) {
     const found = dashSavedMembers.find(m => String(m.id) === String(memberId));
-    if (found) openDashMemberForm(found);
+    if (!found) return;
+    if (isDashMemberVipLocked(found)) {
+        showToast("VIP members are locked and cannot be edited here. Contact Admin for spelling corrections.", "error");
+        return;
+    }
+    openDashMemberForm(found);
 };
 
 async function saveDashFamilyMember() {
@@ -829,6 +877,26 @@ async function saveDashFamilyMember() {
         return;
     }
 
+    // Prevent modifying any locked VIP member
+    if (editId) {
+        const existingTarget = dashSavedMembers.find(m => String(m.id) === editId);
+        if (existingTarget && isDashMemberVipLocked(existingTarget)) {
+            showToast("VIP members are locked and cannot be modified.", "error");
+            closeDashMemberForm();
+            return;
+        }
+    }
+
+    // Prevent adding a duplicate member with same name as a locked VIP member
+    const duplicateVip = dashSavedMembers.find(m =>
+        String(m.name || "").trim().toLowerCase() === name.toLowerCase() &&
+        isDashMemberVipLocked(m)
+    );
+    if (duplicateVip) {
+        showToast(`${name} is already registered as a locked VIP Member.`, "error");
+        return;
+    }
+
     const age = calcAgeFromDob(dob);
     if (age === "" || age < 0 || age > 120) {
         showToast("Please select a valid Date of Birth.", "error");
@@ -839,7 +907,6 @@ async function saveDashFamilyMember() {
     if (btn) { btn.disabled = true; btn.innerText = "Saving..."; }
 
     try {
-        const isVipMatch = dashVipMembersList.some(v => String(v).trim().toLowerCase() === name.toLowerCase());
         const targetId = editId || ("mem_" + Date.now());
         const newObj = {
             id: targetId,
@@ -847,7 +914,8 @@ async function saveDashFamilyMember() {
             dob: dob,
             age: age,
             gender: gender,
-            is_vip_member: isVipMatch
+            is_vip_member: false,
+            vip_locked: false
         };
 
         const idx = dashSavedMembers.findIndex(m => String(m.id) === targetId);
@@ -894,6 +962,11 @@ window.deleteDashFamilyMember = async function (memberId) {
     }
     const target = dashSavedMembers.find(m => String(m.id) === String(memberId));
     if (!target) return;
+
+    if (isDashMemberVipLocked(target)) {
+        showToast("VIP members are locked and cannot be deleted.", "error");
+        return;
+    }
 
     const ok = typeof window.bhavyaConfirm === "function"
         ? await window.bhavyaConfirm(`Remove ${target.name} from saved family members?`, "Remove Member")
@@ -1251,6 +1324,7 @@ function startRealtimeDashboard(user) {
             const planRaw = String(patient.current_plan_status || patient.plan || "basic").toLowerCase().trim();
             currentPlanStatus = planRaw;
             isUserVip = (planRaw === "vip");
+            currentVipEntitlements = getDashVipEntitlements(patient);
 
             localStorage.setItem("bhavya_uid", user.uid);
             localStorage.setItem("bhavya_mobile", pMobile);
@@ -1282,7 +1356,9 @@ function startRealtimeDashboard(user) {
                 pendingWarnEl.style.display = (planRaw === "pending") ? "flex" : "none";
             }
 
-            safeSetText("vipStatus", planRaw === "pending" ? "VIP PENDING" : planRaw.toUpperCase());
+            const isDiscountOnly = isUserVip && !currentVipEntitlements.include_blood_pkg && !currentVipEntitlements.include_ecg_pft_pkg;
+            safeSetText("vipStatus", planRaw === "pending" ? "VIP PENDING" : (isDiscountOnly ? "VIP DISCOUNT" : planRaw.toUpperCase()));
+
             const vipBtn = document.getElementById("btn-vip-action");
             if (vipBtn) {
                 if (planRaw === "vip") {
@@ -1521,7 +1597,7 @@ function renderSupportTicketsList() {
 }
 
 // =======================================================
-// 10. VIP PACKAGE DETAILS & MEMBER-WISE CLAIM CARDS
+// 10. VIP ENTITLEMENT-AWARE PACKAGES & UNLIMITED MEMBERS MODAL
 // =======================================================
 function renderVipPackagesSection(patient, pName, pUserId) {
     const cardBox = document.getElementById("vipPackagesCard");
@@ -1529,6 +1605,8 @@ function renderVipPackagesSection(patient, pName, pUserId) {
     const validityMini = document.getElementById("vipValidityMini");
 
     const vd = patient.vip_details || {};
+    const ent = getDashVipEntitlements(patient);
+
     const membersArr = (Array.isArray(patient.vipMembers) && patient.vipMembers.length > 0)
         ? patient.vipMembers
         : [pName];
@@ -1540,42 +1618,50 @@ function renderVipPackagesSection(patient, pName, pUserId) {
     const bloodLower = bloodClaimedBy.map(m => String(m).trim().toLowerCase());
     const ecgLower = ecgClaimedBy.map(m => String(m).trim().toLowerCase());
 
-    const bloodRem = Math.max(0, activeMembers.length - bloodLower.length);
-    const ecgRem = Math.max(0, activeMembers.length - ecgLower.length);
+    const bloodRem = ent.include_blood_pkg ? Math.max(0, activeMembers.length - bloodLower.length) : 0;
+    const ecgRem = ent.include_ecg_pft_pkg ? Math.max(0, activeMembers.length - ecgLower.length) : 0;
 
-    safeSetText("vd-plan-type", memberCount >= 2 ? `${memberCount} Members Family Plan` : "1 Member Individual Plan");
+    const isDiscountOnly = !ent.include_blood_pkg && !ent.include_ecg_pft_pkg;
+
+    safeSetText(
+        "vd-plan-type",
+        `${memberCount} Member${memberCount > 1 ? "s" : ""} ${isDiscountOnly ? "Discount-Only VIP" : (memberCount >= 2 ? "Family VIP Plan" : "Individual VIP Plan")}`
+    );
     safeSetText("vd-start", vd.start_date || vd.vip_start_date || (isUserVip ? "Active" : "Pending"));
     safeSetText("vd-end", vd.end_date || vd.vip_end_date || (isUserVip ? "Active" : "Pending"));
 
+    // Entitlement-aware status in VIP Details Modal
     const pkgStatusBox = document.getElementById("vd-pkg-status");
     if (pkgStatusBox) {
-        pkgStatusBox.innerHTML = `
-            <div><strong>1. VIP Blood Health Package:</strong> ${bloodRem > 0 ? `<span style="color:#059669;">${bloodRem} of ${activeMembers.length} Available (₹0)</span>` : `<span style="color:#64748b;">All Claimed ✓</span>`}</div>
-            <div><strong>2. ECG + PFT + 50+ Body Parameters:</strong> ${ecgRem > 0 ? `<span style="color:#059669;">${ecgRem} of ${activeMembers.length} Available (₹0)</span>` : `<span style="color:#64748b;">All Claimed ✓</span>`}</div>
-        `;
+        const discLine = `<div><strong>• VIP Test Discounts (Up to 50% OFF):</strong> ${ent.discount_enabled ? `<span style="color:#059669;">Active ✓</span>` : `<span style="color:#64748b;">Not Included</span>`}</div>`;
+        const bloodLine = ent.include_blood_pkg
+            ? `<div><strong>• VIP Blood Health Package:</strong> ${bloodRem > 0 ? `<span style="color:#059669;">${bloodRem} of ${activeMembers.length} Available (₹0)</span>` : `<span style="color:#64748b;">All Claimed ✓</span>`}</div>`
+            : `<div><strong>• VIP Blood Health Package:</strong> <span style="color:#64748b;">Not Included in This Plan</span></div>`;
+        const ecgLine = ent.include_ecg_pft_pkg
+            ? `<div><strong>• ECG + PFT + 50+ Body Parameters:</strong> ${ecgRem > 0 ? `<span style="color:#059669;">${ecgRem} of ${activeMembers.length} Available (₹0)</span>` : `<span style="color:#64748b;">All Claimed ✓</span>`}</div>`
+            : `<div><strong>• ECG + PFT + 50+ Body Parameters:</strong> <span style="color:#64748b;">Not Included in This Plan</span></div>`;
+        pkgStatusBox.innerHTML = discLine + bloodLine + ecgLine;
     }
 
-    const m1Name = vd.member1_name || vd.member_1_name || activeMembers[0] || pName;
-    const m2Name = vd.member2_name || vd.member_2_name || activeMembers[1] || "";
-    const m3Name = vd.member3_name || vd.member_3_name || activeMembers[2] || "";
-
+    // Dynamic N-Members List inside VIP Details Modal (works for 1, 2, 3, 4, 5+ members)
     const mem1 = document.getElementById("vd-mem1");
-    if (mem1) mem1.innerHTML = `<span><strong>${escapeHtml(m1Name)}</strong> <small style="color:#888;">(Self)</small></span><span style="font-size:11px; background:#e6f0fa; color:#0056b3; padding:3px 8px; border-radius:4px; font-weight:bold;">${escapeHtml(vd.member1_id || pUserId + "_M1")}</span>`;
-
     const mem2 = document.getElementById("vd-mem2");
-    if (mem2) {
-        if (m2Name) {
-            mem2.innerHTML = `<span><strong>${escapeHtml(m2Name)}</strong></span><span style="font-size:11px; background:#e6f0fa; color:#0056b3; padding:3px 8px; border-radius:4px; font-weight:bold;">${escapeHtml(vd.member2_id || pUserId + "_M2")}</span>`;
-            mem2.style.display = "flex";
-        } else { mem2.style.display = "none"; }
-    }
-
     const mem3 = document.getElementById("vd-mem3");
-    if (mem3) {
-        if (m3Name) {
-            mem3.innerHTML = `<span><strong>${escapeHtml(m3Name)}</strong></span><span style="font-size:11px; background:#e6f0fa; color:#0056b3; padding:3px 8px; border-radius:4px; font-weight:bold;">${escapeHtml(vd.member3_id || pUserId + "_M3")}</span>`;
-            mem3.style.display = "flex";
-        } else { mem3.style.display = "none"; }
+    if (mem2) mem2.style.display = "none";
+    if (mem3) mem3.style.display = "none";
+
+    if (mem1) {
+        mem1.style.cssText = "display:flex; flex-direction:column; gap:7px; background:transparent; border:none; padding:0; margin-bottom:8px;";
+        mem1.innerHTML = activeMembers.map((mName, idx) => {
+            const subId = (vd.members_list && vd.members_list[idx] && vd.members_list[idx].member_id)
+                || vd[`member${idx + 1}_id`]
+                || `${pUserId}_M${idx + 1}`;
+            const roleTag = idx === 0 ? `<small style="color:#64748b;"> (Self)</small>` : `<small style="color:#64748b;"> (Family)</small>`;
+            return `<div style="display:flex; justify-content:space-between; align-items:center; width:100%; background:#ffffff; border:1px solid var(--border); padding:9px 13px; border-radius:10px;">
+                        <span><strong>${escapeHtml(mName)}</strong>${roleTag}</span>
+                        <span style="font-size:11px; background:#e6f0fa; color:#0056b3; padding:3px 8px; border-radius:5px; font-weight:800;">${escapeHtml(subId)}</span>
+                    </div>`;
+        }).join("");
     }
 
     if (!cardBox || !grid) return;
@@ -1587,7 +1673,7 @@ function renderVipPackagesSection(patient, pName, pUserId) {
     cardBox.style.display = "block";
     if (validityMini) {
         const endStr = vd.end_date || vd.vip_end_date || "";
-        validityMini.innerText = `${memberCount} Member Plan${endStr ? " • Valid till " + endStr : ""} • Up to 50% OFF on Tests`;
+        validityMini.innerText = `${memberCount} Member${memberCount > 1 ? "s" : ""} Plan${endStr ? " • Valid till " + endStr : ""}${ent.discount_enabled ? " • Up to 50% OFF on Tests" : ""}`;
     }
 
     const buildMemberRows = (pkgId, claimedListLower, btnBg) => {
@@ -1601,7 +1687,9 @@ function renderVipPackagesSection(patient, pName, pUserId) {
         }).join("");
     };
 
-    grid.innerHTML = `
+    const cards = [];
+    if (ent.include_blood_pkg) {
+        cards.push(`
         <div class="vip-pkg-item">
             <div>
                 <h5>
@@ -1611,7 +1699,11 @@ function renderVipPackagesSection(patient, pName, pUserId) {
                 <p>Complete NABL Blood Checkup (CBC, LFT, KFT, Lipid, Thyroid, HbA1c, Vitamin D3 &amp; B12, Urine) with Free Home Collection.</p>
             </div>
             <div>${buildMemberRows("VIP-FREE-001", bloodLower, "#f59e0b")}</div>
-        </div>
+        </div>`);
+    }
+
+    if (ent.include_ecg_pft_pkg) {
+        cards.push(`
         <div class="vip-pkg-item">
             <div>
                 <h5>
@@ -1621,12 +1713,40 @@ function renderVipPackagesSection(patient, pName, pUserId) {
                 <p>Heart ECG, Lung Function Test (PFT) &amp; 50+ Body Composition Analysis directly at Bhavya Diagnostics Center.</p>
             </div>
             <div>${buildMemberRows("VIP-FREE-002", ecgLower, "#38bdf8")}</div>
-        </div>
-    `;
+        </div>`);
+    }
+
+    if (cards.length === 0) {
+        grid.style.gridTemplateColumns = "1fr";
+        grid.innerHTML = `
+            <div class="vip-pkg-item" style="background:rgba(16,185,129,0.14); border-color:rgba(52,211,153,0.4);">
+                <div>
+                    <h5 style="color:#34d399;"><span>🏷️ VIP Discount Membership Active</span></h5>
+                    <p>You enjoy exclusive VIP discounted rates (up to 50% OFF) on 700+ NABL blood tests &amp; packages for <strong>${escapeHtml(activeMembers.join(", "))}</strong>.</p>
+                </div>
+                <button class="vip-pkg-claim-btn" style="background:#facc15; color:#0f172a; width:max-content; padding:8px 14px;" onclick="window.location.href='../booking/booking.html'">
+                    <i class="fas fa-microscope"></i> Book Tests at VIP Rates
+                </button>
+            </div>`;
+    } else {
+        grid.style.gridTemplateColumns = cards.length === 1 ? "1fr" : "";
+        grid.innerHTML = cards.join("");
+    }
 }
 
 function claimSplitVipPackage(pkgId, memberName = "") {
     const id = String(pkgId || "VIP-FREE-001").toUpperCase();
+
+    // Enforce Admin VIP Entitlements
+    if (id === "VIP-FREE-001" && !currentVipEntitlements.include_blood_pkg) {
+        showToast("Complimentary Blood Package is not included in your VIP plan.", "error");
+        return;
+    }
+    if (id === "VIP-FREE-002" && !currentVipEntitlements.include_ecg_pft_pkg) {
+        showToast("Complimentary ECG + PFT Package is not included in your VIP plan.", "error");
+        return;
+    }
+
     let cart = JSON.parse(localStorage.getItem("bhavyaCart")) || [];
     let existingIdx = cart.findIndex(item => String(item.service_id).toUpperCase() === id);
 
@@ -2103,7 +2223,7 @@ function bookAgainOrder(orderId) {
         return;
     }
 
-    const isVip = (currentPlanStatus === "vip" || currentPlanStatus === "pending");
+    const isVip = isDashVipDiscountEligible();
     let newCart = [];
 
     bk.cart_items.forEach(item => {
@@ -2782,9 +2902,7 @@ function renderVipSpecialOffers() {
     const slider = document.getElementById("vipSpecialOffersSlider");
     if (!section || !slider) return;
 
-    const planCache = (localStorage.getItem("bhavya_plan_cache") || currentPlanStatus || "basic").toLowerCase();
-    const isVip = (isUserVip || planCache === "vip" || planCache === "pending");
-
+    const isVip = isDashVipDiscountEligible();
     const discountProfiles = dashAllServices.filter(s => !isVipFreeServiceId(s.service_id) && isDiscountProfileService(s));
 
     if (!isVip || discountProfiles.length === 0) {
@@ -2802,8 +2920,7 @@ function renderDashboardPackages(subCat = dashCurrentSubCat) {
     const catNav = document.getElementById("dashPackageCategories");
     if (!sliderContainer) return;
 
-    const planCache = (localStorage.getItem("bhavya_plan_cache") || currentPlanStatus || "basic").toLowerCase();
-    const isVip = (isUserVip || planCache === "vip" || planCache === "pending");
+    const isVip = isDashVipDiscountEligible();
 
     const packages = dashAllServices.filter(s => {
         if (isVipFreeServiceId(s.service_id) || isSurpriseService(s)) return false;
@@ -2900,13 +3017,14 @@ window.copyDashReferralCode = function () {
 };
 
 // =======================================================
-// 16. PROFESSIONAL VIP PRIVILEGE ID CARD (WITH BHAVYA LOGO)
+// 16. PROFESSIONAL VIP PRIVILEGE ID CARD (UNLIMITED MEMBERS)
 // =======================================================
 function generateAndShowVipCard() {
     document.getElementById("vip-details-modal").style.display = "none";
 
     const pData = currentPatientDoc || {};
     const vd = pData.vip_details || {};
+    const ent = getDashVipEntitlements(pData);
     const name = pData.name || pData.patient_name || localStorage.getItem("bhavya_name") || "VIP Member";
     const id = pData.user_id || localStorage.getItem("bhavya_user_id") || "---";
     const mobile = pData.mobile || pData.mobile_number || localStorage.getItem("bhavya_mobile") || "";
@@ -2929,11 +3047,18 @@ function generateAndShowVipCard() {
     const mCount = Number(pData.vip_member_count || vd.member_count || membersArr.length || 1);
     const activeMembers = membersArr.slice(0, mCount);
 
+    const isDiscountOnly = !ent.include_blood_pkg && !ent.include_ecg_pft_pkg;
     const planBadge = document.getElementById("vc-plan-badge");
-    if (planBadge) planBadge.innerText = mCount >= 2 ? `${mCount} MEMBERS PLAN` : "1 MEMBER PLAN";
+    if (planBadge) {
+        planBadge.innerText = isDiscountOnly
+            ? `${mCount}M DISCOUNT VIP`
+            : (mCount >= 2 ? `${mCount} MEMBERS PLAN` : "1 MEMBER PLAN");
+    }
 
     const memHtml = activeMembers.map((m, idx) => {
-        const subId = idx === 0 ? (vd.member1_id || `${id}_M1`) : (vd.member2_id || `${id}_M${idx + 1}`);
+        const subId = (vd.members_list && vd.members_list[idx] && vd.members_list[idx].member_id)
+            || vd[`member${idx + 1}_id`]
+            || `${id}_M${idx + 1}`;
         const tag = idx === 0 ? "Primary" : "Family";
         return `<p><span>${escapeHtml(m)} <small style="color:#94a3b8; font-weight:600;">(${tag})</small></span><span>${escapeHtml(subId)}</span></p>`;
     }).join("");
