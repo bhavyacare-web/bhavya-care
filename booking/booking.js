@@ -23,6 +23,7 @@ try {
 
 const GAS_URL = "https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec";
 const WELCOME_BONUS_AMOUNT = 100;
+const VIP_BLOOD_B2B_COST = 800;
 const BHAVYA_CENTRE_ADDRESS = "Bhavya Diagnostics Centre, Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Haryana - 124507";
 
 function showMsg(msg, title) {
@@ -155,6 +156,7 @@ const homeServiceCategories = ["pathology", "profile", "package", "discount_prof
 
 let allServices = [];
 let userPlanStatus = "basic";
+let currentVipEntitlements = { discount_enabled: true, include_blood_pkg: true, include_ecg_pft_pkg: true };
 let accountHolderName = "";
 let accountHolderDob = "";
 let accountHolderAge = "";
@@ -185,6 +187,7 @@ let editingMemberId = "";
 let savedAddresses = [];
 let selectedAddressId = "";
 let editingAddressId = "";
+let forceShowPatientAddressBox = false;
 
 // Step 4 Date & Time State (Common Labs + Separate VIP ECG/PFT Slot)
 let selectedCollectionDate = "";
@@ -277,12 +280,27 @@ function handleHeaderPincodeChange(rawVal, silent = false) {
         bookingData.pincode = cleanPin;
         const newPinEl = document.getElementById("newAddrPincode");
         if (newPinEl && !newPinEl.value) newPinEl.value = cleanPin;
+
+        // If user entered a serviceable pincode and items support home collection, unlock home mode
+        const campActive = isCampBookingMode && campConfig && campConfig.active;
+        if (!campActive && selectedFulfillmentGlobal === "center") {
+            const clusters = buildSmartLabClusters();
+            if (clusters.every(c => c.homeEligible)) {
+                selectedFulfillmentGlobal = "home";
+                forceShowPatientAddressBox = false;
+                cart.forEach(item => {
+                    if (!isVipEcgPftItem(item)) item.fulfillment = "home";
+                });
+                localStorage.setItem("bhavyaCart", JSON.stringify(cart));
+            }
+        }
         if (!silent) showToast(`Home Sample Collection available at ${cleanPin}!`, "success");
     } else {
         statusEl.className = "header-pin-status no";
         statusEl.innerText = "Center Visit Only";
         bookingData.pincode = cleanPin;
         selectedFulfillmentGlobal = "center";
+        forceShowPatientAddressBox = false;
         cart.forEach(item => { item.fulfillment = "center"; });
         localStorage.setItem("bhavyaCart", JSON.stringify(cart));
         if (!silent) showToast(`Home collection not available at ${cleanPin}. Centre Visit selected.`, "error");
@@ -290,6 +308,7 @@ function handleHeaderPincodeChange(rawVal, silent = false) {
 
     if (currentView === "cart" && cart.length > 0) {
         renderStep3AddressMode();
+        renderSavedAddressesList();
         calculateFinalBill();
         validateCheckout();
     }
@@ -297,12 +316,32 @@ function handleHeaderPincodeChange(rawVal, silent = false) {
 
 function showHomeUnavailableAlert() {
     const pin = document.getElementById("headerPincodeInput")?.value || bookingData.pincode || "";
-    showMsg(`Home Sample Collection is currently not available for Pincode ${pin || "entered"}. Please select Centre Visit to proceed.`, "Home Collection Unavailable");
+    showMsg(`Home Sample Collection is currently not available for Pincode ${pin || "entered"}. Tap "Change Address" to select or add an address with a serviceable pincode, or proceed with Centre Visit.`, "Home Collection Unavailable");
 }
 
 // =======================================================
-// 4. CATALOG & PRICING HELPERS
+// 4. CATALOG, VIP ENTITLEMENTS & PRICING HELPERS
 // =======================================================
+function getParsedVipEntitlements(data) {
+    const raw = (data && data.vip_entitlements) ? data.vip_entitlements : {};
+    return {
+        discount_enabled: raw.discount_enabled !== false,
+        include_blood_pkg: raw.include_blood_pkg !== false,
+        include_ecg_pft_pkg: raw.include_ecg_pft_pkg !== false
+    };
+}
+
+function isBookingMemberVipLocked(member) {
+    const isAccountVipOrPending = (userPlanStatus === "vip" || userPlanStatus === "pending");
+    if (!isAccountVipOrPending || !member) return false;
+    const nameLow = String(member.name || "").trim().toLowerCase();
+    return !!(
+        member.vip_locked === true ||
+        member.is_vip_member === true ||
+        (nameLow && vipMembersList.some(v => String(v || "").trim().toLowerCase() === nameLow))
+    );
+}
+
 function isVipFreePackage(serviceId) {
     const id = String(serviceId || "").toUpperCase();
     return id === "VIP-FREE-001" || id === "VIP-FREE-002";
@@ -339,7 +378,9 @@ function isSurpriseHomeEligible(item) {
 }
 
 function isCurrentOrderVipEligible() {
-    return (userPlanStatus === "vip" || userPlanStatus === "pending") && !isBookingForOtherPatient;
+    return (userPlanStatus === "vip" || userPlanStatus === "pending") &&
+        currentVipEntitlements.discount_enabled !== false &&
+        !isBookingForOtherPatient;
 }
 
 function getCampRate(serviceObj) {
@@ -356,7 +397,7 @@ function getEffectiveItemPrice(serviceObj, forCart = false) {
     }
     const useVipRate = forCart
         ? isCurrentOrderVipEligible()
-        : (userPlanStatus === "vip" || userPlanStatus === "pending");
+        : ((userPlanStatus === "vip" || userPlanStatus === "pending") && currentVipEntitlements.discount_enabled !== false);
     const basicP = formatPrice(serviceObj.basic_price || serviceObj.service_price);
     const vipP = formatPrice(serviceObj.vip_price || basicP);
     return useVipRate ? vipP : basicP;
@@ -373,7 +414,94 @@ function buildDiscountSublineHtml(mrpPrice, finalPrice, prefixNote = "") {
 }
 
 // =======================================================
-// 5. BOOT & REAL-TIME SYNC
+// 5. EMPTY CART STATE ("NO TEST / PACKAGE SELECTED" + "BOOK NEW")
+// =======================================================
+function showEmptyCartState() {
+    const emptyEl = document.getElementById("emptyCartDesign");
+    const checkoutEl = document.getElementById("cartCheckoutProcess");
+    const confirmBtn = document.getElementById("confirmBtn");
+    const tAmt = document.getElementById("totalAmt");
+
+    if (checkoutEl) checkoutEl.style.display = "none";
+    if (confirmBtn) confirmBtn.disabled = true;
+    if (tAmt) tAmt.innerText = "0";
+
+    if (emptyEl) {
+        emptyEl.innerHTML = `
+            <div style="background:#ffffff; border:1.5px dashed #cbd5e1; border-radius:20px; padding:38px 20px; text-align:center; max-width:440px; margin:28px auto; box-shadow:0 8px 24px rgba(15,23,42,0.05);">
+                <div style="width:68px; height:68px; border-radius:50%; background:#eff6ff; color:var(--primary); display:flex; align-items:center; justify-content:center; font-size:28px; margin:0 auto 14px; border:1.5px solid #bfdbfe;">
+                    <i class="fas fa-shopping-basket"></i>
+                </div>
+                <h3 style="margin:0 0 8px; font-size:18.5px; font-weight:900; color:#0f172a;">No Test / Package Selected</h3>
+                <p style="margin:0 0 20px; font-size:13px; color:#64748b; line-height:1.55; font-weight:500;">
+                    Your booking cart is currently empty. Add blood tests or preventive health packages to proceed with checkout.
+                </p>
+                <button type="button" onclick="toggleView('booking')" style="background:linear-gradient(135deg, #0056b3 0%, #2563eb 100%); color:#ffffff; border:none; padding:13px 26px; border-radius:12px; font-size:14.5px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:8px; box-shadow:0 6px 18px rgba(37,99,235,0.28);">
+                    <i class="fas fa-plus-circle"></i> Book New
+                </button>
+            </div>`;
+        emptyEl.style.display = "block";
+    }
+}
+
+// =======================================================
+// 6. MOVE "ADD MORE" SEARCH BOX ABOVE "SELECTED PACKAGE / TESTS"
+// =======================================================
+function getDirectChildInside(rootEl, descendantEl) {
+    if (!rootEl || !descendantEl) return null;
+    let cur = descendantEl;
+    while (cur && cur.parentElement && cur.parentElement !== rootEl) {
+        cur = cur.parentElement;
+    }
+    return (cur && cur.parentElement === rootEl) ? cur : null;
+}
+
+function ensureAddMoreAboveSelectedPackages() {
+    const checkoutRoot = document.getElementById("cartCheckoutProcess");
+    if (!checkoutRoot) return;
+
+    const badgeEl = document.getElementById("selectedPkgCountBadge");
+    const listEl = document.getElementById("selectedPackagesCardsList");
+    const selectedAnchor = getDirectChildInside(checkoutRoot, badgeEl) || getDirectChildInside(checkoutRoot, listEl);
+    if (!selectedAnchor || !selectedAnchor.parentNode) return;
+
+    // Locate the existing "Add More" block inside checkout
+    let addMoreEl =
+        document.getElementById("cartAddMoreSection") ||
+        document.getElementById("cartAddMoreBox") ||
+        document.getElementById("cartBottomSearchBox") ||
+        document.getElementById("addMoreTestsSection");
+
+    if (addMoreEl) {
+        addMoreEl = getDirectChildInside(checkoutRoot, addMoreEl) || addMoreEl;
+    }
+
+    if (!addMoreEl) {
+        const directChildren = Array.from(checkoutRoot.children);
+        addMoreEl = directChildren.find(ch => {
+            if (ch === selectedAnchor) return false;
+            if (ch.id === "relatedRecsContainer") return false;
+            const txt = String(ch.innerText || "").toLowerCase();
+            return txt.includes("add more") && (
+                txt.includes("pathology") ||
+                txt.includes("full catalog") ||
+                ch.querySelector("input") ||
+                String(ch.innerHTML || "").includes("openCartTopSearchOverlay")
+            );
+        });
+    }
+
+    if (addMoreEl && addMoreEl !== selectedAnchor) {
+        if (addMoreEl.nextElementSibling !== selectedAnchor) {
+            selectedAnchor.parentNode.insertBefore(addMoreEl, selectedAnchor);
+        }
+        addMoreEl.style.marginTop = "14px";
+        addMoreEl.style.marginBottom = "14px";
+    }
+}
+
+// =======================================================
+// 7. BOOT & REAL-TIME SYNC
 // =======================================================
 window.onload = async () => {
     const maxToday = new Date().toISOString().split("T")[0];
@@ -482,7 +610,7 @@ function exitCampMode() {
 }
 
 // =======================================================
-// 6. REAL-TIME PATIENT SYNC (MEMBERS + VIP + 1ST ADDRESS PRE-SELECTED)
+// 8. REAL-TIME PATIENT SYNC (UNLIMITED VIP MEMBERS + LOCK + ADDRESSES)
 // =======================================================
 function buildMergedSavedMembers(data) {
     const primaryName = data.name || data.patient_name || localStorage.getItem("bhavya_name") || "";
@@ -496,56 +624,63 @@ function buildMergedSavedMembers(data) {
     vipMembersList = isAccountVip ? rawVip.slice(0, mCount) : [];
 
     const existingSaved = Array.isArray(data.saved_members) ? [...data.saved_members] : [];
-    const seenLower = new Set(existingSaved.map(m => String(m.name || "").trim().toLowerCase()));
+    const seenLower = new Set();
+    const merged = [];
 
-    const vipMerged = [];
+    // 1. All VIP members first with vip_locked: true
     vipMembersList.forEach((vName, idx) => {
         const cleanV = String(vName || "").trim();
         if (!cleanV) return;
         const low = cleanV.toLowerCase();
+        if (seenLower.has(low)) return;
+
         const found = existingSaved.find(m => String(m.name || "").trim().toLowerCase() === low);
         if (found) {
-            vipMerged.push({ ...found, is_vip_member: true });
+            merged.push({ ...found, is_vip_member: true, vip_locked: true });
         } else {
             const isPrimary = primaryName && low === primaryName.trim().toLowerCase();
-            vipMerged.push({
+            merged.push({
                 id: "vip_mem_" + (idx + 1),
                 name: cleanV,
                 dob: isPrimary ? (data.dob || "") : "",
                 age: isPrimary ? (data.age || calcAgeFromDob(data.dob || "")) : "",
                 gender: isPrimary ? (data.gender || "") : "",
-                is_vip_member: true
+                is_vip_member: true,
+                vip_locked: true
             });
         }
         seenLower.add(low);
     });
 
+    // 2. Primary account holder if not already in VIP list
     if (primaryName && !seenLower.has(primaryName.trim().toLowerCase())) {
-        vipMerged.push({
+        const foundPrimary = existingSaved.find(m => String(m.name || "").trim().toLowerCase() === primaryName.trim().toLowerCase());
+        merged.push(foundPrimary ? { ...foundPrimary, is_vip_member: false, vip_locked: false } : {
             id: "self_mem_1",
             name: primaryName.trim(),
             dob: data.dob || "",
             age: data.age || calcAgeFromDob(data.dob || ""),
             gender: data.gender || "",
-            is_vip_member: false
+            is_vip_member: false,
+            vip_locked: false
         });
         seenLower.add(primaryName.trim().toLowerCase());
     }
 
+    // 3. Remaining non-VIP family members
     existingSaved.forEach(m => {
         const low = String(m.name || "").trim().toLowerCase();
-        if (!low) return;
-        const isVipMatch = vipMembersList.some(v => String(v).trim().toLowerCase() === low);
-        if (!vipMerged.some(x => String(x.name || "").trim().toLowerCase() === low)) {
-            vipMerged.push({
-                ...m,
-                id: m.id || ("mem_" + Math.random().toString(36).slice(2, 8)),
-                is_vip_member: isVipMatch
-            });
-        }
+        if (!low || seenLower.has(low)) return;
+        merged.push({
+            ...m,
+            id: m.id || ("mem_" + Math.random().toString(36).slice(2, 8)),
+            is_vip_member: false,
+            vip_locked: false
+        });
+        seenLower.add(low);
     });
 
-    return vipMerged;
+    return merged;
 }
 
 function buildMergedSavedAddresses(data) {
@@ -648,6 +783,7 @@ async function startRealtimePatientSync() {
             const prevPlan = userPlanStatus;
             const plan = String(data.current_plan_status || data.plan || "basic").toLowerCase().trim();
             userPlanStatus = plan;
+            currentVipEntitlements = getParsedVipEntitlements(data);
 
             localStorage.setItem("bhavya_uid", authUser.uid);
             localStorage.setItem("bhavya_plan_cache", plan);
@@ -675,8 +811,8 @@ async function startRealtimePatientSync() {
             vipEcgPftClaimedBy = Array.isArray(data.vip_ecg_pft_claimed_by) ? data.vip_ecg_pft_claimed_by : [];
 
             if (plan === "vip") {
-                vipBloodRemaining = Math.max(0, vipMembersList.length - vipBloodClaimedBy.length);
-                vipEcgPftRemaining = Math.max(0, vipMembersList.length - vipEcgPftClaimedBy.length);
+                vipBloodRemaining = currentVipEntitlements.include_blood_pkg ? Math.max(0, vipMembersList.length - vipBloodClaimedBy.length) : 0;
+                vipEcgPftRemaining = currentVipEntitlements.include_ecg_pft_pkg ? Math.max(0, vipMembersList.length - vipEcgPftClaimedBy.length) : 0;
             } else {
                 vipBloodRemaining = 0;
                 vipEcgPftRemaining = 0;
@@ -714,9 +850,7 @@ function applySelectedMembersPricing(triggerUiRefresh = true) {
     if (selectedList.length === 0) {
         isBookingForOtherPatient = false;
     } else if (isAccountVip) {
-        const allAreVip = selectedList.every(m =>
-            m.is_vip_member || vipMembersList.some(v => String(v).trim().toLowerCase() === String(m.name || "").trim().toLowerCase())
-        );
+        const allAreVip = selectedList.every(m => isBookingMemberVipLocked(m));
         isBookingForOtherPatient = !allAreVip;
     } else {
         isBookingForOtherPatient = false;
@@ -790,7 +924,7 @@ function formatPrice(price) {
 }
 
 // =======================================================
-// 7. PARSE LABS FROM SERVICES SHEET COLUMN R
+// 9. PARSE LABS FROM SERVICES SHEET COLUMN R
 // =======================================================
 function parseLabsFromColumnR(labsRawString) {
     const raw = String(labsRawString || "").trim();
@@ -882,6 +1016,7 @@ function fetchBookingData() {
                     renderServices(document.getElementById("searchInput").value.toLowerCase());
                 } else if (currentView === "cart" && cart.length > 0) {
                     autoAssignGroupLabs();
+                    ensureAddMoreAboveSelectedPackages();
                     renderSelectedPackagesSection();
                     renderStep3AddressMode();
                     renderStep4DateTimeVisibility();
@@ -913,8 +1048,8 @@ function handleBannerDisplay() {
     const claimBanner = document.getElementById("vipClaimBanner");
     const claimBtnsBox = document.getElementById("vipClaimButtons");
     if (claimBanner && claimBtnsBox) {
-        const showBlood = userPlanStatus === "vip" && vipBloodRemaining > 0;
-        const showEcgPft = userPlanStatus === "vip" && vipEcgPftRemaining > 0;
+        const showBlood = userPlanStatus === "vip" && currentVipEntitlements.include_blood_pkg && vipBloodRemaining > 0;
+        const showEcgPft = userPlanStatus === "vip" && currentVipEntitlements.include_ecg_pft_pkg && vipEcgPftRemaining > 0;
 
         if ((showBlood || showEcgPft) && currentView === "booking") {
             let btnsHtml = "";
@@ -937,7 +1072,7 @@ function handleBannerDisplay() {
 }
 
 // =======================================================
-// 8. HEALTH CHIPS, CATEGORIES & CATALOG SEARCH
+// 10. HEALTH CHIPS, CATEGORIES & CATALOG SEARCH
 // =======================================================
 function updateHealthChipUI() {
     document.querySelectorAll("#bookingHealthChips .b-chip-btn").forEach(btn => {
@@ -1106,7 +1241,7 @@ function selectSuggested(name) {
 }
 
 // =======================================================
-// 9. TOP-SCREEN SEARCH OVERLAY WHEN CLICKED IN CART
+// 11. TOP-SCREEN SEARCH OVERLAY WHEN CLICKED IN CART
 // =======================================================
 function handleOverlayCartSearchInput() {
     const input = document.getElementById("overlayCartSearchInput");
@@ -1228,7 +1363,7 @@ document.addEventListener("click", function (e) {
 });
 
 // =======================================================
-// 10. RENDER CATALOG SERVICES (RATE ON TOP, DISCOUNT BELOW)
+// 12. RENDER CATALOG SERVICES (RATE ON TOP, DISCOUNT BELOW)
 // =======================================================
 function renderServices(searchQuery = "") {
     const container = document.getElementById("servicesList");
@@ -1288,7 +1423,7 @@ function renderServices(searchQuery = "") {
     }
 
     let htmlContent = "";
-    const isVip = (userPlanStatus === "vip" || userPlanStatus === "pending");
+    const isVip = (userPlanStatus === "vip" || userPlanStatus === "pending") && currentVipEntitlements.discount_enabled !== false;
 
     filtered.forEach(service => {
         const totalMrp = formatPrice(service.service_price);
@@ -1388,11 +1523,14 @@ function renderServices(searchQuery = "") {
 }
 
 // =======================================================
-// 11. CART ITEM QUANTITY & VIP QUOTA
+// 13. CART ITEM QUANTITY & VIP QUOTA
 // =======================================================
 function getRemainingEligibleMembers(pkgId) {
     if (userPlanStatus !== "vip") return [];
-    const claimedArr = (String(pkgId).toUpperCase() === "VIP-FREE-002") ? vipEcgPftClaimedBy : vipBloodClaimedBy;
+    const up = String(pkgId).toUpperCase();
+    if (up === "VIP-FREE-001" && !currentVipEntitlements.include_blood_pkg) return [];
+    if (up === "VIP-FREE-002" && !currentVipEntitlements.include_ecg_pft_pkg) return [];
+    const claimedArr = (up === "VIP-FREE-002") ? vipEcgPftClaimedBy : vipBloodClaimedBy;
     const claimedLower = claimedArr.map(n => String(n).trim().toLowerCase());
     return vipMembersList.filter(m => !claimedLower.includes(String(m).trim().toLowerCase()));
 }
@@ -1407,7 +1545,7 @@ function updateQty(id, change, price, name, type) {
         const currentInCart = existingItem ? Number(existingItem.qty || 1) : 0;
 
         if (eligible.length === 0) {
-            showMsg("All covered VIP members have already claimed this complimentary package.", "Quota Completed");
+            showMsg("This complimentary package is not available or all covered VIP members have already claimed it.", "Not Available");
             return;
         }
         if (currentInCart + change > eligible.length) {
@@ -1425,6 +1563,7 @@ function updateQty(id, change, price, name, type) {
         const svcObj = findCatalogServiceById(id);
         const campP = svcObj ? getCampRate(svcObj) : 0;
         const effectivePrice = svcObj ? getEffectiveItemPrice(svcObj, currentView === "cart") : price;
+        const defaultLabCost = upId === "VIP-FREE-001" ? VIP_BLOOD_B2B_COST : 0;
 
         cart.push({
             service_id: id,
@@ -1439,7 +1578,7 @@ function updateQty(id, change, price, name, type) {
             qty: 1,
             service_type: type,
             labs: svcObj ? (svcObj.labs || "") : "",
-            lab_cost: svcObj ? (Number(svcObj.lab_cost) || 0) : 0
+            lab_cost: svcObj ? (Number(svcObj.lab_cost) || defaultLabCost) : defaultLabCost
         });
         showToast("Added to cart!", "success");
     }
@@ -1451,9 +1590,10 @@ function updateQty(id, change, price, name, type) {
         renderServices(document.getElementById("searchInput").value.toLowerCase());
     } else if (currentView === "cart") {
         if (cart.length === 0) {
-            toggleView("booking");
+            showEmptyCartState();
         } else {
             autoAssignGroupLabs();
+            ensureAddMoreAboveSelectedPackages();
             renderSelectedPackagesSection();
             renderStep3AddressMode();
             renderStep4DateTimeVisibility();
@@ -1498,8 +1638,7 @@ function toggleView(view) {
         window.scrollTo(0, 0);
 
         if (cart.length === 0) {
-            document.getElementById("emptyCartDesign").style.display = "block";
-            document.getElementById("cartCheckoutProcess").style.display = "none";
+            showEmptyCartState();
         } else {
             document.getElementById("emptyCartDesign").style.display = "none";
             document.getElementById("cartCheckoutProcess").style.display = "block";
@@ -1526,7 +1665,7 @@ function toggleView(view) {
 }
 
 // =======================================================
-// 12. 5-STEP ACCORDION CHECKOUT CONTROLLER
+// 14. 5-STEP ACCORDION CHECKOUT CONTROLLER
 // =======================================================
 function toggleAccordionStep(stepNum) {
     const fbUser = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
@@ -1550,6 +1689,7 @@ function setActiveAccordionStep(stepNum) {
 
 async function initCartCheckout5Step() {
     autoAssignGroupLabs();
+    ensureAddMoreAboveSelectedPackages();
     renderSelectedPackagesSection();
     renderCartRecommendations();
     calculateFinalBill();
@@ -1583,6 +1723,7 @@ async function syncLoggedInAccordionState() {
                 if (doc.exists) {
                     const data = doc.data();
                     localStorage.setItem("bhavya_profile_cache", JSON.stringify(data));
+                    currentVipEntitlements = getParsedVipEntitlements(data);
                     savedMembers = buildMergedSavedMembers(data);
                     savedAddresses = buildMergedSavedAddresses(data);
                     accountHolderName = data.name || data.patient_name || accountHolderName || "";
@@ -1600,6 +1741,7 @@ async function syncLoggedInAccordionState() {
         try {
             const c = JSON.parse(localStorage.getItem("bhavya_profile_cache") || "null");
             if (c) {
+                currentVipEntitlements = getParsedVipEntitlements(c);
                 savedMembers = buildMergedSavedMembers(c);
                 savedAddresses = buildMergedSavedAddresses(c);
             }
@@ -1635,7 +1777,7 @@ async function syncLoggedInAccordionState() {
 }
 
 // =======================================================
-// 13. STEP 1: MOBILE + NAME + INLINE OTP -> NOTIF & GMAIL
+// 15. STEP 1: MOBILE + NAME + INLINE OTP -> NOTIF & GMAIL
 // =======================================================
 function sendInlineStep1Otp() {
     const name = document.getElementById("step1UserName").value.trim();
@@ -1709,7 +1851,8 @@ function verifyInlineStep1Otp() {
                 dob: "",
                 age: "",
                 gender: "",
-                is_vip_member: false
+                is_vip_member: false,
+                vip_locked: false
             };
             savedMembers = [firstMember];
             selectedMemberIds = [firstMember.id];
@@ -1749,6 +1892,7 @@ function verifyInlineStep1Otp() {
         } else {
             const ex = existingSnap.data();
             accountHolderName = ex.name || ex.patient_name || typedName;
+            currentVipEntitlements = getParsedVipEntitlements(ex);
             savedMembers = buildMergedSavedMembers(ex);
             if (typedName && !savedMembers.some(m => m.name.toLowerCase() === typedName.toLowerCase())) {
                 const addedMem = {
@@ -1757,7 +1901,8 @@ function verifyInlineStep1Otp() {
                     dob: "",
                     age: "",
                     gender: "",
-                    is_vip_member: false
+                    is_vip_member: false,
+                    vip_locked: false
                 };
                 savedMembers.push(addedMem);
                 selectedMemberIds = [addedMem.id];
@@ -1834,7 +1979,7 @@ async function submitPostLoginPrefs() {
 }
 
 // =======================================================
-// 14. STEP 2: MULTIPLE MEMBER SELECTION + EDIT MEMBER + VIP/BASIC
+// 16. STEP 2: MULTIPLE MEMBER SELECTION + VIP LOCK + EDIT
 // =======================================================
 function renderSavedMembersList() {
     const container = document.getElementById("savedMembersListContainer");
@@ -1867,16 +2012,32 @@ function renderSavedMembersList() {
     savedMembers.forEach(m => {
         const isSel = selectedMemberIds.includes(m.id);
         const ageVal = (m.age !== undefined && m.age !== null && m.age !== "") ? m.age : calcAgeFromDob(m.dob);
-        const subMeta = [ageVal !== "" ? `${ageVal} Yrs` : "", m.gender || ""].filter(Boolean).join(" • ") || "Tap Edit to complete DOB & Gender";
-        const isVipMem = isAccountVip && (m.is_vip_member || vipMembersList.some(v => String(v).trim().toLowerCase() === String(m.name || "").trim().toLowerCase()));
+        const subMeta = [ageVal !== "" ? `${ageVal} Yrs` : "", m.gender || ""].filter(Boolean).join(" • ") || "Complete DOB & Gender";
+        const isLockedVip = isBookingMemberVipLocked(m);
+        const needsLegacyDob = isLockedVip && (!m.dob || !m.gender);
 
-        const badgeHtml = isVipMem
+        const badgeHtml = isLockedVip
             ? `<span style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-size:10px; font-weight:800; padding:2px 8px; border-radius:999px;"><i class="fas fa-crown"></i> VIP Member</span>`
             : (isAccountVip
                 ? `<span style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; font-size:10px; font-weight:800; padding:2px 8px; border-radius:999px;">Basic Rate</span>`
                 : "");
 
         const safeId = escapeHtml(m.id).replace(/'/g, "\\'");
+
+        let rightBtnHtml = "";
+        if (isLockedVip && !needsLegacyDob) {
+            rightBtnHtml = `<span title="Locked VIP Member. Contact Admin (89501 12467) for corrections." style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; padding:5px 9px; border-radius:8px; font-size:10.5px; font-weight:800; display:inline-flex; align-items:center; gap:4px; flex-shrink:0;">
+                <i class="fas fa-lock" style="color:#d97706;"></i> VIP Locked
+            </span>`;
+        } else if (needsLegacyDob) {
+            rightBtnHtml = `<button type="button" onclick="event.stopPropagation(); editBookingMember('${safeId}');" style="background:#fef3c7; color:#92400e; border:1px solid #f59e0b; padding:6px 9px; border-radius:8px; font-size:11px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:4px; flex-shrink:0;">
+                <i class="fas fa-calendar-alt"></i> Add DOB
+            </button>`;
+        } else {
+            rightBtnHtml = `<button type="button" onclick="event.stopPropagation(); editBookingMember('${safeId}');" title="Edit Member" style="background:#eff6ff; color:var(--primary); border:1px solid #bfdbfe; padding:6px 10px; border-radius:8px; font-size:11.5px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:4px; flex-shrink:0;">
+                <i class="fas fa-pen" style="font-size:10px;"></i> Edit
+            </button>`;
+        }
 
         html += `
             <div class="saved-item-card ${isSel ? "selected" : ""}" onclick="toggleSavedMemberSelection('${safeId}')">
@@ -1890,9 +2051,7 @@ function renderSavedMembersList() {
                         <div style="font-size:11.5px; color:var(--text-muted); font-weight:600; margin-top:2px;">${escapeHtml(subMeta)}</div>
                     </div>
                 </div>
-                <button type="button" onclick="event.stopPropagation(); editBookingMember('${safeId}');" title="Edit Member" style="background:#eff6ff; color:var(--primary); border:1px solid #bfdbfe; padding:6px 10px; border-radius:8px; font-size:11.5px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:4px; flex-shrink:0;">
-                    <i class="fas fa-pen" style="font-size:10px;"></i> Edit
-                </button>
+                ${rightBtnHtml}
             </div>`;
     });
 
@@ -1900,7 +2059,13 @@ function renderSavedMembersList() {
 
     if (noteEl) {
         if (isAccountVip) {
-            if (isBookingForOtherPatient) {
+            if (!currentVipEntitlements.discount_enabled) {
+                noteEl.style.display = "block";
+                noteEl.style.background = "#f8fafc";
+                noteEl.style.border = "1px solid #cbd5e1";
+                noteEl.style.color = "#475569";
+                noteEl.innerHTML = `<i class="fas fa-info-circle"></i> Standard test rates apply for this booking.`;
+            } else if (isBookingForOtherPatient) {
                 noteEl.style.display = "block";
                 noteEl.style.background = "#eff6ff";
                 noteEl.style.border = "1px solid #bfdbfe";
@@ -1932,8 +2097,7 @@ function toggleSavedMemberSelection(memberId) {
         selectedMemberIds = selectedMemberIds.filter(id => id !== memberId);
     } else {
         if (cart.some(c => isVipFreePackage(c.service_id))) {
-            const isAccountVip = (userPlanStatus === "vip" || userPlanStatus === "pending");
-            const isVipMem = isAccountVip && (member.is_vip_member || vipMembersList.some(v => String(v).trim().toLowerCase() === String(member.name || "").trim().toLowerCase()));
+            const isVipMem = isBookingMemberVipLocked(member);
             if (!isVipMem) {
                 showMsg("Complimentary VIP packages can only be claimed for registered VIP members.", "VIP Member Only");
                 return;
@@ -1958,14 +2122,14 @@ function toggleAddMemberSubform(show, isEditMode = false) {
 
     const headingEl = form.querySelector("strong");
     const saveBtn = form.querySelector("button.btn-main");
+    const nInp = document.getElementById("newMemberName");
 
     if (show) {
         if (!isEditMode) {
             editingMemberId = "";
-            const nInp = document.getElementById("newMemberName");
             const dInp = document.getElementById("newMemberDob");
             const gInp = document.getElementById("newMemberGender");
-            if (nInp) nInp.value = "";
+            if (nInp) { nInp.value = ""; nInp.readOnly = false; nInp.style.background = ""; }
             if (dInp) dInp.value = "";
             if (gInp) gInp.value = "";
             if (typeof onMemberDobUpdated === "function") onMemberDobUpdated();
@@ -1976,6 +2140,7 @@ function toggleAddMemberSubform(show, isEditMode = false) {
         if (btn) btn.style.display = "none";
     } else {
         editingMemberId = "";
+        if (nInp) { nInp.readOnly = false; nInp.style.background = ""; }
         form.style.display = "none";
         if (btn) btn.style.display = "flex";
         if (headingEl) headingEl.innerHTML = '<i class="fas fa-user-plus"></i> Family Member Details';
@@ -1987,19 +2152,35 @@ window.editBookingMember = function (memberId) {
     const member = savedMembers.find(m => String(m.id) === String(memberId));
     if (!member) return;
 
+    const isLockedVip = isBookingMemberVipLocked(member);
+    const hasCompleteProfile = !!(member.dob && member.gender);
+
+    if (isLockedVip && hasCompleteProfile) {
+        showMsg("VIP members are locked and cannot be edited here. For spelling or DOB correction, please contact Bhavya Diagnostics Admin (89501 12467).", "VIP Member Locked");
+        return;
+    }
+
     editingMemberId = member.id;
     toggleAddMemberSubform(true, true);
 
     const form = document.getElementById("addMemberSubform");
     const headingEl = form ? form.querySelector("strong") : null;
     const saveBtn = form ? form.querySelector("button.btn-main") : null;
-    if (headingEl) headingEl.innerHTML = '<i class="fas fa-user-edit"></i> Edit Family Member';
+    if (headingEl) {
+        headingEl.innerHTML = isLockedVip
+            ? '<i class="fas fa-lock"></i> Complete DOB &amp; Gender (VIP Name Locked)'
+            : '<i class="fas fa-user-edit"></i> Edit Family Member';
+    }
     if (saveBtn) saveBtn.innerHTML = '<i class="fas fa-check"></i> Update Member';
 
     const nInp = document.getElementById("newMemberName");
     const dInp = document.getElementById("newMemberDob");
     const gInp = document.getElementById("newMemberGender");
-    if (nInp) nInp.value = member.name || "";
+    if (nInp) {
+        nInp.value = member.name || "";
+        nInp.readOnly = isLockedVip;
+        nInp.style.background = isLockedVip ? "#e2e8f0" : "";
+    }
     if (dInp) dInp.value = member.dob || "";
     if (gInp) gInp.value = member.gender || "";
 
@@ -2008,7 +2189,8 @@ window.editBookingMember = function (memberId) {
 };
 
 async function saveNewFamilyMember() {
-    const name = String(document.getElementById("newMemberName")?.value || "").trim();
+    const nInp = document.getElementById("newMemberName");
+    let name = String(nInp?.value || "").trim();
     const dobInp = document.getElementById("newMemberDob");
     const daySel = document.getElementById("newMemberDobDay");
     const monthSel = document.getElementById("newMemberDobMonth");
@@ -2036,17 +2218,27 @@ async function saveNewFamilyMember() {
         ? savedMembers.findIndex(m => String(m.id) === String(editingMemberId))
         : savedMembers.findIndex(m => String(m.name || "").trim().toLowerCase() === name.toLowerCase());
 
-    const memberId = existingIdx > -1 ? savedMembers[existingIdx].id : ("mem_" + Date.now());
-    const isVipMatch = vipMembersList.some(v => String(v).trim().toLowerCase() === name.toLowerCase()) ||
-        (existingIdx > -1 && !!savedMembers[existingIdx].is_vip_member && vipMembersList.some(v => String(v).trim().toLowerCase() === String(savedMembers[existingIdx].name || "").trim().toLowerCase()));
+    let keepLockedVip = false;
+    if (existingIdx > -1 && isBookingMemberVipLocked(savedMembers[existingIdx])) {
+        const target = savedMembers[existingIdx];
+        if (target.dob && target.gender) {
+            toggleAddMemberSubform(false);
+            return showMsg("VIP members are locked and cannot be edited.", "VIP Member Locked");
+        }
+        // One-time DOB/Gender completion for legacy VIP member — enforce original locked name
+        name = target.name;
+        keepLockedVip = true;
+    }
 
+    const memberId = existingIdx > -1 ? savedMembers[existingIdx].id : ("mem_" + Date.now());
     const memberObj = {
         id: memberId,
         name: name,
         dob: dob,
         age: age,
         gender: gender,
-        is_vip_member: isVipMatch
+        is_vip_member: keepLockedVip,
+        vip_locked: keepLockedVip
     };
 
     if (existingIdx > -1) {
@@ -2118,8 +2310,50 @@ function confirmStep2Member() {
 }
 
 // =======================================================
-// 15. STEP 3: ADDRESS ONLY (PATIENT ADDRESS + EDIT OR CENTRE VISIT)
+// 17. STEP 3: ADDRESS + "CHANGE ADDRESS" ABOVE CENTRE VISIT
 // =======================================================
+function injectChangeAddressAboveCentreCard(showChangeOption) {
+    const centreCard = document.getElementById("centreVisitAddressCard");
+    if (!centreCard) return;
+
+    let strip = document.getElementById("centreChangeAddrStrip");
+    if (!showChangeOption) {
+        if (strip) strip.remove();
+        return;
+    }
+
+    if (!strip) {
+        strip = document.createElement("div");
+        strip.id = "centreChangeAddrStrip";
+        strip.style.cssText = "display:flex; justify-content:space-between; align-items:center; gap:8px; padding-bottom:8px; margin-bottom:8px; border-bottom:1px dashed #cbd5e1;";
+        strip.innerHTML = `
+            <span style="font-size:11px; font-weight:700; color:#64748b;">Centre Visit Address</span>
+            <button type="button" onclick="openChangeAddressFromCenter()" style="background:#eff6ff; color:#0056b3; border:1px solid #bfdbfe; padding:3px 9px; border-radius:7px; font-size:11px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+                <i class="fas fa-map-marker-alt" style="font-size:10px;"></i> Change Address
+            </button>`;
+        centreCard.insertBefore(strip, centreCard.firstChild);
+    }
+}
+
+window.openChangeAddressFromCenter = function () {
+    forceShowPatientAddressBox = true;
+    const patientWrap = document.getElementById("patientAddressSectionWrap");
+    if (patientWrap) {
+        patientWrap.style.display = "block";
+    }
+    renderSavedAddressesList();
+
+    const hasServiceableSaved = savedAddresses.some(a => isPincodeServiceable(a.pincode));
+    if (!hasServiceableSaved) {
+        toggleAddAddressSubform(true);
+    }
+
+    if (patientWrap) {
+        patientWrap.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    showToast("Select or add a Home Collection address (e.g. 124507) to switch back.", "success");
+};
+
 function renderStep3AddressMode() {
     const box = document.getElementById("step3CollectionModeBox");
     const patientWrap = document.getElementById("patientAddressSectionWrap");
@@ -2141,8 +2375,8 @@ function renderStep3AddressMode() {
             <i class="fas fa-campground"></i> Health Camp (${escapeHtml(campConfig.area_name || "Camp")}) — Sample collected at Camp Desk
         </div>`;
     } else if (allItemsHomeCapable) {
-        const homeBtnClick = canHomeAtPin ? `setGlobalFulfillment('home')` : `showHomeUnavailableAlert()`;
-        const homeBtnOpacity = canHomeAtPin ? "" : "opacity:0.55; cursor:not-allowed;";
+        const homeBtnClick = canHomeAtPin ? `setGlobalFulfillment('home')` : `openChangeAddressFromCenter()`;
+        const homeBtnOpacity = canHomeAtPin ? "" : "opacity:0.75;";
         html += `
             <div class="service-toggle-box">
                 <button type="button" class="toggle-btn ${isHomeSelected ? "active" : ""}" style="${homeBtnOpacity}" onclick="${homeBtnClick}">
@@ -2161,11 +2395,14 @@ function renderStep3AddressMode() {
     box.innerHTML = html;
 
     if (isHomeSelected) {
+        forceShowPatientAddressBox = false;
         if (patientWrap) patientWrap.style.display = "block";
         if (centreCard) centreCard.style.display = "none";
+        injectChangeAddressAboveCentreCard(false);
     } else {
-        if (patientWrap) patientWrap.style.display = "none";
         if (centreCard) centreCard.style.display = "block";
+        injectChangeAddressAboveCentreCard(!campActive && allItemsHomeCapable);
+        if (patientWrap) patientWrap.style.display = forceShowPatientAddressBox ? "block" : "none";
         const sum3 = document.getElementById("accSum3");
         if (sum3) sum3.innerText = "Centre Visit • Main Jhajjar Road";
     }
@@ -2176,9 +2413,12 @@ function setGlobalFulfillment(mode) {
         const activeAddr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
         const pin = (activeAddr && activeAddr.pincode) || document.getElementById("headerPincodeInput")?.value || "";
         if (pin.length === 6 && !isPincodeServiceable(pin)) {
-            showHomeUnavailableAlert();
+            openChangeAddressFromCenter();
             return;
         }
+        forceShowPatientAddressBox = false;
+    } else {
+        forceShowPatientAddressBox = false;
     }
     selectedFulfillmentGlobal = mode;
     cart.forEach(item => {
@@ -2207,7 +2447,7 @@ function renderSavedAddressesList() {
         return;
     }
 
-    if (!editingAddressId) {
+    if (!editingAddressId && !forceShowPatientAddressBox) {
         toggleAddAddressSubform(false);
     }
 
@@ -2264,6 +2504,18 @@ function selectSavedAddress(addrId) {
         if (addr.pincode) {
             handleHeaderPincodeChange(addr.pincode, true);
         }
+
+        const campActive = isCampBookingMode && campConfig && campConfig.active;
+        const clusters = buildSmartLabClusters();
+        if (!campActive && isPincodeServiceable(addr.pincode) && clusters.every(c => c.homeEligible)) {
+            selectedFulfillmentGlobal = "home";
+            forceShowPatientAddressBox = false;
+            cart.forEach(item => {
+                if (!isVipEcgPftItem(item)) item.fulfillment = "home";
+            });
+            localStorage.setItem("bhavyaCart", JSON.stringify(cart));
+            showToast(`Home Collection active for ${addr.label || "Home"} (${addr.pincode})`, "success");
+        }
     }
     renderSavedAddressesList();
     renderStep3AddressMode();
@@ -2289,7 +2541,7 @@ function toggleAddAddressSubform(show, isEditMode = false) {
             const cityInp = document.getElementById("newAddrCity");
             const lineInp = document.getElementById("newAddrLine");
             if (lblInp) lblInp.value = "Home";
-            if (pinInp) pinInp.value = headerPin.length === 6 ? headerPin : "";
+            if (pinInp) pinInp.value = (headerPin.length === 6 && isPincodeServiceable(headerPin)) ? headerPin : "";
             if (areaInp) areaInp.value = "";
             if (cityInp) cityInp.value = "";
             if (lineInp) lineInp.value = "";
@@ -2464,6 +2716,17 @@ async function saveNewCollectionAddress() {
 
     handleHeaderPincodeChange(pincode, true);
 
+    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const clusters = buildSmartLabClusters();
+    if (!campActive && isPincodeServiceable(pincode) && clusters.every(c => c.homeEligible)) {
+        selectedFulfillmentGlobal = "home";
+        forceShowPatientAddressBox = false;
+        cart.forEach(item => {
+            if (!isVipEcgPftItem(item)) item.fulfillment = "home";
+        });
+        localStorage.setItem("bhavyaCart", JSON.stringify(cart));
+    }
+
     const authUser = await getAuthUser();
     if (db && authUser) {
         const primaryAddr = savedAddresses[0] || addrObj;
@@ -2499,6 +2762,7 @@ function confirmStep3Address() {
         bookingData.city = "bahadurgarh";
         bookingData.pincode = "124507";
         bookingData.address = BHAVYA_CENTRE_ADDRESS;
+        forceShowPatientAddressBox = false;
         document.getElementById("accStep3").classList.add("done");
         document.getElementById("accSum3").innerText = campActive
             ? `Health Camp • ${campConfig.area_name || "Camp"}`
@@ -2535,7 +2799,7 @@ function confirmStep3Address() {
 }
 
 // =======================================================
-// 16. STEP 4: DATE & TIME (COMMON LABS + SEPARATE VIP ECG/PFT)
+// 18. STEP 4: DATE & TIME (COMMON LABS + SEPARATE VIP ECG/PFT)
 // =======================================================
 function getLocalIsoDateOffset(daysOffset = 0) {
     const d = new Date();
@@ -2781,7 +3045,7 @@ function confirmStep4DateTime() {
 }
 
 // =======================================================
-// 17. SMART LAB ASSIGNMENT & "CHANGE LAB" MODAL
+// 19. SMART LAB ASSIGNMENT & "CHANGE LAB" MODAL
 // =======================================================
 function buildSmartLabClusters() {
     const clusters = [];
@@ -2967,7 +3231,7 @@ window.applyLabChangeForCartItem = function (cartIdx, labId, rawLabel) {
 };
 
 // =======================================================
-// 18. SELECTED PACKAGE / TESTS + DUPLICATE WARNING + RATE TOP / DISCOUNT BELOW
+// 20. SELECTED PACKAGE / TESTS + DUPLICATE WARNING
 // =======================================================
 function detectCartDuplicatesAndOverlaps() {
     const warnings = [];
@@ -3035,10 +3299,11 @@ window.fixCartDuplicateWarning = function (type, index, targetQty = 1) {
     localStorage.setItem("bhavyaCart", JSON.stringify(cart));
     updateCartUI();
     if (cart.length === 0) {
-        toggleView("booking");
+        showEmptyCartState();
         return;
     }
     autoAssignGroupLabs();
+    ensureAddMoreAboveSelectedPackages();
     renderSelectedPackagesSection();
     renderStep3AddressMode();
     renderStep4DateTimeVisibility();
@@ -3048,6 +3313,8 @@ window.fixCartDuplicateWarning = function (type, index, targetQty = 1) {
 };
 
 function renderSelectedPackagesSection() {
+    ensureAddMoreAboveSelectedPackages();
+
     const listContainer = document.getElementById("selectedPackagesCardsList");
     const countBadge = document.getElementById("selectedPkgCountBadge");
     const warnBox = document.getElementById("duplicateTestWarningBox");
@@ -3166,9 +3433,10 @@ function removeCartItem(originalIndex) {
     localStorage.setItem("bhavyaCart", JSON.stringify(cart));
     updateCartUI();
     if (cart.length === 0) {
-        toggleView("booking");
+        showEmptyCartState();
     } else {
         autoAssignGroupLabs();
+        ensureAddMoreAboveSelectedPackages();
         renderSelectedPackagesSection();
         renderStep3AddressMode();
         renderStep4DateTimeVisibility();
@@ -3180,7 +3448,7 @@ function removeCartItem(originalIndex) {
 }
 
 // =======================================================
-// 19. RECOMMENDED RELATED TESTS & PACKAGES (BOTTOM OF CART)
+// 21. RECOMMENDED RELATED TESTS & PACKAGES (BOTTOM OF CART)
 // =======================================================
 function extractKeywordsFromText(str) {
     const stopWords = new Set(["test", "tests", "blood", "serum", "profile", "package", "health", "checkup", "complete", "total", "panel", "routine", "fasting", "with", "and", "for", "the", "basic", "gold", "platinum", "arogya", "bhavya", "vip"]);
@@ -3302,7 +3570,7 @@ function renderCartRecommendations() {
 }
 
 // =======================================================
-// 20. PROMO CODE, REFERRAL & RATE-FIRST BILL BREAKDOWN
+// 22. PROMO CODE, REFERRAL & RATE-FIRST BILL BREAKDOWN
 // =======================================================
 function getEligibleReferralAndWalletSubtotal() {
     let allowedTypesStr = appRules.wallet_applicable_services_type || appRules.referral_applicable_services_type || "pathology, test, blood test, profile, package";
@@ -3688,7 +3956,7 @@ function validateCheckout() {
 }
 
 // =======================================================
-// 21. FINALIZE BOOKING (FIRESTORE + EMAIL + PUSH)
+// 23. FINALIZE BOOKING (FIRESTORE + EMAIL + PUSH)
 // =======================================================
 function runWithTimeout(promise, ms = 3500) {
     return Promise.race([
@@ -3795,13 +4063,15 @@ async function finalizeBooking() {
                 }
             }
 
+            const defaultLabCost = sidUp === "VIP-FREE-001" ? VIP_BLOOD_B2B_COST : 0;
+
             return {
                 ...item,
                 vip_target_member: isVipFreePackage(sidUp) ? memberAssigned : "",
                 mrp_price: Number(item.mrp_price ?? (liveSvc ? liveSvc.service_price : item.price)) || 0,
                 basic_price: Number(item.basic_price ?? (liveSvc ? liveSvc.basic_price : item.price)) || 0,
                 vip_price: Number(item.vip_price ?? (liveSvc ? liveSvc.vip_price : item.price)) || 0,
-                lab_cost: Number(item.lab_cost ?? (liveSvc ? liveSvc.lab_cost : 0)) || 0
+                lab_cost: Number(item.lab_cost || (liveSvc ? liveSvc.lab_cost : 0) || defaultLabCost)
             };
         });
 
@@ -4033,7 +4303,7 @@ async function finalizeBooking() {
 }
 
 // =======================================================
-// 22. MODALS, VIP CLAIM & NAVIGATION
+// 24. MODALS, VIP CLAIM & NAVIGATION
 // =======================================================
 function openModal(serviceId) {
     const service = findCatalogServiceById(serviceId);
@@ -4086,6 +4356,16 @@ function goToVipPage() {
 
 function claimVipPackage(pkgId, targetMember = "") {
     const id = String(pkgId || "VIP-FREE-001").toUpperCase();
+
+    if (id === "VIP-FREE-001" && !currentVipEntitlements.include_blood_pkg) {
+        showMsg("Complimentary Blood Health Package is not included in your VIP plan.", "Not Included");
+        return;
+    }
+    if (id === "VIP-FREE-002" && !currentVipEntitlements.include_ecg_pft_pkg) {
+        showMsg("Complimentary ECG + PFT + 50+ Body Parameters package is not included in your VIP plan.", "Not Included");
+        return;
+    }
+
     const eligible = getRemainingEligibleMembers(id);
 
     if (eligible.length === 0) {
@@ -4106,6 +4386,7 @@ function claimVipPackage(pkgId, targetMember = "") {
         ? "VIP Package: ECG + PFT + 50+ Body Parameters"
         : "VIP Package: Platinum Blood Health Package";
     const defaultType = id === "VIP-FREE-002" ? "ecg" : "profile";
+    const defaultB2b = id === "VIP-FREE-001" ? VIP_BLOOD_B2B_COST : 0;
 
     if (existingIdx === -1) {
         cart.push({
@@ -4119,7 +4400,7 @@ function claimVipPackage(pkgId, targetMember = "") {
             vip_target_member: chosenMember,
             service_type: service ? service.service_type : defaultType,
             labs: service ? (service.labs || "") : (id === "VIP-FREE-002" ? "Bhavya Diagnostics" : ""),
-            lab_cost: service ? (Number(service.lab_cost) || 0) : 0
+            lab_cost: service ? (Number(service.lab_cost) || defaultB2b) : defaultB2b
         });
     } else {
         cart[existingIdx].vip_target_member = chosenMember;
@@ -4154,7 +4435,7 @@ window.addEventListener("load", () => {
 });
 
 // =======================================================
-// 23. SURPRISE SCRATCH CARD LOGIC (NON-DUPLICATE)
+// 25. SURPRISE SCRATCH CARD LOGIC (NON-DUPLICATE)
 // =======================================================
 let surpriseService = null;
 let isScratched = false;
@@ -4341,6 +4622,7 @@ function addSurpriseToCart() {
         document.getElementById("scratchModal").classList.remove("active");
         updateCartUI();
         autoAssignGroupLabs();
+        ensureAddMoreAboveSelectedPackages();
         renderSelectedPackagesSection();
         renderStep3AddressMode();
         renderStep4DateTimeVisibility();
