@@ -146,6 +146,8 @@
 
         .nav-right { display: flex; align-items: center; gap: 7px; flex-shrink: 0; flex-wrap: nowrap; }
         .btn-sm { border: none; padding: 8px 12px; border-radius: 10px; font-weight: 800; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: 0.2s; white-space: nowrap; }
+        .btn-alerts-nav { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+        .btn-alerts-nav.active { background: #d1fae5; color: #065f46; border-color: #34d399; }
         .btn-export-nav { background: linear-gradient(135deg, #059669 0%, #10b981 100%); color: #ffffff; box-shadow: 0 3px 10px rgba(16, 185, 129, 0.22); }
         .btn-refresh { background: var(--primary-light); color: var(--primary); border: 1px solid #bfdbfe; }
         .btn-logout { background: var(--danger-soft); color: var(--danger); border: 1px solid #fecaca; }
@@ -411,8 +413,8 @@
             .navbar { padding: 9px 12px; gap: 8px; }
             .brand-wrap img { height: 40px; width: 40px; }
             .brand-wrap h1 { font-size: 16px; }
-            .nav-right { width: 100%; justify-content: space-between; }
-            .nav-right .btn-sm { flex: 1; justify-content: center; padding: 9px 8px; font-size: 11.5px; }
+            .nav-right { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+            .nav-right .btn-sm { justify-content: center; padding: 8px 6px; font-size: 11px; gap: 4px; }
 
             .main-tabs { position: static; padding: 8px 10px; }
             .main-tab-btn { padding: 9px 13px; font-size: 12px; }
@@ -544,7 +546,7 @@
 
     <!-- MAIN ADMIN APP -->
     <div id="adminAppWrapper" style="display:none;">
-        <!-- DESIGNER HEADER (MATCHING DASHBOARD & BOOKING) -->
+        <!-- DESIGNER HEADER (WITH ADMIN PUSH ALERTS BUTTON) -->
         <header class="navbar">
             <div class="brand-wrap">
                 <img src="image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" onerror="this.src='image/logo.jpeg'" alt="Bhavya Diagnostics">
@@ -558,6 +560,7 @@
                 </div>
             </div>
             <div class="nav-right">
+                <button class="btn-sm btn-alerts-nav" id="btnEnableAdminPush" onclick="enableAdminPushNotifications(false)" title="Enable Admin Push Alerts on This Device"><i class="fas fa-bell"></i> Alerts</button>
                 <button class="btn-sm btn-export-nav" id="btnOpenMasterExport" onclick="openExportDataModal()"><i class="fas fa-file-export"></i> Export</button>
                 <button class="btn-sm btn-refresh" id="btnMasterRefresh" onclick="refreshAllAdminData(true)"><i id="refreshIcon" class="fas fa-sync-alt"></i> Refresh</button>
                 <button class="btn-sm btn-logout" onclick="logoutAdmin()"><i class="fas fa-sign-out-alt"></i> Logout</button>
@@ -1759,11 +1762,12 @@
         </div>
     </div>
 
-    <!-- Firebase SDKs -->
+    <!-- Firebase SDKs (with Firebase Messaging for Admin Push Alerts) -->
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="custom-alert.js"></script>
     <script src="admin.js"></script>
 
