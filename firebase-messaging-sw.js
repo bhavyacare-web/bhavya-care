@@ -16,31 +16,59 @@ const messaging = firebase.messaging();
 messaging.onBackgroundMessage((payload) => {
   const notif = payload.notification || {};
   const data = payload.data || {};
+
   const title = notif.title || data.title || "Bhavya Diagnostics";
   const body = notif.body || data.body || "You have a new health update.";
   const targetUrl = data.url || "/patient_dashboard/patient_dashboard.html";
+  const imageUrl = notif.image || data.image || data.image_url || "";
+  const notifTag = data.tag || data.type || ("bhavya-" + Date.now());
 
-  self.registration.showNotification(title, {
+  const options = {
     body: body,
     icon: "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg",
     badge: "/image/badge-icon.png",
     vibrate: [200, 100, 200],
-    data: { url: targetUrl }
-  });
+    tag: notifTag,
+    renotify: true,
+    data: {
+      url: targetUrl,
+      image: imageUrl
+    }
+  };
+
+  // Big Picture Banner Image (Admin Offers / Health Camp Posters)
+  if (imageUrl && String(imageUrl).startsWith("http")) {
+    options.image = imageUrl;
+  }
+
+  return self.registration.showNotification(title, options);
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || "/patient_dashboard/patient_dashboard.html";
+  const rawUrl = (event.notification.data && event.notification.data.url) || "/patient_dashboard/patient_dashboard.html";
+
+  let fullTargetUrl = rawUrl;
+  try {
+    fullTargetUrl = new URL(rawUrl, self.location.origin).href;
+  } catch (e) {
+    fullTargetUrl = self.location.origin + "/patient_dashboard/patient_dashboard.html";
+  }
+
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
       for (const client of windowClients) {
-        if (client.url.includes(self.location.origin) && "focus" in client) {
-          client.navigate(targetUrl);
-          return client.focus();
+        if (client.url.startsWith(self.location.origin) && "focus" in client) {
+          return client.focus().then(() => {
+            if ("navigate" in client) {
+              return client.navigate(fullTargetUrl).catch(() => {});
+            }
+          });
         }
       }
-      if (clients.openWindow) return clients.openWindow(targetUrl);
+      if (clients.openWindow) {
+        return clients.openWindow(fullTargetUrl);
+      }
     })
   );
 });
