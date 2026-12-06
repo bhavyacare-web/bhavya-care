@@ -21,6 +21,7 @@ const GAS_URL = "https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8R
 
 const VIP_REFERRAL_SELF_REWARD = 100;
 const VIP_REFERRAL_REFERRER_REWARD = 100;
+const VIP_B2B_COST_PER_MEMBER = 800;
 
 // Fallback Owner Emails (ONLY used if NOT explicitly assigned a lower role in admin_roles)
 const FALLBACK_SUPER_ADMIN_EMAILS = [
@@ -62,6 +63,10 @@ let currentWithdrawSub = "kyc";
 let liveUnsubscribers = [];
 let initialBookingsLoaded = false;
 
+// Editable VIP Member Drafts for Approval & Direct VIP Modals
+let vipApprovalMembersDraft = [];
+let directVipMembersDraft = [];
+
 let adminPrintableBillHtml = "";
 let adminPrintableOrderId = "";
 
@@ -100,6 +105,14 @@ function formatDateDisplay(val) {
     } catch (e) { return String(val); }
 }
 
+function formatShortDob(dobStr) {
+    const clean = String(dobStr || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return clean;
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const [yyyy, mm, dd] = clean.split("-");
+    return `${dd}-${months[parseInt(mm, 10) - 1] || mm}-${yyyy}`;
+}
+
 function getDateObj(val) {
     if (!val) return null;
     try {
@@ -125,6 +138,13 @@ function calcAgeYearsFromDob(dobStr) {
     return (age >= 0 && age <= 120) ? age : "";
 }
 
+function generateCustomUserId(name, mobile) {
+    const cleanName = String(name || "USR").replace(/[^a-zA-Z]/g, "").toUpperCase();
+    const prefix = (cleanName + "XXX").slice(0, 3);
+    const digits = String(mobile || "").replace(/\D/g, "").slice(-4) || Math.floor(1000 + Math.random() * 9000);
+    return prefix + digits;
+}
+
 function hasTabAccess(tabName) {
     return (ROLE_PERMISSIONS[currentStaff.role] || []).includes(tabName);
 }
@@ -139,6 +159,39 @@ function canManageSampleCollection() {
 
 function canCancelBookings() {
     return currentStaff.role === "super_admin" || currentStaff.role === "booking_staff";
+}
+
+function getVipEntitlements(obj) {
+    const raw = (obj && obj.vip_entitlements) ? obj.vip_entitlements : {};
+    return {
+        discount_enabled: raw.discount_enabled !== false,
+        include_blood_pkg: raw.include_blood_pkg !== false,
+        include_ecg_pft_pkg: raw.include_ecg_pft_pkg !== false
+    };
+}
+
+function computeVipB2bCost(memberCount, includeBloodPkg) {
+    if (!includeBloodPkg) return 0;
+    const count = Math.max(1, Number(memberCount || 1));
+    return count * VIP_B2B_COST_PER_MEMBER;
+}
+
+function isVipBloodBooking(booking) {
+    const items = Array.isArray(booking && booking.cart_items) ? booking.cart_items : [];
+    return items.some(i => String(i.service_id || "").toUpperCase() === "VIP-FREE-001");
+}
+
+function getBookingEffectiveB2bCost(booking) {
+    const explicit = Number(booking.lab_cost || 0);
+    if (explicit > 0) return explicit;
+    const items = Array.isArray(booking.cart_items) ? booking.cart_items : [];
+    const vipBloodQty = items
+        .filter(i => String(i.service_id || "").toUpperCase() === "VIP-FREE-001")
+        .reduce((sum, i) => sum + Number(i.qty || 1), 0);
+    if (vipBloodQty > 0) {
+        return vipBloodQty * VIP_B2B_COST_PER_MEMBER;
+    }
+    return 0;
 }
 
 const EMAIL_SENDERS = {
@@ -308,6 +361,9 @@ function applyRolePermissions(role) {
 
     const repLabWrap = document.getElementById("repLabCostWrap");
     if (repLabWrap) repLabWrap.style.display = (role === "super_admin") ? "block" : "none";
+
+    const masterExportBtn = document.getElementById("btnOpenMasterExport");
+    if (masterExportBtn) masterExportBtn.style.display = (role === "super_admin" || role === "booking_staff") ? "inline-flex" : "none";
 
     if (allowedTabs.length > 0) switchMainTab(allowedTabs[0]);
 }
@@ -603,7 +659,7 @@ function renderCampBookingsTable() {
         if (statusFilter !== "all" && !st.includes(statusFilter)) return false;
         if (search) {
             const itemsStr = (Array.isArray(b.cart_items) ? b.cart_items : []).map(i => i.service_name || "").join(" ").toLowerCase();
-            const hay = `${b.order_id || ""} ${b.patient_name || ""} ${b.mobile || ""} ${b.camp_area || ""} ${itemsStr}`.toLowerCase();
+            const hay = `${b.order_id || ""} ${b.patient_name || ""} ${b.mobile || ""} ${b.camp_area || ""} ${b.area || ""} ${itemsStr}`.toLowerCase();
             if (!hay.includes(search)) return false;
         }
         return true;
@@ -618,7 +674,7 @@ function renderCampBookingsTable() {
 }
 
 // =======================================================
-// 6. REGULAR BOOKINGS + SHARED ROW BUILDER + ADMIN CANCEL
+// 6. REGULAR BOOKINGS + DOB & SECTOR/AREA HIGHLIGHT + VIP B2B
 // =======================================================
 function getOrderReportUrls(order) {
     if (!order) return [];
@@ -678,7 +734,6 @@ function renderBookingsTable() {
     const tbody = document.getElementById("bookingsTableBody");
     if (!tbody) return;
 
-    // Regular bookings tab excludes camp entries (camp entries have their own dedicated tab!)
     const regularBookings = allBookings.filter(b => String(b.booking_source || "").toLowerCase() !== "camp");
 
     const search = document.getElementById("bookingSearchInput").value.toLowerCase().trim();
@@ -704,7 +759,7 @@ function renderBookingsTable() {
         if (dateFilter && b.isoDate !== dateFilter) return false;
         if (search) {
             const itemsStr = (Array.isArray(b.cart_items) ? b.cart_items : []).map(i => i.service_name || "").join(" ").toLowerCase();
-            const hay = `${b.order_id || ""} ${b.patient_name || ""} ${b.mobile || ""} ${b.area || ""} ${itemsStr}`.toLowerCase();
+            const hay = `${b.order_id || ""} ${b.patient_name || ""} ${b.mobile || ""} ${b.area || ""} ${b.patient_dob || ""} ${itemsStr}`.toLowerCase();
             if (!hay.includes(search)) return false;
         }
         return true;
@@ -745,10 +800,31 @@ function buildBookingRowHtml(b, isCampView = false) {
     if (!b.slot && b.lab_slots && typeof b.lab_slots === "object") {
         const parts = Object.values(b.lab_slots).filter(s => s && s.date).map(s => `${s.date} ${s.time || ""}`);
         if (parts.length) slotTxt = parts.join(" | ");
+    } else if (b.collection_date && !b.slot) {
+        slotTxt = `${b.collection_date} ${b.collection_time || ""}`.trim();
     }
+
+    const vipEcgLine = (b.vip_ecg_pft_date && b.vip_ecg_pft_time)
+        ? `<div style="margin-top:4px; font-size:11px; font-weight:700; color:#b45309;"><i class="fas fa-heartbeat"></i> VIP ECG/PFT: ${escapeHtml(b.vip_ecg_pft_date)} ${escapeHtml(b.vip_ecg_pft_time)}</div>`
+        : "";
 
     const ageGenderBadge = (b.patient_age || b.patient_gender)
         ? ` <span style="font-size:11px; color:var(--primary); font-weight:700;">(${escapeHtml([b.patient_age ? b.patient_age + "Y" : "", b.patient_gender || ""].filter(Boolean).join(" / "))})</span>`
+        : "";
+
+    // Highlight exact DOB & Sector/Area pills
+    const dobPillHtml = b.patient_dob
+        ? `<span class="meta-dob-pill"><i class="fas fa-birthday-cake"></i> DOB: ${escapeHtml(formatShortDob(b.patient_dob))}</span>`
+        : "";
+
+    const areaPillHtml = b.area
+        ? `<span class="meta-area-pill"><i class="fas fa-map-pin"></i> Sector/Area: ${escapeHtml(b.area)}</span>`
+        : "";
+
+    const multiMembersHtml = (Array.isArray(b.selected_members) && b.selected_members.length > 1)
+        ? `<div style="margin-top:4px; font-size:11px; color:#334155; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:4px 7px;">
+            <b>${b.selected_members.length} Members:</b> ${b.selected_members.map(m => `${escapeHtml(m.name)} (${escapeHtml(m.dob ? formatShortDob(m.dob) : (m.age + "Y"))} / ${escapeHtml(m.gender || "-")})`).join(", ")}
+           </div>`
         : "";
 
     const cleanMobile = String(b.mobile || "").replace(/\D/g, "").slice(-10);
@@ -814,9 +890,11 @@ function buildBookingRowHtml(b, isCampView = false) {
         ? `<br><small style="color:#7c3aed; font-weight:700;">Ref (${escapeHtml(b.referral_code)}): ₹${Number(b.referral_bonus_amount || 50)} on Complete</small>`
         : (b.referral_bonus_credited ? `<br><small style="color:#059669; font-weight:700;">Ref Bonus Credited ✓</small>` : "");
 
+    const effectiveB2b = getBookingEffectiveB2bCost(b);
+    const hasVipBlood = isVipBloodBooking(b);
     const b2bLineHtml = canSeeB2B
-        ? (isCompleted
-            ? `<br><small style="color:#b45309; font-weight:800;">B2B Lab Cost: ₹${Number(b.lab_cost || 0)}</small>`
+        ? (isCompleted || hasVipBlood
+            ? `<br><small style="color:#b45309; font-weight:800;">B2B Lab Cost: ₹${effectiveB2b}${hasVipBlood ? " (VIP Pkg)" : ""}</small>`
             : `<br><small style="color:#94a3b8; font-weight:600;">B2B Cost: On Completion</small>`)
         : "";
 
@@ -853,23 +931,25 @@ function buildBookingRowHtml(b, isCampView = false) {
     if (waSampleBtn) actionBtns.push(waSampleBtn);
     if (waShareBtn) actionBtns.push(waShareBtn);
 
-    const addressFull = [b.address, b.area, b.pincode].filter(Boolean).join(", ");
+    const addressFull = [b.address, b.pincode].filter(Boolean).join(" - ");
     const slotColContent = isCampView
-        ? `<span class="badge b-sample">${escapeHtml(b.camp_area || "Health Camp")}</span><small style="font-weight:700; display:block; margin-top:4px;">${escapeHtml(slotTxt)}</small>`
-        : `<span class="badge b-confirmed">${escapeHtml(String(b.fulfillment || "home").toUpperCase())}</span><small style="font-weight:700; display:block; margin-top:4px;">${escapeHtml(slotTxt)}</small>`;
+        ? `<span class="badge b-sample">${escapeHtml(b.camp_area || "Health Camp")}</span><small style="font-weight:700; display:block; margin-top:4px;">${escapeHtml(slotTxt)}</small>${vipEcgLine}`
+        : `<span class="badge b-confirmed">${escapeHtml(String(b.fulfillment || "home").toUpperCase())}</span><small style="font-weight:700; display:block; margin-top:4px;">${escapeHtml(slotTxt)}</small>${vipEcgLine}`;
 
     const mainRowHtml = `
     <tr>
         <td data-label="${isCampView ? "Camp ID & Date" : "Order ID & Date"}"><strong>#${escapeHtml(orderNum)}</strong>${sourceBadge}<br><small style="color:#64748b;">${formatDateDisplay(b.created_at)}</small></td>
-        <td data-label="Patient & GPS">
+        <td data-label="Patient, DOB & Sector/GPS">
             <strong>${escapeHtml(pNameSafe)}</strong>${ageGenderBadge}<br>
-            <small>📞 ${escapeHtml(b.mobile || "-")}${callBtn}</small><br>
-            <small style="color:#64748b;">${escapeHtml(addressFull)}</small>
+            <small>📞 ${escapeHtml(b.mobile || "-")}${callBtn}</small>
+            <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:2px;">${dobPillHtml}${areaPillHtml}</div>
+            ${multiMembersHtml}
+            <small style="color:#64748b; display:block; margin-top:3px;">${escapeHtml(addressFull)}</small>
             ${mapLinkHtml}
         </td>
         <td data-label="Tests & Lab">${itemsHtml}</td>
         <td data-label="${isCampView ? "Camp Area & Slot" : "Slot & Mode"}">${slotColContent}</td>
-        <td data-label="Billing">
+        <td data-label="Billing & B2B Cost">
             <strong>Bill: ₹${Number(b.final_total || 0)}</strong>
             <span style="font-size:10.5px; font-weight:800; color:${payColor}; margin-left:4px;">(${escapeHtml(paySt)})</span>
             ${b2bLineHtml}${refPendingBadge}${otherPatientTag}${revertedTag}${vipWarnHtml}
@@ -902,7 +982,7 @@ function buildBookingRowHtml(b, isCampView = false) {
 }
 
 // =======================================================
-// ADMIN CANCEL BOOKING (WITH MANDATORY REASON, WALLET REFUND, EMAIL & PUSH)
+// ADMIN CANCEL BOOKING
 // =======================================================
 function openAdminCancelModal(docId) {
     if (!canCancelBookings()) return showMsg("You do not have permission to cancel bookings.", "Access Denied");
@@ -967,7 +1047,6 @@ async function submitAdminCancelBooking() {
                     });
                 }
 
-                // Restore complimentary VIP packages if this cancelled order contained them
                 const items = Array.isArray(order.cart_items) ? order.cart_items : [];
                 const membersTotal = Number(pData.vip_member_count || (Array.isArray(pData.vipMembers) ? pData.vipMembers.length : 1) || 1);
 
@@ -1048,7 +1127,7 @@ function openAdminBillPreview(docId) {
     const orderNum = b.order_id || b.docId;
     const paySt = String(b.payment_status || "DUE").toUpperCase().includes("PAID") ? "PAID" : "PAYMENT DUE";
     const payColor = paySt === "PAID" ? "#059669" : "#dc2626";
-    const ageGenderTxt = [b.patient_age ? `${b.patient_age} Yrs` : "", b.patient_gender || ""].filter(Boolean).join(" / ") || "N/A";
+    const ageGenderTxt = [b.patient_dob ? `DOB: ${formatShortDob(b.patient_dob)}` : "", b.patient_age ? `${b.patient_age} Yrs` : "", b.patient_gender || ""].filter(Boolean).join(" / ") || "N/A";
     const modeTxt = b.booking_source === "camp"
         ? `Health Camp${b.camp_area ? " (" + b.camp_area + ")" : ""}`
         : (String(b.fulfillment || "home").toLowerCase().includes("home") ? "Home Sample Collection" : "Center Visit");
@@ -1086,7 +1165,7 @@ function openAdminBillPreview(docId) {
         <div class="receipt-sheet" style="font-family:'Inter',Arial,sans-serif; color:#0f172a;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; border-bottom:2px solid #0056b3; padding-bottom:12px; margin-bottom:12px;">
                 <div style="display:flex; align-items:center; gap:10px;">
-                    <img src="image/logo.jpeg" alt="Bhavya Diagnostics" style="width:48px; height:48px; border-radius:8px; object-fit:contain; border:1px solid #cbd5e1;">
+                    <img src="image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" onerror="this.src='image/logo.jpeg'" alt="Bhavya Diagnostics" style="width:48px; height:48px; border-radius:8px; object-fit:cover; border:1px solid #cbd5e1;">
                     <div>
                         <div style="font-size:17px; font-weight:900; color:#0056b3; line-height:1.15;">BHAVYA DIAGNOSTICS</div>
                         <div style="font-size:10.5px; color:#475569; margin-top:2px;">Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh (HR) – 124507</div>
@@ -1103,9 +1182,9 @@ function openAdminBillPreview(docId) {
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:9px; padding:10px 12px; font-size:11.5px; line-height:1.55; margin-bottom:12px;">
                 <div>
                     <div><strong>Patient Name:</strong> ${escapeHtml(b.patient_name || "Patient")}</div>
-                    <div><strong>Age / Gender:</strong> ${escapeHtml(ageGenderTxt)}</div>
+                    <div><strong>DOB / Age / Gender:</strong> ${escapeHtml(ageGenderTxt)}</div>
                     <div><strong>Mobile:</strong> ${escapeHtml(b.mobile || "N/A")}</div>
-                    <div><strong>Address:</strong> ${escapeHtml([b.address, b.area, b.city, b.pincode].filter(Boolean).join(", ") || "Bahadurgarh")}</div>
+                    <div><strong>Sector / Address:</strong> ${escapeHtml([b.area, b.address, b.city, b.pincode].filter(Boolean).join(", ") || "Bahadurgarh")}</div>
                 </div>
                 <div>
                     <div><strong>Booking Date:</strong> ${escapeHtml(formatDateDisplay(b.created_at || b.date))}</div>
@@ -1153,8 +1232,8 @@ function printAdminCurrentBill() {
     if (!adminPrintableBillHtml) return;
     const win = window.open("", "_blank", "width=820,height=900");
     if (!win) return showMsg("Please allow popups in your browser to print or save receipt PDF.", "Popup Blocked");
-    const absoluteLogo = new URL("image/logo.jpeg", window.location.href).href;
-    const printableHtml = adminPrintableBillHtml.replace(/src="image\/logo\.jpeg"/g, `src="${absoluteLogo}"`);
+    const absoluteLogo = new URL("image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg", window.location.href).href;
+    const printableHtml = adminPrintableBillHtml.replace(/src="image\/BHAVYA%20DIAGNOSTICS%20LOGO\.jpg"/g, `src="${absoluteLogo}"`);
 
     win.document.write(`<!DOCTYPE html>
 <html>
@@ -1177,7 +1256,7 @@ function printAdminCurrentBill() {
 }
 
 // =======================================================
-// REPORT UPLOAD + REFERRAL BONUS CREDIT ON COMPLETION + PUSH
+// REPORT UPLOAD + AUTO VIP B2B COST + REFERRAL CREDIT
 // =======================================================
 function renderModalExistingReports() {
     const wrap = document.getElementById("repExistingReportsWrap");
@@ -1221,7 +1300,7 @@ function openReportUploadModal(docId) {
     document.getElementById("repPdfFileInput").value = "";
     document.getElementById("repExternalUrlInput").value = "";
     document.getElementById("repHandNoteInput").value = Array.isArray(order.hand_reports) ? order.hand_reports.join(", ") : (order.hand_reports || "");
-    document.getElementById("repLabCostInput").value = order.lab_cost || "";
+    document.getElementById("repLabCostInput").value = getBookingEffectiveB2bCost(order) || "";
     renderModalExistingReports();
     document.getElementById("reportUploadModal").classList.add("active");
 }
@@ -1235,9 +1314,10 @@ async function submitOrderReport() {
     const fileInput = document.getElementById("repPdfFileInput");
     const extraLink = document.getElementById("repExternalUrlInput").value.trim();
     const handNote = document.getElementById("repHandNoteInput").value.trim();
+    const defaultB2b = getBookingEffectiveB2bCost(order);
     const labCost = (currentStaff.role === "super_admin")
-        ? Number(document.getElementById("repLabCostInput").value || order.lab_cost || 0)
-        : Number(order.lab_cost || 0);
+        ? Number(document.getElementById("repLabCostInput").value || defaultB2b || 0)
+        : defaultB2b;
 
     const hasNewFiles = fileInput && fileInput.files && fileInput.files.length > 0;
     if (!hasNewFiles && !extraLink && currentModalReportUrls.length === 0 && !handNote) {
@@ -1279,7 +1359,6 @@ async function submitOrderReport() {
 
         if (handNote) updateData.hand_reports = [handNote];
 
-        // Credit Pending Booking Referral Bonus ONLY now upon Booking Completion!
         let refCreditedNow = false;
         const refBonusAmt = Number(order.referral_bonus_amount || sheetRules.referral_bonus || 50);
         if (order.referral_code && order.referrer_uid && !order.referral_bonus_credited && refBonusAmt > 0 && order.referrer_uid !== order.uid) {
@@ -1479,7 +1558,7 @@ async function markOrderPaid(docId) {
 }
 
 // =======================================================
-// 7. WALK-IN / HEALTH CAMP QUICK ENTRY (WITH DOB -> AUTO AGE & AREA)
+// 7. WALK-IN / HEALTH CAMP ENTRY (EASY DOB PICKER)
 // =======================================================
 function handleWalkinDobChange() {
     const dob = document.getElementById("wkDob")?.value || "";
@@ -1506,6 +1585,7 @@ function openWalkinModal(defaultSource = "walkin") {
         dobEl.max = new Date().toISOString().split("T")[0];
         dobEl.value = "";
     }
+    if (typeof onWalkinDobFieldUpdated === "function") onWalkinDobFieldUpdated();
     if (document.getElementById("wkAge")) document.getElementById("wkAge").value = "";
     if (document.getElementById("wkAgeBadge")) document.getElementById("wkAgeBadge").style.display = "none";
     if (document.getElementById("wkGender")) document.getElementById("wkGender").value = "";
@@ -1610,7 +1690,16 @@ async function submitWalkinBooking() {
     if (!canManageSampleCollection()) return;
     const name = document.getElementById("wkName").value.trim();
     const mobile = document.getElementById("wkMobile").value.trim().replace(/\D/g, "");
-    const dobVal = document.getElementById("wkDob")?.value.trim() || "";
+    const dobInp = document.getElementById("wkDob");
+    const daySel = document.getElementById("wkDobDay");
+    const monthSel = document.getElementById("wkDobMonth");
+    const yearSel = document.getElementById("wkDobYear");
+
+    let dobVal = dobInp ? dobInp.value.trim() : "";
+    if (!dobVal && daySel && monthSel && yearSel && daySel.value && monthSel.value && yearSel.value) {
+        dobVal = `${yearSel.value}-${monthSel.value}-${daySel.value}`;
+        if (dobInp) dobInp.value = dobVal;
+    }
     if (dobVal) handleWalkinDobChange();
 
     const ageRaw = document.getElementById("wkAge")?.value.trim() || "";
@@ -1644,7 +1733,6 @@ async function submitWalkinBooking() {
         const payMethod = paySel === "PAID_CASH" ? "Cash" : (paySel === "PAID_UPI" ? "UPI" : "Pending");
         const campArea = source === "camp" ? (area || currentCampSettings.area_name || "Health Camp") : "";
 
-        // Auto-match existing registered patient by mobile number if already registered
         let linkedUid = "";
         let linkedUserId = source.toUpperCase();
         if (mobile.length === 10) {
@@ -1936,13 +2024,25 @@ async function submitRetestReport() {
 }
 
 // =======================================================
-// 9. PATIENTS & VIP APPROVALS (₹0 CASHBACK + ₹100/₹100 REFERRAL ON APPROVAL)
+// 9. VIP APPLICATIONS, SPELLING FIX, BENEFIT CONTROL & DIRECT VIP GRANT
 // =======================================================
 function switchPatientSubTab(sub) {
     document.getElementById("subtab-vip").classList.toggle("active", sub === "vip");
     document.getElementById("subtab-allpatients").classList.toggle("active", sub === "allpatients");
     document.getElementById("subpanel-vip").style.display = sub === "vip" ? "block" : "none";
     document.getElementById("subpanel-allpatients").style.display = sub === "allpatients" ? "block" : "none";
+}
+
+function buildBenefitBadgesHtml(entitlements) {
+    const ent = getVipEntitlements(entitlements);
+    const pills = [];
+    if (ent.discount_enabled) pills.push(`<span style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:9.5px; font-weight:800; padding:2px 6px; border-radius:999px;">VIP Discount</span>`);
+    if (ent.include_blood_pkg) pills.push(`<span style="background:#dcfce7; color:#065f46; border:1px solid #86efac; font-size:9.5px; font-weight:800; padding:2px 6px; border-radius:999px;">Blood Pkg</span>`);
+    if (ent.include_ecg_pft_pkg) pills.push(`<span style="background:#fef3c7; color:#92400e; border:1px solid #fde68a; font-size:9.5px; font-weight:800; padding:2px 6px; border-radius:999px;">ECG+PFT</span>`);
+    if (!ent.include_blood_pkg && !ent.include_ecg_pft_pkg) {
+        return `<span style="background:#e0e7ff; color:#3730a3; border:1px solid #c7d2fe; font-size:9.5px; font-weight:800; padding:2px 7px; border-radius:999px;">Discount-Only VIP</span>`;
+    }
+    return pills.join(" ");
 }
 
 function renderVipTable() {
@@ -1964,17 +2064,25 @@ function renderVipTable() {
         const mCount = Number(v.member_count || (Array.isArray(v.members) ? v.members.length : 1));
         const ssHtml = v.payment_screenshot ? `<button class="btn-act btn-gray" onclick="viewBase64Image('${escapeHtml(v.uid)}')"><i class="fas fa-image"></i> View SS</button>` : "";
         const validity = (v.start_date && v.end_date) ? `${v.start_date} to ${v.end_date}` : "Not Started";
-        const modeTag = v.camp_mode_applied
-            ? ` <span class="badge b-sample">CAMP</span>`
-            : (v.fulfillment_mode === "center_only" ? ` <span class="badge b-pending">CENTER ONLY</span>` : "");
+
+        const ent = getVipEntitlements(v);
+        const b2bVal = v.vip_b2b_cost !== undefined ? Number(v.vip_b2b_cost) : computeVipB2bCost(mCount, ent.include_blood_pkg);
+        const benefitPills = buildBenefitBadgesHtml(v);
+
+        const campTag = v.camp_mode_applied ? `<br><span class="badge b-sample" style="margin-top:4px;">CAMP</span>` : "";
+        const centerOnlyBadge = v.fulfillment_mode === "center_only"
+            ? `<br><span class="badge-center-only"><i class="fas fa-hospital"></i> Center Visit Only</span>`
+            : "";
 
         let actBtn = "";
         if (st === "pending") {
-            actBtn = `<button class="btn-act btn-blue btn-full" onclick="openVipReviewModal('${escapeHtml(v.uid)}')">Review / Approve</button>`;
+            actBtn = `<button class="btn-act btn-blue btn-full" onclick="openVipReviewModal('${escapeHtml(v.uid)}')">Review / Edit / Approve</button>`;
         } else if (st === "active") {
-            actBtn = `<button class="btn-act btn-red btn-full" onclick="openVipReviewModal('${escapeHtml(v.uid)}')">Unapprove / Revert</button>`;
+            actBtn = `
+                <button class="btn-act btn-gold" onclick="openDirectVipModal('${escapeHtml(v.uid)}')"><i class="fas fa-edit"></i> Edit VIP</button>
+                <button class="btn-act btn-red" onclick="openVipReviewModal('${escapeHtml(v.uid)}')">Revoke</button>`;
         } else {
-            actBtn = `<small style="color:#64748b;">${escapeHtml(v.admin_remarks || "Rejected")}</small>`;
+            actBtn = `<small style="color:#64748b;">${escapeHtml(v.admin_remarks || "Rejected")}</small><br><button class="btn-act btn-gold" style="margin-top:4px;" onclick="openDirectVipModal('${escapeHtml(v.uid)}')">Grant VIP</button>`;
         }
 
         const codeInfo = v.promo_code_used
@@ -1983,11 +2091,18 @@ function renderVipTable() {
 
         return `
         <tr>
-            <td data-label="User ID"><strong>${escapeHtml(v.user_id || v.uid.slice(0, 8))}</strong>${modeTag}</td>
-            <td data-label="Applicant & Plan"><strong>${escapeHtml(v.patient_name || "-")}</strong> <span class="badge b-confirmed">${mCount}M</span><br><small>Members: ${escapeHtml(members)}</small></td>
+            <td data-label="User ID & Mode"><strong>${escapeHtml(v.user_id || v.uid.slice(0, 8))}</strong>${campTag}${centerOnlyBadge}</td>
+            <td data-label="Applicant, Members & Benefits">
+                <strong>${escapeHtml(v.patient_name || "-")}</strong> <span class="badge b-confirmed">${mCount}M</span>
+                <br><small><b>Members:</b> ${escapeHtml(members)}</small>
+                <div style="margin-top:5px; display:flex; flex-wrap:wrap; gap:4px;">${benefitPills}</div>
+            </td>
             <td data-label="Code / Referrer"><small>${codeInfo}</small></td>
             <td data-label="Payment"><strong>${escapeHtml(v.payment_mode_label || String(v.payment_mode || "online").toUpperCase())}</strong><br><small>UTR: ${escapeHtml(v.payment_id || "-")}</small><br>${ssHtml}</td>
-            <td data-label="Amount"><strong style="color:var(--success); font-size:15px;">₹${Number(v.amount_paid || 0)}</strong></td>
+            <td data-label="Amount & B2B Cost">
+                <strong style="color:var(--success); font-size:15px;">₹${Number(v.amount_paid || 0)}</strong>
+                <br><small style="color:#b45309; font-weight:800;">VIP B2B Cost: ₹${b2bVal}</small>
+            </td>
             <td data-label="Status & Validity">${badge}<br><small style="color:#64748b;">${escapeHtml(validity)}</small></td>
             <td data-label="Action"><div class="actions-wrap">${actBtn}</div></td>
         </tr>`;
@@ -2006,16 +2121,130 @@ function viewBase64Image(uid) {
     }
 }
 
+// Helper to render editable VIP Member rows in either Approval Modal or Direct VIP Modal
+function renderEditableVipMemberList(containerId, draftArr, modePrefix) {
+    const box = document.getElementById(containerId);
+    if (!box) return;
+    const maxDate = new Date().toISOString().split("T")[0];
+
+    box.innerHTML = draftArr.map((m, idx) => `
+        <div class="vip-edit-mem-card">
+            <div class="vip-edit-mem-head">
+                <span>VIP Member #${idx + 1} ${idx === 0 ? "(Primary)" : "(Family)"}</span>
+                ${draftArr.length > 1 ? `<button type="button" onclick="removeEditableVipMember('${modePrefix}', ${idx})" style="border:none; background:#fee2e2; color:#dc2626; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:800; cursor:pointer;">✖ Remove</button>` : ""}
+            </div>
+            <div class="three-col-grid">
+                <input type="text" class="full-input" style="padding:8px 10px; font-size:13px;" value="${escapeHtml(m.name || "")}" placeholder="Full Name *" oninput="updateEditableVipMember('${modePrefix}', ${idx}, 'name', this.value)">
+                <input type="date" class="full-input" style="padding:8px 9px; font-size:12.5px;" max="${maxDate}" value="${escapeHtml(m.dob || "")}" onchange="updateEditableVipMember('${modePrefix}', ${idx}, 'dob', this.value)">
+                <select class="full-input" style="padding:8px 9px; font-size:12.5px;" onchange="updateEditableVipMember('${modePrefix}', ${idx}, 'gender', this.value)">
+                    <option value="">Gender</option>
+                    <option value="Male" ${m.gender === "Male" ? "selected" : ""}>Male</option>
+                    <option value="Female" ${m.gender === "Female" ? "selected" : ""}>Female</option>
+                    <option value="Other" ${m.gender === "Other" ? "selected" : ""}>Other</option>
+                </select>
+            </div>
+        </div>
+    `).join("");
+}
+
+window.updateEditableVipMember = function (modePrefix, idx, field, val) {
+    const arr = modePrefix === "direct" ? directVipMembersDraft : vipApprovalMembersDraft;
+    if (!arr[idx]) arr[idx] = { id: `vip_mem_${idx + 1}`, name: "", dob: "", gender: "" };
+    arr[idx][field] = val;
+};
+
+window.removeEditableVipMember = function (modePrefix, idx) {
+    if (modePrefix === "direct") {
+        if (directVipMembersDraft.length <= 1) return;
+        directVipMembersDraft.splice(idx, 1);
+        renderEditableVipMemberList("dvMembersEditorList", directVipMembersDraft, "direct");
+        recalcDirectVipB2b();
+    } else {
+        if (vipApprovalMembersDraft.length <= 1) return;
+        vipApprovalMembersDraft.splice(idx, 1);
+        renderEditableVipMemberList("vipModalMembersEditor", vipApprovalMembersDraft, "approval");
+        recalcVipApprovalB2b();
+    }
+};
+
+function addVipApprovalMemberRow() {
+    vipApprovalMembersDraft.push({ id: `vip_mem_${Date.now()}`, name: "", dob: "", gender: "" });
+    renderEditableVipMemberList("vipModalMembersEditor", vipApprovalMembersDraft, "approval");
+    recalcVipApprovalB2b();
+}
+
+function recalcVipApprovalB2b() {
+    const bloodChecked = !!document.getElementById("vipAppCbBlood")?.checked;
+    const costInp = document.getElementById("vipModalB2bCost");
+    if (costInp) {
+        costInp.value = computeVipB2bCost(vipApprovalMembersDraft.length, bloodChecked);
+    }
+}
+
 function openVipReviewModal(uid) {
     if (!hasTabAccess("patients")) return;
     const req = allVipRequests.find(v => v.uid === uid);
     if (!req) return;
+    const pat = allPatients.find(p => p.uid === uid) || {};
+
     document.getElementById("vipModalUid").value = uid;
     document.getElementById("vipModalApplicant").innerText = `${req.patient_name} (${req.user_id || uid}) — ₹${req.amount_paid}`;
     document.getElementById("vipModalRemarks").value = req.admin_remarks || "";
+
+    const centerBadge = document.getElementById("vipModalCenterOnlyBadge");
+    if (centerBadge) {
+        centerBadge.style.display = req.fulfillment_mode === "center_only" ? "inline-flex" : "none";
+    }
+
     const ssBox = document.getElementById("vipModalScreenshotBox");
-    ssBox.innerHTML = req.payment_screenshot ? `<img src="${req.payment_screenshot}" style="max-height:200px; border-radius:10px; border:1px solid #cbd5e1;">` : "";
+    ssBox.innerHTML = req.payment_screenshot ? `<img src="${req.payment_screenshot}" style="max-height:190px; border-radius:10px; border:1px solid #cbd5e1;">` : "";
+
+    // Build editable members list from request or patient saved_members
+    if (Array.isArray(req.members_details) && req.members_details.length > 0) {
+        vipApprovalMembersDraft = req.members_details.map((m, i) => ({
+            id: m.id || `vip_mem_${i + 1}`,
+            name: m.name || "",
+            dob: m.dob || "",
+            gender: m.gender || ""
+        }));
+    } else {
+        const names = Array.isArray(req.members) && req.members.length > 0 ? req.members : [req.patient_name || pat.name || "Member 1"];
+        const saved = Array.isArray(pat.saved_members) ? pat.saved_members : [];
+        vipApprovalMembersDraft = names.map((nm, i) => {
+            const match = saved.find(s => String(s.name || "").trim().toLowerCase() === String(nm || "").trim().toLowerCase());
+            return {
+                id: (match && match.id) || `vip_mem_${i + 1}`,
+                name: nm,
+                dob: (match && match.dob) || (i === 0 ? (req.patient_dob || pat.dob || "") : ""),
+                gender: (match && match.gender) || (i === 0 ? (req.patient_gender || pat.gender || "") : "")
+            };
+        });
+    }
+
+    const ent = getVipEntitlements(req);
+    document.getElementById("vipAppCbDiscount").checked = ent.discount_enabled;
+    document.getElementById("vipAppCbBlood").checked = ent.include_blood_pkg;
+    document.getElementById("vipAppCbEcgPft").checked = ent.include_ecg_pft_pkg;
+
+    renderEditableVipMemberList("vipModalMembersEditor", vipApprovalMembersDraft, "approval");
+    document.getElementById("vipModalB2bCost").value = req.vip_b2b_cost !== undefined
+        ? Number(req.vip_b2b_cost)
+        : computeVipB2bCost(vipApprovalMembersDraft.length, ent.include_blood_pkg);
+
     document.getElementById("vipActionModal").classList.add("active");
+}
+
+function mergeVipLockedMembersIntoSaved(existingSavedMembers, cleanedVipMembers) {
+    const vipNamesLower = new Set(cleanedVipMembers.map(m => m.name.toLowerCase()));
+    const result = [...cleanedVipMembers];
+    (Array.isArray(existingSavedMembers) ? existingSavedMembers : []).forEach(em => {
+        const low = String(em.name || "").trim().toLowerCase();
+        if (!low || vipNamesLower.has(low)) return;
+        // Keep only non-VIP family members (drop old renamed VIP duplicates that had vip_locked)
+        if (em.vip_locked === true || em.is_vip_member === true) return;
+        result.push({ ...em, is_vip_member: false, vip_locked: false });
+    });
+    return result;
 }
 
 async function revertPatientBookingsToBasic(uid, patientEmail, patientName) {
@@ -2099,18 +2328,42 @@ async function processVipApproval(newStatus) {
         const pData = pSnap.exists ? pSnap.data() : {};
 
         if (newStatus === "active") {
+            const cleanedMembers = [];
+            for (let i = 0; i < vipApprovalMembersDraft.length; i++) {
+                const m = vipApprovalMembersDraft[i];
+                const nm = String(m.name || "").trim();
+                if (!nm) throw new Error(`Please enter Full Name for VIP Member #${i + 1}.`);
+                const ageVal = m.dob ? calcAgeYearsFromDob(m.dob) : (m.age || "");
+                cleanedMembers.push({
+                    id: m.id || `vip_mem_${i + 1}_${Date.now()}`,
+                    name: nm,
+                    dob: String(m.dob || "").trim(),
+                    age: ageVal,
+                    gender: String(m.gender || "").trim(),
+                    is_vip_member: true,
+                    vip_locked: true
+                });
+            }
+
+            const entitlements = {
+                discount_enabled: !!document.getElementById("vipAppCbDiscount")?.checked,
+                include_blood_pkg: !!document.getElementById("vipAppCbBlood")?.checked,
+                include_ecg_pft_pkg: !!document.getElementById("vipAppCbEcgPft")?.checked
+            };
+
+            const memberCount = cleanedMembers.length;
+            const memberNames = cleanedMembers.map(m => m.name);
+            const vipB2bCost = Number(document.getElementById("vipModalB2bCost")?.value || computeVipB2bCost(memberCount, entitlements.include_blood_pkg));
+
             const today = new Date();
             const end = new Date();
             end.setFullYear(today.getFullYear() + 1);
             const startStr = today.toLocaleDateString("en-GB");
             const endStr = end.toLocaleDateString("en-GB");
 
-            const memberCount = Number(req.member_count || (Array.isArray(req.members) ? req.members.length : 1) || 1);
             const alreadyActive = String(req.status || "").toLowerCase() === "active";
             const alreadyRefCredited = req.vip_referral_credited === true;
 
-            // ₹0 VIP Purchase Cashback (NO ₹1,000 transaction in wallet!)
-            // ONLY if Referral Code was used: ₹100 to new VIP member's wallet + ₹100 to Referrer's wallet
             const hasReferrer = !!(req.referrer_uid || req.referrer_user_id);
             const selfRefBonus = (!alreadyActive && !alreadyRefCredited && hasReferrer)
                 ? Number(req.vip_ref_self_bonus || VIP_REFERRAL_SELF_REWARD)
@@ -2121,14 +2374,31 @@ async function processVipApproval(newStatus) {
 
             const curWallet = Number(pData.current_wallet_balance ?? pData.wallet_balance ?? 0);
             const updatedWallet = curWallet + selfRefBonus;
+            const userId = req.user_id || pData.user_id || generateCustomUserId(cleanedMembers[0].name, req.mobile || pData.mobile);
+
+            const mergedSavedMembers = mergeVipLockedMembersIntoSaved(pData.saved_members, cleanedMembers);
+            const existingBloodClaimed = Array.isArray(pData.vip_blood_claimed_by) ? pData.vip_blood_claimed_by : [];
+            const existingEcgClaimed = Array.isArray(pData.vip_ecg_pft_claimed_by) ? pData.vip_ecg_pft_claimed_by : [];
+
+            const bloodRem = entitlements.include_blood_pkg ? Math.max(0, memberCount - existingBloodClaimed.length) : 0;
+            const ecgRem = entitlements.include_ecg_pft_pkg ? Math.max(0, memberCount - existingEcgClaimed.length) : 0;
 
             await patientRef.set({
+                name: cleanedMembers[0].name,
+                patient_name: cleanedMembers[0].name,
+                dob: cleanedMembers[0].dob || pData.dob || "",
+                age: cleanedMembers[0].age !== "" ? cleanedMembers[0].age : (pData.age || ""),
+                gender: cleanedMembers[0].gender || pData.gender || "",
+                saved_members: mergedSavedMembers,
                 current_plan_status: "vip",
                 plan: "vip",
                 isVip: true,
+                vipMembers: memberNames,
                 vip_member_count: memberCount,
-                vip_blood_pkg_remaining: pData.vip_blood_pkg_remaining !== undefined ? pData.vip_blood_pkg_remaining : memberCount,
-                vip_ecg_pft_pkg_remaining: pData.vip_ecg_pft_pkg_remaining !== undefined ? pData.vip_ecg_pft_pkg_remaining : memberCount,
+                vip_entitlements: entitlements,
+                vip_b2b_cost: vipB2bCost,
+                vip_blood_pkg_remaining: bloodRem,
+                vip_ecg_pft_pkg_remaining: ecgRem,
                 current_wallet_balance: updatedWallet,
                 wallet_balance: updatedWallet,
                 vip_details: {
@@ -2136,6 +2406,13 @@ async function processVipApproval(newStatus) {
                     start_date: startStr,
                     end_date: endStr,
                     member_count: memberCount,
+                    member1_name: cleanedMembers[0]?.name || "",
+                    member1_id: `${userId}_M1`,
+                    member2_name: cleanedMembers[1]?.name || "",
+                    member2_id: cleanedMembers[1] ? `${userId}_M2` : "",
+                    member3_name: cleanedMembers[2]?.name || "",
+                    member3_id: cleanedMembers[2] ? `${userId}_M3` : "",
+                    members_list: cleanedMembers.map((m, i) => ({ ...m, member_id: `${userId}_M${i + 1}` })),
                     admin_remarks: remarks || "Approved",
                     vip_status: "active"
                 }
@@ -2143,6 +2420,12 @@ async function processVipApproval(newStatus) {
 
             await db.collection("vip_requests").doc(uid).update({
                 status: "active",
+                patient_name: cleanedMembers[0].name,
+                members: memberNames,
+                members_details: cleanedMembers,
+                member_count: memberCount,
+                vip_entitlements: entitlements,
+                vip_b2b_cost: vipB2bCost,
                 start_date: startStr,
                 end_date: endStr,
                 admin_remarks: remarks || "Approved",
@@ -2151,11 +2434,10 @@ async function processVipApproval(newStatus) {
                 approved_at: firebase.firestore.FieldValue.serverTimestamp()
             });
 
-            // Credit ₹100 to New VIP Member (ONLY if they used a Referral Code)
             if (selfRefBonus > 0) {
                 await db.collection("wallet_transactions").add({
                     uid: uid,
-                    user_id: req.user_id || uid,
+                    user_id: userId,
                     type: "credit",
                     amount: selfRefBonus,
                     description: `VIP Referral Reward (Code: ${req.referral_code_used || req.referrer_user_id || "REF"})`,
@@ -2164,7 +2446,6 @@ async function processVipApproval(newStatus) {
                 });
             }
 
-            // Credit ₹100 to Referrer (ONLY after VIP Membership is Approved/Completed)
             if (referrerBonus > 0 && hasReferrer) {
                 let refDocSnap = null;
                 if (req.referrer_uid) {
@@ -2187,34 +2468,24 @@ async function processVipApproval(newStatus) {
                         user_id: rData.user_id || refDocSnap.id,
                         type: "credit",
                         amount: referrerBonus,
-                        description: `VIP Referral Bonus from ${req.patient_name}`,
-                        reference: req.user_id || uid,
+                        description: `VIP Referral Bonus from ${cleanedMembers[0].name}`,
+                        reference: userId,
                         created_at: firebase.firestore.FieldValue.serverTimestamp()
-                    });
-
-                    queuePushNotification({
-                        uid: refDocSnap.id,
-                        mobile: rData.mobile || rData.mobile_number || "",
-                        title: `🎉 ₹${referrerBonus} VIP Referral Bonus Credited!`,
-                        body: `${req.patient_name}'s Bhavya VIP Membership is active! ₹${referrerBonus} has been added to your wallet.`,
-                        url: "/patient_dashboard/patient_dashboard.html",
-                        type: "wallet"
                     });
                 }
             }
 
-            // Clean VIP Activation Email (NO ₹1,000 wallet cashback mentioned)
-            if (req.email && req.email.includes("@")) {
-                const refLineHtml = selfRefBonus > 0
-                    ? `<p style="background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46;padding:10px 12px;border-radius:8px;"><b>Referral Reward:</b> ₹${selfRefBonus} has been added to your Bhavya Diagnostics wallet for using a referral code.</p>`
-                    : "";
-                const centerNoteHtml = req.fulfillment_mode === "center_only"
-                    ? `<p style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:10px 12px;border-radius:8px;"><b>Collection Center:</b> Bhavya Diagnostics, Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Haryana – 124507 (Center Visit Only).</p>`
-                    : "";
+            const emailTarget = req.email || pData.email || "";
+            if (emailTarget && emailTarget.includes("@")) {
+                const activeBullets = [];
+                if (entitlements.include_blood_pkg) activeBullets.push("<li>Complimentary Platinum Blood Health Package (80+ Tests) unlocked for each covered member.</li>");
+                if (entitlements.include_ecg_pft_pkg) activeBullets.push("<li>Complimentary ECG + PFT + 50+ Body Composition Parameters unlocked for each covered member.</li>");
+                if (entitlements.discount_enabled) activeBullets.push("<li>Exclusive VIP Member discounted rates (up to 50% OFF) unlocked for 1 full year.</li>");
+                activeBullets.push("<li>Download your Official HD VIP ID Card anytime from your Dashboard.</li>");
 
                 await sendAutoEmail({
                     type: "contact",
-                    to: req.email,
+                    to: emailTarget,
                     subject: "🎉 Your Bhavya VIP Membership is Now ACTIVE!",
                     html: `<div style="font-family:Arial,sans-serif;max-width:580px;margin:auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
                             <div style="background:#0f172a;color:#facc15;padding:18px 22px;">
@@ -2222,16 +2493,10 @@ async function processVipApproval(newStatus) {
                                 <p style="margin:4px 0 0;font-size:13px;color:#cbd5e1;">Valid: <b>${escapeHtml(startStr)} to ${escapeHtml(endStr)}</b></p>
                             </div>
                             <div style="padding:20px 22px;color:#1e293b;font-size:13.5px;line-height:1.6;">
-                                <p>Dear <b>${escapeHtml(req.patient_name)}</b>,</p>
+                                <p>Dear <b>${escapeHtml(cleanedMembers[0].name)}</b>,</p>
                                 <p>Your <b>Bhavya VIP Membership (${memberCount} Member${memberCount > 1 ? "s" : ""})</b> is now <b>ACTIVE</b>!</p>
-                                <ul style="padding-left:18px;">
-                                    <li>Complimentary Platinum Blood Health Package (80+ Tests) unlocked for each covered member.</li>
-                                    <li>Complimentary ECG + PFT + 50+ Body Composition Parameters unlocked for each covered member.</li>
-                                    <li>Exclusive VIP Member discounted rates (up to 50% OFF) unlocked for 1 full year.</li>
-                                    <li>Download your Official HD VIP ID Card anytime from your Dashboard.</li>
-                                </ul>
-                                ${refLineHtml}
-                                ${centerNoteHtml}
+                                <p><b>Covered Members:</b> ${escapeHtml(memberNames.join(", "))}</p>
+                                <ul style="padding-left:18px;">${activeBullets.join("")}</ul>
                                 <p style="font-size:12px;color:#64748b;">Bhavya Diagnostics • Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh – 124507 • Helpline: 89501 12467</p>
                             </div>
                            </div>`
@@ -2242,24 +2507,26 @@ async function processVipApproval(newStatus) {
                 uid: uid,
                 mobile: req.mobile || pData.mobile || "",
                 title: "👑 Bhavya VIP Membership Activated!",
-                body: `Your ${memberCount}-Member VIP Plan is now ACTIVE (${startStr} – ${endStr}). Claim your free packages in Dashboard!`,
+                body: `Your ${memberCount}-Member VIP Plan is now ACTIVE (${startStr} – ${endStr}).`,
                 url: "/patient_dashboard/patient_dashboard.html",
                 type: "vip"
             });
 
-            showAdminToast(
-                selfRefBonus > 0
-                    ? `✅ VIP Approved! ₹${selfRefBonus}+₹${referrerBonus} referral wallet rewards credited.`
-                    : "✅ VIP Approved! (₹0 wallet cashback as per policy)",
-                "success"
-            );
+            showAdminToast(`✅ VIP Approved (${memberCount}M, B2B ₹${vipB2bCost})!`, "success");
         } else {
+            const unlockedMembers = (Array.isArray(pData.saved_members) ? pData.saved_members : []).map(m => ({
+                ...m,
+                is_vip_member: false,
+                vip_locked: false
+            }));
+
             await patientRef.set({
                 current_plan_status: "basic",
                 plan: "basic",
                 isVip: false,
                 vip_blood_pkg_remaining: 0,
                 vip_ecg_pft_pkg_remaining: 0,
+                saved_members: unlockedMembers,
                 vip_details: { ...(pData.vip_details || {}), vip_status: "rejected", admin_remarks: remarks }
             }, { merge: true });
 
@@ -2271,25 +2538,6 @@ async function processVipApproval(newStatus) {
             });
 
             const revertedCount = await revertPatientBookingsToBasic(uid, req.email || pData.email, req.patient_name || pData.name);
-
-            if (req.email && req.email.includes("@")) {
-                await sendAutoEmail({
-                    type: "contact",
-                    to: req.email,
-                    subject: "VIP Membership Application Update - Bhavya Diagnostics",
-                    html: `<p>Dear <b>${escapeHtml(req.patient_name)}</b>,</p><p>Your VIP Membership was not approved / revoked. <b>Reason:</b> ${escapeHtml(remarks)}</p>`
-                });
-            }
-
-            queuePushNotification({
-                uid: uid,
-                mobile: req.mobile || pData.mobile || "",
-                title: "VIP Application Update",
-                body: `Your VIP application was not approved. Reason: ${remarks}`,
-                url: "/patient_dashboard/patient_dashboard.html",
-                type: "vip"
-            });
-
             showAdminToast(`VIP Unapproved. ${revertedCount} booking(s) reverted to Basic rates.`, "error");
         }
 
@@ -2301,6 +2549,276 @@ async function processVipApproval(newStatus) {
     }
 }
 
+// =======================================================
+// DIRECT VIP GRANT / EDIT MODAL (FROM ALL PATIENTS TABLE)
+// =======================================================
+function openDirectVipModal(uid) {
+    if (!hasTabAccess("patients")) return;
+    const p = allPatients.find(x => x.uid === uid);
+    const existingReq = allVipRequests.find(v => v.uid === uid);
+    if (!p) return;
+
+    document.getElementById("dvPatientUid").value = uid;
+    document.getElementById("dvPatientLabel").innerText = p.name || p.patient_name || "Patient";
+    document.getElementById("dvPatientMobile").innerText = p.mobile || p.mobile_number || "-";
+
+    const ent = getVipEntitlements(p.vip_entitlements ? p : (existingReq || {}));
+    document.getElementById("dvCbDiscount").checked = ent.discount_enabled;
+    document.getElementById("dvCbBlood").checked = ent.include_blood_pkg;
+    document.getElementById("dvCbEcgPft").checked = ent.include_ecg_pft_pkg;
+
+    // Load current VIP members (or primary patient if granting fresh VIP)
+    const saved = Array.isArray(p.saved_members) ? p.saved_members : [];
+    const lockedVipSaved = saved.filter(m => m.is_vip_member || m.vip_locked);
+
+    if (lockedVipSaved.length > 0) {
+        directVipMembersDraft = lockedVipSaved.map((m, i) => ({
+            id: m.id || `vip_mem_${i + 1}`,
+            name: m.name || "",
+            dob: m.dob || "",
+            gender: m.gender || ""
+        }));
+    } else if (Array.isArray(p.vipMembers) && p.vipMembers.length > 0) {
+        directVipMembersDraft = p.vipMembers.map((nm, i) => {
+            const match = saved.find(s => String(s.name || "").trim().toLowerCase() === String(nm || "").trim().toLowerCase());
+            return {
+                id: (match && match.id) || `vip_mem_${i + 1}`,
+                name: nm,
+                dob: (match && match.dob) || (i === 0 ? (p.dob || "") : ""),
+                gender: (match && match.gender) || (i === 0 ? (p.gender || "") : "")
+            };
+        });
+    } else {
+        directVipMembersDraft = [{
+            id: "vip_mem_1",
+            name: p.name || p.patient_name || "",
+            dob: p.dob || "",
+            gender: p.gender || ""
+        }];
+    }
+
+    renderEditableVipMemberList("dvMembersEditorList", directVipMembersDraft, "direct");
+
+    document.getElementById("dvAmountPaid").value = existingReq ? Number(existingReq.amount_paid || 0) : 0;
+    document.getElementById("dvB2bCost").value = p.vip_b2b_cost !== undefined
+        ? Number(p.vip_b2b_cost)
+        : computeVipB2bCost(directVipMembersDraft.length, ent.include_blood_pkg);
+    document.getElementById("dvFulfillmentMode").value = (p.vip_details && p.vip_details.fulfillment_mode) || (existingReq && existingReq.fulfillment_mode) || "home_or_center";
+    document.getElementById("dvValidityMonths").value = 12;
+    document.getElementById("dvAdminNote").value = (p.vip_details && p.vip_details.admin_remarks) || "";
+
+    const isCurrentlyVip = String(p.current_plan_status || p.plan || "").toLowerCase() === "vip";
+    const revokeBtn = document.getElementById("btnRevokeDirectVip");
+    if (revokeBtn) revokeBtn.style.display = isCurrentlyVip ? "inline-flex" : "none";
+
+    document.getElementById("directVipModal").classList.add("active");
+}
+
+function addDirectVipMemberRow() {
+    directVipMembersDraft.push({ id: `vip_mem_${Date.now()}`, name: "", dob: "", gender: "" });
+    renderEditableVipMemberList("dvMembersEditorList", directVipMembersDraft, "direct");
+    recalcDirectVipB2b();
+}
+
+function recalcDirectVipB2b() {
+    const bloodChecked = !!document.getElementById("dvCbBlood")?.checked;
+    const costInp = document.getElementById("dvB2bCost");
+    if (costInp) {
+        costInp.value = computeVipB2bCost(directVipMembersDraft.length, bloodChecked);
+    }
+}
+
+async function submitDirectVipGrant() {
+    if (!hasTabAccess("patients")) return;
+    const uid = document.getElementById("dvPatientUid").value;
+    const p = allPatients.find(x => x.uid === uid);
+    if (!p) return;
+
+    const cleanedMembers = [];
+    const seenLower = new Set();
+    for (let i = 0; i < directVipMembersDraft.length; i++) {
+        const m = directVipMembersDraft[i];
+        const nm = String(m.name || "").trim();
+        if (!nm) return showMsg(`Please enter Full Name for VIP Member #${i + 1}.`, "Name Required");
+        if (seenLower.has(nm.toLowerCase())) return showMsg(`Duplicate member name "${nm}".`, "Duplicate Member");
+        seenLower.add(nm.toLowerCase());
+
+        const ageVal = m.dob ? calcAgeYearsFromDob(m.dob) : (m.age || "");
+        cleanedMembers.push({
+            id: m.id || `vip_mem_${i + 1}_${Date.now()}`,
+            name: nm,
+            dob: String(m.dob || "").trim(),
+            age: ageVal,
+            gender: String(m.gender || "").trim(),
+            is_vip_member: true,
+            vip_locked: true
+        });
+    }
+
+    const entitlements = {
+        discount_enabled: !!document.getElementById("dvCbDiscount")?.checked,
+        include_blood_pkg: !!document.getElementById("dvCbBlood")?.checked,
+        include_ecg_pft_pkg: !!document.getElementById("dvCbEcgPft")?.checked
+    };
+
+    if (!entitlements.discount_enabled && !entitlements.include_blood_pkg && !entitlements.include_ecg_pft_pkg) {
+        return showMsg("Please enable at least one VIP benefit (Discount, Blood Package, or ECG+PFT).", "Select Benefit");
+    }
+
+    const amountPaid = Number(document.getElementById("dvAmountPaid")?.value || 0);
+    const b2bCost = Number(document.getElementById("dvB2bCost")?.value || computeVipB2bCost(cleanedMembers.length, entitlements.include_blood_pkg));
+    const fulfillmentMode = document.getElementById("dvFulfillmentMode")?.value || "home_or_center";
+    const months = Math.max(1, Number(document.getElementById("dvValidityMonths")?.value || 12));
+    const adminNote = document.getElementById("dvAdminNote")?.value.trim() || "Direct VIP Granted by Admin";
+
+    const btn = document.getElementById("btnSaveDirectVip");
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving VIP...';
+
+    try {
+        const today = new Date();
+        const end = new Date();
+        end.setMonth(end.getMonth() + months);
+        const startStr = (p.vip_details && p.vip_details.start_date && String(p.current_plan_status || "").toLowerCase() === "vip")
+            ? p.vip_details.start_date
+            : today.toLocaleDateString("en-GB");
+        const endStr = end.toLocaleDateString("en-GB");
+
+        const memberCount = cleanedMembers.length;
+        const memberNames = cleanedMembers.map(m => m.name);
+        const mobile = p.mobile || p.mobile_number || "";
+        const userId = p.user_id || generateCustomUserId(cleanedMembers[0].name, mobile);
+
+        const existingBloodClaimed = Array.isArray(p.vip_blood_claimed_by) ? p.vip_blood_claimed_by : [];
+        const existingEcgClaimed = Array.isArray(p.vip_ecg_pft_claimed_by) ? p.vip_ecg_pft_claimed_by : [];
+        const bloodRem = entitlements.include_blood_pkg ? Math.max(0, memberCount - existingBloodClaimed.length) : 0;
+        const ecgRem = entitlements.include_ecg_pft_pkg ? Math.max(0, memberCount - existingEcgClaimed.length) : 0;
+
+        const mergedSavedMembers = mergeVipLockedMembersIntoSaved(p.saved_members, cleanedMembers);
+
+        const vipDetailsObj = {
+            ...(p.vip_details || {}),
+            member_count: memberCount,
+            member1_name: cleanedMembers[0]?.name || "",
+            member1_id: `${userId}_M1`,
+            member2_name: cleanedMembers[1]?.name || "",
+            member2_id: cleanedMembers[1] ? `${userId}_M2` : "",
+            member3_name: cleanedMembers[2]?.name || "",
+            member3_id: cleanedMembers[2] ? `${userId}_M3` : "",
+            members_list: cleanedMembers.map((m, i) => ({ ...m, member_id: `${userId}_M${i + 1}` })),
+            start_date: startStr,
+            end_date: endStr,
+            fulfillment_mode: fulfillmentMode,
+            admin_remarks: adminNote,
+            vip_status: "active",
+            granted_by_admin: currentStaff.email
+        };
+
+        await db.collection("patients").doc(uid).set({
+            name: cleanedMembers[0].name,
+            patient_name: cleanedMembers[0].name,
+            dob: cleanedMembers[0].dob || p.dob || "",
+            age: cleanedMembers[0].age !== "" ? cleanedMembers[0].age : (p.age || ""),
+            gender: cleanedMembers[0].gender || p.gender || "",
+            saved_members: mergedSavedMembers,
+            current_plan_status: "vip",
+            plan: "vip",
+            isVip: true,
+            vipMembers: memberNames,
+            vip_member_count: memberCount,
+            vip_entitlements: entitlements,
+            vip_b2b_cost: b2bCost,
+            vip_blood_pkg_remaining: bloodRem,
+            vip_ecg_pft_pkg_remaining: ecgRem,
+            vip_details: vipDetailsObj,
+            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+
+        // Upsert vip_requests/{uid} so Admin VIP Table & P&L track revenue & B2B cost accurately
+        await db.collection("vip_requests").doc(uid).set({
+            uid: uid,
+            user_id: userId,
+            patient_name: cleanedMembers[0].name,
+            mobile: mobile,
+            email: p.email || "",
+            area: p.area || "",
+            address: p.address || "",
+            pincode: p.pincode || "",
+            fulfillment_mode: fulfillmentMode,
+            members: memberNames,
+            members_details: cleanedMembers,
+            member_count: memberCount,
+            vip_entitlements: entitlements,
+            vip_b2b_cost: b2bCost,
+            amount_paid: amountPaid,
+            payment_mode: "direct_admin",
+            payment_mode_label: amountPaid > 0 ? "Direct Admin Grant (Paid)" : "Direct Admin Grant (Complimentary)",
+            payment_id: "ADMIN-GRANT",
+            status: "active",
+            start_date: startStr,
+            end_date: endStr,
+            admin_remarks: adminNote,
+            approved_by: currentStaff.name,
+            approved_at: firebase.firestore.FieldValue.serverTimestamp(),
+            created_at: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+
+        queuePushNotification({
+            uid: uid,
+            mobile: mobile,
+            title: "👑 Bhavya VIP Membership Active!",
+            body: `Your ${memberCount}-Member VIP Plan is active till ${endStr}. Open your Dashboard to view benefits & VIP ID Card.`,
+            url: "/patient_dashboard/patient_dashboard.html",
+            type: "vip"
+        });
+
+        closeAllModals();
+        showAdminToast(`✅ Direct VIP saved for ${cleanedMembers[0].name} (${memberCount}M, B2B ₹${b2bCost})!`, "success");
+    } catch (err) {
+        showMsg("Error saving Direct VIP: " + err.message, "Error");
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-crown"></i> Save &amp; Activate VIP';
+    }
+}
+
+async function revokeDirectVipMembership() {
+    if (!hasTabAccess("patients")) return;
+    const uid = document.getElementById("dvPatientUid").value;
+    const p = allPatients.find(x => x.uid === uid);
+    if (!p) return;
+
+    const reason = prompt("Enter reason for revoking VIP Membership:", "Revoked by Admin");
+    if (reason === null || !reason.trim()) return;
+
+    const unlockedMembers = (Array.isArray(p.saved_members) ? p.saved_members : []).map(m => ({
+        ...m,
+        is_vip_member: false,
+        vip_locked: false
+    }));
+
+    await db.collection("patients").doc(uid).set({
+        current_plan_status: "basic",
+        plan: "basic",
+        isVip: false,
+        vip_blood_pkg_remaining: 0,
+        vip_ecg_pft_pkg_remaining: 0,
+        saved_members: unlockedMembers,
+        vip_details: { ...(p.vip_details || {}), vip_status: "rejected", admin_remarks: reason.trim() }
+    }, { merge: true });
+
+    await db.collection("vip_requests").doc(uid).set({
+        status: "rejected",
+        admin_remarks: reason.trim(),
+        rejected_by: currentStaff.name,
+        updated_at: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+
+    const revertedCount = await revertPatientBookingsToBasic(uid, p.email, p.name || p.patient_name);
+    closeAllModals();
+    showAdminToast(`VIP Revoked. ${revertedCount} booking(s) reverted to Basic rates.`, "error");
+}
+
 function renderPatientsMasterTable() {
     const tbody = document.getElementById("patientsMasterBody");
     if (!tbody) return;
@@ -2308,7 +2826,7 @@ function renderPatientsMasterTable() {
     const search = (document.getElementById("patientMasterSearch")?.value || "").toLowerCase().trim();
     const list = allPatients.filter(p => {
         if (!search) return true;
-        const hay = `${p.name || p.patient_name || ""} ${p.user_id || ""} ${p.mobile || p.mobile_number || ""} ${p.area || ""}`.toLowerCase();
+        const hay = `${p.name || p.patient_name || ""} ${p.user_id || ""} ${p.mobile || p.mobile_number || ""} ${p.area || ""} ${p.dob || ""}`.toLowerCase();
         return hay.includes(search);
     });
 
@@ -2318,6 +2836,7 @@ function renderPatientsMasterTable() {
     }
 
     const isSuperAdmin = currentStaff.role === "super_admin";
+    const canManageVip = hasTabAccess("patients");
 
     tbody.innerHTML = list.map(p => {
         const name = p.name || p.patient_name || "Patient";
@@ -2326,8 +2845,17 @@ function renderPatientsMasterTable() {
         const ageGender = (ageVal || p.gender)
             ? ` <small style="color:var(--primary); font-weight:700;">(${escapeHtml([ageVal ? ageVal + "Y" : "", p.gender || ""].filter(Boolean).join(" / "))})</small>`
             : "";
+        const dobPill = p.dob ? `<br><span class="meta-dob-pill"><i class="fas fa-birthday-cake"></i> DOB: ${escapeHtml(formatShortDob(p.dob))}</span>` : "";
+        const areaPill = p.area ? `<span class="meta-area-pill"><i class="fas fa-map-pin"></i> ${escapeHtml(p.area)}</span><br>` : "";
+
         const wallet = Number(p.current_wallet_balance ?? p.wallet_balance ?? 0);
         const plan = String(p.current_plan_status || p.plan || "basic").toUpperCase();
+        const isVipActive = plan === "VIP";
+        const mCount = Number(p.vip_member_count || (Array.isArray(p.vipMembers) ? p.vipMembers.length : 1) || 1);
+        const benefitPills = isVipActive ? `<div style="margin-top:4px; display:flex; flex-wrap:wrap; gap:3px;">${buildBenefitBadgesHtml(p)}</div>` : "";
+        const centerOnlyTag = (p.vip_details && p.vip_details.fulfillment_mode === "center_only")
+            ? `<br><span class="badge-center-only" style="font-size:9px;">Center Only</span>` : "";
+
         const wStatus = String(p.withdraw || "inactive").toLowerCase();
         const aStatus = String(p.status || "active").toLowerCase();
         const avatar = (p.image && String(p.image).startsWith("data:image")) ? p.image : `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=e6f0fa&color=0056b3`;
@@ -2336,13 +2864,21 @@ function renderPatientsMasterTable() {
         <tr>
             <td data-label="Photo"><img src="${avatar}" class="patient-avatar" alt="Pic"></td>
             <td data-label="User ID"><strong>${escapeHtml(p.user_id || p.uid.slice(0, 8))}</strong></td>
-            <td data-label="Name & Contact"><strong>${escapeHtml(name)}</strong>${ageGender}<br><small>📞 ${escapeHtml(mobile)}</small><br><small style="color:#64748b;">${escapeHtml(p.email || "")}</small></td>
-            <td data-label="Area & Address"><small>${escapeHtml([p.area, p.address, p.city, p.pincode].filter(Boolean).join(", ") || "Not Provided")}</small></td>
+            <td data-label="Name, DOB & Contact"><strong>${escapeHtml(name)}</strong>${ageGender}${dobPill}<br><small>📞 ${escapeHtml(mobile)}</small><br><small style="color:#64748b;">${escapeHtml(p.email || "")}</small></td>
+            <td data-label="Sector / Area & Address">${areaPill}<small>${escapeHtml([p.address, p.city, p.pincode].filter(Boolean).join(", ") || "Not Provided")}</small></td>
             <td data-label="Wallet"><strong style="color:var(--success); font-size:15px;">₹${wallet}</strong></td>
-            <td data-label="Plan"><span class="badge ${plan === "VIP" ? "b-completed" : "b-confirmed"}">${escapeHtml(plan)}</span></td>
+            <td data-label="VIP Plan & Benefits">
+                <span class="badge ${isVipActive ? "b-completed" : "b-confirmed"}">${escapeHtml(plan)}${isVipActive ? ` (${mCount}M)` : ""}</span>
+                ${centerOnlyTag}${benefitPills}
+            </td>
             <td data-label="Withdraw Access"><button class="btn-act ${wStatus === "active" ? "btn-green" : "btn-red"}" ${!isSuperAdmin ? "disabled" : ""} onclick="togglePatientField('${escapeHtml(p.uid)}', 'withdraw', '${wStatus}')">${wStatus.toUpperCase()}</button></td>
             <td data-label="Account Status"><button class="btn-act ${aStatus === "active" ? "btn-green" : "btn-red"}" ${!isSuperAdmin ? "disabled" : ""} onclick="togglePatientField('${escapeHtml(p.uid)}', 'status', '${aStatus}')">${aStatus.toUpperCase()}</button></td>
-            <td data-label="Manage">${isSuperAdmin ? `<button class="btn-act btn-blue" onclick="openWalletAdjustModal('${escapeHtml(p.uid)}')"><i class="fas fa-wallet"></i> +/- Wallet</button>` : `<small style="color:#64748b;">View Only</small>`}</td>
+            <td data-label="Manage VIP / Wallet">
+                <div class="actions-wrap">
+                    ${canManageVip ? `<button class="btn-act btn-gold" onclick="openDirectVipModal('${escapeHtml(p.uid)}')"><i class="fas fa-crown"></i> ${isVipActive ? "Edit VIP" : "Give VIP"}</button>` : ""}
+                    ${isSuperAdmin ? `<button class="btn-act btn-blue" onclick="openWalletAdjustModal('${escapeHtml(p.uid)}')"><i class="fas fa-wallet"></i> +/- Wallet</button>` : ""}
+                </div>
+            </td>
         </tr>`;
     }).join("");
 }
@@ -2774,7 +3310,7 @@ async function resolveTicket(docId) {
 }
 
 // =======================================================
-// 13. PROFIT & LOSS ACCOUNTING
+// 13. PROFIT & LOSS ACCOUNTING (WITH VIP B2B ₹800/MEMBER)
 // =======================================================
 function toggleCustomPnlDates() {
     const period = document.getElementById("pnlPeriodFilter").value;
@@ -2800,10 +3336,9 @@ function isDateInPnlRange(isoDateStr) {
     return true;
 }
 
-function calculateProfitAndLoss() {
-    if (!hasTabAccess("pnl")) return;
+function getPnlComputedSnapshot() {
     let bookingRev = 0;
-    let totalLabCost = 0;
+    let bookingLabCost = 0;
 
     allBookings.forEach(b => {
         const st = String(b.status || "").toLowerCase();
@@ -2814,15 +3349,26 @@ function calculateProfitAndLoss() {
         const isPaid = String(b.payment_status || "").toUpperCase().includes("PAID");
 
         if (isCompleted || isPaid) bookingRev += Number(b.final_total || 0);
-        if (isCompleted) totalLabCost += Number(b.lab_cost || 0);
+        // Count non-VIP-FREE-001 completed bookings here; VIP Blood Package B2B (₹800/M) is counted cleanly under VIP B2B below to avoid double counting
+        if (isCompleted && !isVipBloodBooking(b)) {
+            bookingLabCost += Number(b.lab_cost || 0);
+        }
     });
 
     let vipRev = 0;
+    let vipLabCost = 0;
     allVipRequests.forEach(v => {
         if (String(v.status || "").toLowerCase() !== "active") return;
         const vDate = getIsoDateStr(v.approved_at || v.created_at);
         if (!isDateInPnlRange(vDate)) return;
         vipRev += Number(v.amount_paid || 0);
+
+        const mCount = Number(v.member_count || (Array.isArray(v.members) ? v.members.length : 1) || 1);
+        const ent = getVipEntitlements(v);
+        const vB2b = v.vip_b2b_cost !== undefined
+            ? Number(v.vip_b2b_cost)
+            : computeVipB2bCost(mCount, ent.include_blood_pkg);
+        vipLabCost += vB2b;
     });
 
     let totalExp = 0;
@@ -2830,23 +3376,47 @@ function calculateProfitAndLoss() {
     filteredExpenses.forEach(e => { totalExp += Number(e.amount || 0); });
 
     const totalRevenue = bookingRev + vipRev;
+    const totalLabCost = bookingLabCost + vipLabCost;
     const netProfit = totalRevenue - (totalLabCost + totalExp);
 
-    document.getElementById("pnlRevenue").innerText = totalRevenue.toLocaleString("en-IN");
-    document.getElementById("pnlRevenueBreakup").innerText = `Bookings: ₹${bookingRev.toLocaleString("en-IN")} | VIP: ₹${vipRev.toLocaleString("en-IN")}`;
-    document.getElementById("pnlLabCost").innerText = totalLabCost.toLocaleString("en-IN");
-    document.getElementById("pnlExpenses").innerText = totalExp.toLocaleString("en-IN");
-    document.getElementById("pnlNetProfit").innerText = netProfit.toLocaleString("en-IN");
+    return {
+        bookingRev,
+        vipRev,
+        totalRevenue,
+        bookingLabCost,
+        vipLabCost,
+        totalLabCost,
+        totalExp,
+        netProfit,
+        filteredExpenses
+    };
+}
+
+function calculateProfitAndLoss() {
+    if (!hasTabAccess("pnl")) return;
+    const pnl = getPnlComputedSnapshot();
+
+    document.getElementById("pnlRevenue").innerText = pnl.totalRevenue.toLocaleString("en-IN");
+    document.getElementById("pnlRevenueBreakup").innerText = `Bookings: ₹${pnl.bookingRev.toLocaleString("en-IN")} | VIP: ₹${pnl.vipRev.toLocaleString("en-IN")}`;
+    document.getElementById("pnlLabCost").innerText = pnl.totalLabCost.toLocaleString("en-IN");
+
+    const costBreakupEl = document.getElementById("pnlLabCostBreakup");
+    if (costBreakupEl) {
+        costBreakupEl.innerText = `Bookings: ₹${pnl.bookingLabCost.toLocaleString("en-IN")} | VIP (₹800/M): ₹${pnl.vipLabCost.toLocaleString("en-IN")}`;
+    }
+
+    document.getElementById("pnlExpenses").innerText = pnl.totalExp.toLocaleString("en-IN");
+    document.getElementById("pnlNetProfit").innerText = pnl.netProfit.toLocaleString("en-IN");
 
     const netCard = document.getElementById("pnlNetCard");
     const netValEl = document.getElementById("pnlNetProfit").parentElement;
     const netSub = document.getElementById("pnlNetStatus");
 
-    if (netProfit >= 0) {
+    if (pnl.netProfit >= 0) {
         netCard.style.background = "#f0fdf4";
         netCard.style.borderLeftColor = "var(--success)";
         netValEl.style.color = "var(--success)";
-        netSub.innerText = "Net Profit after Completed Lab Cost & Expenses";
+        netSub.innerText = "Net Profit after Booking + VIP B2B & Expenses";
     } else {
         netCard.style.background = "#fef2f2";
         netCard.style.borderLeftColor = "var(--danger)";
@@ -2856,10 +3426,10 @@ function calculateProfitAndLoss() {
 
     const expBody = document.getElementById("expensesTableBody");
     if (expBody) {
-        if (filteredExpenses.length === 0) {
+        if (pnl.filteredExpenses.length === 0) {
             expBody.innerHTML = `<tr><td colspan="6" class="empty-row-cell" style="text-align:center; padding:24px; color:#64748b;">No expenses recorded for this period.</td></tr>`;
         } else {
-            expBody.innerHTML = filteredExpenses.map(e => `
+            expBody.innerHTML = pnl.filteredExpenses.map(e => `
                 <tr>
                     <td data-label="Date"><strong>${escapeHtml(e.date || "-")}</strong></td>
                     <td data-label="Category"><span class="badge b-confirmed">${escapeHtml(e.category || "Expense")}</span></td>
@@ -2917,7 +3487,236 @@ async function deleteClinicExpense(docId) {
 }
 
 // =======================================================
-// 14. STAFF MANAGEMENT & 1-YEAR OLD DATA + MAIL CLEANUP
+// 14. COMPLETE EXCEL (.XLSX) & PDF DATA EXPORT
+// =======================================================
+function openExportDataModal() {
+    document.getElementById("exportDataModal").classList.add("active");
+}
+
+function triggerMasterExport(format) {
+    const scope = document.getElementById("exportDatasetSelect")?.value || "all";
+    closeAllModals();
+    if (format === "pdf") {
+        exportAdminDataToPDF(scope);
+    } else {
+        exportAdminDataToExcel(scope);
+    }
+}
+
+function buildBookingsExportRows(list) {
+    return list.map(b => ({
+        "Order ID": b.order_id || b.docId,
+        "Date": formatDateDisplay(b.created_at || b.date),
+        "Source": b.booking_source || "online",
+        "Patient Name": b.patient_name || "",
+        "DOB": b.patient_dob || "",
+        "Age": b.patient_age || "",
+        "Gender": b.patient_gender || "",
+        "Mobile": b.mobile || "",
+        "Sector / Area": b.area || "",
+        "Address": [b.address, b.city, b.pincode].filter(Boolean).join(", "),
+        "Tests / Packages": (Array.isArray(b.cart_items) ? b.cart_items : []).map(i => `${i.service_name || ""} (x${i.qty || 1})`).join(" | "),
+        "Lab": [...new Set((Array.isArray(b.cart_items) ? b.cart_items : []).map(i => i.selected_lab_name).filter(Boolean))].join(", ") || "Bhavya Diagnostics",
+        "Mode": b.fulfillment || "home",
+        "Slot": b.slot || `${b.collection_date || ""} ${b.collection_time || ""}`.trim(),
+        "Pricing Tier": b.pricing_tier || "basic",
+        "Payable (INR)": Number(b.final_total || 0),
+        "B2B Cost (INR)": getBookingEffectiveB2bCost(b),
+        "Payment Status": b.payment_status || "DUE",
+        "Booking Status": b.status || "Pending"
+    }));
+}
+
+function buildPatientsExportRows() {
+    return allPatients.map(p => {
+        const ent = getVipEntitlements(p);
+        return {
+            "User ID": p.user_id || p.uid,
+            "Name": p.name || p.patient_name || "",
+            "DOB": p.dob || "",
+            "Age": p.dob ? calcAgeYearsFromDob(p.dob) : (p.age || ""),
+            "Gender": p.gender || "",
+            "Mobile": p.mobile || p.mobile_number || "",
+            "Email": p.email || "",
+            "Sector / Area": p.area || "",
+            "Address": [p.address, p.city, p.pincode].filter(Boolean).join(", "),
+            "Plan": String(p.current_plan_status || p.plan || "basic").toUpperCase(),
+            "VIP Members": Array.isArray(p.vipMembers) ? p.vipMembers.join(", ") : "",
+            "VIP Benefits": String(p.current_plan_status || "").toLowerCase() === "vip"
+                ? [ent.discount_enabled ? "Discount" : "", ent.include_blood_pkg ? "Blood Pkg" : "", ent.include_ecg_pft_pkg ? "ECG+PFT" : ""].filter(Boolean).join(", ")
+                : "-",
+            "Wallet Balance (INR)": Number(p.current_wallet_balance ?? p.wallet_balance ?? 0),
+            "Account Status": p.status || "active"
+        };
+    });
+}
+
+function buildVipExportRows() {
+    return allVipRequests.map(v => {
+        const mCount = Number(v.member_count || (Array.isArray(v.members) ? v.members.length : 1));
+        const ent = getVipEntitlements(v);
+        const b2b = v.vip_b2b_cost !== undefined ? Number(v.vip_b2b_cost) : computeVipB2bCost(mCount, ent.include_blood_pkg);
+        return {
+            "User ID": v.user_id || v.uid,
+            "Applicant": v.patient_name || "",
+            "Mobile": v.mobile || "",
+            "Members Count": mCount,
+            "Covered Members": Array.isArray(v.members) ? v.members.join(", ") : "",
+            "Service Mode": v.fulfillment_mode === "center_only" ? "Center Visit Only" : (v.camp_mode_applied ? "Health Camp" : "Home / Center"),
+            "Benefits": [ent.discount_enabled ? "Discount" : "", ent.include_blood_pkg ? "Blood Pkg" : "", ent.include_ecg_pft_pkg ? "ECG+PFT" : ""].filter(Boolean).join(", "),
+            "Amount Paid (INR)": Number(v.amount_paid || 0),
+            "VIP B2B Cost (INR)": b2b,
+            "Payment Mode": v.payment_mode_label || v.payment_mode || "",
+            "UTR / Ref": v.payment_id || "",
+            "Status": v.status || "pending",
+            "Start Date": v.start_date || "",
+            "End Date": v.end_date || ""
+        };
+    });
+}
+
+function buildPnlExportRows() {
+    const pnl = getPnlComputedSnapshot();
+    const summaryRows = [
+        { "Metric": "Bookings Revenue (INR)", "Amount": pnl.bookingRev },
+        { "Metric": "VIP Membership Revenue (INR)", "Amount": pnl.vipRev },
+        { "Metric": "Total Revenue (INR)", "Amount": pnl.totalRevenue },
+        { "Metric": "Regular Bookings B2B Cost (INR)", "Amount": pnl.bookingLabCost },
+        { "Metric": "VIP Package B2B Cost (INR, ₹800/Member)", "Amount": pnl.vipLabCost },
+        { "Metric": "Total B2B Lab Cost (INR)", "Amount": pnl.totalLabCost },
+        { "Metric": "Total Clinic Expenses (INR)", "Amount": pnl.totalExp },
+        { "Metric": "Net Profit / Loss (INR)", "Amount": pnl.netProfit }
+    ];
+    const expenseRows = pnl.filteredExpenses.map(e => ({
+        "Date": e.date || "",
+        "Category": e.category || "",
+        "Notes": e.note || "",
+        "Amount (INR)": Number(e.amount || 0),
+        "Added By": e.added_by || ""
+    }));
+    return { summaryRows, expenseRows };
+}
+
+function exportAdminDataToExcel(scope = "all") {
+    const dateStamp = new Date().toISOString().split("T")[0];
+    const sheets = [];
+
+    if (scope === "all" || scope === "bookings") {
+        const reg = allBookings.filter(b => String(b.booking_source || "").toLowerCase() !== "camp");
+        sheets.push({ name: "Bookings", rows: buildBookingsExportRows(reg) });
+    }
+    if (scope === "all" || scope === "camp") {
+        const camp = allBookings.filter(b => String(b.booking_source || "").toLowerCase() === "camp");
+        sheets.push({ name: "Health_Camp", rows: buildBookingsExportRows(camp) });
+    }
+    if (scope === "all" || scope === "patients") {
+        sheets.push({ name: "Patients", rows: buildPatientsExportRows() });
+    }
+    if (scope === "all" || scope === "vip") {
+        sheets.push({ name: "VIP_Memberships", rows: buildVipExportRows() });
+    }
+    if (scope === "all" || scope === "pnl") {
+        const { summaryRows, expenseRows } = buildPnlExportRows();
+        sheets.push({ name: "PnL_Summary", rows: summaryRows });
+        sheets.push({ name: "Expenses", rows: expenseRows });
+    }
+
+    if (typeof XLSX !== "undefined") {
+        const wb = XLSX.utils.book_new();
+        sheets.forEach(s => {
+            const safeRows = s.rows.length > 0 ? s.rows : [{ "Status": "No records available" }];
+            const ws = XLSX.utils.json_to_sheet(safeRows);
+            XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0, 31));
+        });
+        XLSX.writeFile(wb, `Bhavya_Diagnostics_${scope.toUpperCase()}_${dateStamp}.xlsx`);
+        showAdminToast(`✅ Excel (.xlsx) downloaded!`, "success");
+        return;
+    }
+
+    // Fallback CSV if SheetJS CDN unavailable
+    const first = sheets[0];
+    if (!first || first.rows.length === 0) return showMsg("No records available to export.", "Empty Data");
+    const headers = Object.keys(first.rows[0]);
+    const csvLines = [headers.join(",")];
+    first.rows.forEach(r => {
+        csvLines.push(headers.map(h => `"${String(r[h] ?? "").replace(/"/g, '""')}"`).join(","));
+    });
+    const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `Bhavya_Diagnostics_${scope.toUpperCase()}_${dateStamp}.csv`;
+    link.click();
+    showAdminToast("✅ CSV Backup downloaded!", "success");
+}
+
+function buildPrintableHtmlTable(title, rows) {
+    if (!rows || rows.length === 0) {
+        return `<h3 style="color:#0056b3;margin:18px 0 6px;">${escapeHtml(title)}</h3><p style="font-size:12px;color:#64748b;">No records available.</p>`;
+    }
+    const cols = Object.keys(rows[0]);
+    const ths = cols.map(c => `<th style="padding:6px;border:1px solid #cbd5e1;background:#eff6ff;color:#0056b3;font-size:10px;text-align:left;">${escapeHtml(c)}</th>`).join("");
+    const trs = rows.map(r => `<tr>${cols.map(c => `<td style="padding:6px;border:1px solid #e2e8f0;font-size:10px;vertical-align:top;">${escapeHtml(r[c])}</td>`).join("")}</tr>`).join("");
+    return `<h3 style="color:#0056b3;margin:18px 0 8px;font-size:14px;">${escapeHtml(title)} (${rows.length})</h3>
+            <table style="width:100%;border-collapse:collapse;margin-bottom:14px;"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`;
+}
+
+function exportAdminDataToPDF(scope = "all") {
+    const win = window.open("", "_blank", "width=1050,height=820");
+    if (!win) return showMsg("Please allow popups in your browser to download PDF.", "Popup Blocked");
+
+    let sectionsHtml = "";
+    if (scope === "all" || scope === "bookings") {
+        const reg = allBookings.filter(b => String(b.booking_source || "").toLowerCase() !== "camp");
+        sectionsHtml += buildPrintableHtmlTable("Regular Bookings", buildBookingsExportRows(reg));
+    }
+    if (scope === "all" || scope === "camp") {
+        const camp = allBookings.filter(b => String(b.booking_source || "").toLowerCase() === "camp");
+        sectionsHtml += buildPrintableHtmlTable("Health Camp Bookings", buildBookingsExportRows(camp));
+    }
+    if (scope === "all" || scope === "patients") {
+        sectionsHtml += buildPrintableHtmlTable("All Patients Master List", buildPatientsExportRows());
+    }
+    if (scope === "all" || scope === "vip") {
+        sectionsHtml += buildPrintableHtmlTable("VIP Memberships", buildVipExportRows());
+    }
+    if (scope === "all" || scope === "pnl") {
+        const { summaryRows, expenseRows } = buildPnlExportRows();
+        sectionsHtml += buildPrintableHtmlTable("Profit & Loss Summary", summaryRows);
+        sectionsHtml += buildPrintableHtmlTable("Clinic Expenses Ledger", expenseRows);
+    }
+
+    const genDate = new Date().toLocaleString("en-IN");
+    win.document.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Bhavya Diagnostics Report (${scope.toUpperCase()})</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #0f172a; margin: 18px; }
+    .pdf-head { display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #0056b3; padding-bottom:10px; margin-bottom:14px; }
+    @media print { @page { size: landscape; margin: 10mm; } body { margin: 0; } }
+  </style>
+</head>
+<body>
+  <div class="pdf-head">
+    <div>
+      <h2 style="margin:0;color:#0056b3;">BHAVYA DIAGNOSTICS — ADMIN DATA REPORT</h2>
+      <div style="font-size:11px;color:#475569;">Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh (HR) • +91 89501 12467</div>
+    </div>
+    <div style="text-align:right;font-size:11px;color:#475569;">
+      <strong>Dataset:</strong> ${escapeHtml(scope.toUpperCase())}<br>
+      <strong>Generated:</strong> ${escapeHtml(genDate)}
+    </div>
+  </div>
+  ${sectionsHtml}
+  <script>window.onload = function() { setTimeout(function(){ window.print(); }, 350); };<\/script>
+</body>
+</html>`);
+    win.document.close();
+}
+
+// =======================================================
+// 15. STAFF MANAGEMENT & 1-YEAR OLD DATA + MAIL CLEANUP
 // =======================================================
 function renderStaffTable() {
     const tbody = document.getElementById("staffTableBody");
@@ -3083,7 +3882,7 @@ async function backupAndDeleteOldRecords() {
 
     if (oldBookings.length > 0) {
         const csvRows = [
-            ["Order ID", "Date", "Source", "Patient Name", "Age", "Gender", "Mobile", "Tests", "Status", "Payment Status", "Final Total (INR)", "B2B Lab Cost (INR)"]
+            ["Order ID", "Date", "Source", "Patient Name", "DOB", "Age", "Gender", "Mobile", "Area", "Tests", "Status", "Payment Status", "Final Total (INR)", "B2B Lab Cost (INR)"]
         ];
         oldBookings.forEach(b => {
             const tests = (Array.isArray(b.cart_items) ? b.cart_items : []).map(i => i.service_name || "").join(" | ");
@@ -3092,14 +3891,16 @@ async function backupAndDeleteOldRecords() {
                 b.isoDate || "",
                 b.booking_source || "online",
                 b.patient_name || "",
+                b.patient_dob || "",
                 b.patient_age || "",
                 b.patient_gender || "",
                 b.mobile || "",
+                b.area || "",
                 tests,
                 b.status || "",
                 b.payment_status || "",
                 Number(b.final_total || 0),
-                Number(b.lab_cost || 0)
+                getBookingEffectiveB2bCost(b)
             ].map(v => `"${String(v).replace(/"/g, '""')}"`);
             csvRows.push(row);
         });
