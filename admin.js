@@ -1,6 +1,8 @@
 // =======================================================
-// 1. FIREBASE CONFIGURATION & INITIALIZATION
+// BHAVYA DIAGNOSTICS - ADMIN & OPERATIONS PANEL ENGINE
+// Part 1: Init, Helpers, Role-Based Admin Push & Auth Gate
 // =======================================================
+
 const firebaseConfig = {
     apiKey: "AIzaSyC2nYH22wkYDhh-BWfHvkT-bQvdKLCxask",
     authDomain: "bhavya-care.firebaseapp.com",
@@ -16,78 +18,80 @@ if (!firebase.apps.length) {
 }
 
 const db = firebase.firestore();
-const storage = (typeof firebase.storage === "function") ? firebase.storage() : null;
+const storage = typeof firebase.storage === "function" ? firebase.storage() : null;
+
 const GAS_URL = "https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec";
+const BHAVYA_FCM_VAPID_KEY = "BB2D0jF63Tawg6qaqG8GkFmTpN2N-o30cGk6tt2-RpZHqL8CkRKT2LbvR_GehaFCRiSDaSNmII5b7Hi4RbFy2Zo";
 
-const VIP_REFERRAL_SELF_REWARD = 100;
-const VIP_REFERRAL_REFERRER_REWARD = 100;
-const VIP_B2B_COST_PER_MEMBER = 800;
-
-// Fallback Owner Emails (ONLY used if NOT explicitly assigned a lower role in admin_roles)
 const FALLBACK_SUPER_ADMIN_EMAILS = [
     "admin@bhavyadiagnostics.com",
     "contact@bhavyadiagnostics.com",
     "diagnosticsbhavya@gmail.com"
 ];
 
-// STRICT Role Permissions Map
+const VIP_REFERRAL_SELF_REWARD = 100;
+const VIP_REFERRAL_REFERRER_REWARD = 100;
+const VIP_B2B_PER_MEMBER = 800;
+
 const ROLE_PERMISSIONS = {
-    super_admin:   ["bookings", "camp", "retests", "patients", "promos", "push", "withdrawals", "support", "pnl", "staff"],
+    super_admin: ["bookings", "camp", "retests", "patients", "promos", "push", "withdrawals", "support", "pnl", "staff"],
     booking_staff: ["bookings", "camp", "retests", "support"],
-    report_staff:  ["bookings", "camp", "retests"],
-    phlebo_staff:  ["bookings", "camp"],
-    vip_staff:     ["patients"]
+    report_staff: ["bookings", "retests"],
+    phlebo_staff: ["bookings", "camp"],
+    vip_staff: ["patients"]
 };
 
-let currentStaff = { email: "", name: "", role: "report_staff" };
+// Global State
+let currentStaff = { email: "", name: "", role: "" };
 let sheetRules = {};
 let allCatalogServices = [];
-
 let allBookings = [];
+let allRetestRequests = [];
 let allPatients = [];
 let allVipRequests = [];
+let allVipEditRequests = [];
+let allPromoCodes = [];
+let allPushLogs = [];
 let allKycProfiles = [];
 let allPayouts = [];
 let allPrescriptions = [];
 let allSupportQueries = [];
-let allRetestRequests = [];
-let allPromoCodes = [];
-let allPushLogs = [];
 let allExpenses = [];
 let allStaffList = [];
 let currentCampSettings = { active: false, area_name: "", camp_date: "", vip_1_price: 0, vip_2_price: 0 };
 
-let walkinSelectedItems = [];
-let currentModalReportUrls = [];
-let currentWithdrawSub = "kyc";
 let liveUnsubscribers = [];
 let initialBookingsLoaded = false;
-
-// Editable VIP Member Drafts for Approval & Direct VIP Modals
+let currentModalReportUrls = [];
+let walkinSelectedItems = [];
 let vipApprovalMembersDraft = [];
 let directVipMembersDraft = [];
-
+let currentWithdrawSub = "kyc";
 let adminPrintableBillHtml = "";
 let adminPrintableOrderId = "";
+let adminForegroundPushAttached = false;
 
+// =======================================================
+// 1. SHARED UTILITIES, DATE, ROLE & BILLING HELPERS
+// =======================================================
 function showMsg(msg, title) {
     if (typeof window.bhavyaAlert === "function") return window.bhavyaAlert(msg, title);
     alert(msg);
     return Promise.resolve();
 }
 
-function showAdminToast(msg, type = "success") {
+function showAdminToast(message, type = "info") {
     const box = document.getElementById("adminToastBox");
     if (!box) return;
     const t = document.createElement("div");
     t.className = `admin-toast ${type}`;
-    t.innerText = msg;
+    t.textContent = message;
     box.appendChild(t);
-    setTimeout(() => t.remove(), 3200);
+    setTimeout(() => t.remove(), 4000);
 }
 
 function escapeHtml(str) {
-    return String(str || "")
+    return String(str ?? "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
@@ -95,36 +99,49 @@ function escapeHtml(str) {
         .replace(/'/g, "&#39;");
 }
 
-function formatDateDisplay(val) {
-    if (!val) return "N/A";
-    try {
-        let d = (typeof val.toDate === "function") ? val.toDate() : (val.seconds ? new Date(val.seconds * 1000) : new Date(val));
-        if (isNaN(d.getTime())) return String(val);
-        return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) + " " +
-               d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
-    } catch (e) { return String(val); }
-}
-
-function formatShortDob(dobStr) {
-    const clean = String(dobStr || "").trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return clean;
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const [yyyy, mm, dd] = clean.split("-");
-    return `${dd}-${months[parseInt(mm, 10) - 1] || mm}-${yyyy}`;
+function generateCustomUserId(name, mobile) {
+    const cleanName = String(name || "USR").replace(/[^a-zA-Z]/g, "").toUpperCase();
+    const prefix = (cleanName + "XXX").slice(0, 3);
+    const digits = String(mobile || "").replace(/\D/g, "").slice(-4) || Math.floor(1000 + Math.random() * 9000);
+    return prefix + digits;
 }
 
 function getDateObj(val) {
     if (!val) return null;
-    try {
-        let d = (typeof val.toDate === "function") ? val.toDate() : (val.seconds ? new Date(val.seconds * 1000) : new Date(val));
-        return isNaN(d.getTime()) ? null : d;
-    } catch (e) { return null; }
+    if (typeof val.toDate === "function") return val.toDate();
+    if (val instanceof Date) return isNaN(val.getTime()) ? null : val;
+    if (typeof val === "object" && typeof val.seconds === "number") return new Date(val.seconds * 1000);
+    const parsed = new Date(val);
+    return isNaN(parsed.getTime()) ? null : parsed;
 }
 
 function getIsoDateStr(val) {
     const d = getDateObj(val);
     if (!d) return "";
-    return d.toISOString().split("T")[0];
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+}
+
+function formatDateDisplay(val) {
+    const d = getDateObj(val);
+    if (!d) return String(val || "-");
+    return d.toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+    });
+}
+
+function formatShortDob(dobStr) {
+    if (!dobStr) return "";
+    const m = String(dobStr).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return String(dobStr);
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return `${m[3]}-${months[parseInt(m[2], 10) - 1] || m[2]}-${m[1]}`;
 }
 
 function calcAgeYearsFromDob(dobStr) {
@@ -138,42 +155,51 @@ function calcAgeYearsFromDob(dobStr) {
     return (age >= 0 && age <= 120) ? age : "";
 }
 
-function generateCustomUserId(name, mobile) {
-    const cleanName = String(name || "USR").replace(/[^a-zA-Z]/g, "").toUpperCase();
-    const prefix = (cleanName + "XXX").slice(0, 3);
-    const digits = String(mobile || "").replace(/\D/g, "").slice(-4) || Math.floor(1000 + Math.random() * 9000);
-    return prefix + digits;
+function toggleGatePassword() {
+    const inp = document.getElementById("gatePassword");
+    const eye = document.getElementById("gatePassEye");
+    if (!inp) return;
+    const isPass = inp.type === "password";
+    inp.type = isPass ? "text" : "password";
+    if (eye) eye.className = isPass ? "fas fa-eye-slash" : "fas fa-eye";
 }
 
 function hasTabAccess(tabName) {
-    return (ROLE_PERMISSIONS[currentStaff.role] || []).includes(tabName);
+    const allowed = ROLE_PERMISSIONS[currentStaff.role] || [];
+    return allowed.includes(tabName);
 }
 
 function canManageBookingReports() {
-    return currentStaff.role === "super_admin" || currentStaff.role === "booking_staff" || currentStaff.role === "report_staff";
+    return ["super_admin", "booking_staff", "report_staff"].includes(currentStaff.role);
 }
 
 function canManageSampleCollection() {
-    return currentStaff.role === "super_admin" || currentStaff.role === "booking_staff" || currentStaff.role === "phlebo_staff";
+    return ["super_admin", "booking_staff", "phlebo_staff"].includes(currentStaff.role);
 }
 
 function canCancelBookings() {
-    return currentStaff.role === "super_admin" || currentStaff.role === "booking_staff";
+    return ["super_admin", "booking_staff"].includes(currentStaff.role);
+}
+
+function clearAllRealtimeListeners() {
+    liveUnsubscribers.forEach(unsub => {
+        try { if (typeof unsub === "function") unsub(); } catch (e) {}
+    });
+    liveUnsubscribers = [];
 }
 
 function getVipEntitlements(obj) {
-    const raw = (obj && obj.vip_entitlements) ? obj.vip_entitlements : {};
+    const e = (obj && obj.vip_entitlements) || {};
     return {
-        discount_enabled: raw.discount_enabled !== false,
-        include_blood_pkg: raw.include_blood_pkg !== false,
-        include_ecg_pft_pkg: raw.include_ecg_pft_pkg !== false
+        discount_enabled: e.discount_enabled !== false,
+        include_blood_pkg: e.include_blood_pkg !== false,
+        include_ecg_pft_pkg: e.include_ecg_pft_pkg !== false
     };
 }
 
 function computeVipB2bCost(memberCount, includeBloodPkg) {
     if (!includeBloodPkg) return 0;
-    const count = Math.max(1, Number(memberCount || 1));
-    return count * VIP_B2B_COST_PER_MEMBER;
+    return Math.max(1, Number(memberCount) || 1) * VIP_B2B_PER_MEMBER;
 }
 
 function isVipBloodBooking(booking) {
@@ -182,85 +208,201 @@ function isVipBloodBooking(booking) {
 }
 
 function getBookingEffectiveB2bCost(booking) {
-    const explicit = Number(booking.lab_cost || 0);
-    if (explicit > 0) return explicit;
-    const items = Array.isArray(booking.cart_items) ? booking.cart_items : [];
-    const vipBloodQty = items
-        .filter(i => String(i.service_id || "").toUpperCase() === "VIP-FREE-001")
-        .reduce((sum, i) => sum + Number(i.qty || 1), 0);
-    if (vipBloodQty > 0) {
-        return vipBloodQty * VIP_B2B_COST_PER_MEMBER;
+    if (!booking) return 0;
+    if (booking.lab_cost !== undefined && booking.lab_cost !== "" && Number(booking.lab_cost) > 0) {
+        return Number(booking.lab_cost);
     }
-    return 0;
+    if (isVipBloodBooking(booking)) {
+        const count = Array.isArray(booking.selected_members) && booking.selected_members.length > 0
+            ? booking.selected_members.length
+            : 1;
+        return count * VIP_B2B_PER_MEMBER;
+    }
+    const items = Array.isArray(booking.cart_items) ? booking.cart_items : [];
+    return items.reduce((sum, i) => sum + (Number(i.lab_cost || 0) * Number(i.qty || 1)), 0);
 }
 
-const EMAIL_SENDERS = {
-    contact: "Bhavya Diagnostics <contact@bhavyadiagnostics.com>",
-    booking: "Bhavya Diagnostics Booking <booking@bhavyadiagnostics.com>",
-    report:  "Bhavya Diagnostics Reports <report@bhavyadiagnostics.com>"
-};
+async function sendAutoEmail({ type = "contact", to = "", replyTo = "", subject = "", html = "" }) {
+    if (!to || !String(to).includes("@")) return;
+    const fromEmail = type === "report"
+        ? "Bhavya Diagnostics Reports <report@bhavyadiagnostics.com>"
+        : (type === "booking"
+            ? "Bhavya Diagnostics Bookings <booking@bhavyadiagnostics.com>"
+            : "Bhavya Diagnostics <contact@bhavyadiagnostics.com>");
 
-async function sendAutoEmail({ type = "contact", to, subject, html, replyTo = "contact@bhavyadiagnostics.com" }) {
-    if (!to) return;
-    const recipients = (Array.isArray(to) ? to : [to]).filter(e => e && String(e).includes("@"));
-    if (recipients.length === 0) return;
-
-    return db.collection("mail").add({
-        from: EMAIL_SENDERS[type] || EMAIL_SENDERS.contact,
-        replyTo: replyTo,
-        to: recipients,
-        message: { subject: subject, html: html }
-    }).catch(err => console.error("Email trigger error:", err));
+    try {
+        await db.collection("mail").add({
+            from: fromEmail,
+            replyTo: replyTo || "contact@bhavyadiagnostics.com",
+            to: [String(to).trim()],
+            message: {
+                subject: String(subject || "Update from Bhavya Diagnostics"),
+                html: String(html || "")
+            },
+            created_at: firebase.firestore.FieldValue.serverTimestamp()
+        });
+    } catch (err) {
+        console.warn("Auto email queue skipped:", err.message);
+    }
 }
 
-function queuePushNotification({ target = "user", uid = "", mobile = "", title, body, url = "/patient_dashboard/patient_dashboard.html", type = "general" }) {
-    if (target !== "all" && !uid && !mobile) return Promise.resolve();
-    return db.collection("push_notifications").add({
+async function queuePushNotification({
+    target = "user",
+    uid = "",
+    mobile = "",
+    title = "Bhavya Diagnostics",
+    body = "",
+    url = "/patient_dashboard/patient_dashboard.html",
+    type = "general",
+    image_url = ""
+}) {
+    if (target !== "all" && !uid && !mobile) return;
+    const cleanMob = String(mobile || "").replace(/\D/g, "").slice(-10);
+    const payload = {
         target: target,
         uid: String(uid || ""),
-        mobile: String(mobile || ""),
+        mobile: cleanMob,
         title: String(title || "Bhavya Diagnostics"),
         body: String(body || ""),
-        url: String(url),
-        type: String(type),
+        url: String(url || "/patient_dashboard/patient_dashboard.html"),
+        type: String(type || "general"),
         status: "pending",
         sent_by: currentStaff.email || "admin",
         created_at: firebase.firestore.FieldValue.serverTimestamp()
-    }).catch(err => console.warn("Push queue error:", err.message));
-}
-
-// =======================================================
-// 2. STRICT AUTH, PASSWORD TOGGLE & ROLE-BASED ACCESS
-// =======================================================
-function toggleGatePassword() {
-    const inp = document.getElementById("gatePassword");
-    const eye = document.getElementById("gatePassEye");
-    if (!inp) return;
-    if (inp.type === "password") {
-        inp.type = "text";
-        if (eye) { eye.classList.remove("fa-eye"); eye.classList.add("fa-eye-slash"); }
-    } else {
-        inp.type = "password";
-        if (eye) { eye.classList.remove("fa-eye-slash"); eye.classList.add("fa-eye"); }
+    };
+    if (image_url && String(image_url).startsWith("http")) {
+        payload.image_url = String(image_url).trim();
+    }
+    try {
+        await db.collection("push_notifications").add(payload);
+    } catch (err) {
+        console.warn("Push notification queue error:", err.message);
     }
 }
 
-function clearAllRealtimeListeners() {
-    liveUnsubscribers.forEach(unsub => {
-        try { if (typeof unsub === "function") unsub(); } catch (e) {}
-    });
-    liveUnsubscribers = [];
-    initialBookingsLoaded = false;
+// =======================================================
+// 1B. ADMIN & STAFF ROLE-BASED PUSH ALERTS (admin_fcm_tokens)
+// =======================================================
+function updateAdminPushBtnUI(enabled) {
+    const btn = document.getElementById("btnEnableAdminPush");
+    if (!btn) return;
+    if (enabled) {
+        btn.classList.add("active");
+        btn.innerHTML = '<i class="fas fa-bell"></i> Alerts ON';
+        btn.title = "Admin Push Alerts Active on This Device (Click to Refresh Token)";
+    } else {
+        btn.classList.remove("active");
+        btn.innerHTML = '<i class="fas fa-bell"></i> Alerts';
+        btn.title = "Enable Admin Push Alerts on This Device";
+    }
 }
 
+async function saveAdminFcmToken(token) {
+    if (!token || !currentStaff.email) return;
+    const safeEmail = currentStaff.email.replace(/[^a-zA-Z0-9]/g, "_");
+    const tokenSuffix = token.replace(/[^a-zA-Z0-9]/g, "").slice(-18);
+    // Unique per staff + device so same admin can get alerts on both Mobile & PC
+    const docId = `${safeEmail}_${tokenSuffix}`;
+    const isMobile = /android|iphone|ipad|ipod/i.test(navigator.userAgent || "");
+
+    await db.collection("admin_fcm_tokens").doc(docId).set({
+        token: token,
+        email: currentStaff.email,
+        name: currentStaff.name || "Admin",
+        role: currentStaff.role || "super_admin",
+        status: "active",
+        device: isMobile ? "mobile" : "desktop",
+        updated_at: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+}
+
+function attachAdminForegroundPushListener(messaging) {
+    if (adminForegroundPushAttached || !messaging || typeof messaging.onMessage !== "function") return;
+    adminForegroundPushAttached = true;
+
+    messaging.onMessage((payload) => {
+        const notif = (payload && payload.notification) || {};
+        const data = (payload && payload.data) || {};
+        const title = notif.title || data.title || "Admin Alert";
+        const body = notif.body || data.body || "";
+        showAdminToast(body ? `${title} — ${body}` : title, "success");
+    });
+}
+
+async function enableAdminPushNotifications(silent = false) {
+    try {
+        if (typeof Notification === "undefined" || !("serviceWorker" in navigator)) {
+            if (!silent) showMsg("Push notifications are not supported on this browser.", "Unsupported Browser");
+            return false;
+        }
+        if (typeof firebase === "undefined" || typeof firebase.messaging !== "function") {
+            if (!silent) showMsg("Messaging SDK is still loading. Please refresh and try again.", "Please Wait");
+            return false;
+        }
+
+        let permission = Notification.permission;
+        if (permission === "default") {
+            if (silent) {
+                updateAdminPushBtnUI(false);
+                return false;
+            }
+            permission = await Notification.requestPermission();
+        }
+
+        if (permission !== "granted") {
+            updateAdminPushBtnUI(false);
+            if (!silent) {
+                showMsg("Notifications are blocked for this site. Please allow Notifications in browser site settings.", "Permission Blocked");
+            }
+            return false;
+        }
+
+        const swReg = await navigator.serviceWorker.register("/firebase-messaging-sw.js");
+        await navigator.serviceWorker.ready;
+
+        const messaging = firebase.messaging();
+        attachAdminForegroundPushListener(messaging);
+
+        const token = await messaging.getToken({
+            vapidKey: BHAVYA_FCM_VAPID_KEY,
+            serviceWorkerRegistration: swReg
+        });
+
+        if (token) {
+            await saveAdminFcmToken(token);
+            updateAdminPushBtnUI(true);
+            if (!silent) {
+                showAdminToast(`🔔 Role-based Admin Alerts ON (${currentStaff.role.replace("_", " ")})!`, "success");
+            }
+            return true;
+        }
+        return false;
+    } catch (err) {
+        console.warn("Admin Push init error:", err);
+        if (!silent) showAdminToast("Could not enable alerts on this device.", "error");
+        return false;
+    }
+}
+
+function initAdminPushSyncOnLogin() {
+    if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+        enableAdminPushNotifications(true);
+    } else {
+        updateAdminPushBtnUI(false);
+    }
+}
+
+// =======================================================
+// 2. AUTH GATE & ROLE VERIFICATION
+// =======================================================
 firebase.auth().onAuthStateChanged(async (user) => {
     const gate = document.getElementById("adminLoginGate");
     const app = document.getElementById("adminAppWrapper");
 
     if (!user || !user.email) {
         clearAllRealtimeListeners();
-        gate.style.display = "flex";
-        app.style.display = "none";
+        if (gate) gate.style.display = "flex";
+        if (app) app.style.display = "none";
         return;
     }
 
@@ -312,11 +454,12 @@ firebase.auth().onAuthStateChanged(async (user) => {
     document.getElementById("loggedStaffRole").innerText = roleLabelMap[role] || role.replace("_", " ");
 
     applyRolePermissions(role);
-    gate.style.display = "none";
-    app.style.display = "block";
+    if (gate) gate.style.display = "none";
+    if (app) app.style.display = "block";
 
     await loadSheetRulesAndCatalog();
     startRealtimeAdminListeners();
+    initAdminPushSyncOnLogin();
 });
 
 async function handleGateLogin() {
@@ -382,7 +525,6 @@ function switchMainTab(tabName) {
 function closeAllModals() {
     document.querySelectorAll(".modal-backdrop").forEach(m => m.classList.remove("active"));
 }
-
 // =======================================================
 // 3. LOAD SHEET RULES & SERVICES CATALOG
 // =======================================================
@@ -482,6 +624,20 @@ function startRealtimeAdminListeners() {
                 if (allowed.includes("pnl")) calculateProfitAndLoss();
             }, (err) => console.warn("VIP listener:", err.message));
             liveUnsubscribers.push(uVip);
+        }
+
+        if (allowed.includes("patients")) {
+            const uVipEdits = db.collection("vip_edit_requests").onSnapshot((snap) => {
+                allVipEditRequests = [];
+                snap.forEach(doc => {
+                    const d = doc.data();
+                    const ts = getDateObj(d.created_at || d.updated_at);
+                    allVipEditRequests.push({ docId: doc.id, ...d, tsMillis: ts ? ts.getTime() : 0 });
+                });
+                allVipEditRequests.sort((a, b) => b.tsMillis - a.tsMillis);
+                renderVipEditRequestsTable();
+            }, (err) => console.warn("VIP Edit Requests listener:", err.message));
+            liveUnsubscribers.push(uVipEdits);
         }
     }
 
@@ -812,7 +968,6 @@ function buildBookingRowHtml(b, isCampView = false) {
         ? ` <span style="font-size:11px; color:var(--primary); font-weight:700;">(${escapeHtml([b.patient_age ? b.patient_age + "Y" : "", b.patient_gender || ""].filter(Boolean).join(" / "))})</span>`
         : "";
 
-    // Highlight exact DOB & Sector/Area pills
     const dobPillHtml = b.patient_dob
         ? `<span class="meta-dob-pill"><i class="fas fa-birthday-cake"></i> DOB: ${escapeHtml(formatShortDob(b.patient_dob))}</span>`
         : "";
@@ -2022,15 +2177,17 @@ async function submitRetestReport() {
         btn.innerHTML = '<i class="fas fa-paper-plane"></i> Upload Re-test PDF &amp; Email Patient';
     }
 }
-
 // =======================================================
-// 9. VIP APPLICATIONS, SPELLING FIX, BENEFIT CONTROL & DIRECT VIP GRANT
+// 9. VIP APPLICATIONS, VIP NAME EDIT REQUESTS & DIRECT VIP
 // =======================================================
 function switchPatientSubTab(sub) {
-    document.getElementById("subtab-vip").classList.toggle("active", sub === "vip");
-    document.getElementById("subtab-allpatients").classList.toggle("active", sub === "allpatients");
-    document.getElementById("subpanel-vip").style.display = sub === "vip" ? "block" : "none";
-    document.getElementById("subpanel-allpatients").style.display = sub === "allpatients" ? "block" : "none";
+    ["vip", "vipedits", "allpatients"].forEach(k => {
+        const tabBtn = document.getElementById(`subtab-${k}`);
+        const panel = document.getElementById(`subpanel-${k}`);
+        if (tabBtn) tabBtn.classList.toggle("active", k === sub);
+        if (panel) panel.style.display = k === sub ? "block" : "none";
+    });
+    if (sub === "vipedits") renderVipEditRequestsTable();
 }
 
 function buildBenefitBadgesHtml(entitlements) {
@@ -2109,6 +2266,344 @@ function renderVipTable() {
     }).join("");
 }
 
+// =======================================================
+// VIP MEMBER NAME / DOB / GENDER CHANGE REQUESTS (ACCEPT & APPLY)
+// =======================================================
+function renderVipEditRequestsTable() {
+    const tbody = document.getElementById("vipEditRequestsBody");
+    const mainBadge = document.getElementById("vipEditMainBadge");
+    const subBadge = document.getElementById("vipEditCountBadge");
+
+    const pendingCount = allVipEditRequests.filter(r => String(r.status || "pending").toLowerCase() === "pending").length;
+    [mainBadge, subBadge].forEach(el => {
+        if (!el) return;
+        el.innerText = pendingCount;
+        el.style.display = pendingCount > 0 ? "inline-block" : "none";
+    });
+
+    if (!tbody) return;
+
+    const search = (document.getElementById("vipEditSearchInput")?.value || "").toLowerCase().trim();
+    const statusFilter = (document.getElementById("vipEditStatusFilter")?.value || "ALL").toLowerCase();
+
+    const filtered = allVipEditRequests.filter(r => {
+        const st = String(r.status || "pending").toLowerCase();
+        if (statusFilter !== "all" && st !== statusFilter) return false;
+        if (search) {
+            const hay = `${r.user_id || ""} ${r.patient_name || ""} ${r.mobile || ""} ${r.old_name || ""} ${r.new_name || ""} ${r.reason || ""}`.toLowerCase();
+            if (!hay.includes(search)) return false;
+        }
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-row-cell" style="text-align:center; padding:26px; color:#64748b;">No VIP member name/detail change requests found.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = filtered.map(r => {
+        const st = String(r.status || "pending").toLowerCase();
+        const badgeCls = st === "approved" ? "b-completed" : (st === "rejected" ? "b-cancelled" : "b-pending");
+        const stLabel = st === "approved" ? "Accepted & Applied" : (st === "rejected" ? "Rejected" : "Pending");
+
+        const cleanMob = String(r.mobile || "").replace(/\D/g, "").slice(-10);
+        const callBtn = cleanMob.length === 10
+            ? ` <a href="tel:${cleanMob}" style="color:#059669; font-weight:800; text-decoration:none; margin-left:6px;"><i class="fas fa-phone-alt"></i> Call</a>`
+            : "";
+
+        const oldMeta = [r.old_dob ? `DOB: ${formatShortDob(r.old_dob)}` : "", r.old_gender || ""].filter(Boolean).join(" • ") || "-";
+        const newMeta = [r.new_dob ? `DOB: ${formatShortDob(r.new_dob)}` : "", r.new_gender || ""].filter(Boolean).join(" • ") || "Keep Existing";
+
+        const actionHtml = st === "pending"
+            ? `<button class="btn-act btn-green btn-full" onclick="openVipEditReviewModal('${escapeHtml(r.docId)}')"><i class="fas fa-check-double"></i> Review / Accept &amp; Apply</button>`
+            : `<small style="color:#64748b;">${escapeHtml(r.admin_remarks || (st === "approved" ? "Applied" : "Rejected"))}</small>${r.handled_by ? `<br><small style="color:#94a3b8;">By: ${escapeHtml(r.handled_by)}</small>` : ""}`;
+
+        return `
+        <tr>
+            <td data-label="Date & User ID"><strong>${escapeHtml(r.user_id || String(r.uid || "").slice(0, 8))}</strong><br><small style="color:#64748b;">${formatDateDisplay(r.created_at)}</small></td>
+            <td data-label="Patient & Mobile"><strong>${escapeHtml(r.patient_name || r.old_name || "Patient")}</strong><br><small>📞 ${escapeHtml(r.mobile || "-")}${callBtn}</small></td>
+            <td data-label="Current (Old)">
+                <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:6px 9px; color:#991b1b;">
+                    <strong>${escapeHtml(r.old_name || "-")}</strong><br>
+                    <small>${escapeHtml(oldMeta)}</small>
+                </div>
+            </td>
+            <td data-label="Requested (New)">
+                <div style="background:#ecfdf5; border:1px solid #6ee7b7; border-radius:8px; padding:6px 9px; color:#065f46;">
+                    <strong>${escapeHtml(r.new_name || r.old_name || "-")}</strong><br>
+                    <small>${escapeHtml(newMeta)}</small>
+                </div>
+            </td>
+            <td data-label="Reason & Status">
+                <span class="badge ${badgeCls}">${stLabel}</span>
+                <div style="margin-top:4px; font-size:11.5px; color:#475569;">${escapeHtml(r.reason || "Spelling / Detail correction")}</div>
+            </td>
+            <td data-label="Action"><div class="actions-wrap">${actionHtml}</div></td>
+        </tr>`;
+    }).join("");
+}
+
+function openVipEditReviewModal(docId) {
+    if (!hasTabAccess("patients")) return;
+    const req = allVipEditRequests.find(r => r.docId === docId);
+    if (!req) return;
+
+    document.getElementById("verDocId").value = docId;
+    document.getElementById("verPatientUid").value = req.uid || "";
+    document.getElementById("verMemberId").value = req.member_id || "";
+    document.getElementById("verAccountInfo").innerText = `${req.patient_name || req.old_name || "Patient"} (${req.user_id || req.uid || ""}) • ${req.mobile || "-"}`;
+
+    document.getElementById("verOldSummary").innerHTML = `
+        <div><strong>Name:</strong> ${escapeHtml(req.old_name || "-")}</div>
+        <div><strong>DOB:</strong> ${escapeHtml(req.old_dob ? formatShortDob(req.old_dob) : "-")}</div>
+        <div><strong>Gender:</strong> ${escapeHtml(req.old_gender || "-")}</div>
+    `;
+
+    document.getElementById("verNewSummary").innerHTML = `
+        <div><strong>Name:</strong> ${escapeHtml(req.new_name || req.old_name || "-")}</div>
+        <div><strong>DOB:</strong> ${escapeHtml(req.new_dob ? formatShortDob(req.new_dob) : (req.old_dob ? formatShortDob(req.old_dob) : "-"))}</div>
+        <div><strong>Gender:</strong> ${escapeHtml(req.new_gender || req.old_gender || "-")}</div>
+    `;
+
+    document.getElementById("verPatientReasonTxt").innerText = req.reason || "No reason provided";
+    document.getElementById("verFinalName").value = req.new_name || req.old_name || "";
+    const finalDobEl = document.getElementById("verFinalDob");
+    if (finalDobEl) {
+        finalDobEl.max = new Date().toISOString().split("T")[0];
+        finalDobEl.value = req.new_dob || req.old_dob || "";
+    }
+    document.getElementById("verFinalGender").value = req.new_gender || req.old_gender || "";
+    document.getElementById("verAdminRemarks").value = req.admin_remarks || "";
+
+    document.getElementById("vipEditReviewModal").classList.add("active");
+}
+
+async function processVipEditRequest(decision) {
+    if (!hasTabAccess("patients")) return;
+    const docId = document.getElementById("verDocId").value;
+    const req = allVipEditRequests.find(r => r.docId === docId);
+    if (!req) return;
+
+    const uid = document.getElementById("verPatientUid").value || req.uid || "";
+    const targetMemberId = document.getElementById("verMemberId").value || req.member_id || "";
+    const finalName = document.getElementById("verFinalName").value.trim();
+    const finalDob = document.getElementById("verFinalDob").value.trim();
+    const finalGender = document.getElementById("verFinalGender").value.trim();
+    const remarks = document.getElementById("verAdminRemarks").value.trim();
+
+    if (decision === "approved" && !finalName) {
+        return showMsg("Please enter the final corrected Full Name before applying.", "Name Required");
+    }
+    if (decision === "rejected" && !remarks) {
+        return showMsg("Please enter Admin Remarks explaining why this change request was rejected.", "Remarks Required");
+    }
+
+    const btnAcc = document.getElementById("btnAcceptApplyVipEdit");
+    const btnRej = document.getElementById("btnRejectVipEdit");
+    btnAcc.disabled = true;
+    btnRej.disabled = true;
+
+    try {
+        if (decision === "approved") {
+            if (!uid) throw new Error("Patient UID missing in request.");
+
+            const pRef = db.collection("patients").doc(uid);
+            const pSnap = await pRef.get();
+            if (!pSnap.exists) throw new Error("Patient record not found.");
+
+            const pData = pSnap.data();
+            const oldName = String(req.old_name || "").trim();
+            const oldNameLow = oldName.toLowerCase();
+
+            // 1. Update saved_members array (preserving vip_locked: true)
+            let savedList = Array.isArray(pData.saved_members) ? [...pData.saved_members] : [];
+            let matchedIdx = -1;
+            if (targetMemberId) {
+                matchedIdx = savedList.findIndex(m => String(m.id || "") === String(targetMemberId));
+            }
+            if (matchedIdx === -1 && oldNameLow) {
+                matchedIdx = savedList.findIndex(m => String(m.name || "").trim().toLowerCase() === oldNameLow);
+            }
+
+            const existingMem = matchedIdx > -1 ? savedList[matchedIdx] : null;
+            const resolvedDob = finalDob || (existingMem && existingMem.dob) || req.old_dob || "";
+            const resolvedGender = finalGender || (existingMem && existingMem.gender) || req.old_gender || "";
+            const resolvedAge = resolvedDob ? calcAgeYearsFromDob(resolvedDob) : ((existingMem && existingMem.age) || "");
+            const resolvedId = (existingMem && existingMem.id) || targetMemberId || `vip_mem_${Date.now()}`;
+
+            const updatedMemObj = {
+                ...(existingMem || {}),
+                id: resolvedId,
+                name: finalName,
+                dob: resolvedDob,
+                age: resolvedAge,
+                gender: resolvedGender,
+                is_vip_member: true,
+                vip_locked: true
+            };
+
+            if (matchedIdx > -1) {
+                savedList[matchedIdx] = updatedMemObj;
+            } else {
+                savedList.unshift(updatedMemObj);
+            }
+
+            // 2. Update vipMembers string array
+            let vipNames = Array.isArray(pData.vipMembers) ? [...pData.vipMembers] : [];
+            let vipIdx = vipNames.findIndex(n => String(n || "").trim().toLowerCase() === oldNameLow);
+            if (vipIdx > -1) {
+                vipNames[vipIdx] = finalName;
+            } else if (matchedIdx > -1 && matchedIdx < vipNames.length) {
+                vipNames[matchedIdx] = finalName;
+            } else if (vipNames.length === 0) {
+                vipNames = [finalName];
+            }
+
+            // 3. Replace old name in claimed-by arrays so corrected name doesn't double-claim
+            const replaceInList = (arr) => {
+                if (!Array.isArray(arr)) return arr || [];
+                return arr.map(n => (String(n || "").trim().toLowerCase() === oldNameLow ? finalName : n));
+            };
+            const updatedBloodClaimed = replaceInList(pData.vip_blood_claimed_by);
+            const updatedEcgClaimed = replaceInList(pData.vip_ecg_pft_claimed_by);
+
+            // 4. Update vip_details object (member1_name, member2_name, member3_name, members_list)
+            const userId = pData.user_id || req.user_id || generateCustomUserId(vipNames[0] || finalName, pData.mobile);
+            const vd = { ...(pData.vip_details || {}) };
+            if (oldNameLow && String(vd.member1_name || "").trim().toLowerCase() === oldNameLow) vd.member1_name = finalName;
+            if (oldNameLow && String(vd.member2_name || "").trim().toLowerCase() === oldNameLow) vd.member2_name = finalName;
+            if (oldNameLow && String(vd.member3_name || "").trim().toLowerCase() === oldNameLow) vd.member3_name = finalName;
+            if (vipNames[0]) vd.member1_name = vipNames[0];
+            if (vipNames[1]) vd.member2_name = vipNames[1];
+            if (vipNames[2]) vd.member3_name = vipNames[2];
+
+            const vipSavedOnly = savedList.filter(m => m.is_vip_member || m.vip_locked);
+            vd.members_list = vipSavedOnly.map((m, idx) => ({
+                ...m,
+                member_id: `${userId}_M${idx + 1}`
+            }));
+
+            const patientPatch = {
+                saved_members: savedList,
+                vipMembers: vipNames,
+                vip_blood_claimed_by: updatedBloodClaimed,
+                vip_ecg_pft_claimed_by: updatedEcgClaimed,
+                vip_details: vd,
+                updated_at: firebase.firestore.FieldValue.serverTimestamp()
+            };
+
+            const isPrimaryMember =
+                vipIdx === 0 ||
+                matchedIdx === 0 ||
+                (oldNameLow && String(pData.name || pData.patient_name || "").trim().toLowerCase() === oldNameLow);
+
+            if (isPrimaryMember) {
+                patientPatch.name = finalName;
+                patientPatch.patient_name = finalName;
+                if (resolvedDob) patientPatch.dob = resolvedDob;
+                if (resolvedAge !== "") patientPatch.age = resolvedAge;
+                if (resolvedGender) patientPatch.gender = resolvedGender;
+            }
+
+            await pRef.set(patientPatch, { merge: true });
+
+            // Mirror to members subcollection
+            pRef.collection("members").doc(resolvedId).set({
+                ...updatedMemObj,
+                uid: uid,
+                updated_at: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true }).catch(() => {});
+
+            // Sync vip_requests/{uid} if present
+            const vrRef = db.collection("vip_requests").doc(uid);
+            const vrSnap = await vrRef.get().catch(() => null);
+            if (vrSnap && vrSnap.exists) {
+                await vrRef.set({
+                    patient_name: isPrimaryMember ? finalName : (vrSnap.data().patient_name || finalName),
+                    members: vipNames,
+                    members_details: vipSavedOnly,
+                    updated_at: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true }).catch(() => {});
+            }
+
+            await db.collection("vip_edit_requests").doc(docId).update({
+                status: "approved",
+                applied_name: finalName,
+                applied_dob: resolvedDob,
+                applied_gender: resolvedGender,
+                admin_remarks: remarks || "Correction accepted & applied",
+                handled_by: currentStaff.name,
+                handled_at: firebase.firestore.FieldValue.serverTimestamp()
+            });
+
+            const emailTo = req.email || pData.email || "";
+            if (emailTo && emailTo.includes("@")) {
+                await sendAutoEmail({
+                    type: "contact",
+                    to: emailTo,
+                    subject: "VIP Member Detail Updated - Bhavya Diagnostics",
+                    html: `<p>Dear <b>${escapeHtml(finalName)}</b>,</p>
+                           <p>Your VIP member detail correction request has been <b>Accepted &amp; Applied</b>.</p>
+                           <p style="background:#ecfdf5;border:1px solid #6ee7b7;padding:10px 12px;border-radius:8px;">
+                             <b>Updated Name:</b> ${escapeHtml(finalName)}<br>
+                             ${resolvedDob ? `<b>DOB:</b> ${escapeHtml(formatShortDob(resolvedDob))}<br>` : ""}
+                             ${resolvedGender ? `<b>Gender:</b> ${escapeHtml(resolvedGender)}` : ""}
+                           </p>
+                           <p style="font-size:12px;color:#64748b;">Your updated VIP ID Card is live on your Patient Dashboard. Helpline: 89501 12467.</p>`
+                });
+            }
+
+            queuePushNotification({
+                uid: uid,
+                mobile: req.mobile || pData.mobile || "",
+                title: "✅ VIP Member Details Updated",
+                body: `Your correction (${oldName || "Member"} → ${finalName}) has been accepted & updated on your VIP Card.`,
+                url: "/patient_dashboard/patient_dashboard.html",
+                type: "vip"
+            });
+
+            showAdminToast(`✅ VIP Member updated: ${oldName || "Member"} → ${finalName}`, "success");
+        } else {
+            await db.collection("vip_edit_requests").doc(docId).update({
+                status: "rejected",
+                admin_remarks: remarks,
+                handled_by: currentStaff.name,
+                handled_at: firebase.firestore.FieldValue.serverTimestamp()
+            });
+
+            if (req.email && req.email.includes("@")) {
+                await sendAutoEmail({
+                    type: "contact",
+                    to: req.email,
+                    subject: "VIP Member Edit Request Update - Bhavya Diagnostics",
+                    html: `<p>Dear <b>${escapeHtml(req.patient_name || req.old_name || "Patient")}</b>,</p>
+                           <p>Your VIP member detail change request could not be approved.</p>
+                           <p><b>Reason:</b> ${escapeHtml(remarks)}</p>
+                           <p style="font-size:12px;color:#64748b;">For assistance, call/WhatsApp 89501 12467.</p>`
+                });
+            }
+
+            queuePushNotification({
+                uid: uid,
+                mobile: req.mobile || "",
+                title: "VIP Member Edit Request Update",
+                body: `Request not approved. Reason: ${remarks}`,
+                url: "/patient_dashboard/patient_dashboard.html",
+                type: "vip"
+            });
+
+            showAdminToast("VIP Member edit request rejected.", "error");
+        }
+
+        closeAllModals();
+    } catch (err) {
+        showMsg("Error processing VIP edit request: " + err.message, "Error");
+    } finally {
+        btnAcc.disabled = false;
+        btnRej.disabled = false;
+    }
+}
+
 function viewBase64Image(uid) {
     const req = allVipRequests.find(v => v.uid === uid);
     if (!req || !req.payment_screenshot || !String(req.payment_screenshot).startsWith("data:image/")) return;
@@ -2121,7 +2616,6 @@ function viewBase64Image(uid) {
     }
 }
 
-// Helper to render editable VIP Member rows in either Approval Modal or Direct VIP Modal
 function renderEditableVipMemberList(containerId, draftArr, modePrefix) {
     const box = document.getElementById(containerId);
     if (!box) return;
@@ -2199,7 +2693,6 @@ function openVipReviewModal(uid) {
     const ssBox = document.getElementById("vipModalScreenshotBox");
     ssBox.innerHTML = req.payment_screenshot ? `<img src="${req.payment_screenshot}" style="max-height:190px; border-radius:10px; border:1px solid #cbd5e1;">` : "";
 
-    // Build editable members list from request or patient saved_members
     if (Array.isArray(req.members_details) && req.members_details.length > 0) {
         vipApprovalMembersDraft = req.members_details.map((m, i) => ({
             id: m.id || `vip_mem_${i + 1}`,
@@ -2240,7 +2733,6 @@ function mergeVipLockedMembersIntoSaved(existingSavedMembers, cleanedVipMembers)
     (Array.isArray(existingSavedMembers) ? existingSavedMembers : []).forEach(em => {
         const low = String(em.name || "").trim().toLowerCase();
         if (!low || vipNamesLower.has(low)) return;
-        // Keep only non-VIP family members (drop old renamed VIP duplicates that had vip_locked)
         if (em.vip_locked === true || em.is_vip_member === true) return;
         result.push({ ...em, is_vip_member: false, vip_locked: false });
     });
@@ -2567,7 +3059,6 @@ function openDirectVipModal(uid) {
     document.getElementById("dvCbBlood").checked = ent.include_blood_pkg;
     document.getElementById("dvCbEcgPft").checked = ent.include_ecg_pft_pkg;
 
-    // Load current VIP members (or primary patient if granting fresh VIP)
     const saved = Array.isArray(p.saved_members) ? p.saved_members : [];
     const lockedVipSaved = saved.filter(m => m.is_vip_member || m.vip_locked);
 
@@ -2734,7 +3225,6 @@ async function submitDirectVipGrant() {
             updated_at: firebase.firestore.FieldValue.serverTimestamp()
         }, { merge: true });
 
-        // Upsert vip_requests/{uid} so Admin VIP Table & P&L track revenue & B2B cost accurately
         await db.collection("vip_requests").doc(uid).set({
             uid: uid,
             user_id: userId,
@@ -2936,7 +3426,7 @@ async function submitAdminWalletAdjustment() {
 }
 
 // =======================================================
-// 10. PROMO CODE MANAGER & PUSH BROADCAST (SUPER ADMIN)
+// 10. PROMO CODE MANAGER & PUSH BROADCAST (WITH BANNER IMAGE)
 // =======================================================
 function renderPromoTable() {
     const tbody = document.getElementById("promoTableBody");
@@ -3020,11 +3510,15 @@ function renderPushHistoryTable() {
         const st = String(p.status || "pending").toLowerCase();
         const badge = st === "sent" ? "b-completed" : (st === "error" ? "b-cancelled" : "b-pending");
         const targetTxt = p.target === "all" ? "ALL APP USERS" : (p.mobile || p.uid || "User");
+        const bannerThumb = (p.image_url && String(p.image_url).startsWith("http"))
+            ? `<div style="margin-top:6px;"><a href="${escapeHtml(p.image_url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(p.image_url)}" alt="Banner" style="max-height:54px; max-width:120px; border-radius:7px; border:1px solid #cbd5e1; object-fit:cover; display:block;"></a></div>`
+            : "";
+
         return `
         <tr>
             <td data-label="Date"><small>${formatDateDisplay(p.created_at || p.processed_at)}</small></td>
             <td data-label="Target"><span class="badge b-confirmed">${escapeHtml(targetTxt)}</span><br><small style="color:#64748b;">${escapeHtml(String(p.type || "general").toUpperCase())}</small></td>
-            <td data-label="Message"><strong>${escapeHtml(p.title || "-")}</strong><br><small style="color:#475569;">${escapeHtml(p.body || "-")}</small></td>
+            <td data-label="Message & Banner"><strong>${escapeHtml(p.title || "-")}</strong><br><small style="color:#475569;">${escapeHtml(p.body || "-")}</small>${bannerThumb}</td>
             <td data-label="Status"><span class="badge ${badge}">${escapeHtml(st)}</span>${p.sent_count !== undefined ? `<br><small style="color:#059669; font-weight:700;">Delivered: ${Number(p.sent_count || 0)}</small>` : ""}</td>
         </tr>`;
     }).join("");
@@ -3035,29 +3529,56 @@ async function sendBroadcastPushNotification() {
     const title = document.getElementById("pushTitleInput").value.trim();
     const body = document.getElementById("pushBodyInput").value.trim();
     const url = document.getElementById("pushUrlSelect").value;
+    const fileInput = document.getElementById("pushBannerFileInput");
+    const manualImgUrl = String(document.getElementById("pushBannerUrlInput")?.value || "").trim();
 
     if (!title || !body) {
         return showMsg("Please enter both Notification Title and Message.", "Missing Details");
     }
-    if (!confirm(`Send this closed-app Push Notification to ALL registered Bhavya Diagnostics app users?\n\nTitle: ${title}\nMessage: ${body}`)) {
+
+    const hasBannerFile = !!(fileInput && fileInput.files && fileInput.files.length > 0);
+    const bannerConfirmNote = (hasBannerFile || manualImgUrl.startsWith("http")) ? "\nBanner Image: Attached ✅" : "";
+
+    if (!confirm(`Send this closed-app Push Notification to ALL registered Bhavya Diagnostics app users?\n\nTitle: ${title}\nMessage: ${body}${bannerConfirmNote}`)) {
         return;
     }
 
     const btn = document.getElementById("btnSendBroadcastPush");
     btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
+    btn.innerHTML = hasBannerFile
+        ? '<i class="fas fa-spinner fa-spin"></i> Uploading Banner & Sending...'
+        : '<i class="fas fa-spinner fa-spin"></i> Sending...';
 
     try {
+        let finalImageUrl = manualImgUrl.startsWith("http") ? manualImgUrl : "";
+
+        if (hasBannerFile) {
+            if (!storage) throw new Error("Firebase Storage unavailable for banner upload.");
+            const file = fileInput.files[0];
+            const safeName = `banner_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+            const uploadSnap = await storage.ref().child(`push_banners/${safeName}`).put(file);
+            finalImageUrl = await uploadSnap.ref.getDownloadURL();
+        }
+
         await queuePushNotification({
             target: "all",
             title: title,
             body: body,
             url: url,
-            type: "promo"
+            type: "promo",
+            image_url: finalImageUrl
         });
+
         document.getElementById("pushTitleInput").value = "";
         document.getElementById("pushBodyInput").value = "";
-        showAdminToast("🔔 Broadcast Push Notification queued for all app users!", "success");
+        if (typeof clearPushBannerSelection === "function") clearPushBannerSelection();
+
+        showAdminToast(
+            finalImageUrl
+                ? "🔔 Rich Image Push Notification queued for all app users!"
+                : "🔔 Broadcast Push Notification queued for all app users!",
+            "success"
+        );
     } catch (err) {
         showMsg("Error sending push alert: " + err.message, "Error");
     } finally {
@@ -3349,7 +3870,6 @@ function getPnlComputedSnapshot() {
         const isPaid = String(b.payment_status || "").toUpperCase().includes("PAID");
 
         if (isCompleted || isPaid) bookingRev += Number(b.final_total || 0);
-        // Count non-VIP-FREE-001 completed bookings here; VIP Blood Package B2B (₹800/M) is counted cleanly under VIP B2B below to avoid double counting
         if (isCompleted && !isVipBloodBooking(b)) {
             bookingLabCost += Number(b.lab_cost || 0);
         }
@@ -3633,7 +4153,6 @@ function exportAdminDataToExcel(scope = "all") {
         return;
     }
 
-    // Fallback CSV if SheetJS CDN unavailable
     const first = sheets[0];
     if (!first || first.rows.length === 0) return showMsg("No records available to export.", "Empty Data");
     const headers = Object.keys(first.rows[0]);
@@ -3716,8 +4235,20 @@ function exportAdminDataToPDF(scope = "all") {
 }
 
 // =======================================================
-// 15. STAFF MANAGEMENT & 1-YEAR OLD DATA + MAIL CLEANUP
+// 15. STAFF MANAGEMENT (WITH FCM ROLE SYNC) & 1-YEAR CLEANUP
 // =======================================================
+async function syncStaffFcmTokenMetadata(email, patchObj) {
+    try {
+        const snap = await db.collection("admin_fcm_tokens").where("email", "==", email).get();
+        if (snap.empty) return;
+        const batch = db.batch();
+        snap.forEach(doc => batch.set(doc.ref, patchObj, { merge: true }));
+        await batch.commit();
+    } catch (e) {
+        console.warn("Staff FCM token sync skipped:", e.message);
+    }
+}
+
 function renderStaffTable() {
     const tbody = document.getElementById("staffTableBody");
     if (!tbody) return;
@@ -3755,7 +4286,8 @@ function renderStaffTable() {
 async function changeStaffRole(email, newRole) {
     if (currentStaff.role !== "super_admin") return;
     await db.collection("admin_roles").doc(email).update({ role: newRole });
-    showAdminToast(`Role updated for ${email}`, "success");
+    await syncStaffFcmTokenMetadata(email, { role: newRole });
+    showAdminToast(`Role & push permissions updated for ${email}`, "success");
 }
 
 async function createStaffAccount() {
@@ -3802,6 +4334,7 @@ async function createStaffAccount() {
                 role: role,
                 status: "active"
             }, { merge: true });
+            await syncStaffFcmTokenMetadata(email, { role: role, status: "active" });
             showMsg(`Existing user's role has been updated to: ${role}`, "✅ Role Updated");
         } else {
             showMsg("Error creating staff account: " + err.message, "Error");
@@ -3820,6 +4353,7 @@ async function toggleStaffStatus(email, curStatus) {
     const next = curStatus === "active" ? "inactive" : "active";
     if (!confirm(`Set ${email} access to ${next.toUpperCase()}?`)) return;
     await db.collection("admin_roles").doc(email).update({ status: next });
+    await syncStaffFcmTokenMetadata(email, { status: next });
     showAdminToast(`${email} set to ${next.toUpperCase()}`, "success");
 }
 
