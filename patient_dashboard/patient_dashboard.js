@@ -34,6 +34,7 @@ let currentPatientDoc = null;
 let globalBookingsData = [];
 let globalCompletedReports = [];
 let globalSupportTickets = [];
+let globalNotificationsList = [];
 let dashAllServices = [];
 let dashCurrentSubCat = "all";
 let dashPageCart = [];
@@ -47,6 +48,10 @@ let dashVipMembersList = [];
 let dashVipEditRequests = [];
 let dashAddrTempGps = { lat: "", lng: "", map_link: "" };
 
+// Reschedule Modal State (30-min before collection rule)
+let reschedSelectedDate = "";
+let reschedSelectedTime = "";
+
 // Live listener unsubscribers
 let unsubPatient = null;
 let unsubWallet = null;
@@ -57,6 +62,7 @@ let unsubTicketsUid = null;
 let unsubTicketsMobile = null;
 let unsubCampMode = null;
 let unsubVipEdits = null;
+let unsubNotifications = null;
 
 let bookingsByUidMap = new Map();
 let bookingsByMobileMap = new Map();
@@ -65,7 +71,7 @@ let ticketsByUidMap = new Map();
 let ticketsByMobileMap = new Map();
 
 // =======================================================
-// 2. SECURITY, AVATAR & FORMATTING HELPERS
+// 2. SECURITY, AVATAR, DETAILED AGE & FORMATTING HELPERS
 // =======================================================
 function escapeHtml(str) {
     return String(str || "")
@@ -84,18 +90,75 @@ function normalizeOrderId(id) {
     return String(id || "").replace(/^#/, "").trim().toUpperCase();
 }
 
+function getDashDetailedAgeFromDob(dobStr) {
+    if (typeof window.bhavyaGetDetailedAgeFromDob === "function") {
+        return window.bhavyaGetDetailedAgeFromDob(dobStr);
+    }
+    if (!dobStr || !/^\d{4}-\d{2}-\d{2}$/.test(String(dobStr).trim())) return null;
+    const [y, m, d] = String(dobStr).trim().split("-").map(Number);
+    const dob = new Date(y, m - 1, d);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (isNaN(dob.getTime()) || dob > today) return null;
+
+    let years = today.getFullYear() - dob.getFullYear();
+    let months = today.getMonth() - dob.getMonth();
+    let days = today.getDate() - dob.getDate();
+    if (days < 0) {
+        months--;
+        days += new Date(today.getFullYear(), today.getMonth(), 0).getDate();
+    }
+    if (months < 0) {
+        years--;
+        months += 12;
+    }
+    if (years < 0 || years > 120) return null;
+    const label = (years === 0 && months === 0)
+        ? `${Math.max(1, days)} ${Math.max(1, days) === 1 ? "Day" : "Days"}`
+        : (years === 0
+            ? `${months} ${months === 1 ? "Month" : "Months"}`
+            : `${years} ${years === 1 ? "Yr" : "Yrs"} ${months} ${months === 1 ? "Mo" : "Mos"}`);
+    return { years, months, days, label };
+}
+
 function calcAgeFromDob(dobStr) {
+    const det = getDashDetailedAgeFromDob(dobStr);
+    if (det) return det.years;
     if (typeof window.bhavyaCalcAgeFromDob === "function") {
         return window.bhavyaCalcAgeFromDob(dobStr);
     }
-    if (!dobStr) return "";
-    const dob = new Date(dobStr);
-    if (isNaN(dob.getTime())) return "";
-    const today = new Date();
-    let age = today.getFullYear() - dob.getFullYear();
-    const m = today.getMonth() - dob.getMonth();
-    if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
-    return (age >= 0 && age <= 120) ? age : "";
+    return "";
+}
+
+function formatDashMemberAge(member) {
+    if (!member) return "";
+    if (typeof window.bhavyaFormatMemberAge === "function") {
+        const res = window.bhavyaFormatMemberAge(member);
+        if (res) return res;
+    }
+    if (member.dob) {
+        const det = getDashDetailedAgeFromDob(member.dob);
+        if (det) return det.label;
+    }
+    if (member.age_display) return String(member.age_display);
+    const y = Number(member.age_years ?? member.age ?? 0) || 0;
+    const m = Number(member.age_months ?? 0) || 0;
+    const d = Number(member.age_days ?? 0) || 0;
+    if (y === 0 && m === 0 && d > 0) return `${d} ${d === 1 ? "Day" : "Days"}`;
+    if (y === 0 && m > 0) return `${m} ${m === 1 ? "Month" : "Months"}`;
+    if (y > 0 || m > 0) return `${y} ${y === 1 ? "Yr" : "Yrs"} ${m} ${m === 1 ? "Mo" : "Mos"}`;
+    return "";
+}
+
+function hasValidDashMemberAge(member) {
+    if (!member) return false;
+    if (member.dob && getDashDetailedAgeFromDob(member.dob)) return true;
+    if (member.age_display && String(member.age_display).trim() !== "") return true;
+    const y = Number(member.age_years ?? member.age);
+    const m = Number(member.age_months || 0);
+    const d = Number(member.age_days || 0);
+    if (!isNaN(y) && (y > 0 || m > 0 || d > 0)) return true;
+    return false;
 }
 
 function formatDashShortDob(dobStr) {
@@ -209,6 +272,8 @@ function clearAuthLocalStorage() {
     localStorage.removeItem("bhavya_name");
     localStorage.removeItem("bhavya_plan_cache");
     localStorage.removeItem("bhavya_profile_cache");
+    localStorage.removeItem("bhavyaCart");
+    localStorage.removeItem("bhavya_cart_owner_uid");
 }
 
 function formatFirestoreDate(val) {
@@ -277,7 +342,7 @@ function showToast(message, type = "success") {
 }
 
 // =======================================================
-// 3. INITIALIZATION & AUTH STATE
+// 3. INITIALIZATION, AUTH, LOGOUT YES/NO & NOTIFICATION BELL
 // =======================================================
 document.addEventListener("DOMContentLoaded", () => {
     const maxToday = new Date().toISOString().split("T")[0];
@@ -298,6 +363,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (e) { dashPageCart = []; }
 
     updateGlobalCartBadge();
+    refreshDashNotificationBellVisibility();
     startLiveCampDashListener();
     initAuthAndDashboard();
     loadDashboardPackages();
@@ -359,9 +425,38 @@ function initAuthAndDashboard() {
 }
 
 function stopRealtimeListeners() {
-    [unsubPatient, unsubWallet, unsubBookingsUid, unsubBookingsMobile, unsubRetests, unsubTicketsUid, unsubTicketsMobile, unsubCampMode, unsubVipEdits].forEach(fn => {
+    [
+        unsubPatient, unsubWallet, unsubBookingsUid, unsubBookingsMobile,
+        unsubRetests, unsubTicketsUid, unsubTicketsMobile, unsubCampMode,
+        unsubVipEdits, unsubNotifications
+    ].forEach(fn => {
         try { if (typeof fn === "function") fn(); } catch (e) {}
     });
+}
+
+// Logout Confirmation Modal (Yes / No)
+function promptLogoutConfirm() {
+    const modal = document.getElementById("logoutConfirmModal");
+    if (modal) {
+        modal.style.display = "block";
+    } else if (confirm("Are you sure you want to logout?")) {
+        logoutDashboard();
+    }
+}
+
+function closeLogoutConfirmModal() {
+    const modal = document.getElementById("logoutConfirmModal");
+    if (modal) modal.style.display = "none";
+}
+
+async function confirmLogoutDashboard() {
+    const btn = document.getElementById("btnConfirmLogoutYes");
+    if (btn) {
+        btn.disabled = true;
+        btn.innerText = "Logging out...";
+    }
+    closeLogoutConfirmModal();
+    await logoutDashboard();
 }
 
 async function logoutDashboard() {
@@ -379,10 +474,83 @@ async function logoutDashboard() {
     }
 }
 
+// Notification Bell (Visible when Notifications ON — Shows Recent 10)
+function isDashNotificationsEnabled() {
+    const browserGranted = (typeof Notification !== "undefined" && Notification.permission === "granted");
+    const docPushEnabled = !!(currentPatientDoc && currentPatientDoc.push_enabled === true);
+    return browserGranted || docPushEnabled;
+}
+
+function refreshDashNotificationBellVisibility() {
+    const enabled = isDashNotificationsEnabled();
+    const mobBtn = document.getElementById("mobileNotifBellBtn");
+    const deskBtn = document.getElementById("desktopNotifBellBtn");
+
+    if (mobBtn) mobBtn.style.display = enabled ? "inline-flex" : "none";
+    if (deskBtn) deskBtn.style.display = enabled ? "inline-flex" : "none";
+
+    if (!enabled) return;
+
+    const lastSeenTs = Number(localStorage.getItem("bhavya_last_notif_seen_ts") || 0);
+    const recent10 = globalNotificationsList.slice(0, 10);
+    const unreadCount = recent10.filter(n => n.ts > lastSeenTs).length;
+
+    ["mobileNotifBadge", "desktopNotifBadge"].forEach(id => {
+        const badge = document.getElementById(id);
+        if (!badge) return;
+        if (unreadCount > 0) {
+            badge.innerText = unreadCount > 9 ? "10" : String(unreadCount);
+            badge.style.display = "flex";
+        } else {
+            badge.style.display = "none";
+        }
+    });
+}
+
+function openNotificationsModal() {
+    const modal = document.getElementById("notificationsModal");
+    const listEl = document.getElementById("notifModalList");
+    const summaryEl = document.getElementById("notifUnreadSummary");
+    if (!modal || !listEl) return;
+
+    const lastSeenTs = Number(localStorage.getItem("bhavya_last_notif_seen_ts") || 0);
+    const recent10 = globalNotificationsList.slice(0, 10);
+
+    if (summaryEl) {
+        summaryEl.innerText = recent10.length > 0
+            ? `Showing ${recent10.length} most recent notification${recent10.length === 1 ? "" : "s"}`
+            : "Latest 10 updates from Bhavya Diagnostics";
+    }
+
+    if (recent10.length === 0) {
+        listEl.innerHTML = `<div style="text-align:center; padding:30px 14px; color:#94a3b8; font-size:13px; font-weight:600;">
+            <i class="far fa-bell-slash" style="font-size:26px; margin-bottom:8px; display:block;"></i>
+            No notifications received yet.
+        </div>`;
+    } else {
+        listEl.innerHTML = recent10.map(n => {
+            const isUnread = n.ts > lastSeenTs;
+            return `
+                <div class="notif-item ${isUnread ? "unread" : ""}">
+                    <div class="notif-item-title">${escapeHtml(n.title || "Bhavya Diagnostics")}</div>
+                    <div class="notif-item-body">${escapeHtml(n.body || "")}</div>
+                    <div class="notif-item-time"><i class="far fa-clock"></i> ${escapeHtml(n.dateStr)}</div>
+                </div>`;
+        }).join("");
+    }
+
+    modal.style.display = "block";
+
+    // Mark as seen immediately
+    const latestTs = recent10.length > 0 ? Math.max(Date.now(), recent10[0].ts) : Date.now();
+    try { localStorage.setItem("bhavya_last_notif_seen_ts", String(latestTs)); } catch (e) {}
+    refreshDashNotificationBellVisibility();
+}
+
 function updateGlobalCartBadge() {
     try {
         dashPageCart = JSON.parse(localStorage.getItem("bhavyaCart")) || [];
-        let totalItems = dashPageCart.reduce((sum, item) => sum + (Number(item.qty) || 1), 0);
+        let totalItems = dashPageCart.length;
         let badge = document.getElementById("globalCartBadge");
         if (badge) {
             if (totalItems > 0) {
@@ -434,9 +602,7 @@ function openDashManagerSection(sectionType) {
     setTimeout(() => {
         const targetId = sectionType === "addresses" ? "dashSavedAddressesSection" : "dashSavedMembersSection";
         const el = document.getElementById(targetId);
-        if (el) {
-            el.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
         if (sectionType === "members" && dashSavedMembers.length === 0) {
             openDashMemberForm();
         } else if (sectionType === "addresses" && dashSavedAddresses.length === 0) {
@@ -446,7 +612,7 @@ function openDashManagerSection(sectionType) {
 }
 
 // =======================================================
-// 4. FIRST-LETTER SMART DASHBOARD SEARCH + RELATED PACKAGES
+// 4. SMART DASHBOARD SEARCH (ONLY ADD/ADDED + VIP BASIC & MRP COMP)
 // =======================================================
 function handleGlobalSearch(e) {
     if (e.key === "Enter") executeGlobalSearch();
@@ -480,9 +646,12 @@ function handleDashLiveSearch() {
     const isVip = isDashVipDiscountEligible();
 
     const renderSearchRow = (s, isPkg, includesTag = false) => {
-        const price = dashFormatPrice(isVip ? (s.vip_price || s.basic_price) : (s.basic_price || s.service_price));
+        const basicPrice = dashFormatPrice(s.basic_price || s.service_price);
+        const vipPrice = dashFormatPrice(s.vip_price || basicPrice);
+        const price = isVip ? vipPrice : basicPrice;
         const mrp = dashFormatPrice(s.service_price);
         const saved = Math.max(0, Math.round(mrp - price));
+        const extraVipSave = Math.max(0, Math.round(basicPrice - vipPrice));
         const sId = String(s.service_id).replace(/'/g, "\\'");
         const safeName = dashFormatText(s.service_name).replace(/'/g, "\\'").replace(/"/g, "&quot;");
         const safeType = String(s.service_type || "").replace(/'/g, "\\'");
@@ -495,19 +664,20 @@ function handleDashLiveSearch() {
             ? `<div style="font-size:11px;color:#059669;font-weight:700;margin-top:2px;"><i class="fas fa-check-circle"></i> Includes this test</div>`
             : "";
 
-        const cartItem = dashPageCart.find(c => String(c.service_id) === String(s.service_id));
-        const actionHtml = cartItem
-            ? `<div class="ds-qty" onclick="event.stopPropagation()">
-                <button type="button" onclick="event.stopPropagation(); updateDashCartQty('${sId}', -1, ${price}, '${safeName}', '${safeType}'); handleDashLiveSearch();">−</button>
-                <span>${cartItem.qty}</span>
-                <button type="button" onclick="event.stopPropagation(); updateDashCartQty('${sId}', 1, ${price}, '${safeName}', '${safeType}'); handleDashLiveSearch();">+</button>
-               </div>`
+        const vipBasicComp = (isVip && extraVipSave > 0)
+            ? ` <span style="font-size:10px;color:#92400e;background:#fef3c7;border:1px solid #fde68a;padding:1px 6px;border-radius:4px;font-weight:800;">Basic: <del>₹${basicPrice}</del> • VIP Saves ₹${extraVipSave}</span>`
+            : "";
+
+        // Only ADD + / ✓ Added button (No Quantity Controls)
+        const inCart = dashPageCart.some(c => String(c.service_id) === String(s.service_id));
+        const actionHtml = inCart
+            ? `<button type="button" class="ds-added-btn" onclick="event.stopPropagation(); updateDashCartQty('${sId}', -1, ${price}, '${safeName}', '${safeType}'); handleDashLiveSearch();">✓ Added</button>`
             : `<button type="button" class="ds-add-btn" onclick="event.stopPropagation(); updateDashCartQty('${sId}', 1, ${price}, '${safeName}', '${safeType}'); handleDashLiveSearch();">ADD +</button>`;
 
         return `<div class="ds-row">
                     <div class="ds-left" onclick="window.location.href='../booking/booking.html?search=${encodeURIComponent(dashFormatText(s.service_name))}'">
                         <span class="ds-name">${escapeHtml(dashFormatText(s.service_name))}${pkgBadge}</span>
-                        <span class="ds-price">₹${price}</span>
+                        <span class="ds-price">₹${price}</span>${vipBasicComp}
                         ${saved > 0 ? `<div style="font-size:10.5px;color:#059669;font-weight:700;">Save ₹${saved} • <del style="color:#94a3b8;">MRP ₹${mrp}</del></div>` : ""}
                         ${includedNote}
                     </div>
@@ -588,11 +758,8 @@ function handleDashLiveSearch() {
                 }
 
                 if (matchedByInclude) {
-                    if (pkgMap.has(pid)) {
-                        pkgMap.get(pid).includesTag = true;
-                    } else {
-                        pkgMap.set(pid, { pkg: s, score, includesTag: true });
-                    }
+                    if (pkgMap.has(pid)) pkgMap.get(pid).includesTag = true;
+                    else pkgMap.set(pid, { pkg: s, score, includesTag: true });
                 }
             });
         }
@@ -631,7 +798,7 @@ document.addEventListener("click", (e) => {
 });
 
 // =======================================================
-// 5. SAVED FAMILY MEMBERS (WITH VIP LOCK & EDIT REQUEST) & ADDRESSES
+// 5. SAVED FAMILY MEMBERS (DOB OR AGE + VIP EDIT REQUEST) & ADDRESSES
 // =======================================================
 function getLatestVipEditReqForMember(member) {
     if (!member || !Array.isArray(dashVipEditRequests) || dashVipEditRequests.length === 0) return null;
@@ -737,7 +904,7 @@ window.openDashVipEditRequestModal = function (memberId) {
 
     const oldMetaParts = [
         `<strong>Name:</strong> ${escapeHtml(member.name || "-")}`,
-        `<strong>DOB:</strong> ${escapeHtml(member.dob ? formatDashShortDob(member.dob) : "Not set")}`,
+        `<strong>DOB/Age:</strong> ${escapeHtml(member.dob ? formatDashShortDob(member.dob) : (formatDashMemberAge(member) || "Not set"))}`,
         `<strong>Gender:</strong> ${escapeHtml(member.gender || "Not set")}`
     ];
     document.getElementById("dverCurrentSummary").innerHTML = oldMetaParts.join(" &nbsp;|&nbsp; ");
@@ -757,11 +924,8 @@ window.openDashVipEditByName = function (memberName) {
     const vipModal = document.getElementById("vip-details-modal");
     if (vipModal) vipModal.style.display = "none";
 
-    if (found) {
-        window.openDashVipEditRequestModal(found.id);
-    } else {
-        openDashManagerSection("members");
-    }
+    if (found) window.openDashVipEditRequestModal(found.id);
+    else openDashManagerSection("members");
 };
 
 window.closeDashVipEditRequestModal = function () {
@@ -876,7 +1040,6 @@ function buildDashMergedMembers(data) {
     const seenLower = new Set();
     const merged = [];
 
-    // 1. Add all VIP members first with vip_locked: true
     dashVipMembersList.forEach((vName, idx) => {
         const cleanV = String(vName || "").trim();
         if (!cleanV) return;
@@ -888,11 +1051,14 @@ function buildDashMergedMembers(data) {
             merged.push({ ...found, is_vip_member: true, vip_locked: true });
         } else {
             const isPrimary = primaryName && low === primaryName.trim().toLowerCase();
+            const dob = isPrimary ? (data.dob || "") : "";
+            const det = dob ? getDashDetailedAgeFromDob(dob) : null;
             merged.push({
                 id: "vip_mem_" + (idx + 1),
                 name: cleanV,
-                dob: isPrimary ? (data.dob || "") : "",
-                age: isPrimary ? (data.age || calcAgeFromDob(data.dob || "")) : "",
+                dob: dob,
+                age: isPrimary ? (det ? det.years : (data.age || "")) : "",
+                age_display: det ? det.label : (isPrimary ? (data.age_display || "") : ""),
                 gender: isPrimary ? (data.gender || "") : "",
                 is_vip_member: true,
                 vip_locked: true
@@ -901,14 +1067,16 @@ function buildDashMergedMembers(data) {
         seenLower.add(low);
     });
 
-    // 2. Ensure primary account holder exists if not already in VIP list
     if (primaryName && !seenLower.has(primaryName.trim().toLowerCase())) {
         const foundPrimary = existingSaved.find(m => String(m.name || "").trim().toLowerCase() === primaryName.trim().toLowerCase());
+        const dob = data.dob || "";
+        const det = dob ? getDashDetailedAgeFromDob(dob) : null;
         merged.push(foundPrimary ? { ...foundPrimary, is_vip_member: false, vip_locked: false } : {
             id: "self_mem_1",
             name: primaryName.trim(),
-            dob: data.dob || "",
-            age: data.age || calcAgeFromDob(data.dob || ""),
+            dob: dob,
+            age: det ? det.years : (data.age || ""),
+            age_display: det ? det.label : (data.age_display || ""),
             gender: data.gender || "",
             is_vip_member: false,
             vip_locked: false
@@ -916,7 +1084,6 @@ function buildDashMergedMembers(data) {
         seenLower.add(primaryName.trim().toLowerCase());
     }
 
-    // 3. Add all other non-VIP family members
     existingSaved.forEach(m => {
         const low = String(m.name || "").trim().toLowerCase();
         if (!low || seenLower.has(low)) return;
@@ -961,7 +1128,6 @@ function renderDashProfileMembersAndAddresses() {
         addrSubEl.innerText = `${dashSavedAddresses.length} Saved Address${dashSavedAddresses.length === 1 ? "" : "es"}`;
     }
 
-    // 1. Render Family Members List (VIP Members Locked + Request Edit Button & Status)
     const memListEl = document.getElementById("dashSavedMembersList");
     const memPillEl = document.getElementById("dashMembersCountPill");
     if (memPillEl) memPillEl.innerText = `${dashSavedMembers.length} Member${dashSavedMembers.length === 1 ? "" : "s"}`;
@@ -971,8 +1137,8 @@ function renderDashProfileMembersAndAddresses() {
             memListEl.innerHTML = `<div style="font-size:12.5px; color:var(--text-light); padding:10px; background:#f8fafc; border-radius:10px; margin-bottom:8px;">No family members saved yet.</div>`;
         } else {
             memListEl.innerHTML = dashSavedMembers.map(m => {
-                const ageVal = (m.age !== undefined && m.age !== null && m.age !== "") ? m.age : calcAgeFromDob(m.dob);
-                const meta = [m.dob ? `DOB: ${formatDashShortDob(m.dob)}` : "", ageVal !== "" ? `${ageVal} Yrs` : "", m.gender || ""].filter(Boolean).join(" • ") || "DOB & Gender pending";
+                const ageDisplay = formatDashMemberAge(m);
+                const meta = [m.dob ? `DOB: ${formatDashShortDob(m.dob)}` : "", ageDisplay, m.gender || ""].filter(Boolean).join(" • ") || "Age/DOB & Gender pending";
                 const isLockedVip = isDashMemberVipLocked(m);
 
                 const badge = isLockedVip
@@ -1038,7 +1204,6 @@ function renderDashProfileMembersAndAddresses() {
         }
     }
 
-    // 2. Render Multiple Addresses List
     const addrListEl = document.getElementById("dashSavedAddressesList");
     const addrPillEl = document.getElementById("dashAddressesCountPill");
     if (addrPillEl) addrPillEl.innerText = `${dashSavedAddresses.length} Address${dashSavedAddresses.length === 1 ? "" : "es"}`;
@@ -1081,7 +1246,7 @@ function renderDashProfileMembersAndAddresses() {
     }
 }
 
-// Family Member Add / Edit / Delete Handlers (Strict VIP Lock Enforced)
+// Family Member Add / Edit / Delete Handlers (DOB OR Direct Age — Any 1 Mandatory)
 function openDashMemberForm(memberObj = null) {
     if (memberObj && isDashMemberVipLocked(memberObj)) {
         window.openDashVipEditRequestModal(memberObj.id);
@@ -1098,13 +1263,29 @@ function openDashMemberForm(memberObj = null) {
     document.getElementById("dashMemDob").value = memberObj ? (memberObj.dob || "") : "";
     document.getElementById("dashMemGender").value = memberObj ? (memberObj.gender || "") : "";
 
+    const yEl = document.getElementById("dashMemAgeYears");
+    const mEl = document.getElementById("dashMemAgeMonths");
+    const dEl = document.getElementById("dashMemAgeDays");
+
+    if (memberObj && memberObj.dob) {
+        if (typeof onDashMemberDobUpdated === "function") onDashMemberDobUpdated();
+    } else if (memberObj && hasValidDashMemberAge(memberObj)) {
+        if (yEl) yEl.value = (memberObj.age_years ?? memberObj.age ?? "") || "";
+        if (mEl) mEl.value = memberObj.age_months || "";
+        if (dEl) dEl.value = memberObj.age_days || "";
+        if (typeof onDashDirectAgeUpdated === "function") onDashDirectAgeUpdated();
+    } else {
+        if (yEl) yEl.value = "";
+        if (mEl) mEl.value = "";
+        if (dEl) dEl.value = "";
+        if (typeof onDashMemberDobUpdated === "function") onDashMemberDobUpdated();
+    }
+
     if (titleEl) {
         titleEl.innerHTML = memberObj
             ? `<i class="fas fa-user-edit"></i> Edit Family Member`
             : `<i class="fas fa-user-plus"></i> Add Family Member`;
     }
-
-    if (typeof onDashMemberDobUpdated === "function") onDashMemberDobUpdated();
 
     box.style.display = "block";
     if (addBtn) addBtn.style.display = "none";
@@ -1132,21 +1313,10 @@ async function saveDashFamilyMember() {
 
     const editId = String(document.getElementById("dashMemEditId")?.value || "").trim();
     const name = String(document.getElementById("dashMemName")?.value || "").trim();
-    const dobInp = document.getElementById("dashMemDob");
-    const daySel = document.getElementById("dashMemDobDay");
-    const monthSel = document.getElementById("dashMemDobMonth");
-    const yearSel = document.getElementById("dashMemDobYear");
-
-    let dob = String(dobInp?.value || "").trim();
-    if (!dob && daySel && monthSel && yearSel && daySel.value && monthSel.value && yearSel.value) {
-        dob = `${yearSel.value}-${monthSel.value}-${daySel.value}`;
-        if (dobInp) dobInp.value = dob;
-    }
-
     const gender = String(document.getElementById("dashMemGender")?.value || "").trim();
 
-    if (!name || !dob || !gender) {
-        showToast("Please enter Member Name, Date of Birth, and Gender.", "error");
+    if (!name || !gender) {
+        showToast("Please enter Member Name and select Gender.", "error");
         return;
     }
 
@@ -1168,9 +1338,55 @@ async function saveDashFamilyMember() {
         return;
     }
 
-    const age = calcAgeFromDob(dob);
-    if (age === "" || age < 0 || age > 120) {
-        showToast("Please select a valid Date of Birth.", "error");
+    const dobInp = document.getElementById("dashMemDob");
+    const daySel = document.getElementById("dashMemDobDay");
+    const monthSel = document.getElementById("dashMemDobMonth");
+    const yearSel = document.getElementById("dashMemDobYear");
+
+    let dob = String(dobInp?.value || "").trim();
+    if (!dob && daySel && monthSel && yearSel && daySel.value && monthSel.value && yearSel.value) {
+        dob = `${yearSel.value}-${monthSel.value}-${daySel.value}`;
+        if (dobInp) dobInp.value = dob;
+    }
+
+    const inputYears = Math.max(0, parseInt(document.getElementById("dashMemAgeYears")?.value || "0", 10) || 0);
+    const inputMonths = Math.max(0, parseInt(document.getElementById("dashMemAgeMonths")?.value || "0", 10) || 0);
+    const inputDays = Math.max(0, parseInt(document.getElementById("dashMemAgeDays")?.value || "0", 10) || 0);
+    const hasDirectAge = (inputYears > 0 || inputMonths > 0 || inputDays > 0);
+
+    let ageYears = 0;
+    let ageMonths = 0;
+    let ageDays = 0;
+    let ageDisplay = "";
+    let ageMode = "dob";
+
+    if (dob) {
+        const det = getDashDetailedAgeFromDob(dob);
+        if (!det) {
+            showToast("Please select a valid Date of Birth or enter Age directly.", "error");
+            return;
+        }
+        ageYears = det.years;
+        ageMonths = det.months;
+        ageDays = det.days;
+        ageDisplay = det.label;
+        ageMode = "dob";
+    } else if (hasDirectAge) {
+        if (inputYears > 120 || inputMonths > 11 || inputDays > 30) {
+            showToast("Please enter valid Age (Years 0–120, Months 0–11, Days 1–30).", "error");
+            return;
+        }
+        ageYears = inputYears;
+        ageMonths = inputMonths;
+        ageDays = inputDays;
+        ageDisplay = (ageYears === 0 && ageMonths === 0)
+            ? `${ageDays} ${ageDays === 1 ? "Day" : "Days"}`
+            : (ageYears === 0
+                ? `${ageMonths} ${ageMonths === 1 ? "Month" : "Months"}`
+                : `${ageYears} ${ageYears === 1 ? "Yr" : "Yrs"} ${ageMonths} ${ageMonths === 1 ? "Mo" : "Mos"}`);
+        ageMode = "age";
+    } else {
+        showToast("Please enter either Date of Birth or Age (any one is required).", "error");
         return;
     }
 
@@ -1183,18 +1399,20 @@ async function saveDashFamilyMember() {
             id: targetId,
             name: name,
             dob: dob,
-            age: age,
+            age: ageYears,
+            age_years: ageYears,
+            age_months: ageMonths,
+            age_days: ageDays,
+            age_display: ageDisplay,
+            age_input_mode: ageMode,
             gender: gender,
             is_vip_member: false,
             vip_locked: false
         };
 
         const idx = dashSavedMembers.findIndex(m => String(m.id) === targetId);
-        if (idx > -1) {
-            dashSavedMembers[idx] = newObj;
-        } else {
-            dashSavedMembers.push(newObj);
-        }
+        if (idx > -1) dashSavedMembers[idx] = newObj;
+        else dashSavedMembers.push(newObj);
 
         const primaryName = (currentPatientDoc && (currentPatientDoc.name || currentPatientDoc.patient_name)) || "";
         const updatePayload = {
@@ -1204,7 +1422,11 @@ async function saveDashFamilyMember() {
 
         if (primaryName && name.toLowerCase() === primaryName.trim().toLowerCase()) {
             updatePayload.dob = dob;
-            updatePayload.age = age;
+            updatePayload.age = ageYears;
+            updatePayload.age_years = ageYears;
+            updatePayload.age_months = ageMonths;
+            updatePayload.age_days = ageDays;
+            updatePayload.age_display = ageDisplay;
             updatePayload.gender = gender;
         }
 
@@ -1380,11 +1602,8 @@ async function saveDashCollectionAddress() {
         };
 
         const idx = dashSavedAddresses.findIndex(a => String(a.id) === targetId);
-        if (idx > -1) {
-            dashSavedAddresses[idx] = addrObj;
-        } else {
-            dashSavedAddresses.push(addrObj);
-        }
+        if (idx > -1) dashSavedAddresses[idx] = addrObj;
+        else dashSavedAddresses.push(addrObj);
 
         const primaryAddr = dashSavedAddresses[0];
         const updatePayload = {
@@ -1467,7 +1686,7 @@ window.deleteDashCollectionAddress = async function (addrId) {
 };
 
 // =======================================================
-// 6. PROFILE PHOTO UPLOAD HANDLER (TOP CARD ONLY)
+// 6. PROFILE PHOTO UPLOAD HANDLER
 // =======================================================
 const fileInput = document.getElementById("profileImageInput");
 if (fileInput) {
@@ -1526,11 +1745,14 @@ async function saveProfilePhotoOnly() {
 }
 
 // =======================================================
-// 7. REAL-TIME FIRESTORE LISTENERS (STAYS ON HOME OVERVIEW)
+// 7. REAL-TIME FIRESTORE LISTENERS (INCLUDING RECENT 10 NOTIFICATIONS)
 // =======================================================
 function startRealtimeDashboard(user) {
     if (!db || !user) return;
-    [unsubPatient, unsubWallet, unsubBookingsUid, unsubBookingsMobile, unsubRetests, unsubTicketsUid, unsubTicketsMobile, unsubVipEdits].forEach(fn => {
+    [
+        unsubPatient, unsubWallet, unsubBookingsUid, unsubBookingsMobile,
+        unsubRetests, unsubTicketsUid, unsubTicketsMobile, unsubVipEdits, unsubNotifications
+    ].forEach(fn => {
         try { if (typeof fn === "function") fn(); } catch (e) {}
     });
 
@@ -1568,6 +1790,7 @@ function startRealtimeDashboard(user) {
             }
 
             currentPatientDoc = patient;
+            refreshDashNotificationBellVisibility();
 
             if (patient.status && String(patient.status).toLowerCase() === "blocked") {
                 showToast("Your account is blocked by Admin.", "error");
@@ -1675,6 +1898,27 @@ function startRealtimeDashboard(user) {
             console.error("Patient snapshot error:", err);
         }
     });
+
+    // Live Recent 10 Push Notifications Listener
+    unsubNotifications = db.collection("push_notifications")
+        .where("uid", "==", user.uid)
+        .onSnapshot((snap) => {
+            const list = [];
+            snap.forEach(doc => {
+                const d = doc.data();
+                list.push({
+                    id: doc.id,
+                    title: d.title || "Bhavya Diagnostics",
+                    body: d.body || "",
+                    type: d.type || "info",
+                    dateStr: formatFirestoreDate(d.created_at || d.sent_at),
+                    ts: getTimestampMillis(d.created_at || d.sent_at)
+                });
+            });
+            list.sort((a, b) => b.ts - a.ts);
+            globalNotificationsList = list.slice(0, 10);
+            refreshDashNotificationBellVisibility();
+        }, (err) => console.warn("Notifications listener:", err.message));
 
     // Live VIP Member Edit Requests Listener
     unsubVipEdits = db.collection("vip_edit_requests").where("uid", "==", user.uid).onSnapshot((snap) => {
@@ -1929,7 +2173,6 @@ function renderVipPackagesSection(patient, pName, pUserId) {
         pkgStatusBox.innerHTML = discLine + bloodLine + ecgLine;
     }
 
-    // Dynamic N-Members List inside VIP Details Modal (with quick Request Edit link)
     const mem1 = document.getElementById("vd-mem1");
     const mem2 = document.getElementById("vd-mem2");
     const mem3 = document.getElementById("vd-mem3");
@@ -2074,12 +2317,24 @@ function handleVipCardClick() {
     }
 }
 // =======================================================
-// 11. BOOKINGS, PRINTABLE RECEIPT, BOOK AGAIN & RE-TEST
+// 11. BOOKINGS, 30-MIN RESCHEDULE, RECEIPT, BOOK AGAIN & RE-TEST
 // =======================================================
 function normalizeBookingDoc(docId, d) {
     const items = Array.isArray(d.cart_items) ? d.cart_items : [];
     const labNames = [...new Set(items.map(i => i.selected_lab_name || i.lab_name).filter(Boolean))];
     const labDisplay = d.lab_id || (labNames.length > 0 ? labNames.join(", ") : "Bhavya Diagnostics (NABL)");
+
+    let collDate = String(d.collection_date || "").trim();
+    let collTime = String(d.collection_time || "").trim();
+
+    if ((!collDate || !collTime) && d.lab_slots && typeof d.lab_slots === "object") {
+        const firstReg = Object.entries(d.lab_slots).find(([k, v]) => k !== "VIP_ECG_PFT_CENTRE" && v && (v.date || v.time));
+        const fallbackSlot = firstReg ? firstReg[1] : Object.values(d.lab_slots).find(v => v && (v.date || v.time));
+        if (fallbackSlot) {
+            if (!collDate && fallbackSlot.date) collDate = String(fallbackSlot.date).trim();
+            if (!collTime && fallbackSlot.time) collTime = String(fallbackSlot.time).trim();
+        }
+    }
 
     let slotDisplay = d.slot || "";
     if (!slotDisplay && d.lab_slots && typeof d.lab_slots === "object") {
@@ -2088,8 +2343,8 @@ function normalizeBookingDoc(docId, d) {
             .map(s => `${s.date || ""} ${s.time || ""}`.trim())
             .join(" | ");
     }
-    if (!slotDisplay && d.collection_date) {
-        slotDisplay = `${d.collection_date} ${d.collection_time || ""}`.trim();
+    if (!slotDisplay && collDate) {
+        slotDisplay = `${collDate} ${collTime}`.trim();
     }
     if (!slotDisplay) slotDisplay = "As Scheduled";
 
@@ -2103,11 +2358,15 @@ function normalizeBookingDoc(docId, d) {
         completed_at_ms: getTimestampMillis(d.completed_at || d.updated_at || d.created_at),
         patient_name: d.patient_name || "Patient",
         patient_age: d.patient_age || "",
+        patient_age_display: d.patient_age_display || "",
         patient_gender: d.patient_gender || "",
         selected_members: Array.isArray(d.selected_members) ? d.selected_members : [],
         mobile: d.mobile || "",
         email: d.email || "",
         lab_id: labDisplay,
+        lab_slots: (d.lab_slots && typeof d.lab_slots === "object") ? d.lab_slots : {},
+        collection_date: collDate,
+        collection_time: collTime,
         cart_items: items,
         subtotal: Number(d.subtotal ?? d.final_total ?? d.final_payable ?? 0),
         total_mrp: Number(d.total_mrp ?? 0),
@@ -2123,6 +2382,8 @@ function normalizeBookingDoc(docId, d) {
         pricing_tier: String(d.pricing_tier || "basic").toUpperCase(),
         booking_source: String(d.booking_source || "online").toLowerCase(),
         camp_area: d.camp_area || "",
+        is_clubbed_visit: !!d.is_clubbed_visit,
+        clubbed_with_order_id: d.clubbed_with_order_id || "",
         final_payable: Number(d.final_total ?? d.final_payable ?? 0),
         fulfillment: d.fulfillment || (items.some(i => i.fulfillment === "home") ? "home" : "center"),
         address: fullAddress || "Center / Camp Walk-in",
@@ -2140,6 +2401,294 @@ function normalizeBookingDoc(docId, d) {
         hand_reports: d.hand_reports || "",
         rating: d.rating || ""
     };
+}
+
+// =======================================================
+// 30-MINUTE BEFORE COLLECTION TIME RESCHEDULE ENGINE
+// =======================================================
+function dashGetLocalIsoDateOffset(daysOffset = 0) {
+    const d = new Date();
+    d.setDate(d.getDate() + daysOffset);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+}
+
+function dashParseTimeToMins(t) {
+    if (!t) return null;
+    const match = String(t).match(/(\d+):(\d+)\s*(AM|PM)/i);
+    if (!match) return null;
+    let h = parseInt(match[1], 10);
+    const m = parseInt(match[2], 10);
+    const ampm = match[3].toUpperCase();
+    if (ampm === "PM" && h < 12) h += 12;
+    if (ampm === "AM" && h === 12) h = 0;
+    return (h * 60) + m;
+}
+
+function dashFormatMinsToTime(mins) {
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    const ampm = h >= 12 ? "PM" : "AM";
+    let h12 = h % 12;
+    if (h12 === 0) h12 = 12;
+    return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
+}
+
+function getScheduledCollectionMillis(bk) {
+    if (!bk) return null;
+    let dStr = String(bk.collection_date || "").trim();
+    let tStr = String(bk.collection_time || "").trim();
+
+    if ((!dStr || !tStr) && bk.slot) {
+        const dMatch = String(bk.slot).match(/(\d{4}-\d{2}-\d{2})/);
+        const tMatch = String(bk.slot).match(/(\d{1,2}:\d{2}\s*(?:AM|PM))/i);
+        if (!dStr && dMatch) dStr = dMatch[1];
+        if (!tStr && tMatch) tStr = tMatch[1];
+    }
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dStr)) return null;
+    const mins = dashParseTimeToMins(tStr);
+    if (mins === null) return null;
+
+    const [yyyy, mm, dd] = dStr.split("-").map(Number);
+    const dt = new Date(yyyy, mm - 1, dd, Math.floor(mins / 60), mins % 60, 0, 0);
+    return isNaN(dt.getTime()) ? null : dt.getTime();
+}
+
+function canRescheduleBooking(bk) {
+    if (!bk) return { allowed: false, reason: "Booking not found.", lockedBy30Min: false };
+    const st = String(bk.status || "").toLowerCase();
+    if (st.includes("complete") || st.includes("cancel") || st.includes("sample")) {
+        return { allowed: false, reason: "Cannot change time after sample collection or completion.", lockedBy30Min: false };
+    }
+    if (bk.booking_source === "camp") {
+        return { allowed: false, reason: "Health Camp bookings follow camp timings.", lockedBy30Min: false };
+    }
+
+    const schedMs = getScheduledCollectionMillis(bk);
+    if (schedMs !== null) {
+        const minsLeft = (schedMs - Date.now()) / (1000 * 60);
+        if (minsLeft < 30) {
+            return {
+                allowed: false,
+                lockedBy30Min: true,
+                reason: "Collection time can only be changed up to 30 minutes before the scheduled slot."
+            };
+        }
+    }
+    return { allowed: true, reason: "", lockedBy30Min: false };
+}
+
+function openRescheduleModal(orderId) {
+    const bk = globalBookingsData.find(b => normalizeOrderId(b.order_id) === normalizeOrderId(orderId));
+    if (!bk) {
+        showToast("Booking details not found.", "error");
+        return;
+    }
+
+    const check = canRescheduleBooking(bk);
+    if (!check.allowed) {
+        showToast(check.reason, "error");
+        return;
+    }
+
+    const todayIso = dashGetLocalIsoDateOffset(0);
+    const tomorrowIso = dashGetLocalIsoDateOffset(1);
+    const curDate = (bk.collection_date && bk.collection_date >= todayIso) ? bk.collection_date : todayIso;
+
+    reschedSelectedDate = curDate;
+    reschedSelectedTime = "";
+
+    document.getElementById("reschedOrderIdHidden").value = bk.order_id;
+    document.getElementById("reschedOrderIdTxt").innerText = "#" + bk.order_id;
+    document.getElementById("reschedCurrentSlotTxt").innerText = formatCleanCollectionSlot(bk);
+
+    const dateInp = document.getElementById("reschedDateInput");
+    if (dateInp) {
+        dateInp.min = todayIso;
+        dateInp.value = reschedSelectedDate;
+    }
+
+    updateReschedQuickChips(todayIso, tomorrowIso);
+    renderReschedTimeSlots(reschedSelectedDate);
+    document.getElementById("rescheduleModal").style.display = "block";
+}
+
+function updateReschedQuickChips(todayIso, tomorrowIso) {
+    const cToday = document.getElementById("reschedChipToday");
+    const cTomorrow = document.getElementById("reschedChipTomorrow");
+    if (cToday) cToday.classList.toggle("selected", reschedSelectedDate === todayIso);
+    if (cTomorrow) cTomorrow.classList.toggle("selected", reschedSelectedDate === tomorrowIso);
+}
+
+function selectReschedQuickDate(which) {
+    const todayIso = dashGetLocalIsoDateOffset(0);
+    const tomorrowIso = dashGetLocalIsoDateOffset(1);
+    reschedSelectedDate = (which === "tomorrow") ? tomorrowIso : todayIso;
+    reschedSelectedTime = "";
+
+    const dateInp = document.getElementById("reschedDateInput");
+    if (dateInp) dateInp.value = reschedSelectedDate;
+
+    updateReschedQuickChips(todayIso, tomorrowIso);
+    renderReschedTimeSlots(reschedSelectedDate);
+}
+
+function onReschedDateChange(val) {
+    if (!val) return;
+    reschedSelectedDate = val;
+    reschedSelectedTime = "";
+    updateReschedQuickChips(dashGetLocalIsoDateOffset(0), dashGetLocalIsoDateOffset(1));
+    renderReschedTimeSlots(val);
+}
+
+function renderReschedTimeSlots(dateStr) {
+    const grid = document.getElementById("reschedTimeSlotsGrid");
+    if (!grid || !dateStr) return;
+
+    const todayIso = dashGetLocalIsoDateOffset(0);
+    const isToday = (dateStr === todayIso);
+    const now = new Date();
+    const currentMins = (now.getHours() * 60) + now.getMinutes();
+    const minLeadMins = 30;
+
+    const openM = dashParseTimeToMins("07:00 AM");
+    const closeM = dashParseTimeToMins("08:00 PM");
+
+    let html = "";
+    let count = 0;
+    for (let t = openM; t <= closeM - 30; t += 30) {
+        if (isToday && t < (currentMins + minLeadMins)) continue;
+        const slotStr = dashFormatMinsToTime(t);
+        const isSel = reschedSelectedTime === slotStr;
+        html += `<button type="button" class="resched-slot-btn notranslate ${isSel ? "selected" : ""}" onclick="selectReschedTimeSlot('${slotStr}')">${slotStr}</button>`;
+        count++;
+    }
+
+    if (count === 0) {
+        html = `<div style="grid-column:1/-1; font-size:12px; color:#dc2626; font-weight:700; padding:6px 0;">
+            No slots left for Today (7:00 AM – 8:00 PM). Tap <b>Tomorrow</b> above.
+        </div>`;
+    }
+    grid.innerHTML = html;
+}
+
+function selectReschedTimeSlot(timeStr) {
+    reschedSelectedTime = timeStr;
+    document.querySelectorAll("#reschedTimeSlotsGrid .resched-slot-btn").forEach(btn => {
+        btn.classList.toggle("selected", btn.innerText === timeStr);
+    });
+}
+
+async function submitRescheduleSlot() {
+    const orderId = String(document.getElementById("reschedOrderIdHidden")?.value || "").trim();
+    if (!orderId || !db || !currentAuthUser) return;
+
+    if (!reschedSelectedDate || !reschedSelectedTime) {
+        showToast("Please select a new Date and Time slot.", "error");
+        return;
+    }
+
+    const bk = globalBookingsData.find(b => normalizeOrderId(b.order_id) === normalizeOrderId(orderId));
+    const check = canRescheduleBooking(bk);
+    if (!check.allowed) {
+        showToast(check.reason, "error");
+        document.getElementById("rescheduleModal").style.display = "none";
+        return;
+    }
+
+    // Ensure newly chosen slot is also at least 30 mins in the future
+    const [yyyy, mm, dd] = reschedSelectedDate.split("-").map(Number);
+    const chosenMins = dashParseTimeToMins(reschedSelectedTime);
+    const newSlotDt = new Date(yyyy, mm - 1, dd, Math.floor(chosenMins / 60), chosenMins % 60, 0, 0);
+    if ((newSlotDt.getTime() - Date.now()) < 25 * 60 * 1000) {
+        showToast("Please select a time slot at least 30 minutes from now.", "error");
+        return;
+    }
+
+    const btn = document.getElementById("btnConfirmReschedule");
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Updating...'; }
+
+    try {
+        const orderRef = db.collection("bookings").doc(bk.order_id);
+        const snap = await orderRef.get();
+        if (!snap.exists) throw new Error("Booking not found.");
+
+        const liveData = snap.data();
+        const liveStatus = String(liveData.status || "").toLowerCase();
+        if (liveStatus.includes("complete") || liveStatus.includes("cancel") || liveStatus.includes("sample")) {
+            throw new Error("This booking can no longer be rescheduled.");
+        }
+
+        const updatedLabSlots = (liveData.lab_slots && typeof liveData.lab_slots === "object")
+            ? { ...liveData.lab_slots }
+            : {};
+        const slotKeys = Object.keys(updatedLabSlots);
+        if (slotKeys.length === 0) {
+            updatedLabSlots["BHAVYA_DIAGNOSTICS"] = {
+                date: reschedSelectedDate,
+                time: reschedSelectedTime,
+                lab_name: bk.lab_id || "Bhavya Diagnostics"
+            };
+        } else {
+            slotKeys.forEach(k => {
+                if (k === "VIP_ECG_PFT_CENTRE") return;
+                updatedLabSlots[k] = {
+                    ...(updatedLabSlots[k] || {}),
+                    date: reschedSelectedDate,
+                    time: reschedSelectedTime
+                };
+            });
+        }
+
+        const oldSlotDisplay = formatCleanCollectionSlot(bk);
+        const newSlotDisplay = `${reschedSelectedDate} ${reschedSelectedTime}`;
+
+        await orderRef.update({
+            collection_date: reschedSelectedDate,
+            collection_time: reschedSelectedTime,
+            slot: newSlotDisplay,
+            lab_slots: updatedLabSlots,
+            previous_slot: oldSlotDisplay,
+            rescheduled_by: "patient",
+            rescheduled_at: firebase.firestore.FieldValue.serverTimestamp(),
+            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        await sendAutoEmail({
+            type: "booking",
+            to: ["booking@bhavyadiagnostics.com", "contact@bhavyadiagnostics.com"],
+            replyTo: "booking@bhavyadiagnostics.com",
+            subject: `⏰ Booking Rescheduled: #${bk.order_id} - ${bk.patient_name}`,
+            html: `<div style="font-family:Arial,sans-serif;padding:16px;border:1px solid #e2e8f0;border-radius:10px;">
+                    <h3 style="color:#0056b3;margin-top:0;">Collection Time Changed by Patient</h3>
+                    <p><b>Order ID:</b> #${escapeHtml(bk.order_id)}<br>
+                    <b>Patient:</b> ${escapeHtml(bk.patient_name)} (${escapeHtml(bk.mobile || "")})<br>
+                    <b>Previous Slot:</b> ${escapeHtml(oldSlotDisplay)}<br>
+                    <b>New Slot:</b> <strong style="color:#059669;">${escapeHtml(reschedSelectedDate)} at ${escapeHtml(reschedSelectedTime)}</strong></p>
+                   </div>`
+        });
+
+        if (bk.email && bk.email.includes("@")) {
+            sendAutoEmail({
+                type: "booking",
+                to: bk.email,
+                subject: `Collection Time Updated (#${bk.order_id}) - Bhavya Diagnostics`,
+                html: `<p>Dear <b>${escapeHtml(bk.patient_name)}</b>,</p>
+                       <p>Your sample collection slot for Order <b>#${escapeHtml(bk.order_id)}</b> has been updated to <b>${escapeHtml(reschedSelectedDate)} at ${escapeHtml(reschedSelectedTime)}</b>.</p>
+                       <p style="font-size:12px;color:#64748b;">Bhavya Diagnostics Bahadurgarh • Helpline: 89501 12467</p>`
+            });
+        }
+
+        document.getElementById("rescheduleModal").style.display = "none";
+        showToast(`Collection time updated to ${reschedSelectedDate} at ${reschedSelectedTime}!`, "success");
+    } catch (e) {
+        showToast("Could not reschedule: " + e.message, "error");
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-check"></i> Save New Time'; }
+    }
 }
 
 function parseReportUrls(rawVal) {
@@ -2227,7 +2776,7 @@ function filterMyBookings() {
         let matchDate = true;
         if (searchDate !== "") {
             const [year, month, day] = searchDate.split("-");
-            matchDate = (bk.date || "").includes(`${day}-${month}-${year}`) || (bk.slot || "").includes(searchDate);
+            matchDate = (bk.date || "").includes(`${day}-${month}-${year}`) || (bk.slot || "").includes(searchDate) || (bk.collection_date || "").includes(searchDate);
         }
         return matchText && matchDate;
     });
@@ -2274,12 +2823,17 @@ function renderBookingCards(bookings) {
         let payBg = payStatus === "PAID" ? "var(--success-light)" : "var(--danger-light)";
         let paymentBadge = `<span style="font-size:10px; padding:3px 8px; border-radius:6px; margin-left:8px; font-weight:800; background:${payBg}; color:${payColor};">${payStatus}</span>`;
 
+        const ageText = bk.patient_age_display || (bk.patient_age ? `${bk.patient_age} Yrs` : "");
         const patientDisplay = (bk.selected_members && bk.selected_members.length > 1)
-            ? bk.selected_members.map(m => `${m.name} (${m.age || ""}Y/${m.gender || ""})`).join(", ")
-            : `${bk.patient_name}${(bk.patient_age || bk.patient_gender) ? ` (${[bk.patient_age ? bk.patient_age + " Yrs" : "", bk.patient_gender].filter(Boolean).join(" / ")})` : ""}`;
+            ? bk.selected_members.map(m => `${m.name} (${m.age_display || (m.age ? m.age + "Y" : "")}/${m.gender || ""})`).join(", ")
+            : `${bk.patient_name}${(ageText || bk.patient_gender) ? ` (${[ageText, bk.patient_gender].filter(Boolean).join(" / ")})` : ""}`;
 
         const vipEcgLine = (bk.vip_ecg_pft_date && bk.vip_ecg_pft_time)
             ? `<br><strong style="color:#b45309;">VIP ECG/PFT Centre Slot:</strong> ${escapeHtml(bk.vip_ecg_pft_date)} at ${escapeHtml(bk.vip_ecg_pft_time)}`
+            : "";
+
+        const clubbedBadge = bk.is_clubbed_visit && bk.clubbed_with_order_id
+            ? `<div style="background:#ecfdf5; border:1px solid #86efac; color:#065f46; padding:6px 10px; border-radius:8px; font-size:11px; font-weight:800; margin-bottom:9px;"><i class="fas fa-truck"></i> Same-Visit Clubbed Collection with Order #${escapeHtml(bk.clubbed_with_order_id)} (FREE)</div>`
             : "";
 
         let cancelReasonNote = (safeStatus.includes("cancel") && bk.cancel_reason)
@@ -2304,8 +2858,25 @@ function renderBookingCards(bookings) {
                 ${hasRepeatableItems ? `<button type="button" class="btn-book-again" onclick="bookAgainOrder('${safeOrderIdEsc}')"><i class="fas fa-redo-alt"></i> Book Again</button>` : ""}
             </div>`;
 
+        // 30-Minute Reschedule Button / Closed Notice
+        let rescheduleBtnHtml = "";
+        if (!isComplete && !safeStatus.includes("cancel") && !safeStatus.includes("sample") && bk.booking_source !== "camp") {
+            const rCheck = canRescheduleBooking(bk);
+            if (rCheck.allowed) {
+                rescheduleBtnHtml = `
+                    <button type="button" class="btn-reschedule-slot" onclick="openRescheduleModal('${safeOrderIdEsc}')">
+                        <i class="far fa-clock"></i> Change Collection Date &amp; Time (Up to 30m Before)
+                    </button>`;
+            } else if (rCheck.lockedBy30Min) {
+                rescheduleBtnHtml = `
+                    <div style="margin-top:8px; font-size:11px; color:#92400e; background:#fffbeb; border:1px dashed #fcd34d; padding:7px 10px; border-radius:9px; text-align:center; font-weight:700;">
+                        <i class="fas fa-lock"></i> Time change closed (less than 30 mins to collection). Call 89501 12467 for help.
+                    </div>`;
+            }
+        }
+
         let cancelBtnHtml = (!isComplete && !safeStatus.includes("cancel") && !safeStatus.includes("sample"))
-            ? `<button onclick="openCancelModal('${safeOrderIdEsc}')" style="background:var(--danger-light); color:var(--danger); border:1px solid var(--danger); padding:10px; border-radius:10px; font-size:12px; font-weight:bold; cursor:pointer; margin-top:10px; width:100%;">Cancel This Booking</button>`
+            ? `<button onclick="openCancelModal('${safeOrderIdEsc}')" style="background:var(--danger-light); color:var(--danger); border:1px solid var(--danger); padding:10px; border-radius:10px; font-size:12px; font-weight:bold; cursor:pointer; margin-top:9px; width:100%;">Cancel This Booking</button>`
             : "";
 
         let rateBtnHtml = "";
@@ -2340,10 +2911,10 @@ function renderBookingCards(bookings) {
                 </div>
                 <div style="text-align:right;">
                     <span class="status-badge ${badgeClass}">${statusText}</span><br>
-                    <span style="font-size:11px; color:var(--text-light); font-weight:700;"><i class="far fa-calendar-alt"></i> ${escapeHtml(bk.slot)}</span>
+                    <span style="font-size:11px; color:var(--text-light); font-weight:700;"><i class="far fa-calendar-alt"></i> ${escapeHtml(formatCleanCollectionSlot(bk))}</span>
                 </div>
             </div>
-            ${cancelReasonNote}${revertedNote}
+            ${clubbedBadge}${cancelReasonNote}${revertedNote}
             <div style="margin-bottom:10px;"><h5 style="margin:0; color:var(--text-light); font-size:11px; font-weight:700; text-transform:uppercase;">Booked Tests</h5>${testsListHtml}</div>
             <div style="background:#f8fafc; padding:10px 12px; border-radius:10px; font-size:12px; color:var(--text-main); line-height:1.55; border:1px solid var(--border); margin-bottom:10px;">
                 <strong>Patient(s):</strong> ${escapeHtml(patientDisplay)} • <strong>Mode:</strong> ${escapeHtml(modeDisplay)}<br>
@@ -2355,7 +2926,7 @@ function renderBookingCards(bookings) {
                     <span>Total Payable:</span> <span>₹${bk.final_payable}${paymentBadge}</span>
                 </div>
             </div>
-            ${utilityRowHtml}${reportSectionHtml}${cancelBtnHtml}${rateBtnHtml}
+            ${utilityRowHtml}${rescheduleBtnHtml}${reportSectionHtml}${cancelBtnHtml}${rateBtnHtml}
         </div>`;
     });
     container.innerHTML = cardsHtml;
@@ -2373,9 +2944,10 @@ function openBillPreview(orderId) {
 
     const payStatus = (bk.payment_status.includes("complete") || bk.payment_status.includes("paid") || bk.payment_status.includes("verified")) ? "PAID" : "PAYMENT DUE";
     const payColor = payStatus === "PAID" ? "#059669" : "#dc2626";
+    const ageLabel = bk.patient_age_display || (bk.patient_age ? `${bk.patient_age} Yrs` : "");
     const ageGenderTxt = (bk.selected_members && bk.selected_members.length > 1)
         ? `${bk.selected_members.length} Family Members`
-        : ([bk.patient_age ? `${bk.patient_age} Yrs` : "", bk.patient_gender || ""].filter(Boolean).join(" / ") || "N/A");
+        : ([ageLabel, bk.patient_gender || ""].filter(Boolean).join(" / ") || "N/A");
     const modeTxt = bk.booking_source === "camp"
         ? `Health Camp${bk.camp_area ? " (" + bk.camp_area + ")" : ""}`
         : (bk.fulfillment.includes("home") ? "Home Sample Collection" : "Centre Visit");
@@ -2426,7 +2998,7 @@ function openBillPreview(orderId) {
                 </div>
                 <div>
                     <div><strong>Booking Date:</strong> ${escapeHtml(bk.date)}</div>
-                    <div><strong>Appointment:</strong> ${escapeHtml(bk.slot)}</div>
+                    <div><strong>Appointment:</strong> ${escapeHtml(formatCleanCollectionSlot(bk))}</div>
                     <div><strong>Service Mode:</strong> ${escapeHtml(modeTxt)}</div>
                     <div><strong>Rate Plan:</strong> ${escapeHtml(bk.pricing_tier)}</div>
                 </div>
@@ -2502,7 +3074,7 @@ function printCurrentBill() {
 }
 
 // =======================================================
-// 13. 1-CLICK "BOOK AGAIN" (REPEAT PREVIOUS TESTS)
+// 13. 1-CLICK "BOOK AGAIN" (QTY LOCKED TO 1)
 // =======================================================
 function bookAgainOrder(orderId) {
     const bk = globalBookingsData.find(b => normalizeOrderId(b.order_id) === normalizeOrderId(orderId));
@@ -2531,7 +3103,7 @@ function bookAgainOrder(orderId) {
             mrp_price: unitMrp,
             basic_price: unitBasic,
             vip_price: unitVip,
-            qty: Number(item.qty || 1),
+            qty: 1,
             service_type: liveSvc ? liveSvc.service_type : (item.service_type || "pathology"),
             labs: liveSvc ? (liveSvc.labs || "") : (item.labs || ""),
             lab_cost: liveSvc ? (Number(liveSvc.lab_cost) || 0) : (Number(item.lab_cost) || 0)
@@ -2544,6 +3116,9 @@ function bookAgainOrder(orderId) {
     }
 
     localStorage.setItem("bhavyaCart", JSON.stringify(newCart));
+    if (currentAuthUser && currentAuthUser.uid) {
+        localStorage.setItem("bhavya_cart_owner_uid", currentAuthUser.uid);
+    }
     updateGlobalCartBadge();
     showToast(`${newCart.length} test(s) loaded into your cart!`, "success");
     window.location.href = "../booking/booking.html?view=cart";
@@ -2832,7 +3407,7 @@ function filterPatientReports() {
         let matchDate = true;
         if (searchDate !== "") {
             const [y, m, d] = searchDate.split("-");
-            matchDate = (bk.date || "").includes(`${d}-${m}-${y}`);
+            matchDate = (bk.date || "").includes(`${d}-${m}-${y}`) || (bk.collection_date || "").includes(searchDate);
         }
         return matchText && matchDate;
     });
@@ -2851,8 +3426,9 @@ function renderFilteredReports(bookings) {
 
         if (onlinePdfArr.length > 0 || handReportsArr.length > 0) {
             hasReports = true;
-            const ageGenderStr = (bk.patient_age || bk.patient_gender)
-                ? ` (${[bk.patient_age ? bk.patient_age + " Yrs" : "", bk.patient_gender].filter(Boolean).join(" / ")})`
+            const ageLbl = bk.patient_age_display || (bk.patient_age ? bk.patient_age + " Yrs" : "");
+            const ageGenderStr = (ageLbl || bk.patient_gender)
+                ? ` (${[ageLbl, bk.patient_gender].filter(Boolean).join(" / ")})`
                 : "";
             let linksHtml = "";
             onlinePdfArr.forEach((url, i) => {
@@ -3084,7 +3660,8 @@ async function submitFeedback() {
 }
 
 // =======================================================
-// 15. VIP SPECIAL OFFERS & TRENDING PACKAGES (RATE ON TOP, DISCOUNT BELOW)
+// 15. VIP SPECIAL OFFERS & TRENDING PACKAGES
+// (ONLY ADD / ADDED + VIP COMPARISON WITH BASIC & MRP)
 // =======================================================
 function loadDashboardPackages() {
     try {
@@ -3125,10 +3702,11 @@ function buildPackageCardHtml(pkg, isVip, isSpecialOffer = false) {
     const vipPrice = dashFormatPrice(pkg.vip_price || basicPrice);
     const applicablePrice = isVip ? vipPrice : basicPrice;
 
-    const cartItem = dashPageCart.find(item => String(item.service_id) === String(pkg.service_id));
-    const actionBtnHtml = cartItem
-        ? `<div class="qty-control"><button onclick="updateDashCartQty('${s_id}', -1, ${applicablePrice}, '${cleanName.replace(/'/g, "\\'")}', '${cleanType}')"><i class="fas fa-minus"></i></button><span class="qty-text">${cartItem.qty}</span><button onclick="updateDashCartQty('${s_id}', 1, ${applicablePrice}, '${cleanName.replace(/'/g, "\\'")}', '${cleanType}')"><i class="fas fa-plus"></i></button></div>`
-        : `<button class="btn-add-cart" onclick="updateDashCartQty('${s_id}', 1, ${applicablePrice}, '${cleanName.replace(/'/g, "\\'")}', '${cleanType}')">ADD +</button>`;
+    // Only ADD + / ✓ Added button (No Quantity Controls)
+    const inCart = dashPageCart.some(item => String(item.service_id) === String(pkg.service_id));
+    const actionBtnHtml = inCart
+        ? `<button type="button" class="btn-added-cart" onclick="updateDashCartQty('${s_id}', -1, ${applicablePrice}, '${cleanName.replace(/'/g, "\\'")}', '${cleanType}')"><i class="fas fa-check"></i> Added</button>`
+        : `<button type="button" class="btn-add-cart" onclick="updateDashCartQty('${s_id}', 1, ${applicablePrice}, '${cleanName.replace(/'/g, "\\'")}', '${cleanType}')">ADD +</button>`;
 
     const fastingVal = String(pkg.fasting || "").trim();
     const reportVal = String(pkg.reporting_time || "").trim();
@@ -3158,13 +3736,28 @@ function buildPackageCardHtml(pkg, isVip, isSpecialOffer = false) {
 
     const savedAmt = Math.max(0, Math.round(totalMrp - applicablePrice));
     const savedPct = totalMrp > 0 ? Math.round((savedAmt / totalMrp) * 100) : 0;
+    const extraVipSave = Math.max(0, Math.round(basicPrice - vipPrice));
 
-    let pricingHtml = isVip
-        ? `<div class="pkg-basic-price" style="color:#059669;">₹${vipPrice} <i class="fas fa-crown" style="color:var(--warning); font-size:13px;"></i></div>
-           ${savedAmt > 0 ? `<span class="pkg-total-mrp">Save ₹${savedAmt} (${savedPct}% OFF) • MRP: <del>₹${totalMrp}</del></span>` : ""}`
-        : `<div class="pkg-basic-price">₹${basicPrice} <span class="pkg-basic-badge">BASIC</span></div>
-           ${savedAmt > 0 ? `<span class="pkg-total-mrp">Save ₹${savedAmt} (${savedPct}% OFF) • MRP: <del>₹${totalMrp}</del></span>` : ""}
-           ${vipPrice < basicPrice ? `<div class="pkg-vip-pill" onclick="openVipPromo()"><i class="fas fa-crown" style="color:#d97706;"></i> VIP Rate: ₹${vipPrice}</div>` : ""}`;
+    let pricingHtml = "";
+    if (isVip) {
+        // VIP Member sees comparison against BOTH Basic Rate AND MRP
+        const basicCompareHtml = extraVipSave > 0
+            ? `<div class="pkg-vip-basic-compare"><i class="fas fa-crown" style="color:#d97706;"></i> Basic: <del>₹${basicPrice}</del> • <span>VIP Saves ₹${extraVipSave} extra</span></div>`
+            : `<div class="pkg-vip-basic-compare"><i class="fas fa-tag" style="color:#059669;"></i> Basic Rate: ₹${basicPrice}</div>`;
+
+        pricingHtml = `
+            <div class="pkg-basic-price" style="color:#059669;">
+                ₹${vipPrice} <i class="fas fa-crown" style="color:var(--warning); font-size:13px;"></i>
+                <span style="font-size:9.5px; font-weight:800; background:#fef3c7; color:#92400e; padding:2px 6px; border-radius:5px; border:1px solid #fde68a;">VIP RATE</span>
+            </div>
+            ${basicCompareHtml}
+            ${savedAmt > 0 ? `<span class="pkg-total-mrp">Save ₹${savedAmt} (${savedPct}% OFF) • MRP: <del>₹${totalMrp}</del></span>` : ""}`;
+    } else {
+        pricingHtml = `
+            <div class="pkg-basic-price">₹${basicPrice} <span class="pkg-basic-badge">BASIC</span></div>
+            ${savedAmt > 0 ? `<span class="pkg-total-mrp">Save ₹${savedAmt} (${savedPct}% OFF) • MRP: <del>₹${totalMrp}</del></span>` : ""}
+            ${vipPrice < basicPrice ? `<div class="pkg-vip-pill" onclick="openVipPromo()"><i class="fas fa-crown" style="color:#d97706;"></i> VIP Rate: ₹${vipPrice} (Save ₹${extraVipSave} more)</div>` : ""}`;
+    }
 
     const borderStyle = isSpecialOffer ? "border-color:#f59e0b; background:#ffffff;" : "";
     const catBadgeStyle = isSpecialOffer ? "background:#fef3c7; color:#b45309;" : "";
@@ -3242,13 +3835,17 @@ window.updateDashCartQty = function (id, change, price, name, type) {
     id = String(id);
     dashPageCart = JSON.parse(localStorage.getItem("bhavyaCart")) || [];
     let index = dashPageCart.findIndex(item => String(item.service_id) === id);
-    if (index > -1) {
-        dashPageCart[index].qty += change;
-        if (dashPageCart[index].qty <= 0) {
+
+    if (change <= 0) {
+        if (index > -1) {
             dashPageCart.splice(index, 1);
             showToast("Removed from cart.", "info");
         }
-    } else if (change > 0) {
+    } else {
+        if (index > -1) {
+            showToast("Already in Cart! Tap Cart icon to checkout.", "info");
+            return;
+        }
         const svcObj = dashAllServices.find(s => String(s.service_id) === id);
         dashPageCart.push({
             service_id: id,
@@ -3264,7 +3861,11 @@ window.updateDashCartQty = function (id, change, price, name, type) {
         });
         showToast("Added to Cart! Tap Cart icon to checkout.", "success");
     }
+
     localStorage.setItem("bhavyaCart", JSON.stringify(dashPageCart));
+    if (currentAuthUser && currentAuthUser.uid) {
+        localStorage.setItem("bhavya_cart_owner_uid", currentAuthUser.uid);
+    }
     updateGlobalCartBadge();
     renderVipSpecialOffers();
     renderDashboardPackages(dashCurrentSubCat);
