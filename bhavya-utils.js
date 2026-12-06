@@ -1,10 +1,10 @@
 // =======================================================
-// BHAVYA DIAGNOSTICS - SHARED UTILITIES, PWA & PUSH ENGINE
+// BHAVYA DIAGNOSTICS - SHARED UTILITIES, PWA, AUTO-FIT & PUSH ENGINE
 // Features:
-// 1. 1-Touch English / Hindi Toggle
-// 2. Senior Citizen Smart Zoom (A / A+ / A++)
+// 1. Smart Mobile Auto-Fit + System Font-Inflation Lock + Senior Citizen Zoom (A / A+ / A++)
+// 2. 1-Touch English / Hindi Toggle
 // 3. Smart "Get App" <-> "Open App" + Post-Install & QR (?install=1) Popups
-// 4. Closed-App FCM Push Notifications + Top Bar "Alerts" Button
+// 4. Closed-App & Foreground Rich-Image FCM Push Notifications
 // 5. DOB -> Age, Pure English GPS Sector/Area, Smart Search & Health Chips
 // =======================================================
 
@@ -14,7 +14,7 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
 (function () {
     "use strict";
 
-    // Skip utility bar injection on Admin Panel
+    // Skip utility bar & mobile auto-zoom on Admin Panel
     const isAdminPage = /\/admin\.html$/i.test(window.location.pathname || "");
 
     // =======================================================
@@ -42,6 +42,7 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
         if (isAppInstalledStandalone()) {
             isInstalledOnDevice = true;
             try { localStorage.setItem("bhavya_pwa_installed", "1"); } catch (e) {}
+            if (document.body) document.body.classList.add("bhavya-app-installed");
             updateInstallButtonsVisibility();
             return;
         }
@@ -62,15 +63,14 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
     function updateInstallButtonsVisibility() {
         const inStandaloneApp = isAppInstalledStandalone();
 
-        // Hide all install containers when already running INSIDE the installed app
         if (inStandaloneApp) {
+            if (document.body) document.body.classList.add("bhavya-app-installed");
             document.querySelectorAll(".bhavya-app-only-hide").forEach((el) => {
                 el.style.setProperty("display", "none", "important");
             });
             return;
         }
 
-        // In regular browser: switch button label between "Open App" and "Get App"
         const showOpenMode = isInstalledOnDevice && !deferredInstallPrompt;
 
         document.querySelectorAll(".bhavya-get-app-btn").forEach((btn) => {
@@ -97,7 +97,6 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
         });
     }
 
-    // If Chrome fires beforeinstallprompt, the app is NOT currently installed
     window.addEventListener("beforeinstallprompt", (e) => {
         e.preventDefault();
         deferredInstallPrompt = e;
@@ -120,7 +119,115 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
     });
 
     // =======================================================
-    // 2. SHARED IN-APP TOAST HELPER
+    // 2. SMART MOBILE AUTO-FIT & SENIOR CITIZEN ZOOM ENGINE
+    // =======================================================
+    let originalBodyHeightMode = null;
+
+    function injectResponsiveAutoFitCSS() {
+        if (document.getElementById("bhavyaAutoFitStyle")) return;
+        const st = document.createElement("style");
+        st.id = "bhavyaAutoFitStyle";
+        st.textContent = `
+            html {
+                -webkit-text-size-adjust: 100% !important;
+                text-size-adjust: 100% !important;
+                overflow-x: clip;
+                max-width: 100%;
+            }
+            body {
+                -webkit-text-size-adjust: 100% !important;
+                text-size-adjust: 100% !important;
+                max-width: 100%;
+            }
+            img, svg, video, canvas {
+                max-width: 100%;
+            }
+        `;
+        document.head.appendChild(st);
+    }
+
+    function computeDeviceBaseScale() {
+        if (isAdminPage) return 1;
+        const w = Math.min(window.innerWidth || screen.width || 390, screen.width || window.innerWidth || 390);
+        // Only auto-compact very narrow screens / Android "Large Display" mode (< 380px)
+        if (w > 0 && w < 380) {
+            return parseFloat(Math.max(0.84, Math.min(1, w / 390)).toFixed(3));
+        }
+        return 1;
+    }
+
+    function applySmartViewportScale(manualLevel) {
+        if (isAdminPage) return;
+
+        const userMultipliers = { normal: 1.0, large: 1.08, xlarge: 1.15 };
+        const chosen = userMultipliers[manualLevel]
+            ? manualLevel
+            : (localStorage.getItem("bhavya_font_scale") || "normal");
+
+        const validLevel = userMultipliers[chosen] ? chosen : "normal";
+        try { localStorage.setItem("bhavya_font_scale", validLevel); } catch (e) {}
+
+        const baseScale = computeDeviceBaseScale();
+        const combinedScale = parseFloat(
+            Math.max(0.84, Math.min(1.18, baseScale * userMultipliers[validLevel])).toFixed(3)
+        );
+
+        const root = document.documentElement;
+        root.style.setProperty("--bhavya-scale", String(combinedScale));
+
+        const supportsZoom = typeof root.style.zoom !== "undefined";
+        if (supportsZoom) {
+            root.style.zoom = combinedScale === 1 ? "" : String(combinedScale);
+            root.style.fontSize = "100%";
+        } else {
+            // Fallback for browsers without CSS zoom
+            root.style.fontSize = `${Math.round(combinedScale * 100)}%`;
+        }
+
+        // Preserve exact full-viewport height on fixed-shell pages (e.g. patient_dashboard.html)
+        if (document.body) {
+            if (originalBodyHeightMode === null) {
+                const cs = window.getComputedStyle(document.body);
+                originalBodyHeightMode = (cs.overflow === "hidden" || cs.overflowY === "hidden") ? "fixed" : "flow";
+            }
+            if (originalBodyHeightMode === "fixed") {
+                document.body.style.height = combinedScale === 1
+                    ? "100dvh"
+                    : `calc(100dvh / ${combinedScale})`;
+            }
+        }
+
+        // Sync zoom button active states cleanly for both dark bar and light menu panels
+        document.querySelectorAll(".bhavya-zoom-btn").forEach((btn) => {
+            const active = btn.getAttribute("data-zoom") === validLevel;
+            const isLightMenuBtn = btn.classList.contains("menu-zoom-btn");
+            btn.classList.toggle("active", active);
+
+            if (isLightMenuBtn) {
+                btn.style.background = active ? "#2563eb" : "#ffffff";
+                btn.style.color = active ? "#ffffff" : "#0f172a";
+                btn.style.borderColor = active ? "#2563eb" : "#cbd5e1";
+            } else {
+                btn.style.background = active ? "#38bdf8" : "rgba(255,255,255,0.12)";
+                btn.style.color = active ? "#0f172a" : "#ffffff";
+            }
+        });
+    }
+
+    window.bhavyaSetFontScale = applySmartViewportScale;
+    window.bhavyaApplyAutoFit = () => applySmartViewportScale();
+
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => applySmartViewportScale(), 180);
+    });
+    window.addEventListener("orientationchange", () => {
+        setTimeout(() => applySmartViewportScale(), 250);
+    });
+
+    // =======================================================
+    // 3. SHARED IN-APP TOAST & FOREGROUND RICH IMAGE PUSH BANNER
     // =======================================================
     function showUtilToast(message, type = "info") {
         let wrap = document.getElementById("bhavyaUtilToastWrap");
@@ -140,8 +247,63 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
         setTimeout(() => toast.remove(), 3500);
     }
 
+    function escapeUtilHtml(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    function showForegroundPushBanner({ title, body, imageUrl = "", targetUrl = "" }) {
+        const old = document.getElementById("bhavyaRichPushBanner");
+        if (old) old.remove();
+
+        const card = document.createElement("div");
+        card.id = "bhavyaRichPushBanner";
+        card.className = "notranslate";
+        card.style.cssText =
+            "position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:100002;width:calc(100% - 24px);max-width:410px;background:#ffffff;border:1.5px solid #93c5fd;border-radius:16px;box-shadow:0 16px 40px rgba(15,23,42,0.26);overflow:hidden;font-family:Inter,sans-serif;";
+
+        const safeTitle = escapeUtilHtml(title || "Bhavya Diagnostics");
+        const safeBody = escapeUtilHtml(body || "");
+        const hasImg = imageUrl && String(imageUrl).startsWith("http");
+
+        card.innerHTML = `
+            <div style="display:flex;align-items:flex-start;gap:10px;padding:12px 13px;">
+                <img src="${BHAVYA_APP_LOGO}" alt="Bhavya Diagnostics" style="width:36px;height:36px;border-radius:9px;object-fit:cover;border:1px solid #dbeafe;flex-shrink:0;">
+                <div style="flex:1;min-width:0;cursor:${targetUrl ? "pointer" : "default"};" id="bhavyaRichPushBody">
+                    <div style="font-size:13.5px;font-weight:800;color:#0f172a;line-height:1.3;">${safeTitle}</div>
+                    ${safeBody ? `<div style="font-size:12px;color:#475569;margin-top:3px;line-height:1.45;">${safeBody}</div>` : ""}
+                </div>
+                <button type="button" id="bhavyaRichPushClose" style="border:none;background:#f1f5f9;color:#64748b;width:26px;height:26px;border-radius:50%;font-size:13px;font-weight:800;cursor:pointer;flex-shrink:0;">✖</button>
+            </div>
+            ${hasImg ? `<div style="padding:0 12px 12px;cursor:${targetUrl ? "pointer" : "default"};" id="bhavyaRichPushImgWrap"><img src="${escapeUtilHtml(imageUrl)}" alt="Offer Banner" style="width:100%;max-height:175px;object-fit:cover;border-radius:11px;display:block;border:1px solid #e2e8f0;"></div>` : ""}
+        `;
+
+        document.body.appendChild(card);
+
+        const closeBtn = document.getElementById("bhavyaRichPushClose");
+        if (closeBtn) closeBtn.onclick = () => card.remove();
+
+        if (targetUrl) {
+            const go = () => {
+                card.remove();
+                window.location.href = targetUrl;
+            };
+            const bodyEl = document.getElementById("bhavyaRichPushBody");
+            const imgEl = document.getElementById("bhavyaRichPushImgWrap");
+            if (bodyEl) bodyEl.onclick = go;
+            if (imgEl) imgEl.onclick = go;
+        }
+
+        setTimeout(() => {
+            if (card && card.parentNode) card.remove();
+        }, 7500);
+    }
+
     // =======================================================
-    // 3. PWA INSTALL, POST-INSTALL & "OPEN APP" MODALS
+    // 4. PWA INSTALL, POST-INSTALL & "OPEN APP" MODALS
     // =======================================================
     function getAppLaunchUrl() {
         const isLoggedIn = !!(localStorage.getItem("bhavya_uid") || localStorage.getItem("bhavya_user_id"));
@@ -265,7 +427,6 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
             return;
         }
 
-        // If already installed on phone, show Open App modal
         if (isInstalledOnDevice && !deferredInstallPrompt) {
             showOpenInstalledAppModal();
             return;
@@ -289,7 +450,7 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
     };
 
     // =======================================================
-    // 4. CLOSED-APP FCM PUSH NOTIFICATIONS
+    // 5. CLOSED-APP & FOREGROUND FCM PUSH NOTIFICATIONS
     // =======================================================
     function updatePushButtonsVisibility() {
         const isGranted = typeof Notification !== "undefined" && Notification.permission === "granted";
@@ -335,9 +496,18 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
         if (foregroundListenerAttached || !messaging || typeof messaging.onMessage !== "function") return;
         foregroundListenerAttached = true;
         messaging.onMessage((payload) => {
-            const title = (payload && payload.notification && payload.notification.title) || (payload && payload.data && payload.data.title) || "Bhavya Diagnostics";
-            const body = (payload && payload.notification && payload.notification.body) || (payload && payload.data && payload.data.body) || "";
-            showUtilToast(body ? `${title}: ${body}` : title, "info");
+            const notif = (payload && payload.notification) || {};
+            const data = (payload && payload.data) || {};
+            const title = notif.title || data.title || "Bhavya Diagnostics";
+            const body = notif.body || data.body || "";
+            const imageUrl = notif.image || data.image || data.image_url || "";
+            const targetUrl = data.url || "";
+
+            if (imageUrl || targetUrl) {
+                showForegroundPushBanner({ title, body, imageUrl, targetUrl });
+            } else {
+                showUtilToast(body ? `${title}: ${body}` : title, "info");
+            }
         });
     }
 
@@ -409,24 +579,6 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
             setTimeout(() => window.bhavyaEnablePushNotifications(true), 1500);
         }
     }
-
-    // =======================================================
-    // 5. SENIOR CITIZEN SMART ZOOM (A / A+ / A++)
-    // =======================================================
-    function applyFontScale(level) {
-        const scales = { normal: "100%", large: "112%", xlarge: "122%" };
-        const chosen = scales[level] ? level : "normal";
-        document.documentElement.style.fontSize = scales[chosen];
-        try { localStorage.setItem("bhavya_font_scale", chosen); } catch (e) {}
-
-        document.querySelectorAll(".bhavya-zoom-btn").forEach((btn) => {
-            const active = btn.getAttribute("data-zoom") === chosen;
-            btn.style.background = active ? "#38bdf8" : "rgba(255,255,255,0.12)";
-            btn.style.color = active ? "#0f172a" : "#ffffff";
-        });
-    }
-
-    window.bhavyaSetFontScale = applyFontScale;
 
     // =======================================================
     // 6. 1-TOUCH ENGLISH / HINDI TRANSLATION (GOOGLE TRANSLATE)
@@ -569,8 +721,7 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
 
         document.body.insertBefore(bar, document.body.firstChild);
 
-        const savedScale = localStorage.getItem("bhavya_font_scale") || "normal";
-        applyFontScale(savedScale);
+        applySmartViewportScale();
         updateInstallButtonsVisibility();
         updatePushButtonsVisibility();
     }
@@ -766,7 +917,9 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
     // 10. BOOT ON DOM READY
     // =======================================================
     document.addEventListener("DOMContentLoaded", () => {
+        injectResponsiveAutoFitCSS();
         injectGlobalUtilityBar();
+        applySmartViewportScale();
         detectInstalledRelatedApps();
         loadGoogleTranslateIfNeeded();
         checkQrInstallPopup();
