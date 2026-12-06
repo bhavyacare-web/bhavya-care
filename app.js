@@ -45,6 +45,41 @@ function generateCustomUserId(name, mobile) {
     return prefix + digits;
 }
 
+function syncPublicReferralCode(code, uid, userId) {
+    if (!db || !code || !uid) return;
+    const cleanCode = String(code).trim().toUpperCase();
+    if (!cleanCode) return;
+    db.collection("referral_codes").doc(cleanCode).set({
+        code: cleanCode,
+        uid: uid,
+        user_id: userId || cleanCode,
+        updated_at: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true }).catch(() => {});
+}
+
+function queueLoginPushNotification({ uid = "", mobile = "", name = "Patient", isFirstLogin = false }) {
+    if (!db || (!uid && !mobile)) return Promise.resolve();
+    const cleanMob = String(mobile || "").replace(/\D/g, "").slice(-10);
+    const title = isFirstLogin
+        ? `Welcome to Bhavya Diagnostics, ${name}! 🎉`
+        : `Welcome Back, ${name}! 👋`;
+    const body = isFirstLogin
+        ? `₹${WELCOME_BONUS_AMOUNT} Welcome Bonus is added to your wallet. Book NABL tests & track reports live.`
+        : `You are logged in to Bhavya Diagnostics. Check your bookings, reports & VIP offers anytime.`;
+
+    return db.collection("push_notifications").add({
+        target: "user",
+        uid: String(uid || ""),
+        mobile: cleanMob,
+        title: title,
+        body: body,
+        url: "/patient_dashboard/patient_dashboard.html",
+        type: "login",
+        status: "pending",
+        created_at: firebase.firestore.FieldValue.serverTimestamp()
+    }).catch((err) => console.warn("Login push queue skipped:", err.message));
+}
+
 function clearAuthStorage() {
     localStorage.removeItem("bhavya_uid");
     localStorage.removeItem("bhavya_mobile");
@@ -148,7 +183,7 @@ function closeLoginPopup() {
 }
 
 // ==========================================
-// 4. OTP LOGIN + ₹100 FIRST-LOGIN WELCOME BONUS + ADMIN EMAIL
+// 4. OTP LOGIN + WELCOME BONUS + LOGIN PUSH NOTIFICATION
 // ==========================================
 function setupRecaptcha() {
     try {
@@ -209,10 +244,16 @@ function sendOTP() {
 async function verifyOTP() {
     const code = (document.getElementById("otpCode")?.value || "").trim();
     const userName = (document.getElementById("userName")?.value || "").trim();
+    const verifyBtn = document.querySelector("#otp-section .action-btn");
 
     if (code.length !== 6) {
         showAppMsg("Please enter a valid 6-digit OTP.", "Invalid OTP");
         return;
+    }
+
+    if (verifyBtn) {
+        verifyBtn.disabled = true;
+        verifyBtn.innerText = "Verifying...";
     }
 
     try {
@@ -246,8 +287,20 @@ async function verifyOTP() {
                     mobile_number: user.phoneNumber,
                     last_login_at: firebase.firestore.FieldValue.serverTimestamp()
                 }, { merge: true });
+
+                syncPublicReferralCode(existing.referral_code || finalUserId, user.uid, finalUserId);
             } else {
                 isFirstLogin = true;
+                const initialMembers = [{
+                    id: "self_mem_1",
+                    name: userName,
+                    dob: "",
+                    age: "",
+                    gender: "",
+                    is_vip_member: false,
+                    vip_locked: false
+                }];
+
                 await patientRef.set({
                     uid: user.uid,
                     udi: user.uid,
@@ -258,6 +311,7 @@ async function verifyOTP() {
                     mobile_number: user.phoneNumber,
                     role: "patient",
                     referral_code: finalUserId,
+                    saved_members: initialMembers,
                     current_wallet_balance: WELCOME_BONUS_AMOUNT,
                     wallet_balance: WELCOME_BONUS_AMOUNT,
                     welcome_bonus_credited: true,
@@ -268,6 +322,8 @@ async function verifyOTP() {
                     created_at: firebase.firestore.FieldValue.serverTimestamp(),
                     updated_at: firebase.firestore.FieldValue.serverTimestamp()
                 });
+
+                syncPublicReferralCode(finalUserId, user.uid, finalUserId);
 
                 await db.collection("wallet_transactions").add({
                     uid: user.uid,
@@ -307,6 +363,29 @@ async function verifyOTP() {
         closeLoginPopup();
         checkLoginState();
 
+        // 1. Enable / Sync FCM Push Token right on Login (non-blocking timeout)
+        if (typeof window.bhavyaEnablePushNotifications === "function") {
+            try {
+                await Promise.race([
+                    window.bhavyaEnablePushNotifications(false),
+                    new Promise((resolve) => setTimeout(resolve, 6000))
+                ]);
+            } catch (pushErr) {
+                console.warn("Login push permission skipped:", pushErr);
+            }
+        }
+
+        // 2. Queue Login / Welcome Push Notification
+        await Promise.race([
+            queueLoginPushNotification({
+                uid: user.uid,
+                mobile: user.phoneNumber,
+                name: finalName,
+                isFirstLogin: isFirstLogin
+            }),
+            new Promise((resolve) => setTimeout(resolve, 2000))
+        ]);
+
         const welcomeMsg = isFirstLogin
             ? `Welcome ${finalName}! ₹${WELCOME_BONUS_AMOUNT} Welcome Bonus has been added to your wallet for test discounts.`
             : `Welcome back, ${finalName}!`;
@@ -315,12 +394,17 @@ async function verifyOTP() {
 
         if (localStorage.getItem("pending_vip_redirect") === "true") {
             localStorage.removeItem("pending_vip_redirect");
-            window.location.href = "vip/vip_member.html";
+            const campMode = sessionStorage.getItem("bhavya_vip_camp_mode") === "true";
+            window.location.href = campMode ? "vip/vip_member.html?mode=camp" : "vip/vip_member.html";
         } else {
             goToDashboard();
         }
     } catch (error) {
         console.error("OTP Verify Error:", error);
+        if (verifyBtn) {
+            verifyBtn.disabled = false;
+            verifyBtn.innerText = "Verify & Continue";
+        }
         showAppMsg("Invalid OTP! Please check the 6-digit code and try again.", "Verification Failed");
     }
 }
