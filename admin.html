@@ -58,13 +58,8 @@
         }
         .login-logo-ring img { width: 100%; height: 100%; object-fit: cover; border-radius: 13px; display: block; }
         .login-body { padding: 0 24px; }
-        .login-roles-strip {
-            display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; margin-bottom: 18px;
-        }
-        .login-roles-strip span {
-            font-size: 10px; font-weight: 700; background: #f1f5f9; color: #475569;
-            padding: 3px 8px; border-radius: 999px; border: 1px solid #e2e8f0;
-        }
+        .login-roles-strip { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; margin-bottom: 18px; }
+        .login-roles-strip span { font-size: 10px; font-weight: 700; background: #f1f5f9; color: #475569; padding: 3px 8px; border-radius: 999px; border: 1px solid #e2e8f0; }
         .auth-field { position: relative; margin-bottom: 12px; text-align: left; }
         .auth-field label { display: block; font-size: 11.5px; font-weight: 700; color: #334155; margin-bottom: 5px; }
         .auth-input-wrap { position: relative; display: flex; align-items: center; }
@@ -75,10 +70,7 @@
             background: #f8fafc; outline: none; transition: 0.2s;
         }
         .auth-input-wrap input:focus { border-color: var(--primary); background: #ffffff; box-shadow: 0 0 0 3px var(--primary-light); }
-        .toggle-pass-btn {
-            position: absolute; right: 11px; background: none; border: none; color: #64748b;
-            cursor: pointer; font-size: 14px; padding: 4px;
-        }
+        .toggle-pass-btn { position: absolute; right: 11px; background: none; border: none; color: #64748b; cursor: pointer; font-size: 14px; padding: 4px; }
         .btn-gate-submit {
             width: 100%; border: none; padding: 13.5px; border-radius: 12px;
             background: linear-gradient(135deg, #0056b3 0%, #1d4ed8 100%);
@@ -88,57 +80,33 @@
         }
         .btn-gate-submit:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.05); }
         .btn-gate-submit:disabled { opacity: 0.7; cursor: not-allowed; }
-        .login-footer-links {
-            margin-top: 16px; padding-top: 14px; border-top: 1px dashed #e2e8f0;
-            display: flex; justify-content: space-between; align-items: center; font-size: 12px;
-        }
+        .login-footer-links { margin-top: 16px; padding-top: 14px; border-top: 1px dashed #e2e8f0; display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
 
         /* ===================================================== */
-        /* DESIGNER SINGLE-LINE HEADER (MATCHING DASHBOARD)      */
+        /* DESIGNER SINGLE-LINE HEADER                           */
         /* ===================================================== */
         .navbar {
-            background: #ffffff;
-            padding: 10px 16px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
-            position: sticky;
-            top: 0;
-            z-index: 100;
-            border-bottom: 1.5px solid var(--border);
-            flex-wrap: wrap;
-            gap: 10px;
+            background: #ffffff; padding: 10px 16px; display: flex; justify-content: space-between;
+            align-items: center; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+            position: sticky; top: 0; z-index: 100; border-bottom: 1.5px solid var(--border);
+            flex-wrap: wrap; gap: 10px;
         }
         .brand-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; min-width: 0; flex: 1 1 auto; }
-        .brand-wrap img {
-            height: 44px; width: 44px; border-radius: 11px; object-fit: cover; flex-shrink: 0;
-            border: 1.5px solid #dbeafe; box-shadow: 0 2px 6px rgba(0, 86, 179, 0.14);
-        }
+        .brand-wrap img { height: 44px; width: 44px; border-radius: 11px; object-fit: cover; flex-shrink: 0; border: 1.5px solid #dbeafe; box-shadow: 0 2px 6px rgba(0, 86, 179, 0.14); }
         .brand-text-col { min-width: 0; display: flex; flex-direction: column; }
         .brand-title-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
         .brand-wrap h1 {
-            font-family: 'Outfit', sans-serif;
-            font-size: clamp(16px, 3.8vw, 21px);
-            font-weight: 900;
-            margin: 0;
-            letter-spacing: -0.4px;
-            line-height: 1.1;
-            white-space: nowrap;
+            font-family: 'Outfit', sans-serif; font-size: clamp(16px, 3.8vw, 21px); font-weight: 900;
+            margin: 0; letter-spacing: -0.4px; line-height: 1.1; white-space: nowrap;
             background: linear-gradient(135deg, #00357a 0%, #2563eb 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
         }
         .brand-wrap h1 span {
             font-family: 'Outfit', sans-serif;
             background: linear-gradient(135deg, #047857 0%, #10b981 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
         }
-        .staff-sub-line {
-            font-size: 11px; color: var(--text-muted); font-weight: 600; margin-top: 2px;
-            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-        }
+        .staff-sub-line { font-size: 11px; color: var(--text-muted); font-weight: 600; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .role-pill { background: var(--primary-light); color: var(--primary); font-size: 9.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px; text-transform: uppercase; border: 1px solid #bfdbfe; }
         .live-pill { background: var(--success-soft); color: #065f46; font-size: 9.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 5px; border: 1px solid #a7f3d0; }
         .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); animation: pulseDot 1.5s infinite; }
@@ -172,8 +140,26 @@
         .kpi-val { font-size: 23px; font-weight: 800; color: var(--text-main); }
         .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 4px; font-weight: 600; }
 
-        /* TOOLBAR & FILTERS */
-        .toolbar { background: white; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border); margin-bottom: 14px; display: flex; gap: 9px; flex-wrap: wrap; align-items: center; }
+        /* TOOLBAR & "SELECT DATE AND TIME" FILTER CARD */
+        .toolbar { background: white; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border); margin-bottom: 14px; display: flex; gap: 9px; flex-wrap: wrap; align-items: flex-end; }
+        .filter-date-card {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            background: #f8fafc;
+            border: 1.5px solid #bfdbfe;
+            border-radius: 10px;
+            padding: 6px 9px;
+        }
+        .filter-date-card-label {
+            font-size: 10.5px;
+            font-weight: 800;
+            color: var(--primary);
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            letter-spacing: 0.2px;
+        }
         .input-ctrl { padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 9px; font-size: 13px; font-weight: 600; outline: none; background: #f8fafc; color: var(--text-main); }
         .input-ctrl:focus { border-color: var(--primary); background: white; }
         .search-grow { flex: 1; min-width: 200px; }
@@ -185,106 +171,31 @@
         table.responsive-table th { background: #f8fafc; color: var(--text-muted); font-weight: 800; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; border-bottom: 2px solid var(--border); }
         table.responsive-table tr:hover { background: #f8fafc; }
 
-        /* FULL-WIDTH PATIENT REVIEW ROW BELOW BOOKING */
-        tr.booking-review-subrow td {
-            background: #fffbeb;
-            border-bottom: 2px solid #cbd5e1;
-            padding: 9px 14px;
-            font-size: 12.5px;
-            color: #78350f;
-        }
-        .review-strip-inner {
-            display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
-        }
+        tr.booking-review-subrow td { background: #fffbeb; border-bottom: 2px solid #cbd5e1; padding: 9px 14px; font-size: 12.5px; color: #78350f; }
+        .review-strip-inner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 
-        /* HIGHLIGHT PILLS FOR DOB, SECTOR/AREA & CENTER VISIT ONLY */
-        .meta-dob-pill {
-            display: inline-flex; align-items: center; gap: 4px;
-            background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;
-            font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 6px;
-            margin-top: 3px;
-        }
-        .meta-area-pill {
-            display: inline-flex; align-items: center; gap: 4px;
-            background: #f0fdf4; color: #047857; border: 1px solid #a7f3d0;
-            font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 6px;
-            margin-top: 3px;
-        }
-        .badge-center-only {
-            display: inline-flex; align-items: center; gap: 4px;
-            background: #fffbeb; color: #b45309; border: 1.5px solid #f59e0b;
-            font-size: 10px; font-weight: 900; padding: 3px 8px; border-radius: 999px;
-            text-transform: uppercase; margin-top: 4px;
-        }
+        /* HIGHLIGHT PILLS FOR DOB, SECTOR, WALLET DISCOUNT, CLUBBED & RESCHEDULED */
+        .meta-dob-pill { display: inline-flex; align-items: center; gap: 4px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 6px; margin-top: 3px; }
+        .meta-area-pill { display: inline-flex; align-items: center; gap: 4px; background: #f0fdf4; color: #047857; border: 1px solid #a7f3d0; font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 6px; margin-top: 3px; }
+        .badge-center-only { display: inline-flex; align-items: center; gap: 4px; background: #fffbeb; color: #b45309; border: 1.5px solid #f59e0b; font-size: 10px; font-weight: 900; padding: 3px 8px; border-radius: 999px; text-transform: uppercase; margin-top: 4px; }
+        .badge-clubbed { display: inline-flex; align-items: center; gap: 4px; background: #ecfdf5; color: #065f46; border: 1px solid #6ee7b7; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 6px; margin-top: 4px; }
+        .badge-rescheduled { display: inline-flex; align-items: center; gap: 4px; background: #fffbeb; color: #b45309; border: 1px solid #fcd34d; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 6px; margin-top: 4px; }
+        .wallet-disc-pill { display: inline-flex; align-items: center; gap: 4px; background: #ecfdf5; color: #047857; border: 1px solid #6ee7b7; font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 6px; margin-top: 4px; }
+        .extra-disc-pill { display: inline-flex; align-items: center; gap: 4px; background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe; font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 6px; margin-top: 3px; }
 
-        /* DIFF COMPARE BOXES FOR VIP NAME/DETAIL CHANGE REQUEST */
-        .vip-diff-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            margin: 10px 0 12px;
-        }
-        .vip-diff-box {
-            border-radius: 12px;
-            padding: 11px 12px;
-            font-size: 12px;
-            line-height: 1.6;
-        }
-        .vip-diff-old {
-            background: #fef2f2;
-            border: 1.5px solid #fecaca;
-            color: #7f1d1d;
-        }
-        .vip-diff-new {
-            background: #ecfdf5;
-            border: 1.5px solid #6ee7b7;
-            color: #064e3b;
-        }
+        /* DIFF COMPARE BOXES */
+        .vip-diff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 12px; }
+        .vip-diff-box { border-radius: 12px; padding: 11px 12px; font-size: 12px; line-height: 1.6; }
+        .vip-diff-old { background: #fef2f2; border: 1.5px solid #fecaca; color: #7f1d1d; }
+        .vip-diff-new { background: #ecfdf5; border: 1.5px solid #6ee7b7; color: #064e3b; }
 
-        /* PUSH BANNER PREVIEW BOX */
-        .push-banner-preview {
-            display: none;
-            margin-top: 10px;
-            background: #f8fafc;
-            border: 1.5px dashed #93c5fd;
-            border-radius: 12px;
-            padding: 10px;
-            position: relative;
-        }
-        .push-banner-preview img {
-            width: 100%;
-            max-height: 185px;
-            object-fit: cover;
-            border-radius: 9px;
-            display: block;
-            border: 1px solid #e2e8f0;
-        }
-        .push-banner-clear {
-            position: absolute;
-            top: 14px;
-            right: 14px;
-            background: rgba(15, 23, 42, 0.78);
-            color: #ffffff;
-            border: none;
-            padding: 5px 9px;
-            border-radius: 8px;
-            font-size: 11px;
-            font-weight: 800;
-            cursor: pointer;
-        }
+        /* PUSH BANNER PREVIEW */
+        .push-banner-preview { display: none; margin-top: 10px; background: #f8fafc; border: 1.5px dashed #93c5fd; border-radius: 12px; padding: 10px; position: relative; }
+        .push-banner-preview img { width: 100%; max-height: 185px; object-fit: cover; border-radius: 9px; display: block; border: 1px solid #e2e8f0; }
+        .push-banner-clear { position: absolute; top: 14px; right: 14px; background: rgba(15, 23, 42, 0.78); color: #ffffff; border: none; padding: 5px 9px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer; }
 
-        /* UNAPPROVED VIP BOOKING WARNING BOX */
-        .vip-unapproved-warn {
-            margin-top: 6px;
-            background: #fef2f2;
-            border: 1.5px solid #ef4444;
-            color: #991b1b;
-            padding: 7px 9px;
-            border-radius: 8px;
-            font-size: 11px;
-            font-weight: 700;
-            line-height: 1.4;
-        }
+        /* UNAPPROVED VIP BOOKING WARNING */
+        .vip-unapproved-warn { margin-top: 6px; background: #fef2f2; border: 1.5px solid #ef4444; color: #991b1b; padding: 7px 9px; border-radius: 8px; font-size: 11px; font-weight: 700; line-height: 1.4; }
 
         /* BADGES & BUTTONS */
         .badge { padding: 4px 9px; border-radius: 20px; font-size: 10.5px; font-weight: 800; display: inline-block; text-transform: uppercase; }
@@ -317,82 +228,57 @@
         /* MODALS */
         .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 2000; align-items: center; justify-content: center; padding: 12px; backdrop-filter: blur(3px); }
         .modal-backdrop.active { display: flex; }
-        .modal-box { background: white; width: 100%; max-width: 580px; border-radius: 18px; padding: 20px; max-height: 92vh; overflow-y: auto; position: relative; box-shadow: 0 20px 50px rgba(0,0,0,0.25); }
+        .modal-box { background: white; width: 100%; max-width: 600px; border-radius: 18px; padding: 20px; max-height: 92vh; overflow-y: auto; position: relative; box-shadow: 0 20px 50px rgba(0,0,0,0.25); }
         .modal-close { position: absolute; right: 14px; top: 14px; border: none; background: #f1f5f9; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: 16px; color: var(--text-muted); }
         .form-label { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; color: var(--text-muted); margin: 11px 0 4px; }
         .full-input { width: 100%; padding: 11px 12px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px; font-weight: 600; outline: none; background: #f8fafc; color: var(--text-main); }
         .full-input:focus { border-color: var(--primary); background: #fff; }
         .age-pill { background: var(--primary-light); color: var(--primary); font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
 
-        /* EASY DATE OF BIRTH PICKER IN WALK-IN MODAL */
-        .dob-easy-card {
-            background: #f8fafc;
-            border: 1.5px solid #cbd5e1;
-            border-radius: 12px;
-            padding: 10px 11px;
-            margin-top: 10px;
+        /* REGISTERED PATIENT LINK BOX IN ADMIN BOOKING MODAL */
+        .wk-patient-lookup-card {
+            background: linear-gradient(135deg, #eff6ff 0%, #f0fdfa 100%);
+            border: 1.5px solid #93c5fd;
+            border-radius: 13px;
+            padding: 11px 12px;
+            margin-bottom: 10px;
         }
-        .dob-visible-bar {
-            display: flex; align-items: center; justify-content: space-between; gap: 8px;
-            background: #eff6ff; border: 1.5px solid #93c5fd; border-radius: 9px;
-            padding: 8px 11px; margin-top: 5px; cursor: pointer;
+        .wk-patient-banner {
+            display: none;
+            margin-top: 8px;
+            background: #ffffff;
+            border: 1.5px solid #6ee7b7;
+            border-radius: 10px;
+            padding: 9px 11px;
+            font-size: 12px;
         }
+
+        /* DOB OR DIRECT AGE CARD IN ADMIN BOOKING MODAL */
+        .dob-easy-card { background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 10px 11px; margin-top: 10px; }
+        .dob-visible-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #eff6ff; border: 1.5px solid #93c5fd; border-radius: 9px; padding: 8px 11px; margin-top: 5px; cursor: pointer; }
         .dob-visible-text { font-size: 13px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 6px; }
         .dob-visible-text.empty { color: #64748b; font-weight: 600; font-size: 12px; }
         .dob-quick-selects { display: grid; grid-template-columns: 0.9fr 1.2fr 1.1fr; gap: 6px; margin-top: 6px; }
-        .dob-quick-selects select {
-            padding: 8px 6px; border: 1.5px solid #cbd5e1; border-radius: 8px;
-            background: #ffffff; color: #0f172a; font-size: 12px; font-weight: 700; outline: none;
-        }
+        .dob-quick-selects select { padding: 8px 6px; border: 1.5px solid #cbd5e1; border-radius: 8px; background: #ffffff; color: #0f172a; font-size: 12px; font-weight: 700; outline: none; }
+        .direct-age-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 5px; }
+        .direct-age-field label { display: block; font-size: 10.5px; font-weight: 800; color: #475569; margin-bottom: 3px; }
+        .direct-age-field input { width: 100%; padding: 8px 6px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 13px; font-weight: 800; color: #0f172a; background: #ffffff; outline: none; text-align: center; }
 
         /* VIP BENEFIT CONTROL CHECKBOXES & EDITABLE MEMBER ROWS */
-        .entitlement-panel {
-            background: #f8fafc;
-            border: 1.5px solid #cbd5e1;
-            border-radius: 13px;
-            padding: 12px;
-            margin: 12px 0;
-        }
-        .ent-check-card {
-            display: flex; align-items: flex-start; gap: 9px;
-            background: #ffffff; border: 1px solid #e2e8f0;
-            border-radius: 10px; padding: 9px 11px; margin-bottom: 7px; cursor: pointer;
-        }
+        .entitlement-panel { background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 13px; padding: 12px; margin: 12px 0; }
+        .ent-check-card { display: flex; align-items: flex-start; gap: 9px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 9px 11px; margin-bottom: 7px; cursor: pointer; }
         .ent-check-card:last-child { margin-bottom: 0; }
         .ent-check-card input { width: 17px; height: 17px; margin-top: 2px; accent-color: var(--primary); flex-shrink: 0; }
         .ent-check-card strong { font-size: 12.5px; color: var(--text-main); display: block; }
         .ent-check-card small { font-size: 11px; color: var(--text-muted); display: block; margin-top: 1px; }
 
-        .vip-edit-mem-card {
-            background: #f8fafc;
-            border: 1.5px solid #cbd5e1;
-            border-radius: 12px;
-            padding: 11px;
-            margin-bottom: 9px;
-        }
-        .vip-edit-mem-head {
-            display: flex; justify-content: space-between; align-items: center; gap: 8px;
-            margin-bottom: 8px; font-size: 11.5px; font-weight: 800; color: var(--primary);
-        }
-        .vip-b2b-summary-bar {
-            background: #fffbeb;
-            border: 1.5px solid #f59e0b;
-            color: #92400e;
-            border-radius: 11px;
-            padding: 10px 12px;
-            margin: 10px 0;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 8px;
-            font-size: 12.5px;
-            font-weight: 700;
-        }
+        .vip-edit-mem-card { background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 11px; margin-bottom: 9px; }
+        .vip-edit-mem-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 11.5px; font-weight: 800; color: var(--primary); }
+        .vip-b2b-summary-bar { background: #fffbeb; border: 1.5px solid #f59e0b; color: #92400e; border-radius: 11px; padding: 10px 12px; margin: 10px 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12.5px; font-weight: 700; }
 
         .patient-avatar { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border); }
 
-        /* WALK-IN SEARCH RESULTS */
+        /* SEARCH RESULTS INSIDE MODAL */
         .walkin-results { border: 1px solid var(--border); border-radius: 10px; max-height: 170px; overflow-y: auto; margin-top: 6px; display: none; background: #fff; }
         .walkin-res-row { padding: 9px 12px; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; gap: 8px; }
         .walkin-selected-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-top: 10px; font-size: 12.5px; }
@@ -424,8 +310,8 @@
             .kpi-card { padding: 13px; border-radius: 13px; }
             .kpi-val { font-size: 20px; }
 
-            .toolbar { padding: 11px; gap: 8px; }
-            .toolbar .input-ctrl, .toolbar .search-grow { width: 100%; min-width: 100%; }
+            .toolbar { padding: 11px; gap: 8px; align-items: stretch; }
+            .toolbar .input-ctrl, .toolbar .search-grow, .toolbar .filter-date-card { width: 100%; min-width: 100%; }
             .toolbar .btn-act { flex: 1; justify-content: center; padding: 10px 10px; }
             #btnOpenWalkin, #btnOpenCampWalkin { width: 100%; margin-left: 0 !important; padding: 11px 14px !important; font-size: 13px; }
 
@@ -437,42 +323,23 @@
             table.responsive-table thead { display: none; }
             table.responsive-table tbody { display: flex; flex-direction: column; gap: 12px; width: 100%; }
             table.responsive-table tr {
-                display: block;
-                background: #ffffff;
-                border: 1px solid var(--border);
-                border-radius: 15px;
-                padding: 12px 13px;
-                box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+                display: block; background: #ffffff; border: 1px solid var(--border);
+                border-radius: 15px; padding: 12px 13px; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
             }
             table.responsive-table tr.booking-review-subrow {
-                margin-top: -8px;
-                border-top: none;
-                border-top-left-radius: 0;
-                border-top-right-radius: 0;
-                background: #fffbeb;
-                border-color: #fde68a;
+                margin-top: -8px; border-top: none; border-top-left-radius: 0; border-top-right-radius: 0;
+                background: #fffbeb; border-color: #fde68a;
             }
             table.responsive-table tr:hover { background: #ffffff; }
             table.responsive-table tr.booking-review-subrow:hover { background: #fffbeb; }
             table.responsive-table td {
-                display: block;
-                padding: 7px 0;
-                border-bottom: 1px dashed #e2e8f0;
-                font-size: 13px;
-                text-align: left;
-                width: 100%;
-                word-break: break-word;
+                display: block; padding: 7px 0; border-bottom: 1px dashed #e2e8f0;
+                font-size: 13px; text-align: left; width: 100%; word-break: break-word;
             }
             table.responsive-table td:last-child { border-bottom: none; padding-bottom: 2px; }
             table.responsive-table td::before {
-                content: attr(data-label);
-                display: block;
-                font-size: 10px;
-                font-weight: 800;
-                text-transform: uppercase;
-                letter-spacing: 0.5px;
-                color: var(--text-muted);
-                margin-bottom: 3px;
+                content: attr(data-label); display: block; font-size: 10px; font-weight: 800;
+                text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 3px;
             }
             table.responsive-table td.empty-row-cell::before,
             table.responsive-table tr.booking-review-subrow td::before { display: none; }
@@ -546,7 +413,6 @@
 
     <!-- MAIN ADMIN APP -->
     <div id="adminAppWrapper" style="display:none;">
-        <!-- DESIGNER HEADER (WITH ADMIN PUSH ALERTS BUTTON) -->
         <header class="navbar">
             <div class="brand-wrap">
                 <img src="image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" onerror="this.src='image/logo.jpeg'" alt="Bhavya Diagnostics">
@@ -567,7 +433,7 @@
             </div>
         </header>
 
-        <!-- STRICT ROLE-CONTROLLED NAVIGATION TABS -->
+        <!-- ROLE-CONTROLLED NAVIGATION TABS -->
         <nav class="main-tabs" id="adminMainTabs">
             <button class="main-tab-btn active" data-tab="bookings" onclick="switchMainTab('bookings')"><i class="fas fa-microscope"></i> Bookings &amp; Collection</button>
             <button class="main-tab-btn" data-tab="camp" onclick="switchMainTab('camp')"><i class="fas fa-campground"></i> Health Camp <span id="campCountBadge" class="tab-count-badge green">0</span></button>
@@ -584,7 +450,7 @@
         <main class="container">
 
             <!-- =================================================== -->
-            <!-- TAB 1: REGULAR BOOKINGS & WALK-IN COLLECTION        -->
+            <!-- TAB 1: REGULAR BOOKINGS & PATIENT / WALK-IN BOOKING -->
             <!-- =================================================== -->
             <section id="panel-bookings" class="section-panel active">
                 <div class="kpi-grid">
@@ -604,11 +470,14 @@
                         <option value="completed">Completed</option>
                         <option value="cancelled">Cancelled</option>
                     </select>
-                    <input type="date" id="bookingDateFilter" class="input-ctrl" onchange="renderBookingsTable()">
+                    <div class="filter-date-card">
+                        <span class="filter-date-card-label"><i class="far fa-calendar-check"></i> Select Date and Time</span>
+                        <input type="date" id="bookingDateFilter" class="input-ctrl" style="padding:7px 10px;" aria-label="Select Date and Time" onchange="renderBookingsTable()">
+                    </div>
                     <button class="btn-act btn-gray" onclick="clearBookingFilters()">Clear</button>
                     <button class="btn-act btn-excel" onclick="exportAdminDataToExcel('bookings')"><i class="fas fa-file-excel"></i> Excel</button>
                     <button class="btn-act btn-pdf" onclick="exportAdminDataToPDF('bookings')"><i class="fas fa-file-pdf"></i> PDF</button>
-                    <button id="btnOpenWalkin" class="btn-act btn-green" style="margin-left:auto; padding:9px 14px;" onclick="openWalkinModal('walkin')"><i class="fas fa-plus-circle"></i> Walk-in Center Entry</button>
+                    <button id="btnOpenWalkin" class="btn-act btn-green" style="margin-left:auto; padding:10px 14px;" onclick="openWalkinModal('walkin')"><i class="fas fa-plus-circle"></i> New Booking (Patient / Walk-in)</button>
                 </div>
 
                 <div class="table-card">
@@ -616,10 +485,10 @@
                         <thead>
                             <tr>
                                 <th>Order ID &amp; Date</th>
-                                <th>Patient, DOB &amp; Sector/GPS</th>
+                                <th>Patient, DOB/Age &amp; Sector/GPS</th>
                                 <th>Tests / Packages &amp; Lab</th>
                                 <th>Slot &amp; Mode</th>
-                                <th>Billing &amp; B2B Cost</th>
+                                <th>Billing, Wallet &amp; B2B Cost</th>
                                 <th>Status &amp; Report</th>
                                 <th>Actions</th>
                             </tr>
@@ -698,7 +567,7 @@
                         <thead>
                             <tr>
                                 <th>Camp ID &amp; Date</th>
-                                <th>Patient, DOB &amp; Mobile</th>
+                                <th>Patient, DOB/Age &amp; Mobile</th>
                                 <th>Tests / Packages</th>
                                 <th>Camp Area &amp; Slot</th>
                                 <th>Billing (Pay at Camp)</th>
@@ -784,7 +653,7 @@
                     </div>
                 </div>
 
-                <!-- SUBPANEL 4B: VIP MEMBER NAME / DETAIL CHANGE REQUESTS (ACCEPT & APPLY) -->
+                <!-- SUBPANEL 4B: VIP MEMBER NAME / DETAIL CHANGE REQUESTS -->
                 <div id="subpanel-vipedits" style="display:none;">
                     <div class="toolbar">
                         <strong style="font-size:13.5px; color:var(--primary);"><i class="fas fa-user-edit"></i> VIP Member Name / DOB / Gender Change Requests</strong>
@@ -828,13 +697,13 @@
                                 <tr>
                                     <th>Photo</th>
                                     <th>User ID</th>
-                                    <th>Name, DOB &amp; Contact</th>
+                                    <th>Name, DOB/Age &amp; Contact</th>
                                     <th>Sector / Area &amp; Address</th>
                                     <th>Wallet (₹)</th>
                                     <th>VIP Plan &amp; Benefits</th>
                                     <th>Withdraw</th>
                                     <th>Status</th>
-                                    <th>Manage VIP / Wallet</th>
+                                    <th>Book / Manage VIP / Wallet</th>
                                 </tr>
                             </thead>
                             <tbody id="patientsMasterBody"></tbody>
@@ -1061,19 +930,23 @@
             </section>
 
             <!-- =================================================== -->
-            <!-- TAB 9: PROFIT & LOSS ACCOUNTING (WITH VIP B2B COST) -->
+            <!-- TAB 9: PROFIT & LOSS ACCOUNTING                     -->
             <!-- =================================================== -->
             <section id="panel-pnl" class="section-panel">
                 <div class="toolbar">
-                    <strong style="font-size:13.5px;">Period:</strong>
-                    <select id="pnlPeriodFilter" class="input-ctrl" onchange="toggleCustomPnlDates(); calculateProfitAndLoss();">
-                        <option value="today">Today</option>
-                        <option value="month" selected>This Month</option>
-                        <option value="all">All Time</option>
-                        <option value="custom">Custom Date Range</option>
-                    </select>
-                    <input type="date" id="pnlStartDate" class="input-ctrl" style="display:none;" onchange="calculateProfitAndLoss()">
-                    <input type="date" id="pnlEndDate" class="input-ctrl" style="display:none;" onchange="calculateProfitAndLoss()">
+                    <div class="filter-date-card">
+                        <span class="filter-date-card-label"><i class="far fa-calendar-check"></i> Select Date and Time</span>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                            <select id="pnlPeriodFilter" class="input-ctrl" style="padding:7px 10px;" onchange="toggleCustomPnlDates(); calculateProfitAndLoss();">
+                                <option value="today">Today</option>
+                                <option value="month" selected>This Month</option>
+                                <option value="all">All Time</option>
+                                <option value="custom">Custom Date Range</option>
+                            </select>
+                            <input type="date" id="pnlStartDate" class="input-ctrl" style="display:none; padding:7px 10px;" onchange="calculateProfitAndLoss()">
+                            <input type="date" id="pnlEndDate" class="input-ctrl" style="display:none; padding:7px 10px;" onchange="calculateProfitAndLoss()">
+                        </div>
+                    </div>
                     <button class="btn-act btn-excel" onclick="exportAdminDataToExcel('pnl')"><i class="fas fa-file-excel"></i> P&amp;L Excel</button>
                     <button class="btn-act btn-pdf" onclick="exportAdminDataToPDF('pnl')"><i class="fas fa-file-pdf"></i> P&amp;L PDF</button>
                     <button class="btn-act btn-blue" style="margin-left:auto;" onclick="openAddExpenseModal()"><i class="fas fa-plus-circle"></i> Add Clinic Expense</button>
@@ -1229,10 +1102,10 @@
     </div>
 
     <!-- =================================================== -->
-    <!-- MODAL 2: SAMPLE COLLECTED CONFIRMATION (TECHNICIAN) -->
+    <!-- MODAL 2: SAMPLE COLLECTED CONFIRMATION              -->
     <!-- =================================================== -->
     <div class="modal-backdrop" id="sampleCollectModal">
-        <div class="modal-box" style="max-width:430px;">
+        <div class="modal-box" style="max-width:440px;">
             <button class="modal-close" onclick="closeAllModals()">&times;</button>
             <h3 style="margin-top:0; color:#0284c7; font-size:17px;"><i class="fas fa-vial"></i> Confirm Sample Collected</h3>
             <p style="font-size:13px; color:var(--text-muted); margin-bottom:10px;">
@@ -1248,6 +1121,10 @@
                 <option value="DUE">Payment Still Pending (DUE)</option>
             </select>
 
+            <label class="form-label">Sample Collector / Phlebotomist Name (Optional)</label>
+            <input type="text" id="scCollectorNameInput" class="full-input" placeholder="e.g. Rohan (Leave blank to hide name in notification)">
+            <small style="font-size:11px; color:var(--text-muted);">If left blank, notification will NOT show "Admin" or "Super Admin".</small>
+
             <label class="form-label">Barcode / Vial / Technician Note (Optional)</label>
             <input type="text" id="scNoteInput" class="full-input" placeholder="e.g. Fasting EDTA + Serum vials collected">
 
@@ -1258,13 +1135,36 @@
     </div>
 
     <!-- =================================================== -->
-    <!-- MODAL 3: WALK-IN / CAMP ENTRY (EASY DOB PICKER)     -->
+    <!-- MODAL 3: NEW BOOKING (LOGGED-IN PATIENT / WALK-IN / CAMP) -->
     <!-- =================================================== -->
     <div class="modal-backdrop" id="walkinModal">
         <div class="modal-box">
             <button class="modal-close" onclick="closeAllModals()">&times;</button>
-            <h3 style="margin-top:0; color:var(--success); font-size:17px;"><i class="fas fa-walking"></i> Walk-in / Health Camp Entry</h3>
-            <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">Direct entry without OTP. If patient registers later with this mobile number, all bookings &amp; reports auto-link to their dashboard.</p>
+            <h3 id="wkModalTitle" style="margin-top:0; color:var(--success); font-size:17px;"><i class="fas fa-plus-circle"></i> New Booking (Registered Patient / Walk-in / Camp)</h3>
+            <p style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Search &amp; link an existing patient to apply VIP rates, Wallet, Promo/Referral &amp; Clubbed Collection just like normal booking — or fill details directly for Walk-in / Camp.</p>
+
+            <!-- REGISTERED PATIENT LOOKUP CARD -->
+            <div class="wk-patient-lookup-card">
+                <label class="form-label" style="margin-top:0; color:var(--primary);"><i class="fas fa-user-check"></i> Select Registered / Logged-in Patient (Optional)</label>
+                <input type="text" id="wkPatientSearchInput" class="full-input" style="background:#ffffff;" placeholder="Search by Mobile, Name or User ID..." onkeyup="searchRegisteredPatientsForBooking()">
+                <div id="wkPatientSearchResults" class="walkin-results"></div>
+
+                <input type="hidden" id="wkLinkedPatientUid" value="">
+                <input type="hidden" id="wkLinkedPatientUserId" value="">
+                <input type="hidden" id="wkLinkedPatientPlan" value="basic">
+
+                <div id="wkLinkedPatientBanner" class="wk-patient-banner"></div>
+
+                <div id="wkLinkedMemberWrap" style="display:none; margin-top:8px;">
+                    <label class="form-label" style="margin-top:0; color:#0f172a;">Select Family Member (Auto VIP / Basic Pricing)</label>
+                    <select id="wkLinkedMemberSelect" class="full-input" style="background:#ffffff;" onchange="onLinkedPatientMemberChanged()"></select>
+                </div>
+
+                <div id="wkLinkedAddressWrap" style="display:none; margin-top:8px;">
+                    <label class="form-label" style="margin-top:0; color:#0f172a;">Select Saved Address</label>
+                    <select id="wkLinkedAddressSelect" class="full-input" style="background:#ffffff;" onchange="onLinkedPatientAddressChanged()"></select>
+                </div>
+            </div>
 
             <div class="two-col-grid">
                 <div>
@@ -1273,19 +1173,21 @@
                 </div>
                 <div>
                     <label class="form-label">Mobile Number (10 digits)</label>
-                    <input type="tel" inputmode="numeric" id="wkMobile" maxlength="10" class="full-input" placeholder="For WhatsApp & Auto-Link">
+                    <input type="tel" inputmode="numeric" id="wkMobile" maxlength="10" class="full-input" placeholder="For WhatsApp & Auto-Link" oninput="onWalkinMobileAutoMatch()">
                 </div>
             </div>
 
-            <!-- EASY VISIBLE DATE OF BIRTH PICKER -->
+            <!-- DATE OF BIRTH OR DIRECT AGE (ANY 1 MANDATORY) -->
             <div class="dob-easy-card">
                 <div class="form-label" style="margin:0;">
-                    <span style="color:#0f172a; font-weight:800;"><i class="fas fa-birthday-cake" style="color:var(--primary);"></i> Date of Birth *</span>
-                    <span id="wkAgeBadge" class="age-pill" style="display:none;">0 Yrs</span>
+                    <span style="color:#0f172a; font-weight:800;"><i class="fas fa-birthday-cake" style="color:var(--primary);"></i> Date of Birth <u>or</u> Age *</span>
+                    <span id="wkAgeBadge" class="age-pill" style="display:none;">0 Yrs 0 Mos</span>
                 </div>
+                <div style="font-size:11px; color:#64748b; font-weight:600; margin:3px 0 6px;">Enter either Date of Birth or Direct Age (any one is required).</div>
+
                 <div class="dob-visible-bar" onclick="openNativeWalkinDobPicker()">
                     <span id="wkDobFormattedLabel" class="dob-visible-text empty">
-                        <i class="far fa-calendar-alt" style="color:var(--primary);"></i> Tap to select Date of Birth
+                        <i class="far fa-calendar-alt" style="color:var(--primary);"></i> Tap to select Date of Birth (Optional)
                     </span>
                     <span style="font-size:10.5px; font-weight:800; color:var(--primary); background:#ffffff; padding:3px 8px; border-radius:6px; border:1px solid #bfdbfe;">Calendar</span>
                 </div>
@@ -1302,6 +1204,27 @@
                     </select>
                     <select id="wkDobYear" onchange="syncWalkinDobFromDropdowns()"><option value="">Year</option></select>
                 </div>
+
+                <div style="display:flex; align-items:center; gap:8px; margin:9px 0 6px;">
+                    <div style="flex:1; height:1px; background:#cbd5e1;"></div>
+                    <span style="font-size:10px; font-weight:900; color:#64748b; background:#e2e8f0; padding:2px 8px; border-radius:999px;">OR DIRECT AGE</span>
+                    <div style="flex:1; height:1px; background:#cbd5e1;"></div>
+                </div>
+
+                <div class="direct-age-grid">
+                    <div class="direct-age-field">
+                        <label for="wkAgeYears">Years</label>
+                        <input type="number" id="wkAgeYears" inputmode="numeric" min="0" max="120" placeholder="0" oninput="onWalkinDirectAgeUpdated()">
+                    </div>
+                    <div class="direct-age-field">
+                        <label for="wkAgeMonths">Months</label>
+                        <input type="number" id="wkAgeMonths" inputmode="numeric" min="0" max="11" placeholder="0" oninput="onWalkinDirectAgeUpdated()">
+                    </div>
+                    <div class="direct-age-field">
+                        <label for="wkAgeDays">Days (&lt;1M)</label>
+                        <input type="number" id="wkAgeDays" inputmode="numeric" min="0" max="30" placeholder="0" oninput="onWalkinDirectAgeUpdated()">
+                    </div>
+                </div>
             </div>
 
             <div class="two-col-grid">
@@ -1315,8 +1238,9 @@
                     </select>
                 </div>
                 <div>
-                    <label class="form-label">Entry Source</label>
-                    <select id="wkSource" class="full-input" onchange="searchWalkinServices()">
+                    <label class="form-label">Booking Type / Source</label>
+                    <select id="wkSource" class="full-input" onchange="onWalkinSourceOrModeChanged()">
+                        <option value="online">Normal Booking (For Patient)</option>
                         <option value="walkin">Walk-in Center</option>
                         <option value="camp">Health Camp</option>
                     </select>
@@ -1325,12 +1249,48 @@
 
             <div class="two-col-grid">
                 <div>
-                    <label class="form-label">Sector / Local Area (Optional)</label>
-                    <input type="text" id="wkArea" class="full-input" placeholder="e.g. Sector-6, Model Town">
+                    <label class="form-label">Collection Mode</label>
+                    <select id="wkFulfillmentMode" class="full-input" onchange="onWalkinSourceOrModeChanged()">
+                        <option value="center">Centre Visit</option>
+                        <option value="home">Home Sample Collection</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label">Pincode</label>
+                    <input type="tel" id="wkPincode" inputmode="numeric" maxlength="6" class="full-input" value="124507" placeholder="124507" oninput="renderWalkinSelected()">
+                </div>
+            </div>
+
+            <div class="two-col-grid">
+                <div>
+                    <label class="form-label">Sector / Local Area</label>
+                    <input type="text" id="wkArea" class="full-input" placeholder="e.g. Sector-6, Model Town" oninput="renderWalkinSelected()">
                 </div>
                 <div>
                     <label class="form-label">Email (Optional)</label>
                     <input type="email" id="wkEmail" class="full-input" placeholder="For PDF Report">
+                </div>
+            </div>
+
+            <div>
+                <label class="form-label">Complete Address (Required for Home Collection)</label>
+                <input type="text" id="wkAddressLine" class="full-input" placeholder="House No, Street, Landmark" oninput="renderWalkinSelected()">
+            </div>
+
+            <!-- SELECT DATE AND TIME CARD -->
+            <div class="dob-easy-card" style="border-color:#93c5fd; background:#eff6ff;">
+                <div style="font-size:12.5px; font-weight:900; color:var(--primary); margin-bottom:6px;">
+                    <i class="far fa-calendar-check"></i> Select Date and Time
+                </div>
+                <div class="two-col-grid">
+                    <div>
+                        <label class="form-label" style="margin-top:0;">Collection Date</label>
+                        <input type="date" id="wkDateInput" class="full-input" style="background:#ffffff;" onchange="renderWalkinSelected()">
+                    </div>
+                    <div>
+                        <label class="form-label" style="margin-top:0;">Collection Time Slot</label>
+                        <select id="wkTimeSelect" class="full-input" style="background:#ffffff;" onchange="renderWalkinSelected()"></select>
+                    </div>
                 </div>
             </div>
 
@@ -1342,28 +1302,46 @@
                 <span style="color:#64748b;">No tests added yet.</span>
             </div>
 
+            <!-- WALLET & PROMO/REFERRAL (ACTIVE WHEN LINKED TO REGISTERED PATIENT) -->
+            <div id="wkWalletBox" style="display:none; background:#f0fdf4; border:1px solid #86efac; border-radius:10px; padding:10px 12px; margin-top:10px;">
+                <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:800; color:#065f46; cursor:pointer;">
+                    <input type="checkbox" id="wkUseWalletCb" onchange="renderWalkinSelected()" style="width:16px; height:16px;">
+                    Apply Patient Wallet Balance (Available: ₹<span id="wkWalletAvailTxt">0</span>)
+                </label>
+                <div id="wkWalletLimitNote" style="font-size:11px; font-weight:700; color:#047857; margin-top:4px;"></div>
+
+                <div style="display:flex; gap:6px; margin-top:8px;">
+                    <input type="text" id="wkPromoCodeInput" class="full-input" style="padding:8px 10px; font-size:12.5px; background:#ffffff; text-transform:uppercase;" placeholder="Promo or Referral Code" oninput="this.value=this.value.toUpperCase()">
+                    <button type="button" id="wkApplyCodeBtn" class="btn-act btn-blue" style="margin:0; white-space:nowrap;" onclick="applyWalkinPromoOrRef()">Apply</button>
+                    <button type="button" id="wkRemoveCodeBtn" class="btn-act btn-red" style="display:none; margin:0;" onclick="clearWalkinPromoOrRef()">Remove</button>
+                </div>
+                <div id="wkCodeMsg" style="font-size:11px; font-weight:700; margin-top:4px;"></div>
+            </div>
+
             <div class="two-col-grid" style="margin-top:4px;">
                 <div>
-                    <label class="form-label">Camp / Manual Discount (₹)</label>
+                    <label class="form-label">Extra Manual / Camp Discount (₹)</label>
                     <input type="number" id="wkDiscount" class="full-input" value="0" oninput="renderWalkinSelected()">
                 </div>
                 <div>
                     <label class="form-label">Payment Mode</label>
                     <select id="wkPayStatus" class="full-input">
+                        <option value="DUE">Cash / UPI on Collection (DUE)</option>
                         <option value="PAID_CASH">Paid (Cash)</option>
                         <option value="PAID_UPI">Paid (UPI)</option>
-                        <option value="DUE">Payment Pending (DUE)</option>
                     </select>
                 </div>
             </div>
 
-            <div style="display:flex; justify-content:space-between; align-items:center; background:#f0fdf4; border:1px solid #bbf7d0; padding:11px 14px; border-radius:10px; margin-top:12px;">
+            <div id="wkBillBreakupBox" style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; padding:10px 12px; margin-top:10px; font-size:12px; line-height:1.65;"></div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; background:#f0fdf4; border:1px solid #bbf7d0; padding:11px 14px; border-radius:10px; margin-top:10px;">
                 <span style="font-weight:800; color:#166534;">Final Payable Amount</span>
                 <strong style="font-size:20px; color:#059669;">₹<span id="wkFinalTotal">0</span></strong>
             </div>
 
             <button id="btnSaveWalkin" onclick="submitWalkinBooking()" class="btn-act btn-green" style="width:100%; padding:13px; margin:14px 0 0; font-size:14.5px;">
-                <i class="fas fa-check"></i> Save Walk-in / Camp Entry
+                <i class="fas fa-check"></i> Confirm &amp; Save Booking
             </button>
         </div>
     </div>
@@ -1383,7 +1361,6 @@
 
             <div id="vipModalScreenshotBox" style="margin:10px 0; text-align:center;"></div>
 
-            <!-- EDITABLE VIP MEMBERS LIST (ADMIN CAN FIX SPELLING / DOB / GENDER BEFORE APPROVAL) -->
             <div style="margin-top:10px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                     <strong style="font-size:12px; color:var(--text-main); text-transform:uppercase;"><i class="fas fa-user-edit" style="color:var(--primary);"></i> Covered VIP Members (Admin Can Fix Spelling / DOB / Gender)</strong>
@@ -1392,7 +1369,6 @@
                 <div id="vipModalMembersEditor"></div>
             </div>
 
-            <!-- ADMIN BENEFIT CONTROL CHECKBOXES -->
             <div class="entitlement-panel">
                 <div style="font-size:11.5px; font-weight:800; color:var(--primary); text-transform:uppercase; margin-bottom:8px;">
                     <i class="fas fa-sliders-h"></i> Control VIP Benefits for This Patient
@@ -1420,7 +1396,6 @@
                 </label>
             </div>
 
-            <!-- AUTO VIP B2B LAB COST (₹800 PER MEMBER) -->
             <div class="vip-b2b-summary-bar">
                 <span><i class="fas fa-flask"></i> VIP Package B2B Lab Cost (₹800 × Members):</span>
                 <input type="number" id="vipModalB2bCost" class="input-ctrl" style="width:110px; padding:6px 10px; background:#ffffff; text-align:right; font-weight:900; color:#b45309;" value="800">
@@ -1452,7 +1427,6 @@
             </p>
             <input type="hidden" id="dvPatientUid">
 
-            <!-- BENEFIT CONTROL CHECKBOXES -->
             <div class="entitlement-panel">
                 <div style="font-size:11.5px; font-weight:800; color:var(--primary); text-transform:uppercase; margin-bottom:8px;">
                     <i class="fas fa-sliders-h"></i> Select VIP Benefits to Grant
@@ -1480,7 +1454,6 @@
                 </label>
             </div>
 
-            <!-- EDITABLE VIP MEMBERS (ADMIN CAN ADD MULTIPLE MEMBERS & FIX SPELLING MISTAKES) -->
             <div style="margin-top:12px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
                     <strong style="font-size:12px; color:var(--text-main); text-transform:uppercase;"><i class="fas fa-users" style="color:var(--primary);"></i> VIP Covered Members (Locked for Patient)</strong>
@@ -1762,7 +1735,7 @@
         </div>
     </div>
 
-    <!-- Firebase SDKs (with Firebase Messaging for Admin Push Alerts) -->
+    <!-- Firebase SDKs -->
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
@@ -1771,9 +1744,44 @@
     <script src="custom-alert.js"></script>
     <script src="admin.js"></script>
 
-    <!-- WALK-IN EASY DOB & PUSH BANNER PREVIEW HELPERS -->
+    <!-- WALK-IN DOB/DIRECT AGE (YRS/MOS/DAYS) & PUSH BANNER PREVIEW HELPERS -->
     <script>
         const ADMIN_MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+        function getAdminExactAgeParts(dobStr) {
+            if (!dobStr || !/^\d{4}-\d{2}-\d{2}$/.test(String(dobStr).trim())) return null;
+            const [y, m, d] = String(dobStr).trim().split("-").map(Number);
+            const dob = new Date(y, m - 1, d);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            if (isNaN(dob.getTime()) || dob > today) return null;
+
+            let years = today.getFullYear() - dob.getFullYear();
+            let months = today.getMonth() - dob.getMonth();
+            let days = today.getDate() - dob.getDate();
+            if (days < 0) {
+                months--;
+                days += new Date(today.getFullYear(), today.getMonth(), 0).getDate();
+            }
+            if (months < 0) {
+                years--;
+                months += 12;
+            }
+            if (years < 0 || years > 120) return null;
+            return { years, months, days };
+        }
+
+        function formatAdminAgeLabel(years, months, days) {
+            const y = Math.max(0, Number(years) || 0);
+            const m = Math.max(0, Number(months) || 0);
+            const d = Math.max(0, Number(days) || 0);
+            if (y === 0 && m === 0) {
+                const safeD = Math.max(1, d);
+                return `${safeD} ${safeD === 1 ? "Day" : "Days"}`;
+            }
+            if (y === 0) return `${m} ${m === 1 ? "Month" : "Months"}`;
+            return `${y} ${y === 1 ? "Yr" : "Yrs"} ${m} ${m === 1 ? "Mo" : "Mos"}`;
+        }
 
         function initWalkinDobDropdowns() {
             const daySel = document.getElementById("wkDobDay");
@@ -1790,6 +1798,18 @@
                     yearSel.add(new Option(String(y), String(y)));
                 }
             }
+
+            const timeSel = document.getElementById("wkTimeSelect");
+            if (timeSel && timeSel.options.length === 0) {
+                for (let mins = 420; mins <= 1170; mins += 30) {
+                    const h = Math.floor(mins / 60);
+                    const m = mins % 60;
+                    const ampm = h >= 12 ? "PM" : "AM";
+                    const h12 = h % 12 || 12;
+                    const label = `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
+                    timeSel.add(new Option(label, label));
+                }
+            }
         }
 
         function openNativeWalkinDobPicker() {
@@ -1801,12 +1821,55 @@
             }
         }
 
+        function onWalkinDirectAgeUpdated() {
+            const yEl = document.getElementById("wkAgeYears");
+            const mEl = document.getElementById("wkAgeMonths");
+            const dEl = document.getElementById("wkAgeDays");
+            const badge = document.getElementById("wkAgeBadge");
+            const ageHidden = document.getElementById("wkAge");
+
+            const dobInput = document.getElementById("wkDob");
+            const daySel = document.getElementById("wkDobDay");
+            const monthSel = document.getElementById("wkDobMonth");
+            const yearSel = document.getElementById("wkDobYear");
+            const labelEl = document.getElementById("wkDobFormattedLabel");
+
+            if (dobInput) dobInput.value = "";
+            if (daySel) daySel.value = "";
+            if (monthSel) monthSel.value = "";
+            if (yearSel) yearSel.value = "";
+            if (labelEl) {
+                labelEl.classList.add("empty");
+                labelEl.innerHTML = `<i class="far fa-calendar-alt" style="color:var(--primary);"></i> Tap to select Date of Birth (Optional)`;
+            }
+
+            const y = parseInt(yEl?.value || "0", 10) || 0;
+            const m = parseInt(mEl?.value || "0", 10) || 0;
+            const d = parseInt(dEl?.value || "0", 10) || 0;
+
+            if (y === 0 && m === 0 && d === 0) {
+                if (badge) badge.style.display = "none";
+                if (ageHidden) ageHidden.value = "";
+                return;
+            }
+            if (ageHidden) ageHidden.value = String(y);
+            if (badge) {
+                badge.innerText = formatAdminAgeLabel(y, m, d);
+                badge.style.display = "inline-block";
+            }
+        }
+
         function onWalkinDobFieldUpdated() {
             const dobInput = document.getElementById("wkDob");
             const labelEl = document.getElementById("wkDobFormattedLabel");
             const daySel = document.getElementById("wkDobDay");
             const monthSel = document.getElementById("wkDobMonth");
             const yearSel = document.getElementById("wkDobYear");
+            const yEl = document.getElementById("wkAgeYears");
+            const mEl = document.getElementById("wkAgeMonths");
+            const dEl = document.getElementById("wkAgeDays");
+            const badge = document.getElementById("wkAgeBadge");
+            const ageHidden = document.getElementById("wkAge");
             if (!dobInput || !labelEl) return;
 
             const val = String(dobInput.value || "").trim();
@@ -1818,9 +1881,21 @@
                 if (daySel) daySel.value = dd;
                 if (monthSel) monthSel.value = mm;
                 if (yearSel) yearSel.value = yyyy;
+
+                const parts = getAdminExactAgeParts(val);
+                if (parts) {
+                    if (yEl) yEl.value = parts.years > 0 ? parts.years : "";
+                    if (mEl) mEl.value = parts.months > 0 ? parts.months : "";
+                    if (dEl) dEl.value = (parts.years === 0 && parts.months === 0) ? Math.max(1, parts.days) : "";
+                    if (ageHidden) ageHidden.value = String(parts.years);
+                    if (badge) {
+                        badge.innerText = formatAdminAgeLabel(parts.years, parts.months, parts.days);
+                        badge.style.display = "inline-block";
+                    }
+                }
             } else {
                 labelEl.classList.add("empty");
-                labelEl.innerHTML = `<i class="far fa-calendar-alt" style="color:var(--primary);"></i> Tap to select Date of Birth`;
+                labelEl.innerHTML = `<i class="far fa-calendar-alt" style="color:var(--primary);"></i> Tap to select Date of Birth (Optional)`;
                 if (daySel) daySel.value = "";
                 if (monthSel) monthSel.value = "";
                 if (yearSel) yearSel.value = "";
