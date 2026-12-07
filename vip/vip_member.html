@@ -28,7 +28,7 @@
         * { box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
         body { margin: 0; padding: 0 0 64px; background: var(--bg-color); color: var(--text-main); overflow-x: clip; }
 
-        /* COMPLETELY HIDE TOP UTILITY BAR (TRANSLATOR, ZOOM & ALERTS) */
+        /* COMPLETELY HIDE TOP UTILITY BAR */
         #bhavyaTopUtilityBar { display: none !important; }
 
         /* SINGLE-LINE DESIGNER HEADER */
@@ -182,7 +182,7 @@
         .plan-option.camp-active .plan-price { color: #059669; }
         .plan-save { font-size: 11.5px; font-weight: 800; color: #059669; margin-top: 4px; }
 
-        /* ADD EXTRA FAMILY MEMBERS BAR (+₹1,800 PER PERSON) */
+        /* ADD EXTRA FAMILY MEMBERS BAR */
         .extra-member-bar {
             margin-top: 14px;
             background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
@@ -195,8 +195,14 @@
             gap: 12px;
             flex-wrap: wrap;
         }
+        .extra-member-bar.camp-extra {
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+            border-color: #10b981;
+        }
         .extra-member-info strong { font-size: 13.5px; color: #78350f; display: block; }
+        .extra-member-bar.camp-extra .extra-member-info strong { color: #065f46; }
         .extra-member-info span { font-size: 11.5px; color: #92400e; font-weight: 600; display: block; margin-top: 2px; }
+        .extra-member-bar.camp-extra .extra-member-info span { color: #047857; }
         .member-stepper {
             display: inline-flex;
             align-items: center;
@@ -206,6 +212,7 @@
             border-radius: 11px;
             padding: 4px 6px;
         }
+        .extra-member-bar.camp-extra .member-stepper { border-color: #10b981; }
         .stepper-btn {
             width: 32px; height: 32px; border-radius: 8px; border: none;
             background: var(--primary); color: #ffffff; font-size: 15px; font-weight: 900;
@@ -214,7 +221,7 @@
         .stepper-btn:disabled { background: #cbd5e1; cursor: not-allowed; }
         .stepper-val { min-width: 26px; text-align: center; font-size: 15px; font-weight: 900; color: var(--text-main); }
 
-        /* INDIVIDUAL VIP MEMBER INPUT CARDS (NAME, EASY DOB, GENDER) */
+        /* INDIVIDUAL VIP MEMBER INPUT CARDS */
         .vip-lock-notice {
             background: #eff6ff;
             border: 1.5px solid #93c5fd;
@@ -270,7 +277,7 @@
             gap: 4px;
         }
 
-        /* EASY DATE OF BIRTH PICKER (MATCHING DASHBOARD & BOOKING) */
+        /* EASY DATE OF BIRTH PICKER */
         .dob-easy-card {
             background: #ffffff;
             border: 1.5px solid #cbd5e1;
@@ -476,14 +483,14 @@
     <div id="vipCampBanner">
         <div class="camp-live-tag"><span class="camp-dot"></span> Special Health Camp VIP Offer Live</div>
         <div id="vipCampBannerTitle" style="font-size:15px; font-weight:800;">Special Camp VIP Rates Active!</div>
-        <div id="vipCampBannerSub" style="font-size:12px; opacity:0.92; margin-top:2px;">VIP membership will be activated only after visiting the camp.</div>
+        <div id="vipCampBannerSub" style="font-size:12px; opacity:0.92; margin-top:2px;">Payment at Camp Desk only. VIP membership will be activated after visiting the camp.</div>
     </div>
 
     <main class="container">
 
         <!-- HERO -->
         <section class="vip-hero">
-            <span class="vip-crown-pill">
+            <span class="vip-crown-pill" id="vipHeroBadge">
                 <i class="fas fa-crown"></i> Bhavya VIP Privilege Membership
             </span>
             <h1>Save Up to <span>50% All Year</span> + Free Full Body Packages</h1>
@@ -513,8 +520,8 @@
                 <div class="perk-pill">
                     <div class="perk-icon-box"><i class="fas fa-gift"></i></div>
                     <div>
-                        <span class="perk-title">Up to 50% OFF + ₹100 Bonus</span>
-                        <span class="perk-sub-detail">Exclusive VIP rates for 1 full year plus ₹100 referral wallet reward.</span>
+                        <span class="perk-title">Up to 50% OFF + All Year Benefits</span>
+                        <span class="perk-sub-detail">Exclusive VIP discounted rates on 700+ NABL lab tests for 1 full year.</span>
                     </div>
                 </div>
             </div>
@@ -536,10 +543,10 @@
         <!-- MAIN VIP APPLICATION FORM -->
         <div id="vipFormContainer">
 
-            <!-- STEP 1: SELECT PLAN + EXTRA FAMILY MEMBERS (+₹1,800 / PERSON) -->
+            <!-- STEP 1: SELECT PLAN + EXTRA FAMILY MEMBERS -->
             <section class="section-card">
                 <h3 class="card-heading">
-                    <span class="step-badge-wrap"><span class="step-num">1</span> Choose Your VIP Plan</span>
+                    <span class="step-badge-wrap"><span class="step-num">1</span> <span id="step1PlanHeading">Choose Your VIP Plan</span></span>
                     <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                         <span id="totalCoveredMembersBadge" style="background:var(--primary-light); color:var(--primary); font-size:11px; padding:4px 10px; border-radius:999px; font-weight:800;">1 Member Selected</span>
                         <span id="campBadgeSmall" style="display:none; background:#d1fae5; color:#065f46; font-size:11px; padding:4px 9px; border-radius:999px; font-weight:800;"><i class="fas fa-campground"></i> Camp Rate Applied</span>
@@ -582,10 +589,10 @@
                     </div>
                 </div>
 
-                <!-- ADD EXTRA FAMILY MEMBERS (+₹1,800 PER EXTRA PERSON) -->
+                <!-- ADD EXTRA FAMILY MEMBERS (NORMAL: +₹1,800 | CAMP 3RD+: +₹1,600) -->
                 <div class="extra-member-bar" id="extraMemberBox">
                     <div class="extra-member-info">
-                        <strong><i class="fas fa-user-plus" style="color:#d97706;"></i> Add Extra Family Members</strong>
+                        <strong><i class="fas fa-user-plus" style="color:#d97706;"></i> Add Extra Family Members (3rd Member Onwards)</strong>
                         <span id="extraMemberRateLabel">+₹1,800 per extra person • Full VIP benefits &amp; free packages included</span>
                     </div>
                     <div class="member-stepper notranslate">
@@ -609,7 +616,6 @@
                     </div>
                 </div>
 
-                <!-- DYNAMIC MEMBER INPUT CARDS (RENDERED BY vip_member.js FOR 1, 2, 3, 4... MEMBERS) -->
                 <div id="vipMembersFieldsContainer"></div>
 
                 <div class="two-col-grid">
@@ -692,7 +698,7 @@
                 </h3>
 
                 <div id="campNoStackNote" style="display:none; background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:11px 13px; border-radius:11px; font-size:12.5px; font-weight:700;">
-                    <i class="fas fa-check-circle"></i> Special Health Camp VIP Price is already applied! Extra promo or referral offers cannot be combined with camp rates. VIP membership will be activated only after visiting the camp.
+                    <i class="fas fa-check-circle"></i> Special Health Camp VIP Price is already applied! Extra promo or referral codes cannot be combined with Camp VIP rates.
                 </div>
 
                 <div id="vipCodeInputWrap">
@@ -711,14 +717,16 @@
                     <span class="step-badge-wrap"><span class="step-num">4</span> Payment Method &amp; Summary</span>
                 </h3>
 
+                <!-- CAMP ONLY PAYMENT OPTION -->
                 <label class="pay-option camp-pay" id="payOptCamp" style="display:none;" onclick="selectPayMode('camp_desk')">
                     <input type="radio" name="vipPayMode" value="camp_desk" id="radioCampDesk">
                     <div>
-                        <span class="pay-title" style="color:#065f46;"><i class="fas fa-campground"></i> Pay at Health Camp Desk (Cash / UPI)</span>
-                        <span class="pay-desc" id="payCampDeskDesc">Pay directly at the Health Camp desk. VIP membership will be activated only after visiting the camp.</span>
+                        <span class="pay-title" style="color:#065f46;"><i class="fas fa-campground"></i> Pay at Health Camp Desk Only (Cash / UPI)</span>
+                        <span class="pay-desc" id="payCampDeskDesc">Payment must be made at the Health Camp desk only. VIP membership will be activated immediately after visiting the camp.</span>
                     </div>
                 </label>
 
+                <!-- NORMAL MODE PAYMENT OPTIONS (HIDDEN COMPLETELY IN CAMP VIP MODE) -->
                 <label class="pay-option selected" id="payOptOnline" onclick="selectPayMode('online_upi')">
                     <input type="radio" name="vipPayMode" value="online_upi" id="radioOnlineUpi" checked>
                     <div>
@@ -757,7 +765,7 @@
                         <strong id="sumCollectionMode" style="color:var(--primary);">Home / Center Eligible</strong>
                     </div>
                     <div class="bill-row">
-                        <span>Base Plan Fee:</span>
+                        <span id="sumBaseLabel">Base Plan Fee:</span>
                         <span id="sumBasePrice">₹2,000</span>
                     </div>
                     <div class="bill-row" id="sumExtraMembersRow" style="display:none; color:#92400e; font-weight:700;">
@@ -774,7 +782,7 @@
                     </div>
                 </div>
 
-                <div style="background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:10px 12px; border-radius:10px; font-size:11.5px; line-height:1.5; margin-top:12px;">
+                <div id="vipPendingPolicyNote" style="background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:10px 12px; border-radius:10px; font-size:11.5px; line-height:1.5; margin-top:12px;">
                     <strong>Important:</strong> After submitting, your account status becomes <b>VIP Pending</b> until payment is verified by Admin. If you book tests before VIP activation and payment is not confirmed, booking prices revert to Standard Basic rates.
                 </div>
 
