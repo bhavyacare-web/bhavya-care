@@ -1,6 +1,14 @@
 importScripts("https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js");
 importScripts("https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js");
 
+self.addEventListener("install", () => {
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
 firebase.initializeApp({
   apiKey: "AIzaSyC2nYH22wkYDhh-BWfHvkT-bQvdKLCxask",
   authDomain: "bhavya-care.firebaseapp.com",
@@ -13,12 +21,21 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
+// Strip generic role labels like "by Super Admin" or "by Admin" from push text
+function sanitizeNotificationBody(rawText) {
+  return String(rawText || "")
+    .replace(/\s+by\s+(super\s*admin|admin|booking\s*admin|administrator|staff)\b/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 messaging.onBackgroundMessage((payload) => {
   const notif = payload.notification || {};
   const data = payload.data || {};
 
   const title = notif.title || data.title || "Bhavya Diagnostics";
-  const body = notif.body || data.body || "You have a new health update.";
+  const rawBody = notif.body || data.body || "You have a new health update.";
+  const body = sanitizeNotificationBody(rawBody) || "You have a new health update.";
   const targetUrl = data.url || "/patient_dashboard/patient_dashboard.html";
   const imageUrl = notif.image || data.image || data.image_url || "";
   const notifTag = data.tag || data.type || ("bhavya-" + Date.now());
