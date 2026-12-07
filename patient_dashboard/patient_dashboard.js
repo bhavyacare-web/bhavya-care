@@ -381,72 +381,6 @@ function getDashCampDismissKey(campData) {
     return `${String(campData.area_name || "").trim()}|${String(campData.camp_date || "").trim()}`;
 }
 
-function renderDashCampCardUI(campData) {
-    dashLiveCampData = campData || { active: false };
-    const card = document.getElementById("dashCampCard");
-    const title = document.getElementById("dashCampTitle");
-    const sub = document.getElementById("dashCampSub");
-    const vipStrip = document.getElementById("dashCampVipStrip");
-    const vipChips = document.getElementById("dashCampVipChips");
-    const vipBtn = document.getElementById("dashCampVipBtn");
-    const mobRestore = document.getElementById("mobileMenuCampRestore");
-    const mobRestoreTxt = document.getElementById("mobileMenuCampText");
-    const deskRestore = document.getElementById("desktopMenuCampRestore");
-    const deskRestoreTxt = document.getElementById("desktopMenuCampText");
-    if (!card) return;
-
-    if (dashLiveCampData && dashLiveCampData.active === true) {
-        const area = String(dashLiveCampData.area_name || "Bahadurgarh").trim();
-        const timing = String(dashLiveCampData.camp_date || "").trim();
-        const campKey = getDashCampDismissKey(dashLiveCampData);
-        const isDismissed = localStorage.getItem("bhavya_camp_dismissed_id") === campKey;
-
-        if (title) title.innerText = `Health Camp Live at ${area}`;
-        if (sub) sub.innerText = timing
-            ? `${timing} • Pre-book online & pay at the Health Camp desk (no home collection for camp bookings).`
-            : "Pre-book online & pay at the Health Camp desk (no home collection for camp bookings).";
-
-        const campVip1 = Number(dashLiveCampData.vip_1_price || 0);
-        const campVip2 = Number(dashLiveCampData.vip_2_price || 0);
-        const campVipExtra = Number(dashLiveCampData.vip_extra_member_price || 1600);
-        const showVipOffer = (campVip1 > 0 || campVip2 > 0) && currentPlanStatus !== "vip" && currentPlanStatus !== "pending";
-
-        if (vipStrip && vipChips && vipBtn) {
-            if (showVipOffer) {
-                let html = "";
-                const chipStyle = "background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:3px 8px;border-radius:7px;font-size:11px;font-weight:800;";
-                if (campVip1 > 0) html += `<span style="${chipStyle}">1 Member: ₹${campVip1.toLocaleString("en-IN")}</span>`;
-                if (campVip2 > 0) html += `<span style="${chipStyle}">2 Members: ₹${campVip2.toLocaleString("en-IN")}</span>`;
-                html += `<span style="${chipStyle}">3rd+ Member: +₹${campVipExtra.toLocaleString("en-IN")}/person</span>`;
-                vipChips.innerHTML = html;
-                vipStrip.style.display = "block";
-                vipBtn.style.display = "inline-flex";
-            } else {
-                vipStrip.style.display = "none";
-                vipBtn.style.display = "none";
-            }
-        }
-
-        if (mobRestoreTxt) mobRestoreTxt.innerText = `Health Camp: ${area} — Show Offer`;
-        if (deskRestoreTxt) deskRestoreTxt.innerText = `Health Camp (${area})`;
-
-        if (isDismissed) {
-            card.style.display = "none";
-            if (mobRestore) mobRestore.style.display = "flex";
-            if (deskRestore) deskRestore.style.display = "flex";
-        } else {
-            card.style.display = "flex";
-            if (mobRestore) mobRestore.style.display = "none";
-            if (deskRestore) deskRestore.style.display = "none";
-        }
-    } else {
-let dashLiveCampData = { active: false };
-
-function getDashCampDismissKey(campData) {
-    if (!campData) return "";
-    return `${String(campData.area_name || "").trim()}|${String(campData.camp_date || "").trim()}`;
-}
-
 function setDashMenuCampDot(show) {
     const mobMenuBtn = document.getElementById("dashBottomMenuBtn") || document.querySelector(".bottom-nav .nav-item.mobile-only");
     if (!mobMenuBtn) return;
@@ -655,7 +589,6 @@ function startLiveCampDashListener() {
         renderDashCampCardUI(data);
     }, (err) => console.warn("Camp dashboard listener:", err.message));
 }
-
 
 function initAuthAndDashboard() {
     if (typeof firebase === "undefined" || !firebase.auth) {
