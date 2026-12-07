@@ -369,28 +369,56 @@ document.addEventListener("DOMContentLoaded", () => {
     loadDashboardPackages();
 });
 
-function startLiveCampDashListener() {
-    const applyUI = (campData) => {
-        const card = document.getElementById("dashCampCard");
-        const title = document.getElementById("dashCampTitle");
-        const sub = document.getElementById("dashCampSub");
-        if (!card) return;
-        if (campData && campData.active === true) {
-            const area = String(campData.area_name || "Bahadurgarh").trim();
-            const timing = String(campData.camp_date || "").trim();
-            if (title) title.innerText = `Health Camp Live at ${area}`;
-            if (sub) sub.innerText = timing
-                ? `${timing} • Pre-book online & pay at the Health Camp desk (no home collection for camp bookings).`
-                : "Pre-book online & pay at the Health Camp desk (no home collection for camp bookings).";
-            card.style.display = "flex";
-        } else {
-            card.style.display = "none";
-        }
-    };
+let dashLiveCampData = { active: false };
 
+function renderDashCampCardUI(campData) {
+    dashLiveCampData = campData || { active: false };
+    const card = document.getElementById("dashCampCard");
+    const title = document.getElementById("dashCampTitle");
+    const sub = document.getElementById("dashCampSub");
+    const vipStrip = document.getElementById("dashCampVipStrip");
+    const vipChips = document.getElementById("dashCampVipChips");
+    const vipBtn = document.getElementById("dashCampVipBtn");
+    if (!card) return;
+
+    if (dashLiveCampData && dashLiveCampData.active === true) {
+        const area = String(dashLiveCampData.area_name || "Bahadurgarh").trim();
+        const timing = String(dashLiveCampData.camp_date || "").trim();
+        if (title) title.innerText = `Health Camp Live at ${area}`;
+        if (sub) sub.innerText = timing
+            ? `${timing} • Pre-book online & pay at the Health Camp desk (no home collection for camp bookings).`
+            : "Pre-book online & pay at the Health Camp desk (no home collection for camp bookings).";
+
+        const campVip1 = Number(dashLiveCampData.vip_1_price || 0);
+        const campVip2 = Number(dashLiveCampData.vip_2_price || 0);
+        const campVipExtra = Number(dashLiveCampData.vip_extra_member_price || 1600);
+        const showVipOffer = (campVip1 > 0 || campVip2 > 0) && currentPlanStatus !== "vip" && currentPlanStatus !== "pending";
+
+        if (vipStrip && vipChips && vipBtn) {
+            if (showVipOffer) {
+                let html = "";
+                const chipStyle = "background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:3px 8px;border-radius:7px;font-size:11px;font-weight:800;";
+                if (campVip1 > 0) html += `<span style="${chipStyle}">1 Member: ₹${campVip1.toLocaleString("en-IN")}</span>`;
+                if (campVip2 > 0) html += `<span style="${chipStyle}">2 Members: ₹${campVip2.toLocaleString("en-IN")}</span>`;
+                html += `<span style="${chipStyle}">3rd+ Member: +₹${campVipExtra.toLocaleString("en-IN")}/person</span>`;
+                vipChips.innerHTML = html;
+                vipStrip.style.display = "block";
+                vipBtn.style.display = "inline-flex";
+            } else {
+                vipStrip.style.display = "none";
+                vipBtn.style.display = "none";
+            }
+        }
+        card.style.display = "flex";
+    } else {
+        card.style.display = "none";
+    }
+}
+
+function startLiveCampDashListener() {
     try {
         const cached = localStorage.getItem("bhavya_camp_mode_cache");
-        if (cached) applyUI(JSON.parse(cached));
+        if (cached) renderDashCampCardUI(JSON.parse(cached));
     } catch (e) {}
 
     if (!db) return;
@@ -398,7 +426,7 @@ function startLiveCampDashListener() {
     unsubCampMode = db.collection("settings").doc("camp_mode").onSnapshot((doc) => {
         const data = doc.exists ? doc.data() : { active: false };
         try { localStorage.setItem("bhavya_camp_mode_cache", JSON.stringify(data)); } catch (e) {}
-        applyUI(data);
+        renderDashCampCardUI(data);
     }, (err) => console.warn("Camp dashboard listener:", err.message));
 }
 
