@@ -897,6 +897,7 @@ function renderCampSettingsUI() {
     const dateEl = document.getElementById("campDateInput");
     const v1El = document.getElementById("campVip1Input");
     const v2El = document.getElementById("campVip2Input");
+    const vExtraEl = document.getElementById("campVipExtraInput");
 
     const isActive = currentCampSettings && currentCampSettings.active === true;
     if (badge) {
@@ -907,6 +908,7 @@ function renderCampSettingsUI() {
     if (dateEl && document.activeElement !== dateEl) dateEl.value = currentCampSettings.camp_date || "";
     if (v1El && document.activeElement !== v1El) v1El.value = currentCampSettings.vip_1_price || "";
     if (v2El && document.activeElement !== v2El) v2El.value = currentCampSettings.vip_2_price || "";
+    if (vExtraEl && document.activeElement !== vExtraEl) vExtraEl.value = currentCampSettings.vip_extra_member_price || 1600;
 }
 
 async function saveCampModeSettings(turnOn) {
@@ -916,6 +918,7 @@ async function saveCampModeSettings(turnOn) {
     const campDate = document.getElementById("campDateInput").value.trim();
     const vip1 = Number(document.getElementById("campVip1Input").value || 0);
     const vip2 = Number(document.getElementById("campVip2Input").value || 0);
+    const vipExtra = Number(document.getElementById("campVipExtraInput")?.value || 1600) || 1600;
 
     if (turnOn && !area) {
         return showMsg("Please enter the Camp Area / Location Name before turning Camp ON.", "Area Name Required");
@@ -933,6 +936,7 @@ async function saveCampModeSettings(turnOn) {
             camp_date: campDate,
             vip_1_price: vip1,
             vip_2_price: vip2,
+            vip_extra_member_price: vipExtra,
             updated_by: currentStaff.email,
             updated_at: firebase.firestore.FieldValue.serverTimestamp()
         }, { merge: true });
