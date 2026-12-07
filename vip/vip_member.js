@@ -24,6 +24,7 @@ try {
 const GAS_URL = "https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec";
 const VIP_REFERRAL_SELF_REWARD = 100;
 const VIP_REFERRAL_REFERRER_REWARD = 100;
+const CAMP_DEFAULT_EXTRA_MEMBER_PRICE = 1600;
 const VIP_MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MAX_EXTRA_MEMBERS = 8; // Base 2 + 8 Extra = Up to 10 Family Members
 
@@ -31,15 +32,15 @@ const MAX_EXTRA_MEMBERS = 8; // Base 2 + 8 Extra = Up to 10 Family Members
 let currentUser = null;
 let currentPatient = null;
 let sheetRules = {};
-let campConfig = { active: false, area_name: "", camp_date: "", vip_1_price: 0, vip_2_price: 0 };
+let campConfig = { active: false, area_name: "", camp_date: "", vip_1_price: 0, vip_2_price: 0, vip_extra_member_price: CAMP_DEFAULT_EXTRA_MEMBER_PRICE };
 let isCampVipMode = false;
 
 let regularPrice1 = 2000;
 let regularPrice2 = 3600;
-let extraMemberPrice = 1800;
+let regularExtraMemberPrice = 1800;
 
 let selectedBasePlan = 1; // 1 or 2
-let extraMemberCount = 0; // 0, 1, 2...
+let extraMemberCount = 0; // 0, 1, 2... (3rd member onwards)
 let vipMembersDraft = [{ name: "", dob: "", gender: "" }];
 
 let selectedPayMode = "online_upi";
@@ -84,6 +85,25 @@ function calcAgeFromDob(dobStr) {
 
 function getTotalSelectedMembers() {
     return selectedBasePlan + extraMemberCount;
+}
+
+function isCampVipActiveNow() {
+    if (!isCampVipMode || !campConfig || campConfig.active !== true) return false;
+    return Number(campConfig.vip_1_price || 0) > 0 || Number(campConfig.vip_2_price || 0) > 0;
+}
+
+function isCampVipOfferActiveForPlan(basePlanCount) {
+    if (!isCampVipMode || !campConfig || campConfig.active !== true) return false;
+    const campVal = basePlanCount === 2 ? Number(campConfig.vip_2_price || 0) : Number(campConfig.vip_1_price || 0);
+    return campVal > 0;
+}
+
+function getActiveExtraMemberPrice() {
+    if (isCampVipActiveNow()) {
+        const customCampExtra = Number(campConfig.vip_extra_member_price || 0);
+        return customCampExtra > 0 ? customCampExtra : CAMP_DEFAULT_EXTRA_MEMBER_PRICE;
+    }
+    return regularExtraMemberPrice;
 }
 
 function generateCustomUserId(name, mobile) {
@@ -178,7 +198,6 @@ function startPatientAndRequestListeners(user) {
         const pMobile = String(currentPatient.mobile || currentPatient.mobile_number || user.phoneNumber || "").replace(/^\+91/, "");
         const pEmail = currentPatient.email || "";
 
-        // Pull address from Default #1 saved_addresses if available, else patient root fields
         const firstSavedAddr = (Array.isArray(currentPatient.saved_addresses) && currentPatient.saved_addresses.length > 0)
             ? currentPatient.saved_addresses[0]
             : null;
@@ -201,7 +220,6 @@ function startPatientAndRequestListeners(user) {
         const pRefCode = (currentPatient.referral_code && currentPatient.referral_code.length <= 12) ? currentPatient.referral_code : pUserId;
         syncPublicReferralCode(pRefCode, user.uid, pUserId);
 
-        // Pre-fill Member 1 draft ONLY if empty
         if (!vipMembersDraft[0]) vipMembersDraft[0] = { name: "", dob: "", gender: "" };
         let shouldRerenderMembers = false;
         if (!vipMembersDraft[0].name && pName) { vipMembersDraft[0].name = pName; shouldRerenderMembers = true; }
@@ -272,7 +290,7 @@ function showExistingVipStatus(plan, patient) {
         ? `<div><strong>Service Mode:</strong> Center Visit Only (Bhavya Diagnostics, Main Jhajjar Road, Bahadurgarh)</div>`
         : "";
     const campPendingNote = vd.camp_mode_applied
-        ? `<div style="margin-top:8px; background:#fffbeb; border:1px solid #f59e0b; color:#92400e; padding:9px 11px; border-radius:9px; font-size:12px; font-weight:700;">Payment must be made at the camp only. Home collection will not be available. VIP membership will be activated only after visiting the camp.</div>`
+        ? `<div style="margin-top:8px; background:#fffbeb; border:1px solid #f59e0b; color:#92400e; padding:9px 11px; border-radius:9px; font-size:12px; font-weight:700;">Payment must be made at the camp desk only. VIP membership will be activated immediately after visiting the camp.</div>`
         : "";
 
     if (plan === "vip") {
@@ -351,6 +369,7 @@ function renderVipMembersFields() {
     syncDraftArrayLength();
     const total = getTotalSelectedMembers();
     const todayMax = new Date().toISOString().split("T")[0];
+    const activeExtraRate = getActiveExtraMemberPrice();
 
     let html = "";
     for (let idx = 0; idx < total; idx++) {
@@ -378,7 +397,7 @@ function renderVipMembersFields() {
         const badgeLabel = num === 1
             ? "Member 1 (Primary — Self)"
             : (isExtra
-                ? `Extra Member ${num} (+₹${extraMemberPrice.toLocaleString("en-IN")})`
+                ? `Extra Member ${num} (+₹${activeExtraRate.toLocaleString("en-IN")})`
                 : `Member ${num} (Family)`);
 
         const namePlaceholder = num === 1
@@ -571,7 +590,7 @@ function detectVipLocation() {
 }
 
 // =======================================================
-// 5. LIVE HEALTH CAMP LISTENER & PLAN / EXTRA MEMBER SELECTION
+// 5. LIVE HEALTH CAMP LISTENER & CAMP-ONLY PRICING / PAYMENT UI
 // =======================================================
 function startLiveCampVipListener() {
     try {
@@ -586,7 +605,7 @@ function startLiveCampVipListener() {
     db.collection("settings").doc("camp_mode").onSnapshot((doc) => {
         campConfig = doc.exists
             ? doc.data()
-            : { active: false, area_name: "", camp_date: "", vip_1_price: 0, vip_2_price: 0 };
+            : { active: false, area_name: "", camp_date: "", vip_1_price: 0, vip_2_price: 0, vip_extra_member_price: CAMP_DEFAULT_EXTRA_MEMBER_PRICE };
         try { localStorage.setItem("bhavya_camp_mode_cache", JSON.stringify(campConfig)); } catch (e) {}
         if (!campConfig.active) {
             isCampVipMode = false;
@@ -594,17 +613,6 @@ function startLiveCampVipListener() {
         }
         applyCampVipPricingUI();
     }, (err) => console.warn("Camp VIP listener:", err.message));
-}
-
-function isCampVipOfferActiveForPlan(basePlanCount) {
-    if (!isCampVipMode || !campConfig || campConfig.active !== true) return false;
-    const campVal = basePlanCount === 2 ? Number(campConfig.vip_2_price || 0) : Number(campConfig.vip_1_price || 0);
-    return campVal > 0;
-}
-
-function isAnyCampVipActive() {
-    if (!isCampVipMode || !campConfig || campConfig.active !== true) return false;
-    return Number(campConfig.vip_1_price || 0) > 0 || Number(campConfig.vip_2_price || 0) > 0;
 }
 
 function fetchVipRulesFromSheet() {
@@ -621,12 +629,7 @@ function fetchVipRulesFromSheet() {
                 const pExtra = Number(sheetRules.vip_extra_member_price || 0);
                 if (p1 > 0) regularPrice1 = p1;
                 if (p2 > 0) regularPrice2 = p2;
-                if (pExtra > 0) extraMemberPrice = pExtra;
-
-                const rateLbl = document.getElementById("extraMemberRateLabel");
-                if (rateLbl) {
-                    rateLbl.innerText = `+₹${extraMemberPrice.toLocaleString("en-IN")} per extra person • Full VIP benefits & free packages included`;
-                }
+                if (pExtra > 0) regularExtraMemberPrice = pExtra;
 
                 applyCampVipPricingUI();
 
@@ -642,89 +645,143 @@ function applyCampVipPricingUI() {
     const campTitle = document.getElementById("vipCampBannerTitle");
     const campSub = document.getElementById("vipCampBannerSub");
     const campBadgeSmall = document.getElementById("campBadgeSmall");
+    const step1Heading = document.getElementById("step1PlanHeading");
+    const heroBadge = document.getElementById("vipHeroBadge");
+    const extraBox = document.getElementById("extraMemberBox");
+    const extraRateLbl = document.getElementById("extraMemberRateLabel");
     const payOptCamp = document.getElementById("payOptCamp");
     const payCampDesc = document.getElementById("payCampDeskDesc");
+    const payOptOnline = document.getElementById("payOptOnline");
+    const onlineUpiBox = document.getElementById("onlineUpiBox");
+    const payOptCenter = document.getElementById("payOptCenter");
+    const policyNote = document.getElementById("vipPendingPolicyNote");
 
-    const anyCampOn = isCampVipMode && campConfig && campConfig.active === true;
-    const anyCampVipPrice = isAnyCampVipActive();
+    const campVipActive = isCampVipActiveNow();
     const area = String(campConfig.area_name || "Bahadurgarh").trim();
     const timing = String(campConfig.camp_date || "").trim();
+    const activeExtraRate = getActiveExtraMemberPrice();
 
     if (campBanner) {
-        if (anyCampOn && anyCampVipPrice) {
+        if (campVipActive) {
             campBanner.style.display = "block";
-            if (campTitle) campTitle.innerText = `Health Camp Live at ${area} — Special VIP Rates!`;
+            if (campTitle) campTitle.innerText = `Health Camp Live at ${area} — Special Camp VIP Offer`;
             if (campSub) campSub.innerText = timing
-                ? `${timing} • Payment must be made at the camp only. VIP membership will be activated only after visiting the camp.`
-                : "Payment must be made at the camp only. Home collection will not be available. VIP membership will be activated only after visiting the camp.";
+                ? `${timing} • Payment at Health Camp desk only. Full 1-Year VIP benefits unlocked after visiting the camp.`
+                : "Payment at Health Camp desk only. Full 1-Year VIP benefits unlocked after visiting the camp.";
         } else {
             campBanner.style.display = "none";
         }
     }
 
-    if (payOptCamp) {
-        payOptCamp.style.display = anyCampOn ? "flex" : "none";
-        if (anyCampOn) {
-            if (payCampDesc) {
-                payCampDesc.innerText = `Payment must be made at the Health Camp (${area}) only. VIP membership will be activated only after visiting the camp.`;
-            }
-            selectPayMode("camp_desk");
-        } else if (selectedPayMode === "camp_desk") {
+    if (heroBadge) {
+        heroBadge.innerHTML = campVipActive
+            ? `<i class="fas fa-campground"></i> Special Health Camp VIP Membership`
+            : `<i class="fas fa-crown"></i> Bhavya VIP Privilege Membership`;
+    }
+
+    if (step1Heading) {
+        step1Heading.innerText = campVipActive ? "Choose Your Camp VIP Plan" : "Choose Your VIP Plan";
+    }
+
+    if (extraBox) {
+        extraBox.classList.toggle("camp-extra", campVipActive);
+    }
+    if (extraRateLbl) {
+        extraRateLbl.innerText = campVipActive
+            ? `+₹${activeExtraRate.toLocaleString("en-IN")} per extra person (3rd member onwards) • Full VIP benefits & free packages included`
+            : `+₹${activeExtraRate.toLocaleString("en-IN")} per extra person • Full VIP benefits & free packages included`;
+    }
+
+    // PAYMENT OPTIONS: In Camp VIP Mode -> ONLY Pay at Health Camp Desk (Hide Online UPI & Center Cash)
+    if (campVipActive) {
+        if (payOptCamp) payOptCamp.style.display = "flex";
+        if (payCampDesc) {
+            payCampDesc.innerText = `Payment must be made at the Health Camp (${area}) desk only (Cash / UPI). VIP membership will be activated after visiting the camp.`;
+        }
+        if (payOptOnline) payOptOnline.style.display = "none";
+        if (onlineUpiBox) onlineUpiBox.style.display = "none";
+        if (payOptCenter) payOptCenter.style.display = "none";
+        selectPayMode("camp_desk");
+
+        if (policyNote) {
+            policyNote.innerHTML = `<strong>Camp VIP Policy:</strong> Payment must be made at the <b>Health Camp Desk (${escapeHtml(area)})</b> only. Online payment is not required. Once activated at the camp, you enjoy all standard 1-year VIP benefits (up to 50% OFF, free Blood Package, ECG + PFT + 50+ Body Scan &amp; Free Home Collection on future bookings).`;
+        }
+    } else {
+        if (payOptCamp) payOptCamp.style.display = "none";
+        if (payOptOnline) payOptOnline.style.display = "flex";
+        if (payOptCenter) payOptCenter.style.display = "flex";
+        if (selectedPayMode === "camp_desk") {
             selectPayMode("online_upi");
+        } else {
+            selectPayMode(selectedPayMode);
+        }
+
+        if (policyNote) {
+            policyNote.innerHTML = `<strong>Important:</strong> After submitting, your account status becomes <b>VIP Pending</b> until payment is verified by Admin. If you book tests before VIP activation and payment is not confirmed, booking prices revert to Standard Basic rates.`;
         }
     }
 
-    // Update Plan 1 Card
+    // PLAN 1 CARD (IN CAMP MODE -> SHOW ONLY CAMP VIP PRICE)
     const card1 = document.getElementById("planCard1");
     const tag1 = document.getElementById("planTag1");
     const camp1 = Number(campConfig.vip_1_price || 0);
-    const hasCamp1 = anyCampOn && camp1 > 0;
+    const hasCamp1 = campVipActive && camp1 > 0;
 
     if (card1) card1.classList.toggle("camp-active", hasCamp1);
     if (tag1) {
         tag1.className = hasCamp1 ? "plan-tag camp" : "plan-tag";
-        tag1.innerText = hasCamp1 ? "Camp Rate" : "Individual";
+        tag1.innerText = hasCamp1 ? "Camp VIP Price" : "Individual";
     }
-    document.getElementById("plan1Mrp").innerText = (hasCamp1 && regularPrice1 > camp1) ? `Regular: ₹${regularPrice1.toLocaleString("en-IN")}` : "";
+    document.getElementById("plan1Mrp").innerText = "";
     document.getElementById("plan1Price").innerText = `₹${(hasCamp1 ? camp1 : regularPrice1).toLocaleString("en-IN")}`;
-    document.getElementById("plan1Save").innerText = (hasCamp1 && regularPrice1 > camp1)
-        ? `Save ₹${(regularPrice1 - camp1).toLocaleString("en-IN")} at Health Camp!`
+    document.getElementById("plan1Save").innerText = hasCamp1
+        ? `Special Camp Rate • 1 Year Full VIP Benefits`
         : "1 Year Full VIP Benefits";
 
-    // Update Plan 2 Card
+    // PLAN 2 CARD (IN CAMP MODE -> SHOW ONLY CAMP VIP PRICE)
     const card2 = document.getElementById("planCard2");
     const tag2 = document.getElementById("planTag2");
     const camp2 = Number(campConfig.vip_2_price || 0);
-    const hasCamp2 = anyCampOn && camp2 > 0;
+    const hasCamp2 = campVipActive && camp2 > 0;
 
     if (card2) card2.classList.toggle("camp-active", hasCamp2);
     if (tag2) {
         tag2.className = hasCamp2 ? "plan-tag camp" : "plan-tag";
-        tag2.innerText = hasCamp2 ? "Camp Rate" : "Best Value";
+        tag2.innerText = hasCamp2 ? "Camp Family Offer" : "Best Value";
     }
-    document.getElementById("plan2Mrp").innerText = (hasCamp2 && regularPrice2 > camp2) ? `Regular: ₹${regularPrice2.toLocaleString("en-IN")}` : "";
+    document.getElementById("plan2Mrp").innerText = "";
     document.getElementById("plan2Price").innerText = `₹${(hasCamp2 ? camp2 : regularPrice2).toLocaleString("en-IN")}`;
-    document.getElementById("plan2Save").innerText = (hasCamp2 && regularPrice2 > camp2)
-        ? `Save ₹${(regularPrice2 - camp2).toLocaleString("en-IN")} at Health Camp!`
+    document.getElementById("plan2Save").innerText = hasCamp2
+        ? `3rd+ Member: +₹${activeExtraRate.toLocaleString("en-IN")}/person`
         : "Ideal for Couples / Parents";
 
-    const currentPlanHasCamp = isCampVipOfferActiveForPlan(selectedBasePlan);
-    if (campBadgeSmall) campBadgeSmall.style.display = currentPlanHasCamp ? "inline-block" : "none";
+    // If only Plan 2 has a camp rate (and Plan 1 is 0), auto-select Plan 2
+    if (campVipActive && !hasCamp1 && hasCamp2 && selectedBasePlan === 1) {
+        selectedBasePlan = 2;
+        document.getElementById("planCard1").classList.remove("selected");
+        document.getElementById("planCard2").classList.add("selected");
+    }
+
+    if (campBadgeSmall) campBadgeSmall.style.display = campVipActive ? "inline-block" : "none";
 
     const noStackNote = document.getElementById("campNoStackNote");
     const codeWrap = document.getElementById("vipCodeInputWrap");
     if (noStackNote && codeWrap) {
-        noStackNote.style.display = currentPlanHasCamp ? "block" : "none";
-        codeWrap.style.display = currentPlanHasCamp ? "none" : "block";
+        noStackNote.style.display = campVipActive ? "block" : "none";
+        codeWrap.style.display = campVipActive ? "none" : "block";
     }
 
-    if (currentPlanHasCamp) {
+    if (campVipActive) {
         appliedPromo = null;
         appliedReferral = null;
     }
 
+    renderVipMembersFields();
     updateMemberCountBadges();
     updateVipBillSummary();
+
+    const pinVal = document.getElementById("vipPincode")?.value.trim() || "";
+    if (pinVal.length === 6) verifyVipPincode(true);
 }
 
 function updateMemberCountBadges() {
@@ -749,19 +806,16 @@ function selectVipPlan(baseCount) {
     }
     document.getElementById("planCard1").classList.toggle("selected", selectedBasePlan === 1);
     document.getElementById("planCard2").classList.toggle("selected", selectedBasePlan === 2);
-    renderVipMembersFields();
     applyCampVipPricingUI();
 }
 
 function changeExtraVipMembers(delta) {
     if (delta > 0) {
-        // If user is on 1-Member plan and clicks +, upgrade them to Best Value 2-Member base plan first
         if (selectedBasePlan === 1) {
             selectedBasePlan = 2;
             extraMemberCount = 0;
             document.getElementById("planCard1").classList.remove("selected");
             document.getElementById("planCard2").classList.add("selected");
-            renderVipMembersFields();
             applyCampVipPricingUI();
             return;
         }
@@ -772,12 +826,16 @@ function changeExtraVipMembers(delta) {
         extraMemberCount -= 1;
     }
 
-    renderVipMembersFields();
     applyCampVipPricingUI();
 }
 
 function selectPayMode(mode) {
+    // Strictly lock Camp VIP mode to Pay at Camp Desk only
+    if (isCampVipActiveNow()) {
+        mode = "camp_desk";
+    }
     selectedPayMode = mode;
+
     const map = {
         camp_desk: { el: "payOptCamp", radio: "radioCampDesk" },
         online_upi: { el: "payOptOnline", radio: "radioOnlineUpi" },
@@ -792,11 +850,13 @@ function selectPayMode(mode) {
     });
 
     const upiBox = document.getElementById("onlineUpiBox");
-    if (upiBox) upiBox.style.display = mode === "online_upi" ? "block" : "none";
+    if (upiBox) {
+        upiBox.style.display = (!isCampVipActiveNow() && mode === "online_upi") ? "block" : "none";
+    }
 }
 
 // =======================================================
-// 6. PINCODE CHECK (CENTER VISIT FALLBACK)
+// 6. PINCODE CHECK (CAMP MODE ACCEPTS ANY 6-DIGIT PINCODE)
 // =======================================================
 function verifyVipPincode(silent = false) {
     const pin = document.getElementById("vipPincode").value.trim().replace(/\D/g, "");
@@ -814,6 +874,18 @@ function verifyVipPincode(silent = false) {
         }
         updateVipBillSummary();
         return false;
+    }
+
+    // In Camp VIP mode, enrollment happens at the Health Camp desk (any 6-digit pincode allowed)
+    if (isCampVipActiveNow()) {
+        isPincodeVerified = true;
+        isPincodeHomeEligible = true;
+        vipCenterVisitConfirmed = false;
+        if (fallbackBox) fallbackBox.style.display = "none";
+        msg.style.color = "var(--success-dark)";
+        msg.innerHTML = `<i class="fas fa-check-circle"></i> Pincode ${pin} verified. Complete Camp VIP activation at the Health Camp desk!`;
+        updateVipBillSummary();
+        return true;
     }
 
     const rawPins = String(sheetRules.vip_available_pincodes || sheetRules.serviceable_pincodes || "124507").trim();
@@ -851,10 +923,10 @@ function handleVipCenterVisitToggle() {
 }
 
 // =======================================================
-// 7. PROMO CODE & VIP REFERRAL
+// 7. PROMO CODE & VIP REFERRAL (NORMAL MODE)
 // =======================================================
 async function applyVipPromoOrRef() {
-    if (isCampVipOfferActiveForPlan(selectedBasePlan)) return;
+    if (isCampVipActiveNow()) return;
 
     const input = document.getElementById("vipCodeInput");
     const code = input.value.trim().toUpperCase();
@@ -970,32 +1042,40 @@ function removeVipCode() {
 }
 
 // =======================================================
-// 8. BILL CALCULATION & SCREENSHOT COMPRESSION
+// 8. BILL CALCULATION (ONLY CAMP RATES SHOWN IN CAMP MODE)
 // =======================================================
 function getComputedVipBill() {
-    const baseFee = selectedBasePlan === 2 ? regularPrice2 : regularPrice1;
-    const extraFee = extraMemberCount * extraMemberPrice;
-    const grossFee = baseFee + extraFee;
-
+    const campVipActive = isCampVipActiveNow();
+    const activeExtraRate = getActiveExtraMemberPrice();
     const campRate = selectedBasePlan === 2 ? Number(campConfig.vip_2_price || 0) : Number(campConfig.vip_1_price || 0);
-    const hasCampRate = isCampVipMode && campConfig && campConfig.active === true && campRate > 0;
-
-    let discount = 0;
-    let discountLabel = "";
+    const hasCampRate = campVipActive && campRate > 0;
 
     if (hasCampRate) {
-        discount = Math.max(0, baseFee - campRate);
-        discountLabel = `Health Camp Offer (${campConfig.area_name || "Camp"})`;
+        // In Camp Mode, display & charge strictly Camp Base Price + (extra * ₹1,600)
+        const baseFee = campRate;
+        const extraFee = extraMemberCount * activeExtraRate;
+        const finalPayable = baseFee + extraFee;
+        const regularRefGross = (selectedBasePlan === 2 ? regularPrice2 : regularPrice1) + (extraMemberCount * regularExtraMemberPrice);
+
         return {
             baseFee,
             extraFee,
-            grossFee,
-            discount,
-            discountLabel,
-            finalPayable: campRate + extraFee,
+            extraRate: activeExtraRate,
+            grossFee: finalPayable,
+            regularRefGross,
+            discount: 0,
+            discountLabel: "",
+            finalPayable,
             isCampRateApplied: true
         };
     }
+
+    const baseFee = selectedBasePlan === 2 ? regularPrice2 : regularPrice1;
+    const extraFee = extraMemberCount * activeExtraRate;
+    const grossFee = baseFee + extraFee;
+
+    let discount = 0;
+    let discountLabel = "";
 
     if (appliedPromo) {
         discount = appliedPromo.discount_type === "percent"
@@ -1009,7 +1089,9 @@ function getComputedVipBill() {
     return {
         baseFee,
         extraFee,
+        extraRate: activeExtraRate,
         grossFee,
+        regularRefGross: grossFee,
         discount,
         discountLabel,
         finalPayable,
@@ -1022,8 +1104,15 @@ function updateVipBillSummary() {
     const totalMembers = getTotalSelectedMembers();
 
     document.getElementById("sumPlanLabel").innerText = totalMembers === 1
-        ? "1 Member Individual VIP Plan"
-        : `${totalMembers} Members Family VIP Plan`;
+        ? (bill.isCampRateApplied ? "1 Member Camp VIP Plan" : "1 Member Individual VIP Plan")
+        : (bill.isCampRateApplied ? `${totalMembers} Members Camp Family VIP Plan` : `${totalMembers} Members Family VIP Plan`);
+
+    const baseLbl = document.getElementById("sumBaseLabel");
+    if (baseLbl) {
+        baseLbl.innerText = bill.isCampRateApplied
+            ? `Camp VIP Plan (${selectedBasePlan} Member${selectedBasePlan > 1 ? "s" : ""}):`
+            : "Base Plan Fee:";
+    }
     document.getElementById("sumBasePrice").innerText = `₹${bill.baseFee.toLocaleString("en-IN")}`;
 
     const extraRow = document.getElementById("sumExtraMembersRow");
@@ -1032,7 +1121,7 @@ function updateVipBillSummary() {
     if (extraRow && extraLbl && extraVal) {
         if (extraMemberCount > 0) {
             extraRow.style.display = "flex";
-            extraLbl.innerText = `Extra Members (${extraMemberCount} × ₹${extraMemberPrice.toLocaleString("en-IN")}):`;
+            extraLbl.innerText = `Extra Members (${extraMemberCount} × ₹${bill.extraRate.toLocaleString("en-IN")}):`;
             extraVal.innerText = `+₹${bill.extraFee.toLocaleString("en-IN")}`;
         } else {
             extraRow.style.display = "none";
@@ -1042,7 +1131,7 @@ function updateVipBillSummary() {
     const modeEl = document.getElementById("sumCollectionMode");
     if (modeEl) {
         if (bill.isCampRateApplied) {
-            modeEl.innerText = `Camp Visit Only (${campConfig.area_name || "Camp"})`;
+            modeEl.innerText = `Pay at Health Camp (${campConfig.area_name || "Camp"})`;
             modeEl.style.color = "#059669";
         } else if (!isPincodeHomeEligible) {
             modeEl.innerText = "Center Visit Only (No Home Collection)";
@@ -1054,11 +1143,11 @@ function updateVipBillSummary() {
     }
 
     const discRow = document.getElementById("sumDiscountRow");
-    if (bill.discount > 0) {
+    if (!bill.isCampRateApplied && bill.discount > 0) {
         discRow.style.display = "flex";
         document.getElementById("sumDiscountLabel").innerText = bill.discountLabel + ":";
         document.getElementById("sumDiscountVal").innerText = `-₹${bill.discount.toLocaleString("en-IN")}`;
-    } else if (appliedReferral) {
+    } else if (!bill.isCampRateApplied && appliedReferral) {
         discRow.style.display = "flex";
         document.getElementById("sumDiscountLabel").innerText = `Referral Bonus (${appliedReferral.code}):`;
         document.getElementById("sumDiscountVal").innerText = `+₹${VIP_REFERRAL_SELF_REWARD} Wallet on Activation`;
@@ -1094,7 +1183,7 @@ function bindScreenshotInput() {
 }
 
 // =======================================================
-// 9. SUBMIT VIP APPLICATION (SAVES LOCKED VIP MEMBERS + ADDRESS)
+// 9. SUBMIT VIP APPLICATION (ALL NORMAL BENEFITS IN CAMP VIP TOO)
 // =======================================================
 async function submitVipApplication() {
     if (!db || !currentUser) {
@@ -1120,19 +1209,13 @@ async function submitVipApplication() {
 
         const gender = String(document.getElementById(`vipMemGender_${idx}`)?.value || "").trim();
 
-        if (!name) {
-            return showMsg(`Please enter Full Name for Member ${num}.`, "Member Name Required");
-        }
-        if (!dob) {
-            return showMsg(`Please select Date of Birth for ${name} (Member ${num}).`, "Date of Birth Required");
-        }
+        if (!name) return showMsg(`Please enter Full Name for Member ${num}.`, "Member Name Required");
+        if (!dob) return showMsg(`Please select Date of Birth for ${name} (Member ${num}).`, "Date of Birth Required");
         const age = calcAgeFromDob(dob);
         if (age === "" || age < 0 || age > 120) {
             return showMsg(`Please select a valid Date of Birth for ${name}.`, "Invalid Date of Birth");
         }
-        if (!gender) {
-            return showMsg(`Please select Gender for ${name} (Member ${num}).`, "Gender Required");
-        }
+        if (!gender) return showMsg(`Please select Gender for ${name} (Member ${num}).`, "Gender Required");
 
         const nameKey = name.toLowerCase();
         if (seenNamesLower.has(nameKey)) {
@@ -1170,7 +1253,10 @@ async function submitVipApplication() {
         return showMsg("Please enter a valid 6-digit pincode (or confirm Center Visit if your pincode is outside home collection area).", "Pincode / Mode Required");
     }
 
-    if (selectedPayMode === "online_upi" && !utr && !uploadedScreenshotBase64) {
+    const bill = getComputedVipBill();
+    const effectivePayMode = bill.isCampRateApplied ? "camp_desk" : selectedPayMode;
+
+    if (effectivePayMode === "online_upi" && !utr && !uploadedScreenshotBase64) {
         return showMsg("Please enter the UPI Transaction ID / UTR or upload your payment screenshot.", "Payment Proof Required");
     }
 
@@ -1179,13 +1265,13 @@ async function submitVipApplication() {
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting Application...';
 
     try {
-        const bill = getComputedVipBill();
         const primaryMember = collectedMembers[0];
         const userId = (currentPatient && currentPatient.user_id) || localStorage.getItem("bhavya_user_id") || generateCustomUserId(primaryMember.name, mobile);
         const membersNamesArray = collectedMembers.map(m => m.name);
 
+        // Camp VIP enjoys same home/center benefits post-activation; enrollment payment is at Camp Desk
         const fulfillmentMode = bill.isCampRateApplied
-            ? "camp_only"
+            ? "home_or_center"
             : (isPincodeHomeEligible ? "home_or_center" : "center_only");
 
         const fullFormattedAddress = [addressLine, area, city, district, state].filter(Boolean).join(", ");
@@ -1196,7 +1282,6 @@ async function submitVipApplication() {
             center_cash: "Pay at Center / Collection"
         };
 
-        // Build VIP Details object dynamically for 1, 2, 3, 4... members
         const vipDetailsObj = {
             member_count: totalMembers,
             base_plan_count: selectedBasePlan,
@@ -1217,14 +1302,13 @@ async function submitVipApplication() {
             camp_area: bill.isCampRateApplied ? (campConfig.area_name || "") : ""
         };
 
-        // Default full VIP entitlements (Admin can customize Blood / ECG-PFT / Discount-Only upon approval)
+        // Exact same full VIP benefits for Camp VIP as Normal VIP
         const defaultEntitlements = {
             discount_enabled: true,
             include_blood_pkg: true,
             include_ecg_pft_pkg: true
         };
 
-        // Merge VIP Locked Members into patient's saved_members (keeping existing non-VIP family members intact)
         const existingSavedMembers = Array.isArray(currentPatient && currentPatient.saved_members)
             ? [...currentPatient.saved_members]
             : [];
@@ -1240,7 +1324,6 @@ async function submitVipApplication() {
             });
         });
 
-        // Merge Address into patient's saved_addresses as Default #1
         const existingSavedAddresses = Array.isArray(currentPatient && currentPatient.saved_addresses)
             ? [...currentPatient.saved_addresses]
             : [];
@@ -1260,7 +1343,6 @@ async function submitVipApplication() {
             ? [vipAddrObj, ...existingSavedAddresses.slice(1)]
             : [vipAddrObj];
 
-        // 1. Save VIP Request Document
         const reqPayload = {
             uid: currentUser.uid,
             user_id: userId,
@@ -1283,10 +1365,10 @@ async function submitVipApplication() {
             member_count: totalMembers,
             base_plan_count: selectedBasePlan,
             extra_member_count: extraMemberCount,
-            extra_member_rate: extraMemberPrice,
+            extra_member_rate: bill.extraRate,
             vip_entitlements: defaultEntitlements,
-            regular_price: bill.grossFee,
-            discount_amount: bill.discount,
+            regular_price: bill.regularRefGross,
+            discount_amount: bill.isCampRateApplied ? Math.max(0, bill.regularRefGross - bill.finalPayable) : bill.discount,
             amount_paid: bill.finalPayable,
             booking_source: bill.isCampRateApplied ? "camp" : "online",
             camp_mode_applied: bill.isCampRateApplied,
@@ -1298,10 +1380,10 @@ async function submitVipApplication() {
             vip_ref_self_bonus: (!bill.isCampRateApplied && appliedReferral) ? VIP_REFERRAL_SELF_REWARD : 0,
             vip_ref_referrer_bonus: (!bill.isCampRateApplied && appliedReferral) ? VIP_REFERRAL_REFERRER_REWARD : 0,
             vip_referral_credited: false,
-            payment_mode: selectedPayMode,
-            payment_mode_label: payModeLabels[selectedPayMode] || selectedPayMode,
-            payment_id: selectedPayMode === "online_upi" ? (utr || "Screenshot Attached") : payModeLabels[selectedPayMode],
-            payment_screenshot: selectedPayMode === "online_upi" ? uploadedScreenshotBase64 : "",
+            payment_mode: effectivePayMode,
+            payment_mode_label: payModeLabels[effectivePayMode] || effectivePayMode,
+            payment_id: effectivePayMode === "online_upi" ? (utr || "Screenshot Attached") : payModeLabels[effectivePayMode],
+            payment_screenshot: effectivePayMode === "online_upi" ? uploadedScreenshotBase64 : "",
             status: "pending",
             admin_remarks: "",
             created_at: firebase.firestore.FieldValue.serverTimestamp()
@@ -1315,7 +1397,6 @@ async function submitVipApplication() {
 
         await db.collection("vip_requests").doc(currentUser.uid).set(reqPayload);
 
-        // 2. Sync Locked VIP Members, Address & Pending VIP Status on Patient Profile
         const patientUpdate = {
             user_id: userId,
             referral_code: (currentPatient && currentPatient.referral_code) || userId,
@@ -1355,7 +1436,6 @@ async function submitVipApplication() {
 
         await db.collection("patients").doc(currentUser.uid).set(patientUpdate, { merge: true });
 
-        // Also mirror locked VIP members into patients/{uid}/members subcollection for Admin
         collectedMembers.forEach(m => {
             db.collection("patients").doc(currentUser.uid).collection("members").doc(m.id).set({
                 ...m,
@@ -1378,7 +1458,7 @@ async function submitVipApplication() {
             .join("<br>");
 
         const campWarningHtml = bill.isCampRateApplied
-            ? `<p style="background:#fffbeb;border:1px solid #f59e0b;color:#92400e;padding:10px;border-radius:8px;font-size:12.5px;"><b>Important Camp Policy:</b> Payment must be made at the camp only. Home collection will not be available. VIP membership will be activated only after visiting the camp.</p>`
+            ? `<p style="background:#fffbeb;border:1px solid #f59e0b;color:#92400e;padding:10px;border-radius:8px;font-size:12.5px;"><b>Important Camp Policy:</b> Payment must be made at the camp desk only. VIP membership will be activated after visiting the camp, unlocking all full 1-year VIP benefits.</p>`
             : "";
 
         const centerNoteHtml = fulfillmentMode === "center_only"
@@ -1404,7 +1484,7 @@ async function submitVipApplication() {
                         <li><b>Mobile:</b> ${escapeHtml(mobile)}</li>
                         <li><b>Address:</b> ${escapeHtml(fullFormattedAddress)} - ${escapeHtml(pincode)}</li>
                         <li><b>Payable Amount:</b> ₹${bill.finalPayable}</li>
-                        <li><b>Payment Mode:</b> ${escapeHtml(payModeLabels[selectedPayMode])} ${utr ? `(UTR: ${escapeHtml(utr)})` : ""}</li>
+                        <li><b>Payment Mode:</b> ${escapeHtml(payModeLabels[effectivePayMode])} ${(effectivePayMode === "online_upi" && utr) ? `(UTR: ${escapeHtml(utr)})` : ""}</li>
                         ${refRewardHtml}
                     </ul>
                     <p style="font-size:12px;color:#64748b;">Bhavya Diagnostics • Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh – 124507 • Helpline: 89501 12467</p>
@@ -1440,7 +1520,7 @@ async function submitVipApplication() {
         sessionStorage.removeItem("bhavya_vip_camp_mode");
 
         const finalAlertMsg = bill.isCampRateApplied
-            ? `Camp VIP Application submitted for ${totalMembers} Member Plan (₹${bill.finalPayable})!\n\nPayment must be made at the camp only. Home collection will not be available. VIP membership will be activated only after visiting the camp.`
+            ? `Camp VIP Application submitted for ${totalMembers} Member Plan (₹${bill.finalPayable})!\n\nPayment must be made at the Health Camp desk only. VIP membership & full benefits will be activated after visiting the camp.`
             : `Application submitted for ${totalMembers} Member VIP Plan (₹${bill.finalPayable})!\n\nYour VIP members have been saved & locked in your profile. Once payment is verified by Admin, your VIP ID Card and benefits will unlock.`;
 
         await showMsg(finalAlertMsg, "🎉 VIP Application Submitted");
