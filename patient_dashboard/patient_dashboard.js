@@ -440,75 +440,191 @@ function renderDashCampCardUI(campData) {
             if (deskRestore) deskRestore.style.display = "none";
         }
     } else {
-        card.style.display = "none";
-        if (mobRestore) mobRestore.style.display = "none";
-        if (deskRestore) deskRestore.style.display = "none";
+let dashLiveCampData = { active: false };
+
+function getDashCampDismissKey(campData) {
+    if (!campData) return "";
+    return `${String(campData.area_name || "").trim()}|${String(campData.camp_date || "").trim()}`;
+}
+
+function setDashMenuCampDot(show) {
+    const mobMenuBtn = document.getElementById("dashBottomMenuBtn") || document.querySelector(".bottom-nav .nav-item.mobile-only");
+    if (!mobMenuBtn) return;
+
+    let dot = document.getElementById("dashMenuCampDot");
+    if (show) {
+        if (!dot) {
+            dot = document.createElement("span");
+            dot.id = "dashMenuCampDot";
+            dot.style.cssText = "position:absolute; top:3px; right:22%; width:9px; height:9px; border-radius:50%; background:#10b981; border:2px solid #ffffff; box-shadow:0 0 0 2px rgba(16,185,129,0.28);";
+            mobMenuBtn.appendChild(dot);
+        }
+        dot.style.display = "block";
+    } else if (dot) {
+        dot.style.display = "none";
     }
 }
 
-function exitDashCampCard() {
+function renderDashCampCardUI(campData) {
+    dashLiveCampData = campData || { active: false };
+    const card = document.getElementById("dashCampCard");
+    const title = document.getElementById("dashCampTitle");
+    const sub = document.getElementById("dashCampSub");
+    const vipStrip = document.getElementById("dashCampVipStrip");
+    const vipChips = document.getElementById("dashCampVipChips");
+    const vipBtn = document.getElementById("dashCampVipBtn");
+    const mobRestore = document.getElementById("mobileMenuCampRestore");
+    const mobRestoreTxt = document.getElementById("mobileMenuCampText");
+    const deskRestore = document.getElementById("desktopMenuCampRestore");
+    const deskRestoreTxt = document.getElementById("desktopMenuCampText");
+    if (!card) return;
+
+    const isDesktop = window.innerWidth > 768;
+
+    if (dashLiveCampData && dashLiveCampData.active === true) {
+        const area = String(dashLiveCampData.area_name || "Bahadurgarh").trim();
+        const timing = String(dashLiveCampData.camp_date || "").trim();
+        const campKey = getDashCampDismissKey(dashLiveCampData);
+        const isDismissed = localStorage.getItem("bhavya_dash_camp_dismissed_id") === campKey;
+
+        if (title) title.innerText = `Health Camp Live at ${area}`;
+        if (sub) sub.innerText = timing
+            ? `${timing} • Pre-book online & pay at the Health Camp desk (no home collection for camp bookings).`
+            : "Pre-book online & pay at the Health Camp desk (no home collection for camp bookings).";
+
+        const campVip1 = Number(dashLiveCampData.vip_1_price || 0);
+        const campVip2 = Number(dashLiveCampData.vip_2_price || 0);
+        const campVipExtra = Number(dashLiveCampData.vip_extra_member_price || 1600);
+        const showVipOffer = (campVip1 > 0 || campVip2 > 0) && currentPlanStatus !== "vip" && currentPlanStatus !== "pending";
+
+        if (vipStrip && vipChips && vipBtn) {
+            if (showVipOffer) {
+                let html = "";
+                const chipStyle = "background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:3px 8px;border-radius:7px;font-size:11px;font-weight:800;";
+                if (campVip1 > 0) html += `<span style="${chipStyle}">1 Member: ₹${campVip1.toLocaleString("en-IN")}</span>`;
+                if (campVip2 > 0) html += `<span style="${chipStyle}">2 Members: ₹${campVip2.toLocaleString("en-IN")}</span>`;
+                html += `<span style="${chipStyle}">3rd+ Member: +₹${campVipExtra.toLocaleString("en-IN")}/person</span>`;
+                vipChips.innerHTML = html;
+                vipStrip.style.display = "block";
+                vipBtn.style.display = "inline-flex";
+            } else {
+                vipStrip.style.display = "none";
+                vipBtn.style.display = "none";
+            }
+        }
+
+        if (mobRestoreTxt) mobRestoreTxt.innerText = `Health Camp: ${area} — Show Offer`;
+        if (deskRestoreTxt) deskRestoreTxt.innerText = `Health Camp (${area})`;
+
+        if (isDismissed) {
+            card.style.display = "none";
+            if (mobRestore) mobRestore.style.display = "flex";
+            if (deskRestore) deskRestore.style.display = isDesktop ? "flex" : "none";
+            setDashMenuCampDot(true);
+        } else {
+            card.style.display = "flex";
+            if (mobRestore) mobRestore.style.display = "none";
+            if (deskRestore) deskRestore.style.display = "none";
+            setDashMenuCampDot(false);
+        }
+    } else {
+        card.style.display = "none";
+        if (mobRestore) mobRestore.style.display = "none";
+        if (deskRestore) deskRestore.style.display = "none";
+        setDashMenuCampDot(false);
+    }
+}
+
+window.exitDashCampCard = function () {
     const card = document.getElementById("dashCampCard");
     if (!card) return;
 
     const campKey = getDashCampDismissKey(dashLiveCampData);
-    try { localStorage.setItem("bhavya_camp_dismissed_id", campKey); } catch (e) {}
+    try { localStorage.setItem("bhavya_dash_camp_dismissed_id", campKey); } catch (e) {}
 
-    const mobMenuBtn = document.getElementById("dashBottomMenuBtn");
+    const mobMenuBtn = document.getElementById("dashBottomMenuBtn") || document.querySelector(".bottom-nav .nav-item.mobile-only");
     const deskRestore = document.getElementById("desktopMenuCampRestore");
     const sidebar = document.getElementById("sidebar");
-    const isMobileView = window.innerWidth <= 768;
 
-    let targetEl = isMobileView ? mobMenuBtn : (deskRestore || sidebar);
-    if (!isMobileView && deskRestore) {
+    const mobRect = mobMenuBtn ? mobMenuBtn.getBoundingClientRect() : null;
+    const isBottomMenuVisible = !!(mobRect && mobRect.width > 0 && mobRect.height > 0);
+
+    let targetEl = isBottomMenuVisible ? mobMenuBtn : (deskRestore || sidebar);
+    if (!isBottomMenuVisible && deskRestore) {
         deskRestore.style.display = "flex";
     }
 
     const fromRect = card.getBoundingClientRect();
-    const toRect = targetEl && targetEl.getBoundingClientRect().width > 0
-        ? targetEl.getBoundingClientRect()
-        : { left: window.innerWidth - 44, top: window.innerHeight - 36, width: 40, height: 40 };
+    const targetRect = targetEl ? targetEl.getBoundingClientRect() : null;
+    const toRect = (targetRect && targetRect.width > 0 && targetRect.height > 0)
+        ? targetRect
+        : { left: window.innerWidth - 52, top: window.innerHeight - 40, width: 44, height: 36 };
 
-    const flyer = document.createElement("div");
-    flyer.style.cssText = `
-        position: fixed; z-index: 99999; pointer-events: none;
-        left: ${fromRect.left}px; top: ${fromRect.top}px;
-        width: ${fromRect.width}px; height: ${fromRect.height}px;
-        border-radius: 16px; border: 2px solid #10b981;
-        background: linear-gradient(135deg, #ecfdf5 0%, #a7f3d0 100%);
-        box-shadow: 0 12px 26px rgba(16, 185, 129, 0.35);
-        display: flex; align-items: center; justify-content: center;
-        color: #065f46; font-weight: 800; font-size: 13.5px;
-        transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.62s ease, border-radius 0.62s ease;
-        transform-origin: center center;
-    `;
-    flyer.innerHTML = `<i class="fas fa-campground" style="margin-right:7px;"></i> Moving to Menu...`;
-    document.body.appendChild(flyer);
-
-    card.style.display = "none";
-    const dx = (toRect.left + toRect.width / 2) - (fromRect.left + fromRect.width / 2);
-    const dy = (toRect.top + toRect.height / 2) - (fromRect.top + fromRect.height / 2);
-
-    requestAnimationFrame(() => {
-        flyer.style.transform = `translate(${dx}px, ${dy}px) scale(0.14)`;
-        flyer.style.opacity = "0.15";
-        flyer.style.borderRadius = "999px";
-    });
-
-    setTimeout(() => {
-        flyer.remove();
+    const finishExit = () => {
         const mobRestore = document.getElementById("mobileMenuCampRestore");
         if (mobRestore) mobRestore.style.display = "flex";
+        setDashMenuCampDot(true);
         if (targetEl) {
             targetEl.classList.remove("dash-menu-bounce");
             void targetEl.offsetWidth;
             targetEl.classList.add("dash-menu-bounce");
         }
         showToast("Camp offer moved to Menu. Tap Menu anytime to view it.", "info");
-    }, 640);
-}
+    };
 
-function restoreDashCampCard() {
-    try { localStorage.removeItem("bhavya_camp_dismissed_id"); } catch (e) {}
+    if (fromRect.width === 0 || fromRect.height === 0) {
+        card.style.display = "none";
+        finishExit();
+        return;
+    }
+
+    const flyer = document.createElement("div");
+    flyer.style.cssText = `
+        position: fixed; z-index: 999999; pointer-events: none;
+        left: ${fromRect.left}px; top: ${fromRect.top}px;
+        width: ${fromRect.width}px; height: ${fromRect.height}px;
+        border-radius: 16px; border: 2px solid #10b981;
+        background: linear-gradient(135deg, #ecfdf5 0%, #a7f3d0 100%);
+        box-shadow: 0 14px 30px rgba(16, 185, 129, 0.4);
+        display: flex; align-items: center; justify-content: center; gap: 8px;
+        color: #065f46; font-weight: 800; font-size: 14px;
+        transform-origin: center center;
+        will-change: transform, opacity;
+    `;
+    flyer.innerHTML = `<i class="fas fa-campground"></i><span>Moving to Menu...</span>`;
+    document.documentElement.appendChild(flyer);
+
+    card.style.display = "none";
+
+    const dx = (toRect.left + toRect.width / 2) - (fromRect.left + fromRect.width / 2);
+    const dy = (toRect.top + toRect.height / 2) - (fromRect.top + fromRect.height / 2);
+
+    let done = false;
+    const cleanup = () => {
+        if (done) return;
+        done = true;
+        flyer.remove();
+        finishExit();
+    };
+
+    if (typeof flyer.animate === "function") {
+        const anim = flyer.animate(
+            [
+                { transform: "translate3d(0px, 0px, 0) scale(1)", opacity: 1, borderRadius: "16px" },
+                { transform: `translate3d(${dx * 0.45}px, ${dy * 0.45}px, 0) scale(0.55)`, opacity: 0.85, borderRadius: "28px", offset: 0.5 },
+                { transform: `translate3d(${dx}px, ${dy}px, 0) scale(0.12)`, opacity: 0.15, borderRadius: "999px" }
+            ],
+            { duration: 680, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" }
+        );
+        anim.onfinish = cleanup;
+        setTimeout(cleanup, 780);
+    } else {
+        setTimeout(cleanup, 250);
+    }
+};
+
+window.restoreDashCampCard = function () {
+    try { localStorage.removeItem("bhavya_dash_camp_dismissed_id"); } catch (e) {}
     const sheet = document.getElementById("mobileMenuSheet");
     if (sheet && sheet.classList.contains("active")) {
         toggleMobileMenu();
@@ -517,7 +633,13 @@ function restoreDashCampCard() {
     renderDashCampCardUI(dashLiveCampData);
     const mainEl = document.querySelector(".main-content");
     if (mainEl) mainEl.scrollTo({ top: 0, behavior: "smooth" });
-}
+};
+
+window.addEventListener("resize", () => {
+    if (dashLiveCampData && dashLiveCampData.active) {
+        renderDashCampCardUI(dashLiveCampData);
+    }
+});
 
 function startLiveCampDashListener() {
     try {
@@ -533,6 +655,7 @@ function startLiveCampDashListener() {
         renderDashCampCardUI(data);
     }, (err) => console.warn("Camp dashboard listener:", err.message));
 }
+
 
 function initAuthAndDashboard() {
     if (typeof firebase === "undefined" || !firebase.auth) {
