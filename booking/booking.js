@@ -906,19 +906,61 @@ function startLiveCampConfigListener() {
     }, (err) => console.warn("Camp config listener:", err.message));
 }
 
+function goToCampVipFromBooking() {
+    try { sessionStorage.setItem("bhavya_vip_camp_mode", "true"); } catch (e) {}
+    window.location.href = "../vip/vip_member.html?mode=camp";
+}
+
 function applyCampModeState() {
     const banner = document.getElementById("campModeBanner");
     const txt = document.getElementById("campBannerText");
     if (!banner) return;
 
-    if (isCampBookingMode && campConfig && campConfig.active) {
-        const area = campConfig.area_name || "Bahadurgarh";
-        const timing = campConfig.camp_date ? ` (${campConfig.camp_date})` : "";
+    const isCampLive = !!(campConfig && campConfig.active === true);
+    const area = String((campConfig && campConfig.area_name) || "Bahadurgarh").trim();
+    const timing = (campConfig && campConfig.camp_date) ? ` (${campConfig.camp_date})` : "";
+
+    if (isCampBookingMode && isCampLive) {
         if (txt) txt.innerText = `Health Camp Mode • ${area}${timing} — Pay at Camp Only (No Home Collection)`;
         banner.style.display = "block";
     } else {
         banner.style.display = "none";
     }
+
+    // Camp VIP Membership Offer Strip on Booking Page (Hidden for Active/Pending VIP)
+    let vipCard = document.getElementById("bookingCampVipCard");
+    const campVip1 = Number((campConfig && campConfig.vip_1_price) || 0);
+    const campVip2 = Number((campConfig && campConfig.vip_2_price) || 0);
+    const campVipExtra = Number((campConfig && campConfig.vip_extra_member_price) || 1600);
+    const showCampVip = isCampLive && (campVip1 > 0 || campVip2 > 0) && userPlanStatus !== "vip" && userPlanStatus !== "pending" && currentView === "booking";
+
+    if (!showCampVip) {
+        if (vipCard) vipCard.style.display = "none";
+        return;
+    }
+
+    if (!vipCard) {
+        vipCard = document.createElement("div");
+        vipCard.id = "bookingCampVipCard";
+        vipCard.style.cssText = "max-width:820px; margin:10px auto 0; background:linear-gradient(135deg,#fffbeb 0%,#fef3c7 100%); border:1.5px solid #f59e0b; border-radius:14px; padding:11px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; box-shadow:0 4px 12px rgba(245,158,11,0.14);";
+        banner.insertAdjacentElement("afterend", vipCard);
+    }
+
+    const chipStyle = "background:#ffffff;color:#92400e;border:1px solid #fcd34d;padding:3px 8px;border-radius:7px;font-size:11px;font-weight:800;";
+    let chips = "";
+    if (campVip1 > 0) chips += `<span style="${chipStyle}">1 Member: ₹${campVip1.toLocaleString("en-IN")}</span>`;
+    if (campVip2 > 0) chips += `<span style="${chipStyle}">2 Members: ₹${campVip2.toLocaleString("en-IN")}</span>`;
+    chips += `<span style="${chipStyle}">3rd+ Member: +₹${campVipExtra.toLocaleString("en-IN")}/person</span>`;
+
+    vipCard.innerHTML = `
+        <div style="flex:1; min-width:200px;">
+            <div style="font-size:12px; font-weight:900; color:#92400e;"><i class="fas fa-crown" style="color:#d97706;"></i> Camp VIP Membership Offer • ${escapeHtml(area)} (Pay at Camp Only)</div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:5px;">${chips}</div>
+        </div>
+        <button type="button" onclick="goToCampVipFromBooking()" style="background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%); color:#ffffff; border:none; padding:9px 14px; border-radius:10px; font-size:12px; font-weight:800; cursor:pointer; white-space:nowrap;">
+            <i class="fas fa-crown"></i> Book Camp VIP
+        </button>`;
+    vipCard.style.display = "flex";
 }
 
 function exitCampMode() {
