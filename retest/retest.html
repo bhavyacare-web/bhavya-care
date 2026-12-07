@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>Triple Protection Re-check Portal | Bhavya Diagnostics Bahadurgarh</title>
+    <meta name="description" content="Bhavya Diagnostics Triple Protection Re-check Portal — Verify doubtful lab parameters with Lab Machine Proof, Stored Sample Re-run, or Fresh Sample Re-test within 48 hours of sample collection.">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#0056b3">
+    <link rel="manifest" href="../manifest.json">
+    <link rel="icon" href="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" type="image/jpeg">
+    <link rel="apple-touch-icon" href="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --primary: #0056b3; --primary-light: #e6f0fa; --primary-dark: #003d82;
+            --navy: #0f172a; --navy-light: #1e293b;
+            --success: #10b981; --success-dark: #059669; --success-soft: #d1fae5;
+            --warning: #f59e0b; --warning-soft: #fef3c7;
+            --danger: #ef4444; --danger-soft: #fee2e2;
+            --purple: #7c3aed; --purple-soft: #f3e8ff;
+            --bg-color: #e8eff8; --card-bg: #ffffff;
+            --text-main: #0f172a; --text-muted: #64748b;
+            --border: #d8e3f0;
+        }
+        * { box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { margin: 0; padding: 0 0 64px; background: var(--bg-color); color: var(--text-main); overflow-x: clip; }
+        #bhavyaTopUtilityBar { display: none !important; }
+
+        /* HEADER */
+        .top-header {
+            background: #ffffff; padding: 10px 16px; display: flex; justify-content: space-between;
+            align-items: center; flex-wrap: nowrap; gap: 10px; border-bottom: 1.5px solid var(--border);
+            position: sticky; top: 0; z-index: 100; box-shadow: 0 4px 14px rgba(15,23,42,0.06);
+        }
+        .brand-link { display: flex; align-items: center; gap: 9px; text-decoration: none; min-width: 0; flex: 1 1 auto; }
+        .brand-link img { height: 42px; width: 42px; border-radius: 10px; object-fit: cover; flex-shrink: 0; border: 1.5px solid #dbeafe; }
+        .brand-link h2 {
+            font-family: 'Outfit', sans-serif; margin: 0; font-size: clamp(16px, 4.3vw, 22px);
+            font-weight: 900; letter-spacing: -0.4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            background: linear-gradient(135deg, #00357a 0%, #2563eb 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .brand-link span {
+            font-family: 'Outfit', sans-serif;
+            background: linear-gradient(135deg, #047857 0%, #10b981 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .btn-back {
+            background: var(--primary-light); color: var(--primary); border: 1px solid #bfdbfe;
+            padding: 8px 13px; border-radius: 10px; font-size: 12.5px; font-weight: 800;
+            cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+            white-space: nowrap; flex-shrink: 0;
+        }
+        .btn-back:hover { background: #dbeafe; }
+
+        .container { max-width: 780px; margin: 18px auto; padding: 0 14px; }
+
+        /* HERO */
+        .tp-hero {
+            background: linear-gradient(145deg, #0b1c3d 0%, #0f2d5e 55%, #0b3b4e 100%);
+            color: #ffffff; border-radius: 22px; padding: 22px 20px; margin-bottom: 18px;
+            border: 1.5px solid rgba(56, 189, 248, 0.45);
+            box-shadow: 0 14px 34px rgba(15, 23, 42, 0.2);
+            position: relative; overflow: hidden;
+        }
+        .tp-pill {
+            display: inline-flex; align-items: center; gap: 7px;
+            background: rgba(56, 189, 248, 0.18); color: #7dd3fc;
+            border: 1px solid rgba(125, 211, 252, 0.4);
+            font-size: 11px; font-weight: 800; padding: 4px 12px; border-radius: 999px;
+            text-transform: uppercase; letter-spacing: 0.6px;
+        }
+        .tp-hero h1 { font-family: 'Outfit', sans-serif; margin: 9px 0 6px; font-size: 22px; font-weight: 900; line-height: 1.25; }
+        .tp-hero p { margin: 0; font-size: 12.8px; color: #cbd5e1; line-height: 1.55; }
+
+        .tp-rule-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 13px; }
+        .tp-rule-chip {
+            background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.18);
+            padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; color: #f8fafc;
+            display: inline-flex; align-items: center; gap: 5px;
+        }
+
+        /* 4-STAGE STEPPER */
+        .stepper-card {
+            background: #ffffff; border-radius: 18px; padding: 15px 14px; margin-bottom: 16px;
+            border: 1.5px solid var(--border); box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+        }
+        .stepper-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        .step-node { text-align: center; position: relative; }
+        .step-circle {
+            width: 30px; height: 30px; border-radius: 50%; margin: 0 auto 6px;
+            background: #e2e8f0; color: #64748b; font-size: 12px; font-weight: 900;
+            display: flex; align-items: center; justify-content: center; border: 2px solid #cbd5e1;
+        }
+        .step-node.active .step-circle { background: var(--primary); color: #ffffff; border-color: #93c5fd; box-shadow: 0 0 0 4px var(--primary-light); }
+        .step-node.done .step-circle { background: var(--success); color: #ffffff; border-color: #6ee7b7; }
+        .step-lbl { font-size: 10.5px; font-weight: 800; color: #64748b; line-height: 1.3; }
+        .step-node.active .step-lbl { color: var(--primary); }
+        .step-node.done .step-lbl { color: var(--success-dark); }
+
+        /* CARDS */
+        .section-card {
+            background: var(--card-bg); border-radius: 20px; padding: 18px; margin-bottom: 16px;
+            border: 1.5px solid var(--border); box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+        }
+        .card-heading {
+            margin: 0 0 13px; font-size: 15.5px; font-weight: 800; color: var(--text-main);
+            display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+        }
+        .timer-banner {
+            display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+            background: #ecfdf5; border: 1.5px solid #34d399; color: #065f46;
+            padding: 11px 14px; border-radius: 13px; font-size: 12.5px; font-weight: 700; margin-bottom: 14px;
+        }
+        .timer-banner.expired { background: var(--danger-soft); border-color: #f87171; color: #991b1b; }
+        .timer-pill {
+            background: #ffffff; color: #065f46; border: 1px solid #6ee7b7;
+            padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 900; white-space: nowrap;
+        }
+        .timer-banner.expired .timer-pill { color: #dc2626; border-color: #fca5a5; }
+
+        /* ORDER SUMMARY BOX */
+        .order-meta-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+            background: #f8fafc; border: 1px solid var(--border); border-radius: 12px;
+            padding: 12px; font-size: 12px; line-height: 1.55; margin-bottom: 14px;
+        }
+
+        /* PARAMETER GROUPS & CHECKBOXES */
+        .pkg-group-card {
+            background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 15px;
+            padding: 13px; margin-bottom: 12px;
+        }
+        .pkg-group-head {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+            padding-bottom: 9px; margin-bottom: 10px; border-bottom: 1px dashed #cbd5e1;
+        }
+        .pkg-limit-badge {
+            font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px;
+            background: #eff6ff; color: var(--primary); border: 1px solid #bfdbfe;
+        }
+        .pkg-limit-badge.maxed { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+
+        .param-row {
+            display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+            background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 11px;
+            padding: 10px 11px; margin-bottom: 8px; cursor: pointer; transition: 0.18s;
+        }
+        .param-row:last-child { margin-bottom: 0; }
+        .param-row:hover { border-color: #93c5fd; }
+        .param-row.selected { border-color: var(--primary); background: #eff6ff; }
+        .param-row.disabled-row { opacity: 0.55; cursor: not-allowed; background: #f1f5f9; }
+        .param-row input[type="checkbox"] {
+            width: 18px; height: 18px; accent-color: var(--primary); margin-top: 2px; flex-shrink: 0; cursor: pointer;
+        }
+        .param-main { flex: 1; min-width: 0; }
+        .param-name { font-size: 13px; font-weight: 800; color: var(--text-main); line-height: 1.35; }
+        .param-sub { font-size: 11px; color: var(--text-muted); font-weight: 600; margin-top: 3px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+        /* 3-CATEGORY BADGES */
+        .cat-badge { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; }
+        .cat-stable { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+        .cat-fluctuating { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+        .cat-nonstorable { background: #f3e8ff; color: #6b21a8; border: 1px solid #d8b4fe; }
+        .price-tag-mini { font-size: 11.5px; font-weight: 800; color: var(--primary); white-space: nowrap; }
+
+        /* CLINICAL NOTICES & 1000+ BOX */
+        .notice-box {
+            border-radius: 12px; padding: 11px 13px; font-size: 12px; line-height: 1.5; font-weight: 600; margin-top: 12px;
+        }
+        .notice-warn { background: #fffbeb; border: 1.5px solid #f59e0b; color: #92400e; }
+        .notice-purple { background: #faf5ff; border: 1.5px solid #a855f7; color: #581c87; }
+        .notice-blue { background: #eff6ff; border: 1.5px solid #3b82f6; color: #1e3a8a; }
+        .notice-green { background: #ecfdf5; border: 1.5px solid #10b981; color: #065f46; }
+        .notice-danger { background: #fef2f2; border: 1.5px solid #ef4444; color: #991b1b; }
+
+        /* FORM CONTROLS */
+        .form-label { display: block; font-size: 12px; font-weight: 800; color: #334155; margin: 12px 0 5px; }
+        .form-input {
+            width: 100%; padding: 11px 13px; border: 1.5px solid var(--border); border-radius: 11px;
+            font-size: 13.5px; font-weight: 600; background: #ffffff; color: var(--text-main); outline: none;
+        }
+        .form-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+
+        /* CHOICE CARDS (STAGE 3) */
+        .decision-card {
+            display: flex; align-items: flex-start; gap: 11px; padding: 14px;
+            border: 2px solid var(--border); border-radius: 14px; margin-bottom: 10px;
+            cursor: pointer; background: #ffffff; transition: 0.2s;
+        }
+        .decision-card:hover:not(.locked) { border-color: #93c5fd; }
+        .decision-card.selected { border-color: var(--primary); background: #eff6ff; }
+        .decision-card.selected.opt-close { border-color: var(--success); background: #ecfdf5; }
+        .decision-card.locked { opacity: 0.55; cursor: not-allowed; background: #f1f5f9; }
+        .decision-card input[type="radio"] { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--primary); flex-shrink: 0; }
+        .decision-title { font-size: 14px; font-weight: 800; color: var(--text-main); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+        .decision-desc { font-size: 12px; color: var(--text-muted); margin-top: 4px; line-height: 1.45; font-weight: 500; }
+        .fee-pill { background: var(--primary); color: #ffffff; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 900; }
+        .fee-pill.free { background: var(--success); }
+
+        /* UPI PAYMENT BOX */
+        .upi-box {
+            display: none; background: #f8fafc; border: 1.5px dashed #3b82f6;
+            border-radius: 14px; padding: 14px; margin: 12px 0;
+        }
+
+        /* PROOF PREVIEW */
+        .proof-preview-box {
+            background: #f8fafc; border: 1.5px solid #bfdbfe; border-radius: 14px;
+            padding: 14px; margin: 12px 0; text-align: center;
+        }
+        .proof-preview-box img {
+            max-width: 100%; max-height: 360px; border-radius: 10px; border: 1px solid #cbd5e1;
+            display: block; margin: 0 auto 10px; object-fit: contain; background: #ffffff;
+        }
+
+        /* BUTTONS */
+        .btn-primary {
+            width: 100%; border: none; padding: 14px; border-radius: 12px; margin-top: 14px;
+            background: linear-gradient(135deg, #0056b3 0%, #2563eb 100%);
+            color: #ffffff; font-size: 14.5px; font-weight: 800; cursor: pointer;
+            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.28);
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-success {
+            background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+            box-shadow: 0 8px 20px rgba(16, 185, 129, 0.28);
+        }
+
+        /* ORDER PICKER LIST (WHEN OPENED WITHOUT ?order=) */
+        .order-pick-card {
+            background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 13px;
+            padding: 13px; margin-bottom: 10px; display: flex; justify-content: space-between;
+            align-items: center; gap: 10px; flex-wrap: wrap; cursor: pointer;
+        }
+        .order-pick-card:hover { border-color: var(--primary); background: #eff6ff; }
+
+        .hidden { display: none !important; }
+
+        @media (max-width: 600px) {
+            .order-meta-grid { grid-template-columns: 1fr; }
+            .tp-hero { padding: 18px 15px; border-radius: 18px; }
+            .tp-hero h1 { font-size: 19px; }
+            .section-card { padding: 15px 13px; border-radius: 16px; }
+            .step-lbl { font-size: 9.5px; }
+        }
+    </style>
+</head>
+<body>
+
+    <header class="top-header">
+        <a href="../index.html" class="brand-link notranslate">
+            <img src="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" onerror="this.src='../image/logo.jpeg'" alt="Bhavya Diagnostics Logo">
+            <h2>Bhavya <span>Diagnostics</span></h2>
+        </a>
+        <a href="../patient_dashboard/patient_dashboard.html" class="btn-back">
+            <i class="fas fa-arrow-left"></i> Dashboard
+        </a>
+    </header>
+
+    <main class="container">
+
+        <!-- HERO -->
+        <section class="tp-hero">
+            <span class="tp-pill"><i class="fas fa-shield-alt"></i> Triple Protection Re-check System</span>
+            <h1>Doubtful Report Value? Verify With 100% Transparency</h1>
+            <p>Select up to <strong>3 doubtful parameters</strong> per package within <strong>48 hours of sample collection</strong>. First receive a verification call &amp; actual Lab Machine Proof, then decide if you want a Stored Sample or Fresh Sample re-check.</p>
+            <div class="tp-rule-chips">
+                <span class="tp-rule-chip"><i class="fas fa-clock" style="color:#fde047;"></i> 48-Hr Window</span>
+                <span class="tp-rule-chip"><i class="fas fa-check-double" style="color:#6ee7b7;"></i> ±15% Clinical Match Rule</span>
+                <span class="tp-rule-chip"><i class="fas fa-file-medical" style="color:#93c5fd;"></i> Lab Machine Proof First</span>
+                <span class="tp-rule-chip"><i class="fas fa-undo" style="color:#fda4af;"></i> 100% Refund on Lab Error</span>
+            </div>
+        </section>
+
+        <!-- 4-STAGE PROGRESS STEPPER -->
+        <section id="retestStepperCard" class="stepper-card hidden">
+            <div class="stepper-grid">
+                <div class="step-node" id="stepNode1">
+                    <div class="step-circle">1</div>
+                    <div class="step-lbl">Select Params</div>
+                </div>
+                <div class="step-node" id="stepNode2">
+                    <div class="step-circle">2</div>
+                    <div class="step-lbl">Call &amp; Proof</div>
+                </div>
+                <div class="step-node" id="stepNode3">
+                    <div class="step-circle">3</div>
+                    <div class="step-lbl">Mode &amp; Security</div>
+                </div>
+                <div class="step-node" id="stepNode4">
+                    <div class="step-circle">4</div>
+                    <div class="step-lbl">Final Verdict</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- LOADING CARD -->
+        <section id="loadingCard" class="section-card" style="text-align:center; padding:34px 16px;">
+            <i class="fas fa-spinner fa-spin" style="font-size:28px; color:var(--primary); margin-bottom:10px;"></i>
+            <div style="font-size:14px; font-weight:700; color:var(--text-muted);">Loading your booking &amp; parameters...</div>
+        </section>
+
+        <!-- ORDER SELECTOR (SHOWN IF NO ?order= IN URL) -->
+        <section id="orderPickerSection" class="section-card hidden">
+            <h3 class="card-heading"><span><i class="fas fa-list-alt" style="color:var(--primary);"></i> Select a Completed Order for Re-check</span></h3>
+            <p style="margin:-6px 0 12px; font-size:12.5px; color:var(--text-muted);">Choose any booking where report is ready (valid within 48 hours of sample collection).</p>
+            <div id="orderPickerList"></div>
+        </section>
+
+        <!-- ACTIVE ORDER META + 48H TIMER -->
+        <section id="orderHeaderCard" class="section-card hidden" style="padding:15px 16px;">
+            <div id="windowTimerBanner" class="timer-banner">
+                <span id="windowTimerText"><i class="fas fa-clock"></i> Checking 48-hour eligibility window...</span>
+                <span id="windowTimerPill" class="timer-pill">--</span>
+            </div>
+            <div class="order-meta-grid" id="orderMetaGrid"></div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- STAGE 1: PARAMETER SELECTION & INITIAL REQUEST          -->
+        <!-- ======================================================= -->
+        <section id="stage1Section" class="section-card hidden">
+            <h3 class="card-heading">
+                <span><i class="fas fa-vials" style="color:var(--primary);"></i> Step 1: Select Doubtful Parameters</span>
+                <span id="selectedTotalPriceBadge" class="pkg-limit-badge">Selected Value: ₹0</span>
+            </h3>
+
+            <div class="notice-box notice-blue" style="margin-top:0; margin-bottom:13px;">
+                <i class="fas fa-info-circle"></i> For any <strong>Health Package</strong>, you can select a maximum of <strong>3 doubtful parameters</strong>. Parameters are auto-tagged as <b>Stable</b>, <b>Fluctuating</b>, or <b>Machine Proof Only</b> based on clinical sample stability.
+            </div>
+
+            <!-- DYNAMIC TESTS & UNPACKED PACKAGE PARAMETERS -->
+            <div id="parametersContainer"></div>
+
+            <!-- LIVE CATEGORY WARNINGS (FLUCTUATING / NON-STORABLE) -->
+            <div id="categoryNoticeBox" class="hidden"></div>
+
+            <!-- ₹1,000+ MANDATORY DOCTOR CONSULTATION & RX SECTION -->
+            <div id="doctorRxSection" class="notice-box notice-blue" style="margin-top:14px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+                    <strong id="rxSectionTitle" style="font-size:13px;"><i class="fas fa-user-md"></i> Doctor Consultation &amp; Prescription (Optional for ≤ ₹1,000)</strong>
+                    <span id="rxMandatoryPill" class="cat-badge cat-stable">Optional</span>
+                </div>
+                <p id="rxSectionDesc" style="margin:0 0 8px; font-size:11.8px; line-height:1.45;">
+                    For selected tests up to ₹1,000, prescription is optional. If selected test value exceeds <strong>₹1,000</strong>, an MBBS/MD doctor's consultation &amp; written prescription is mandatory.
+                </p>
+
+                <label class="form-label" style="margin-top:6px;">Doctor Name &amp; Consultation Note <span id="docNoteStar" style="color:var(--danger); display:none;">*</span></label>
+                <input type="text" id="rtDoctorName" class="form-input" placeholder="e.g. Dr. Sharma (MBBS/MD) — advised repeat for clinical correlation">
+
+                <label class="form-label">Upload Doctor's Prescription / Advice (Photo or PDF) <span id="docFileStar" style="color:var(--danger); display:none;">*</span></label>
+                <input type="file" id="rtRxFileInput" accept="image/*,application/pdf" class="form-input" style="padding:9px;">
+            </div>
+
+            <label class="form-label">Your Symptoms / Reason for Doubt <span style="color:var(--danger);">*</span></label>
+            <textarea id="rtPatientReason" class="form-input" rows="3" placeholder="Explain why the result looks doubtful (e.g., different from recent report, symptoms don't match, etc.)" style="resize:vertical;"></textarea>
+
+            <!-- CLINICAL & ±15% POLICY CONSENT -->
+            <div class="notice-box notice-warn" style="margin-top:13px;">
+                <strong>Important Triple Protection Rules:</strong>
+                <ul style="margin:6px 0 0; padding-left:18px; line-height:1.55;">
+                    <li><strong>±15% Clinical Range Rule:</strong> If re-checked values remain within <strong>±15%</strong> of the original report, the report is considered accurate/same and security deposit covers lab/kit charges.</li>
+                    <li><strong>100% Refund Guarantee:</strong> If variation exceeds <strong>15%</strong> (confirmed lab error on eligible tests), <strong>100% security fee is refunded</strong> + verified report is free.</li>
+                    <li><strong>Zero Upfront Cost Now:</strong> Admin will first call you &amp; share the <strong>Lab Machine Run Proof</strong> before any security fee is requested.</li>
+                </ul>
+            </div>
+
+            <label style="display:flex; align-items:flex-start; gap:9px; margin-top:12px; font-size:12px; font-weight:700; color:#334155; cursor:pointer; line-height:1.45;">
+                <input type="checkbox" id="rtPolicyAgree" style="width:17px; height:17px; margin-top:2px; accent-color:var(--primary); flex-shrink:0;">
+                <span>I confirm I followed proper fasting/preparation and did not start new interfering medication/IV drip between samples, and I agree to the 48-hour window &amp; ±15% clinical range policy.</span>
+            </label>
+
+            <button type="button" id="btnSubmitStage1" class="btn-primary" onclick="submitStage1RetestRequest()">
+                <i class="fas fa-paper-plane"></i> Submit Re-check Request (Free Verification Call &amp; Machine Proof)
+            </button>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- STAGE 2: WAITING FOR ADMIN CALL & LAB MACHINE PROOF     -->
+        <!-- ======================================================= -->
+        <section id="stage2Section" class="section-card hidden" style="text-align:center;">
+            <div style="width:62px; height:62px; border-radius:50%; background:var(--warning-soft); color:#d97706; display:flex; align-items:center; justify-content:center; font-size:26px; margin:0 auto 12px;">
+                <i class="fas fa-phone-volume"></i>
+            </div>
+            <h3 style="margin:0 0 6px; font-size:18.5px; font-weight:900;">Verification Call &amp; Machine Proof Pending</h3>
+            <p style="margin:0 0 14px; font-size:13px; color:var(--text-muted); line-height:1.55;">
+                Your Triple Protection Re-check request has been received! Our quality team will call you shortly to confirm preparation/symptoms and upload the <strong>Lab Machine Run Proof</strong> right here.
+            </p>
+            <div id="stage2RequestSummary" style="text-align:left; background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:13px; font-size:12.5px; line-height:1.65;"></div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- STAGE 3: VIEW MACHINE PROOF & CHOOSE MODE + UPI PAYMENT -->
+        <!-- ======================================================= -->
+        <section id="stage3Section" class="section-card hidden">
+            <h3 class="card-heading">
+                <span><i class="fas fa-microscope" style="color:var(--primary);"></i> Step 3: Lab Machine Proof &amp; Your Decision</span>
+                <span class="cat-badge cat-stable">Proof Shared</span>
+            </h3>
+
+            <div id="stage3SelectedParamsSummary" style="background:#f8fafc; border:1px solid var(--border); border-radius:11px; padding:11px 13px; font-size:12px; line-height:1.55; margin-bottom:12px;"></div>
+
+            <!-- ADMIN CALL REMARKS & MACHINE RUN PROOF -->
+            <div class="proof-preview-box">
+                <div style="font-size:12px; font-weight:800; color:var(--primary); text-transform:uppercase; margin-bottom:8px;">
+                    <i class="fas fa-file-medical-alt"></i> Lab Machine Run / QC Verification Proof
+                </div>
+                <div id="machineProofMediaWrap"></div>
+                <div id="adminCallRemarksBox" style="text-align:left; background:#ffffff; border:1px solid #cbd5e1; border-radius:9px; padding:10px 12px; font-size:12px; color:#334155; margin-top:8px; line-height:1.5;"></div>
+            </div>
+
+            <h4 style="margin:16px 0 10px; font-size:14px; font-weight:800;">After reviewing the Lab Proof, how would you like to proceed?</h4>
+
+            <!-- OPTION A: SATISFIED / CLOSE -->
+            <label class="decision-card opt-close" id="decOptSatisfied" onclick="selectStage3Decision('satisfied')">
+                <input type="radio" name="stage3Decision" value="satisfied" id="radSatisfied">
+                <div style="flex:1;">
+                    <div class="decision-title">
+                        <span><i class="fas fa-check-circle" style="color:var(--success);"></i> I am Satisfied — Close Request</span>
+                        <span class="fee-pill free">₹0</span>
+                    </div>
+                    <div class="decision-desc">Machine verification matches my report. No further re-test required.</div>
+                </div>
+            </label>
+
+            <!-- OPTION B: STORED SAMPLE RE-CHECK -->
+            <label class="decision-card" id="decOptStored" onclick="selectStage3Decision('stored_sample')">
+                <input type="radio" name="stage3Decision" value="stored_sample" id="radStored">
+                <div style="flex:1;">
+                    <div class="decision-title">
+                        <span><i class="fas fa-vial" style="color:var(--primary);"></i> Re-check on Stored Sample (Same Lab)</span>
+                        <span id="storedFeePill" class="fee-pill">₹0</span>
+                    </div>
+                    <div id="storedOptDesc" class="decision-desc">Re-run selected parameters on your preserved lab sample at refundable B2B security cost.</div>
+                </div>
+            </label>
+
+            <!-- OPTION C: FRESH SAMPLE / DIFFERENT LAB -->
+            <label class="decision-card" id="decOptFresh" onclick="selectStage3Decision('fresh_sample')">
+                <input type="radio" name="stage3Decision" value="fresh_sample" id="radFresh">
+                <div style="flex:1;">
+                    <div class="decision-title">
+                        <span><i class="fas fa-syringe" style="color:var(--warning);"></i> Fresh Sample / Different Lab Re-check</span>
+                        <span id="freshFeePill" class="fee-pill">₹0</span>
+                    </div>
+                    <div id="freshOptDesc" class="decision-desc">Fresh home sample collection &amp; re-testing at refundable B2B Security + ₹100 Home Collection &amp; Kit Charge.</div>
+                </div>
+            </label>
+
+            <div id="stage3LockWarning" class="notice-box notice-warn hidden"></div>
+
+            <!-- VIP-STYLE SECURITY PAYMENT BOX (SHOWN ONLY WHEN FEE > 0) -->
+            <div id="stage3UpiBox" class="upi-box">
+                <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:11px 12px; font-size:12.5px; color:#1e40af; margin-bottom:10px; line-height:1.55;">
+                    <strong>Pay Refundable Security Deposit via UPI (PhonePe / GPay / Paytm):</strong><br>
+                    UPI Mobile: <span class="notranslate" style="font-size:15px; font-weight:900;">89501 12467</span> &bull; Payable: <strong class="notranslate" style="font-size:15px; color:#059669;">₹<span id="upiPayableAmt">0</span></strong><br>
+                    <small>Bhavya Diagnostics • 100% Refunded if verified variation exceeds ±15%.</small>
+                </div>
+
+                <label class="form-label" style="margin-top:4px;">UPI Transaction ID / UTR Number *</label>
+                <input type="text" id="rtPayUtrInput" class="form-input notranslate" placeholder="Enter 12-digit UTR / Transaction ID">
+
+                <label class="form-label">Upload Payment Screenshot (Recommended) *</label>
+                <input type="file" id="rtPaySsInput" accept="image/*" class="form-input" style="padding:9px;">
+                <div id="rtPaySsPreview" style="margin-top:8px;"></div>
+            </div>
+
+            <button type="button" id="btnSubmitStage3" class="btn-primary" onclick="submitStage3Decision()">
+                <i class="fas fa-check-circle"></i> Confirm Selection
+            </button>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- STAGE 4: PAYMENT SUBMITTED / IN-PROGRESS / COMPLETED    -->
+        <!-- ======================================================= -->
+        <section id="stage4Section" class="section-card hidden" style="text-align:center;">
+            <div id="st4IconCircle" style="width:66px; height:66px; border-radius:50%; background:var(--primary-light); color:var(--primary); display:flex; align-items:center; justify-content:center; font-size:28px; margin:0 auto 12px;">
+                <i class="fas fa-shield-alt"></i>
+            </div>
+            <h3 id="st4Title" style="margin:0 0 6px; font-size:19px; font-weight:900;">Re-check Status</h3>
+            <p id="st4Subtitle" style="margin:0 0 14px; font-size:13px; color:var(--text-muted); line-height:1.55;"></p>
+            <div id="st4DetailsBox" style="text-align:left; background:#f8fafc; border:1px solid var(--border); border-radius:13px; padding:14px; font-size:12.5px; line-height:1.7;"></div>
+            <div id="st4ActionWrap" style="margin-top:14px;"></div>
+        </section>
+
+    </main>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
+    <script src="../custom-alert.js"></script>
+    <script src="../bhavya-utils.js"></script>
+    <script src="retest.js"></script>
+</body>
+</html>
