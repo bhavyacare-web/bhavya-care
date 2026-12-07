@@ -818,16 +818,25 @@
         <!-- ===================================================== -->
         <div id="overview" class="tab-content active">
 
-            <!-- LIVE HEALTH CAMP BANNER -->
+            <!-- LIVE HEALTH CAMP BANNER (TESTS + CAMP VIP OFFER) -->
             <div id="dashCampCard" class="dash-camp-card">
                 <div style="flex:1; min-width:210px;">
                     <div style="font-size:11px; font-weight:800; color:#065f46; text-transform:uppercase; letter-spacing:0.5px;">🏕️ Health Camp Live Now</div>
                     <div id="dashCampTitle" style="font-size:15px; font-weight:800; color:#064e3b; margin-top:2px;">Special Camp Rates Active</div>
                     <div id="dashCampSub" style="font-size:12px; color:#047857; font-weight:600; margin-top:2px;">Pre-book online &amp; pay at the Health Camp desk (no home collection for camp bookings).</div>
+                    <div id="dashCampVipStrip" style="display:none; margin-top:8px; background:rgba(255,255,255,0.88); border:1.5px solid #f59e0b; border-radius:11px; padding:8px 10px;">
+                        <div style="font-size:11px; font-weight:800; color:#92400e; margin-bottom:5px;"><i class="fas fa-crown" style="color:#f59e0b;"></i> Exclusive Camp VIP Membership Offer (Pay at Camp Only):</div>
+                        <div id="dashCampVipChips" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+                    </div>
                 </div>
-                <a href="../booking/booking.html?mode=camp" onclick="try{sessionStorage.setItem('bhavya_booking_mode','camp');}catch(e){}" class="dash-camp-btn">
-                    <i class="fas fa-campground"></i> Book Camp Tests <i class="fas fa-arrow-right"></i>
-                </a>
+                <div style="display:flex; flex-direction:column; gap:7px; flex-shrink:0;">
+                    <a href="../booking/booking.html?mode=camp" onclick="try{sessionStorage.setItem('bhavya_booking_mode','camp');}catch(e){}" class="dash-camp-btn">
+                        <i class="fas fa-campground"></i> Book Camp Tests <i class="fas fa-arrow-right"></i>
+                    </a>
+                    <a id="dashCampVipBtn" href="../vip/vip_member.html?mode=camp" onclick="try{sessionStorage.setItem('bhavya_vip_camp_mode','true');}catch(e){}" class="dash-camp-btn" style="display:none; background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%); justify-content:center;">
+                        <i class="fas fa-crown"></i> Book Camp VIP Plan
+                    </a>
+                </div>
             </div>
 
             <!-- DASHBOARD GET APP BANNER -->
