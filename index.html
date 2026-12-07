@@ -1215,11 +1215,13 @@
 
                 const campVip1 = Number(campData.vip_1_price || 0);
                 const campVip2 = Number(campData.vip_2_price || 0);
+                const campVipExtra = Number(campData.vip_extra_member_price || 1600);
 
                 if (vipOfferStrip && vipPricesRow && (campVip1 > 0 || campVip2 > 0)) {
                     let chips = "";
                     if (campVip1 > 0) chips += `<span class="camp-vip-chip">1 Member VIP: ₹${campVip1.toLocaleString("en-IN")}</span>`;
                     if (campVip2 > 0) chips += `<span class="camp-vip-chip">2 Members VIP: ₹${campVip2.toLocaleString("en-IN")}</span>`;
+                    chips += `<span class="camp-vip-chip">3rd+ Member: +₹${campVipExtra.toLocaleString("en-IN")}/person</span>`;
                     vipPricesRow.innerHTML = chips;
                     vipOfferStrip.style.display = "block";
                     if (btnCampVip) btnCampVip.style.display = "inline-flex";
@@ -1227,7 +1229,6 @@
                     if (vipOfferStrip) vipOfferStrip.style.display = "none";
                     if (btnCampVip) btnCampVip.style.display = "none";
                 }
-
                 section.style.display = "block";
             } else {
                 section.style.display = "none";
