@@ -466,6 +466,24 @@
         .btn-camp-book { background: linear-gradient(135deg, #059669 0%, #047857 100%); color: #ffffff; border: none; padding: 14px 22px; border-radius: 13px; font-size: 14.5px; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 8px 20px rgba(5, 150, 105, 0.3); cursor: pointer; transition: 0.25s; white-space: nowrap; }
         .btn-camp-vip { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: #ffffff; border: none; padding: 11px 18px; border-radius: 12px; font-size: 13px; font-weight: 800; text-decoration: none; display: none; align-items: center; justify-content: center; gap: 7px; cursor: pointer; }
 
+        .camp-exit-strip {
+            margin-top: 14px; padding-top: 11px; border-top: 1px dashed rgba(6, 95, 70, 0.28);
+            display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+        }
+        .camp-exit-strip span { font-size: 12.5px; font-weight: 800; color: #065f46; display: inline-flex; align-items: center; gap: 6px; }
+        .btn-camp-exit {
+            background: rgba(255, 255, 255, 0.92); color: #dc2626; border: 1.5px solid #fca5a5;
+            padding: 6px 14px; border-radius: 9px; font-size: 12px; font-weight: 800; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 6px; transition: 0.2s;
+        }
+        .btn-camp-exit:hover { background: #fee2e2; border-color: #ef4444; }
+        @keyframes bhavyaMenuPulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.75); }
+            45% { transform: scale(1.22); box-shadow: 0 0 0 12px rgba(16, 185, 129, 0); background: #d1fae5; color: #065f46; border-color: #10b981; }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+        .menu-bounce-highlight { animation: bhavyaMenuPulse 0.75s ease-out 2; }
+
         /* STANDARD VIP MEMBERSHIP SECTION */
         .vip-banner {
             width: 100%; margin: 0 auto;
@@ -739,6 +757,7 @@
                         </div>
                     </div>
 
+                    <a href="#" id="menu-camp-restore" onclick="restoreCampBannerHome(event)" style="display: none; background:#ecfdf5; color:#065f46; font-weight:800;"><i class="fas fa-campground" style="color:#059669; width: 20px;"></i> <span id="menuCampRestoreText">Health Camp Live (View)</span></a>
                     <a href="#" id="menu-dashboard" onclick="goToDashboard()" style="display: none;"><i class="fas fa-chart-line" style="color: var(--secondary); width: 20px;"></i> My Dashboard</a>
                     <a href="booking/booking.html"><i class="fas fa-microscope" style="color: var(--primary); width: 20px;"></i> Book Lab Tests</a>
                     <a href="prescription.html"><i class="fas fa-upload" style="color: #7c3aed; width: 20px;"></i> Upload Prescription</a>
@@ -900,7 +919,7 @@
                         <p class="camp-live-sub" id="campTimingSub">Pre-book your Camp slot online. Payment is collected at the Health Camp desk (no home collection for camp bookings).</p>
 
                         <div id="campVipOfferStrip" class="camp-vip-offer-strip">
-                            <div style="color:#92400e;"><i class="fas fa-crown" style="color:#f59e0b;"></i> Exclusive Camp VIP Membership Offer (Active after Camp Visit):</div>
+                            <div style="color:#92400e;"><i class="fas fa-crown" style="color:#f59e0b;"></i> Exclusive Camp VIP Membership Offer (Pay at Camp Only):</div>
                             <div class="camp-vip-prices-row" id="campVipPricesRow"></div>
                         </div>
                     </div>
@@ -912,6 +931,12 @@
                             <i class="fas fa-crown"></i> Book Camp VIP Plan
                         </a>
                     </div>
+                </div>
+                <div class="camp-exit-strip">
+                    <span><i class="fas fa-map-marker-alt"></i> Not from this area?</span>
+                    <button type="button" class="btn-camp-exit" onclick="exitCampBannerHome()">
+                        <i class="fas fa-sign-out-alt"></i> Exit
+                    </button>
                 </div>
             </div>
         </section>
@@ -1192,20 +1217,33 @@
         }
 
         // =======================================================
-        // LIVE HEALTH CAMP LISTENER
+        // LIVE HEALTH CAMP LISTENER (VIP OFFERS + EXIT TO 3-DOT MENU)
         // =======================================================
+        let lastHomeCampData = { active: false };
+
+        function getHomeCampDismissKey(campData) {
+            if (!campData) return "";
+            return `${String(campData.area_name || "").trim()}|${String(campData.camp_date || "").trim()}`;
+        }
+
         function applyCampBannerUI(campData) {
+            lastHomeCampData = campData || { active: false };
             const section = document.getElementById("campBookingSection");
             const heading = document.getElementById("campAreaHeading");
             const sub = document.getElementById("campTimingSub");
             const vipOfferStrip = document.getElementById("campVipOfferStrip");
             const vipPricesRow = document.getElementById("campVipPricesRow");
             const btnCampVip = document.getElementById("btnCampVipJoin");
+            const menuRestore = document.getElementById("menu-camp-restore");
+            const menuRestoreTxt = document.getElementById("menuCampRestoreText");
             if (!section) return;
 
             if (campData && campData.active === true) {
                 const area = String(campData.area_name || "Bahadurgarh").trim();
                 const timing = String(campData.camp_date || "").trim();
+                const campKey = getHomeCampDismissKey(campData);
+                const isDismissed = localStorage.getItem("bhavya_camp_dismissed_id") === campKey;
+
                 if (heading) heading.innerText = `Health Camp Live at ${area}`;
                 if (sub) {
                     sub.innerText = timing
@@ -1229,10 +1267,83 @@
                     if (vipOfferStrip) vipOfferStrip.style.display = "none";
                     if (btnCampVip) btnCampVip.style.display = "none";
                 }
-                section.style.display = "block";
+
+                if (menuRestoreTxt) menuRestoreTxt.innerText = `Health Camp: ${area} (Show)`;
+
+                if (isDismissed) {
+                    section.style.display = "none";
+                    if (menuRestore) menuRestore.style.display = "flex";
+                } else {
+                    section.style.display = "block";
+                    if (menuRestore) menuRestore.style.display = "none";
+                }
             } else {
                 section.style.display = "none";
+                if (menuRestore) menuRestore.style.display = "none";
             }
+        }
+
+        function exitCampBannerHome() {
+            const card = document.getElementById("campBookingSection");
+            if (!card) return;
+
+            const campKey = getHomeCampDismissKey(lastHomeCampData);
+            try { localStorage.setItem("bhavya_camp_dismissed_id", campKey); } catch (e) {}
+
+            const menuBtn = document.getElementById("main-menu-btn");
+            const userMenu = document.getElementById("user-menu-container");
+            const targetEl = (menuBtn && menuBtn.offsetParent !== null) ? menuBtn : (userMenu || menuBtn);
+
+            const fromRect = card.getBoundingClientRect();
+            const toRect = targetEl ? targetEl.getBoundingClientRect() : { left: window.innerWidth - 36, top: 22, width: 32, height: 32 };
+
+            const flyer = document.createElement("div");
+            flyer.style.cssText = `
+                position: fixed; z-index: 99999; pointer-events: none;
+                left: ${fromRect.left}px; top: ${fromRect.top}px;
+                width: ${fromRect.width}px; height: ${fromRect.height}px;
+                border-radius: 20px; border: 2px solid #10b981;
+                background: linear-gradient(135deg, #ecfdf5 0%, #a7f3d0 100%);
+                box-shadow: 0 12px 28px rgba(16, 185, 129, 0.35);
+                display: flex; align-items: center; justify-content: center;
+                color: #065f46; font-weight: 800; font-size: 14px;
+                transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.6s ease, border-radius 0.6s ease;
+                transform-origin: center center;
+            `;
+            flyer.innerHTML = `<i class="fas fa-campground" style="margin-right:7px;"></i> Moving to Menu...`;
+            document.body.appendChild(flyer);
+
+            card.style.display = "none";
+            const dx = (toRect.left + toRect.width / 2) - (fromRect.left + fromRect.width / 2);
+            const dy = (toRect.top + toRect.height / 2) - (fromRect.top + fromRect.height / 2);
+
+            requestAnimationFrame(() => {
+                flyer.style.transform = `translate(${dx}px, ${dy}px) scale(0.12)`;
+                flyer.style.opacity = "0.15";
+                flyer.style.borderRadius = "999px";
+            });
+
+            setTimeout(() => {
+                flyer.remove();
+                const menuRestore = document.getElementById("menu-camp-restore");
+                if (menuRestore) menuRestore.style.display = "flex";
+                if (targetEl) {
+                    targetEl.classList.remove("menu-bounce-highlight");
+                    void targetEl.offsetWidth;
+                    targetEl.classList.add("menu-bounce-highlight");
+                }
+                showHomeToast("Camp card moved to Menu (⋮). View anytime!", "info", false);
+            }, 620);
+        }
+
+        function restoreCampBannerHome(e) {
+            if (e) e.preventDefault();
+            try { localStorage.removeItem("bhavya_camp_dismissed_id"); } catch (err) {}
+            const dd = document.getElementById("myDropdown");
+            if (dd) dd.classList.remove("show-menu");
+            applyCampBannerUI(lastHomeCampData);
+            const card = document.getElementById("campBookingSection");
+            if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
         }
 
         function startLiveCampListener() {
@@ -1263,7 +1374,7 @@
             if (!userId || userId === "null" || userId === "undefined") {
                 if (e) e.preventDefault();
                 localStorage.setItem("pending_vip_redirect", "true");
-                showHomeToast("Please login first to book Camp VIP Offer!", "error");
+                showHomeToast("Please login first to book Camp VIP Offer!", "error", false);
                 if (typeof openPatientLogin === "function") setTimeout(() => openPatientLogin(), 500);
             }
         }
@@ -1358,7 +1469,7 @@
             const btn = document.getElementById('btnAdminLoginSubmit');
 
             if (!email || !passInput) {
-                showHomeToast("Please enter both Email and Password.", "error");
+                showHomeToast("Please enter both Email and Password.", "error", false);
                 return;
             }
 
@@ -1372,7 +1483,7 @@
                 localStorage.setItem("bhavya_role", "admin");
                 window.location.href = 'admin.html';
             } catch (err) {
-                showHomeToast("Invalid Admin Credentials!", "error");
+                showHomeToast("Invalid Admin Credentials!", "error", false);
                 btn.innerText = "Access Panel";
                 btn.disabled = false;
             }
@@ -1385,7 +1496,7 @@
                 window.location.href = 'vip/vip_member.html';
             } else {
                 localStorage.setItem("pending_vip_redirect", "true");
-                showHomeToast("Please Login to view VIP details!", "error");
+                showHomeToast("Please Login to view VIP details!", "error", false);
                 if (typeof openPatientLogin === "function") setTimeout(() => openPatientLogin(), 600);
             }
         }
@@ -1428,7 +1539,7 @@
             } else {
                 closeVipImageModal();
                 localStorage.setItem("pending_vip_redirect", "true");
-                showHomeToast("Login First to Buy VIP Plan!", "error");
+                showHomeToast("Login First to Buy VIP Plan!", "error", false);
                 if (typeof openPatientLogin === "function") setTimeout(() => openPatientLogin(), 600);
             }
         }
@@ -1780,11 +1891,11 @@
             if (change <= 0) {
                 if (index > -1) {
                     homePageCart.splice(index, 1);
-                    showHomeToast("Item removed from Cart.", "info");
+                    showHomeToast("Item removed from Cart.", "info", false);
                 }
             } else {
                 if (index > -1) {
-                    showHomeToast("Already in Cart! 🛒", "info");
+                    showHomeToast("Already in Cart! 🛒", "info", true);
                     return;
                 }
                 const svcObj = homeAllServices.find(s => String(s.service_id) === id);
@@ -1800,7 +1911,7 @@
                     labs: svcObj ? (svcObj.labs || "") : "",
                     lab_cost: svcObj ? (Number(svcObj.lab_cost) || 0) : 0
                 });
-                showHomeToast("Item Added to Cart! 🛒", "success");
+                showHomeToast("Item Added to Cart! 🛒", "success", true);
             }
 
             localStorage.setItem('bhavyaCart', JSON.stringify(homePageCart));
@@ -1818,12 +1929,14 @@
             else { floatingBtn.style.display = "none"; }
         }
 
-        function showHomeToast(message, type) {
+        function showHomeToast(message, type, showCartBtn = true) {
             let container = document.getElementById('homeToastContainer');
             let toast = document.createElement('div');
-            let bg = type === 'success' ? '#10b981' : (type === 'error' ? '#ef4444' : '#f59e0b');
-            toast.style.cssText = `background:${bg}; color:white; padding:12px 18px; border-radius:10px; font-weight:bold; font-size:13px; box-shadow:0 5px 15px rgba(0,0,0,0.2); animation:slideUpToast 0.35s ease forwards; display:flex; align-items:center; justify-content:space-between; pointer-events:auto;`;
-            toast.innerHTML = `<span>${message}</span> <button onclick="window.location.href='booking/booking.html?view=cart'" style="background:white; color:${bg}; border:none; padding:5px 10px; border-radius:6px; font-size:11px; font-weight:800; cursor:pointer;">View Cart</button>`;
+            let bg = type === 'success' ? '#10b981' : (type === 'error' ? '#ef4444' : '#0f172a');
+            toast.style.cssText = `background:${bg}; color:white; padding:12px 18px; border-radius:10px; font-weight:bold; font-size:13px; box-shadow:0 5px 15px rgba(0,0,0,0.2); animation:slideUpToast 0.35s ease forwards; display:flex; align-items:center; justify-content:space-between; gap:10px; pointer-events:auto;`;
+            toast.innerHTML = showCartBtn
+                ? `<span>${message}</span> <button onclick="window.location.href='booking/booking.html?view=cart'" style="background:white; color:${bg}; border:none; padding:5px 10px; border-radius:6px; font-size:11px; font-weight:800; cursor:pointer; white-space:nowrap;">View Cart</button>`
+                : `<span>${message}</span>`;
             container.appendChild(toast);
             setTimeout(() => { toast.remove(); }, 3000);
         }
