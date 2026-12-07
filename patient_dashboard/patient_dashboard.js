@@ -1899,6 +1899,7 @@ function startRealtimeDashboard(user) {
             renderDashProfileMembersAndAddresses();
 
             renderVipPackagesSection(patient, pName, pUserId);
+            renderDashCampCardUI(dashLiveCampData);
 
             const profileImages = document.querySelectorAll(".profile-img");
             const editPreview = document.getElementById("editProfilePreview");
