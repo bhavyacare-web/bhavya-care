@@ -1,4 +1,9 @@
 // =======================================================
+// BHAVYA DIAGNOSTICS - PATIENT DASHBOARD ENGINE
+// Part 1 of 3: Sections 1 to 4
+// =======================================================
+
+// =======================================================
 // 1. FIREBASE CONFIGURATION & INITIALIZATION
 // =======================================================
 const firebaseConfig = {
@@ -342,7 +347,7 @@ function showToast(message, type = "success") {
 }
 
 // =======================================================
-// 3. INITIALIZATION, AUTH, LOGOUT YES/NO & NOTIFICATION BELL
+// 3. INITIALIZATION, LIVE CAMP EXIT/RESTORE, AUTH & BELL
 // =======================================================
 document.addEventListener("DOMContentLoaded", () => {
     const maxToday = new Date().toISOString().split("T")[0];
@@ -371,6 +376,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
 let dashLiveCampData = { active: false };
 
+function getDashCampDismissKey(campData) {
+    if (!campData) return "";
+    return `${String(campData.area_name || "").trim()}|${String(campData.camp_date || "").trim()}`;
+}
+
 function renderDashCampCardUI(campData) {
     dashLiveCampData = campData || { active: false };
     const card = document.getElementById("dashCampCard");
@@ -379,11 +389,18 @@ function renderDashCampCardUI(campData) {
     const vipStrip = document.getElementById("dashCampVipStrip");
     const vipChips = document.getElementById("dashCampVipChips");
     const vipBtn = document.getElementById("dashCampVipBtn");
+    const mobRestore = document.getElementById("mobileMenuCampRestore");
+    const mobRestoreTxt = document.getElementById("mobileMenuCampText");
+    const deskRestore = document.getElementById("desktopMenuCampRestore");
+    const deskRestoreTxt = document.getElementById("desktopMenuCampText");
     if (!card) return;
 
     if (dashLiveCampData && dashLiveCampData.active === true) {
         const area = String(dashLiveCampData.area_name || "Bahadurgarh").trim();
         const timing = String(dashLiveCampData.camp_date || "").trim();
+        const campKey = getDashCampDismissKey(dashLiveCampData);
+        const isDismissed = localStorage.getItem("bhavya_camp_dismissed_id") === campKey;
+
         if (title) title.innerText = `Health Camp Live at ${area}`;
         if (sub) sub.innerText = timing
             ? `${timing} • Pre-book online & pay at the Health Camp desk (no home collection for camp bookings).`
@@ -409,10 +426,97 @@ function renderDashCampCardUI(campData) {
                 vipBtn.style.display = "none";
             }
         }
-        card.style.display = "flex";
+
+        if (mobRestoreTxt) mobRestoreTxt.innerText = `Health Camp: ${area} — Show Offer`;
+        if (deskRestoreTxt) deskRestoreTxt.innerText = `Health Camp (${area})`;
+
+        if (isDismissed) {
+            card.style.display = "none";
+            if (mobRestore) mobRestore.style.display = "flex";
+            if (deskRestore) deskRestore.style.display = "flex";
+        } else {
+            card.style.display = "flex";
+            if (mobRestore) mobRestore.style.display = "none";
+            if (deskRestore) deskRestore.style.display = "none";
+        }
     } else {
         card.style.display = "none";
+        if (mobRestore) mobRestore.style.display = "none";
+        if (deskRestore) deskRestore.style.display = "none";
     }
+}
+
+function exitDashCampCard() {
+    const card = document.getElementById("dashCampCard");
+    if (!card) return;
+
+    const campKey = getDashCampDismissKey(dashLiveCampData);
+    try { localStorage.setItem("bhavya_camp_dismissed_id", campKey); } catch (e) {}
+
+    const mobMenuBtn = document.getElementById("dashBottomMenuBtn");
+    const deskRestore = document.getElementById("desktopMenuCampRestore");
+    const sidebar = document.getElementById("sidebar");
+    const isMobileView = window.innerWidth <= 768;
+
+    let targetEl = isMobileView ? mobMenuBtn : (deskRestore || sidebar);
+    if (!isMobileView && deskRestore) {
+        deskRestore.style.display = "flex";
+    }
+
+    const fromRect = card.getBoundingClientRect();
+    const toRect = targetEl && targetEl.getBoundingClientRect().width > 0
+        ? targetEl.getBoundingClientRect()
+        : { left: window.innerWidth - 44, top: window.innerHeight - 36, width: 40, height: 40 };
+
+    const flyer = document.createElement("div");
+    flyer.style.cssText = `
+        position: fixed; z-index: 99999; pointer-events: none;
+        left: ${fromRect.left}px; top: ${fromRect.top}px;
+        width: ${fromRect.width}px; height: ${fromRect.height}px;
+        border-radius: 16px; border: 2px solid #10b981;
+        background: linear-gradient(135deg, #ecfdf5 0%, #a7f3d0 100%);
+        box-shadow: 0 12px 26px rgba(16, 185, 129, 0.35);
+        display: flex; align-items: center; justify-content: center;
+        color: #065f46; font-weight: 800; font-size: 13.5px;
+        transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.62s ease, border-radius 0.62s ease;
+        transform-origin: center center;
+    `;
+    flyer.innerHTML = `<i class="fas fa-campground" style="margin-right:7px;"></i> Moving to Menu...`;
+    document.body.appendChild(flyer);
+
+    card.style.display = "none";
+    const dx = (toRect.left + toRect.width / 2) - (fromRect.left + fromRect.width / 2);
+    const dy = (toRect.top + toRect.height / 2) - (fromRect.top + fromRect.height / 2);
+
+    requestAnimationFrame(() => {
+        flyer.style.transform = `translate(${dx}px, ${dy}px) scale(0.14)`;
+        flyer.style.opacity = "0.15";
+        flyer.style.borderRadius = "999px";
+    });
+
+    setTimeout(() => {
+        flyer.remove();
+        const mobRestore = document.getElementById("mobileMenuCampRestore");
+        if (mobRestore) mobRestore.style.display = "flex";
+        if (targetEl) {
+            targetEl.classList.remove("dash-menu-bounce");
+            void targetEl.offsetWidth;
+            targetEl.classList.add("dash-menu-bounce");
+        }
+        showToast("Camp offer moved to Menu. Tap Menu anytime to view it.", "info");
+    }, 640);
+}
+
+function restoreDashCampCard() {
+    try { localStorage.removeItem("bhavya_camp_dismissed_id"); } catch (e) {}
+    const sheet = document.getElementById("mobileMenuSheet");
+    if (sheet && sheet.classList.contains("active")) {
+        toggleMobileMenu();
+    }
+    switchTab("overview");
+    renderDashCampCardUI(dashLiveCampData);
+    const mainEl = document.querySelector(".main-content");
+    if (mainEl) mainEl.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function startLiveCampDashListener() {
@@ -569,7 +673,6 @@ function openNotificationsModal() {
 
     modal.style.display = "block";
 
-    // Mark as seen immediately
     const latestTs = recent10.length > 0 ? Math.max(Date.now(), recent10[0].ts) : Date.now();
     try { localStorage.setItem("bhavya_last_notif_seen_ts", String(latestTs)); } catch (e) {}
     refreshDashNotificationBellVisibility();
@@ -696,7 +799,6 @@ function handleDashLiveSearch() {
             ? ` <span style="font-size:10px;color:#92400e;background:#fef3c7;border:1px solid #fde68a;padding:1px 6px;border-radius:4px;font-weight:800;">Basic: <del>₹${basicPrice}</del> • VIP Saves ₹${extraVipSave}</span>`
             : "";
 
-        // Only ADD + / ✓ Added button (No Quantity Controls)
         const inCart = dashPageCart.some(c => String(c.service_id) === String(s.service_id));
         const actionHtml = inCart
             ? `<button type="button" class="ds-added-btn" onclick="event.stopPropagation(); updateDashCartQty('${sId}', -1, ${price}, '${safeName}', '${safeType}'); handleDashLiveSearch();">✓ Added</button>`
@@ -824,6 +926,10 @@ document.addEventListener("click", (e) => {
         box.style.display = "none";
     }
 });
+// =======================================================
+// BHAVYA DIAGNOSTICS - PATIENT DASHBOARD ENGINE
+// Part 2 of 3: Sections 5 to 10
+// =======================================================
 
 // =======================================================
 // 5. SAVED FAMILY MEMBERS (DOB OR AGE + VIP EDIT REQUEST) & ADDRESSES
@@ -2346,8 +2452,25 @@ function handleVipCardClick() {
     }
 }
 // =======================================================
+// BHAVYA DIAGNOSTICS - PATIENT DASHBOARD ENGINE
+// Part 3 of 3: Sections 11 to 16
+// =======================================================
+
+// =======================================================
 // 11. BOOKINGS, 30-MIN RESCHEDULE, RECEIPT, BOOK AGAIN & RE-TEST
 // =======================================================
+function getCleanPatientCollectorName(rawName) {
+    const clean = String(rawName || "").trim();
+    if (!clean) return "";
+    const low = clean.toLowerCase();
+    const blocked = [
+        "admin", "super admin", "super_admin", "booking admin", "booking_staff",
+        "report team", "report_staff", "vip desk", "vip_staff", "staff", "administrator"
+    ];
+    if (blocked.includes(low) || low.includes("super admin")) return "";
+    return clean;
+}
+
 function normalizeBookingDoc(docId, d) {
     const items = Array.isArray(d.cart_items) ? d.cart_items : [];
     const labNames = [...new Set(items.map(i => i.selected_lab_name || i.lab_name).filter(Boolean))];
@@ -2422,7 +2545,7 @@ function normalizeBookingDoc(docId, d) {
         status: String(d.status || "Pending").toLowerCase(),
         cancel_reason: d.cancel_reason || "",
         payment_status: String(d.payment_status || "DUE").toLowerCase(),
-        sample_collected_by: d.sample_collected_by || "",
+        sample_collected_by: getCleanPatientCollectorName(d.sample_collected_by),
         reverted_to_basic: !!d.reverted_to_basic,
         report_pdf: d.report_pdf || d.report_urls || d.report_url || "",
         retest_report_url: d.retest_report_url || "",
@@ -2628,7 +2751,6 @@ async function submitRescheduleSlot() {
         return;
     }
 
-    // Ensure newly chosen slot is also at least 30 mins in the future
     const [yyyy, mm, dd] = reschedSelectedDate.split("-").map(Number);
     const chosenMins = dashParseTimeToMins(reschedSelectedTime);
     const newSlotDt = new Date(yyyy, mm - 1, dd, Math.floor(chosenMins / 60), chosenMins % 60, 0, 0);
@@ -2887,6 +3009,18 @@ function renderBookingCards(bookings) {
                 ${hasRepeatableItems ? `<button type="button" class="btn-book-again" onclick="bookAgainOrder('${safeOrderIdEsc}')"><i class="fas fa-redo-alt"></i> Book Again</button>` : ""}
             </div>`;
 
+        // Wallet / Promo Discount lines inside Booking Details Card
+        let billDiscountLinesHtml = "";
+        if (bk.wallet_used > 0) {
+            billDiscountLinesHtml += `<div style="display:flex; justify-content:space-between; font-weight:700; color:#059669; margin-bottom:4px;"><span><i class="fas fa-wallet"></i> Wallet Discount:</span><span>-₹${bk.wallet_used}</span></div>`;
+        }
+        if (bk.promo_discount > 0) {
+            billDiscountLinesHtml += `<div style="display:flex; justify-content:space-between; font-weight:700; color:#6d28d9; margin-bottom:4px;"><span>Promo${bk.promo_code ? " (" + escapeHtml(bk.promo_code) + ")" : ""}:</span><span>-₹${bk.promo_discount}</span></div>`;
+        }
+        if (bk.referral_discount > 0) {
+            billDiscountLinesHtml += `<div style="display:flex; justify-content:space-between; font-weight:700; color:#6d28d9; margin-bottom:4px;"><span>Referral Discount:</span><span>-₹${bk.referral_discount}</span></div>`;
+        }
+
         // 30-Minute Reschedule Button / Closed Notice
         let rescheduleBtnHtml = "";
         if (!isComplete && !safeStatus.includes("cancel") && !safeStatus.includes("sample") && bk.booking_source !== "camp") {
@@ -2951,6 +3085,7 @@ function renderBookingCards(bookings) {
                 ${bk.sample_collected_by ? `<br><strong style="color:#0369a1;">Sample Collected By:</strong> ${escapeHtml(bk.sample_collected_by)}` : ""}
             </div>
             <div style="background:#f8fafc; border:1px dashed var(--border); border-radius:10px; padding:11px 12px; font-size:12px;">
+                ${billDiscountLinesHtml}
                 <div style="display:flex; justify-content:space-between; font-weight:800; font-size:14.5px; color:var(--text-main); align-items:center;">
                     <span>Total Payable:</span> <span>₹${bk.final_payable}${paymentBadge}</span>
                 </div>
@@ -3046,9 +3181,11 @@ function openBillPreview(orderId) {
             </table>
 
             <div style="border-top:1.5px dashed #cbd5e1; padding-top:10px; font-size:12px; line-height:1.7;">
-                <div style="display:flex; justify-content:space-between;"><span>Package / Test Rate:</span><strong>₹${bk.total_mrp || bk.subtotal}</strong></div>
-                <div style="display:flex; justify-content:space-between;"><span>Collection Charge:</span><strong>${bk.collection_charge > 0 ? "₹" + bk.collection_charge : "FREE"}</strong></div>
-                ${bk.total_discount > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669;"><span>Total Savings / Discounts:</span><strong>-₹${bk.total_discount}</strong></div>` : ""}
+                <div style="display:flex; justify-content:space-between;"><span>Package / Test Subtotal:</span><strong>₹${bk.subtotal}</strong></div>
+                <div style="display:flex; justify-content:space-between;"><span>Collection Charge:</span><strong>${bk.collection_charge > 0 ? "₹" + bk.collection_charge : (bk.is_clubbed_visit ? "FREE (Clubbed Visit)" : "FREE")}</strong></div>
+                ${bk.wallet_used > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669;"><span>Wallet Discount Used:</span><strong>-₹${bk.wallet_used}</strong></div>` : ""}
+                ${bk.promo_discount > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669;"><span>Promo Discount${bk.promo_code ? " (" + escapeHtml(bk.promo_code) + ")" : ""}:</span><strong>-₹${bk.promo_discount}</strong></div>` : ""}
+                ${bk.referral_discount > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669;"><span>Referral Discount:</span><strong>-₹${bk.referral_discount}</strong></div>` : ""}
                 <div style="display:flex; justify-content:space-between; font-size:15px; font-weight:900; color:#0056b3; border-top:1px solid #cbd5e1; margin-top:6px; padding-top:8px;">
                     <span>Net Payable (${payStatus}):</span>
                     <span>₹${bk.final_payable}</span>
@@ -3731,7 +3868,6 @@ function buildPackageCardHtml(pkg, isVip, isSpecialOffer = false) {
     const vipPrice = dashFormatPrice(pkg.vip_price || basicPrice);
     const applicablePrice = isVip ? vipPrice : basicPrice;
 
-    // Only ADD + / ✓ Added button (No Quantity Controls)
     const inCart = dashPageCart.some(item => String(item.service_id) === String(pkg.service_id));
     const actionBtnHtml = inCart
         ? `<button type="button" class="btn-added-cart" onclick="updateDashCartQty('${s_id}', -1, ${applicablePrice}, '${cleanName.replace(/'/g, "\\'")}', '${cleanType}')"><i class="fas fa-check"></i> Added</button>`
@@ -3769,7 +3905,6 @@ function buildPackageCardHtml(pkg, isVip, isSpecialOffer = false) {
 
     let pricingHtml = "";
     if (isVip) {
-        // VIP Member sees comparison against BOTH Basic Rate AND MRP
         const basicCompareHtml = extraVipSave > 0
             ? `<div class="pkg-vip-basic-compare"><i class="fas fa-crown" style="color:#d97706;"></i> Basic: <del>₹${basicPrice}</del> • <span>VIP Saves ₹${extraVipSave} extra</span></div>`
             : `<div class="pkg-vip-basic-compare"><i class="fas fa-tag" style="color:#059669;"></i> Basic Rate: ₹${basicPrice}</div>`;
