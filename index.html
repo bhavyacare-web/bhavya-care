@@ -919,7 +919,7 @@
                         <p class="camp-live-sub" id="campTimingSub">Pre-book your Camp slot online. Payment is collected at the Health Camp desk (no home collection for camp bookings).</p>
 
                         <div id="campVipOfferStrip" class="camp-vip-offer-strip">
-                            <div style="color:#92400e;"><i class="fas fa-crown" style="color:#f59e0b;"></i> Exclusive Camp VIP Membership Offer (Pay at Camp Only):</div>
+                            <div style="color:#92400e;"><i class="fas fa-crown" style="color:#f59e0b;"></i> Exclusive Camp VIP Membership Offer (6 Months • Pay at Camp Only):</div>
                             <div class="camp-vip-prices-row" id="campVipPricesRow"></div>
                         </div>
                     </div>
@@ -953,32 +953,32 @@
             </div>
         </section>
 
-        <!-- SECTION 4: STANDARD BHAVYA VIP MEMBERSHIP -->
+        <!-- SECTION 4: STANDARD BHAVYA VIP MEMBERSHIP (6 MONTHS VALIDITY) -->
         <section class="section-vip-wrap">
             <div class="vip-banner">
                 <div class="vip-content">
-                    <div class="vip-tag"><i class="fas fa-crown"></i> Bhavya VIP Membership</div>
+                    <div class="vip-tag"><i class="fas fa-crown"></i> Bhavya VIP Membership • 6 Months</div>
                     <h2>Complete Preventive Care &amp; <span>Up to 50% OFF</span> for Your Family</h2>
-                    <p>One smart annual membership for Bahadurgarh families — combining full-body NABL lab checkups, heart &amp; lung screening, and priority home sample collection.</p>
+                    <p>One smart 6-month membership for Bahadurgarh families — combining full-body NABL lab checkups, heart &amp; lung screening, and priority home sample collection.</p>
                     <div class="vip-perks-grid">
                         <div class="vip-perk"><i class="fas fa-vials"></i> 80+ Platinum Lab Tests</div>
                         <div class="vip-perk"><i class="fas fa-heartbeat"></i> ECG, PFT &amp; 50+ BCA</div>
                         <div class="vip-perk"><i class="fas fa-home"></i> Free Home Collection</div>
-                        <div class="vip-perk"><i class="fas fa-tags"></i> VIP Rates All Year</div>
+                        <div class="vip-perk"><i class="fas fa-tags"></i> VIP Rates for 6 Months</div>
                     </div>
                 </div>
                 <div class="vip-cta-card">
-                    <div style="font-size:12px; color:#cbd5e1; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;">Standard Annual VIP Plans</div>
+                    <div style="font-size:12px; color:#cbd5e1; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;">Standard 6-Month VIP Plans</div>
                     <div class="vip-dual-plans">
                         <div class="vip-mini-tier">
                             <div class="vip-tier-label">1 Member</div>
                             <div class="vip-tier-price" id="homeVip1Price">₹2,000</div>
-                            <div class="vip-tier-sub">Individual • 1 Yr</div>
+                            <div class="vip-tier-sub">Individual • 6 Months</div>
                         </div>
                         <div class="vip-mini-tier highlight">
                             <div class="vip-tier-label" style="color:#6ee7b7;">2 Members</div>
                             <div class="vip-tier-price" id="homeVip2Price">₹3,600</div>
-                            <div class="vip-tier-sub" style="color:#a7f3d0;">Family • Best Value</div>
+                            <div class="vip-tier-sub" style="color:#a7f3d0;">Family • 6 Months</div>
                         </div>
                     </div>
                     <p style="font-size:11.5px; color:#cbd5e1; margin:0 0 14px; font-weight:600;">Add Extra Family Members at +₹1,800/person • Each gets 1 Blood Package + 1 ECG/PFT/50+ BCA</p>
@@ -1121,7 +1121,7 @@
             <div class="footer-col">
                 <h3>Services</h3>
                 <a href="booking/booking.html"><i class="fas fa-chevron-right" style="font-size:10px;"></i> Book Lab Tests</a>
-                <a href="vip/vip_member.html"><i class="fas fa-chevron-right" style="font-size:10px;"></i> VIP Membership</a>
+                <a href="vip/vip_member.html" onclick="try{sessionStorage.removeItem('bhavya_vip_camp_mode');}catch(e){}"><i class="fas fa-chevron-right" style="font-size:10px;"></i> VIP Membership</a>
                 <a href="prescription.html"><i class="fas fa-chevron-right" style="font-size:10px;"></i> Upload Prescription</a>
             </div>
 
@@ -1155,7 +1155,7 @@
     <div id="vipImageModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15, 23, 42, 0.85); z-index:3000; justify-content:center; align-items:center; backdrop-filter: blur(4px);">
         <div style="background:white; padding:20px; border-radius:24px; width:92%; max-width:440px; position:relative; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,0.3); animation: slideUpToast 0.25s ease-out;">
             <button onclick="closeVipImageModal()" style="position:absolute; right:14px; top:14px; border:none; background:#f1f5f9; width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:15px; color:#64748b;"><i class="fas fa-times"></i></button>
-            <h3 style="margin:0 0 14px; color:#0f172a; font-size:19px; font-weight:800;">Basic vs <span style="color:var(--warning);">Bhavya VIP Plan</span></h3>
+            <h3 style="margin:0 0 14px; color:#0f172a; font-size:19px; font-weight:800;">Basic vs <span style="color:var(--warning);">Bhavya VIP Plan (6 Months)</span></h3>
             <img src="image/BASIC AND VIP PLAN.jpg" loading="lazy" alt="Basic vs VIP Plan Comparison" style="width:100%; border-radius:12px; margin-bottom:18px; border:1px solid #e2e8f0; display:block;">
             <div style="display:flex; gap:10px; width:100%;">
                 <button onclick="closeVipImageModal()" style="flex:1; background:#f1f5f9; color:#64748b; border:none; padding:14px; border-radius:12px; font-weight:800; font-size:14px; cursor:pointer;">Skip</button>
@@ -1168,10 +1168,10 @@
 
     <!-- HOME INFO MODAL -->
     <div id="homeInfoModal" style="display:none; position:fixed; z-index:9999; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); align-items:center; justify-content:center; backdrop-filter: blur(4px);">
-        <div style="background:#fff; padding:20px; border-radius:16px; width:92%; max-width:400px; position:relative; box-shadow: 0 10px 25px rgba(0,0,0,0.2); animation: slideUpToast 0.25s ease-out;">
+        <div style="background:#fff; padding:20px; border-radius:16px; width:92%; max-width:420px; position:relative; box-shadow: 0 10px 25px rgba(0,0,0,0.2); animation: slideUpToast 0.25s ease-out;">
             <button onclick="closeHomeInfoModal()" style="position:absolute; right:14px; top:14px; border:none; background:#f1f5f9; color:#64748b; width:30px; height:30px; border-radius:50%; cursor:pointer; font-size:15px;"><i class="fas fa-times"></i></button>
-            <h3 id="homeModalTitle" style="margin-top:0; font-size:16px; font-weight:800; border-bottom:1px solid #e2e8f0; padding-bottom:10px; color:#1e293b;">Details</h3>
-            <div id="homeModalDesc" style="font-size:13px; line-height:1.6; max-height:60vh; overflow-y:auto; padding-top:10px; color:#64748b;"></div>
+            <h3 id="homeModalTitle" style="margin-top:0; font-size:16px; font-weight:800; border-bottom:1px solid #e2e8f0; padding-bottom:10px; padding-right:28px; color:#1e293b;">Details</h3>
+            <div id="homeModalDesc" style="font-size:13px; line-height:1.6; max-height:60vh; overflow-y:auto; padding-top:10px; color:#475569;"></div>
         </div>
     </div>
 
@@ -1491,6 +1491,7 @@
 
         function handleVipRateClick(event) {
             if (event) event.stopPropagation();
+            try { sessionStorage.removeItem("bhavya_vip_camp_mode"); } catch (e) {}
             const userId = localStorage.getItem("bhavya_user_id");
             if (userId && userId !== "null" && userId !== "undefined" && userId.trim() !== "") {
                 window.location.href = 'vip/vip_member.html';
@@ -1499,6 +1500,15 @@
                 showHomeToast("Please Login to view VIP details!", "error", false);
                 if (typeof openPatientLogin === "function") setTimeout(() => openPatientLogin(), 600);
             }
+        }
+
+        function homeEscapeHtml(str) {
+            return String(str || "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
         }
 
         function homeFormatText(text) {
@@ -1518,21 +1528,55 @@
             const service = homeAllServices.find(s => String(s.service_id) === String(serviceId));
             if (!service) return;
             document.getElementById("homeModalTitle").innerText = homeFormatText(service.service_name);
-            let descRaw = String(service.description || '');
-            let formattedDesc = "<p style='text-align:center;'>No details available.</p>";
-            if (descRaw.trim() !== "") {
-                let items = descRaw.split(/<br\s*\/?>|\n/i).filter(i => i.trim() !== '');
-                formattedDesc = "<ul>" + items.map(i => `<li style="margin-bottom:6px; border-bottom:1px dashed #eee; padding-bottom:4px;">${homeFormatText(i.trim())}</li>`).join('') + "</ul>";
-                if (service.number_of_test) {
-                    formattedDesc = `<div style="background:#e0f2fe; color:#0284c7; padding:8px 12px; border-radius:8px; font-weight:bold; font-size:12px; margin-bottom:15px; display:inline-block;"><i class="fas fa-microscope"></i> Includes ${service.number_of_test} Parameters</div>` + formattedDesc;
-                }
+
+            const badges = [];
+            if (service.service_category) {
+                badges.push(`<span style="background:#eff6ff;color:#1d4ed8;padding:4px 9px;border-radius:7px;font-weight:800;font-size:11px;">${homeEscapeHtml(homeFormatText(service.service_category))}</span>`);
             }
-            document.getElementById("homeModalDesc").innerHTML = formattedDesc;
+            if (service.number_of_test) {
+                badges.push(`<span style="background:#fef3c7;color:#b45309;padding:4px 9px;border-radius:7px;font-weight:800;font-size:11px;"><i class="fas fa-microscope"></i> ${homeEscapeHtml(service.number_of_test)} Parameters</span>`);
+            }
+            const fastingVal = String(service.fasting || "").trim();
+            if (fastingVal) {
+                const fLbl = (fastingVal.toLowerCase().includes("fast") || fastingVal.toLowerCase().includes("empty")) ? fastingVal : `Fasting: ${fastingVal}`;
+                badges.push(`<span style="background:#fff7ed;color:#c2410c;padding:4px 9px;border-radius:7px;font-weight:800;font-size:11px;"><i class="fas fa-utensils"></i> ${homeEscapeHtml(fLbl)}</span>`);
+            }
+            const reportVal = String(service.reporting_time || "").trim();
+            if (reportVal) {
+                const rLbl = reportVal.toLowerCase().includes("report") ? reportVal : `Report: ${reportVal}`;
+                badges.push(`<span style="background:#f0fdf4;color:#15803d;padding:4px 9px;border-radius:7px;font-weight:800;font-size:11px;"><i class="fas fa-clock"></i> ${homeEscapeHtml(rLbl)}</span>`);
+            }
+
+            let headerMeta = badges.length > 0 ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">${badges.join("")}</div>` : "";
+
+            const basicP = homeFormatPrice(service.basic_price || service.service_price);
+            const mrpP = homeFormatPrice(service.service_price);
+            const vipP = homeFormatPrice(service.vip_price || basicP);
+
+            let rateStrip = `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px 11px;margin-bottom:12px;font-size:12px;color:#0f172a;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                <span><strong>Basic Rate:</strong> ₹${basicP}</span>
+                ${mrpP > basicP ? `<span style="color:#64748b;">MRP: <del>₹${mrpP}</del></span>` : ""}
+                ${vipP < basicP ? `<span style="color:#b45309;font-weight:800;"><i class="fas fa-crown" style="color:#d97706;"></i> VIP: ₹${vipP}</span>` : ""}
+            </div>`;
+
+            let descRaw = String(service.description || "").trim();
+            let bodyHtml = "";
+            if (descRaw !== "") {
+                let items = descRaw.split(/<br\s*\/?>|\n/i).filter(i => i.trim() !== "");
+                if (items.length === 1 && descRaw.includes(",")) items = descRaw.split(",").filter(i => i.trim() !== "");
+                bodyHtml = "<ul style='margin:0;padding-left:18px;'>" + items.map(i => `<li style="margin-bottom:6px; border-bottom:1px dashed #eee; padding-bottom:4px;">${homeEscapeHtml(homeFormatText(i.trim()))}</li>`).join("") + "</ul>";
+            } else {
+                const aka = String(service.second_name || "").trim();
+                bodyHtml = `<p style="margin:0;line-height:1.6;color:#475569;">${aka ? `<strong>Also Known As:</strong> ${homeEscapeHtml(homeFormatText(aka))}<br>` : ""}NABL accredited partner laboratory test processed under Bhavya Diagnostics Triple Protection quality verification.</p>`;
+            }
+
+            document.getElementById("homeModalDesc").innerHTML = headerMeta + rateStrip + bodyHtml;
             document.getElementById("homeInfoModal").style.display = "flex";
         }
         function closeHomeInfoModal() { document.getElementById("homeInfoModal").style.display = "none"; }
 
         function handleVipBuyClick() {
+            try { sessionStorage.removeItem("bhavya_vip_camp_mode"); } catch (e) {}
             const userId = localStorage.getItem("bhavya_user_id");
             if (userId && userId !== "null" && userId !== "undefined" && userId.trim() !== "") {
                 window.location.href = "vip/vip_member.html";
@@ -1721,7 +1765,7 @@
             slider.innerHTML = html;
         }
 
-        // FIRST-LETTER PREFIX SMART SEARCH + RELATED PACKAGES (ONLY ADD / ADDED)
+        // FIRST-LETTER PREFIX SMART SEARCH + RELATED PACKAGES (INFO ICON ON EVERY TEST & PACKAGE)
         function liveHomeSearch() {
             let query = document.getElementById("globalSearchInput").value.toLowerCase().trim();
             let resultsDiv = document.getElementById("homeSearchResults");
@@ -1732,7 +1776,6 @@
             }
 
             const escapeRegex = (str) => String(str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-            const safeHtml = (str) => String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
             const isHiddenService = (s) => {
                 const sid = String(s.service_id || "").toUpperCase();
@@ -1759,9 +1802,10 @@
                     ? `<button type="button" class="hs-added-btn" onclick="updateHomeQty('${s_id}', -1, ${price}, '${cleanName.replace(/'/g, "\\'")}', '${cleanType}')">✓ Added</button>`
                     : `<button type="button" class="hs-add-btn" onclick="updateHomeQty('${s_id}', 1, ${price}, '${cleanName.replace(/'/g, "\\'")}', '${cleanType}')">ADD +</button>`;
 
+                let infoIconHtml = ` <i class="fas fa-info-circle" style="color:var(--primary); font-size:13.5px; cursor:pointer; margin-left:5px; vertical-align:middle;" onclick="event.stopPropagation(); openHomeInfoModal('${s_id}')" title="View test details"></i>`;
                 let pkgBadge = isPkg
-                    ? `<span style="background:#e0f2fe; color:#0284c7; font-size:10px; font-weight:800; padding:2px 7px; border-radius:6px; margin-left:6px; vertical-align:middle;">PACKAGE${s.number_of_test ? " • " + s.number_of_test + " Tests" : ""}</span> <i class="fas fa-info-circle" style="color:var(--primary); font-size:13px; cursor:pointer; margin-left:4px;" onclick="openHomeInfoModal('${s_id}')" title="View included tests"></i>`
-                    : "";
+                    ? `<span style="background:#e0f2fe; color:#0284c7; font-size:10px; font-weight:800; padding:2px 7px; border-radius:6px; margin-left:6px; vertical-align:middle;">PACKAGE${s.number_of_test ? " • " + s.number_of_test + " Tests" : ""}</span>${infoIconHtml}`
+                    : infoIconHtml;
 
                 let includedNote = (isPkg && includesTag)
                     ? `<div style="font-size:11px; color:#059669; font-weight:700; margin-top:2px;"><i class="fas fa-check-circle"></i> Includes this test</div>`
@@ -1861,7 +1905,7 @@
                     .slice(0, 6);
 
                 if (matchingTests.length === 0 && matchingPackages.length === 0) {
-                    resultsDiv.innerHTML = `<div style='padding:16px; text-align:center; color:#64748b; font-weight:600;'><i class='fas fa-search' style='font-size:22px; color:#cbd5e1; margin-bottom:8px;'></i><br>No tests or packages found for "${safeHtml(query)}"</div>`;
+                    resultsDiv.innerHTML = `<div style='padding:16px; text-align:center; color:#64748b; font-weight:600;'><i class='fas fa-search' style='font-size:22px; color:#cbd5e1; margin-bottom:8px;'></i><br>No tests or packages found for "${homeEscapeHtml(query)}"</div>`;
                     resultsDiv.style.display = "block";
                     return;
                 }
