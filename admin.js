@@ -34,6 +34,115 @@ const VIP_VALIDITY_MONTHS = 6;
 const VIP_REFERRAL_SELF_REWARD = 100;
 const VIP_REFERRAL_REFERRER_REWARD = 100;
 const VIP_B2B_PER_MEMBER = 800;
+const adminAutoExpiredUids = new Set();
+
+function parseAdminVipExpiryMillis(vd) {
+    if (!vd || typeof vd !== "object") return 0;
+    const explicitMs = Number(vd.end_timestamp_ms || 0);
+    if (explicitMs > 0) return explicitMs;
+
+    const raw = String(vd.end_date || vd.vip_end_date || "").trim();
+    if (!raw || /^(active|pending|n\/a|-|1 year|6 months)$/i.test(raw)) return 0;
+
+    let m = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59, 999).getTime();
+
+    m = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+    if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), 23, 59, 59, 999).getTime();
+
+    const parsed = Date.parse(raw);
+    if (!isNaN(parsed)) {
+        const d = new Date(parsed);
+        d.setHours(23, 59, 59, 999);
+        return d.getTime();
+    }
+    return 0;
+}
+
+async function runAdminVipAutoExpirySweep(patientsList) {
+    if (!hasTabAccess("patients") || !Array.isArray(patientsList) || patientsList.length === 0) return;
+
+    const nowMs = Date.now();
+    const expiredPatients = patientsList.filter(p => {
+        if (!p || !p.uid || adminAutoExpiredUids.has(p.uid)) return false;
+        const planRaw = String(p.current_plan_status || p.plan || "basic").toLowerCase().trim();
+        if (planRaw !== "vip") return false;
+
+        const expMs = parseAdminVipExpiryMillis(p.vip_details);
+        return expMs > 0 && nowMs > expMs;
+    });
+
+    if (expiredPatients.length === 0) return;
+
+    let convertedCount = 0;
+
+    for (const p of expiredPatients) {
+        adminAutoExpiredUids.add(p.uid);
+        try {
+            const unlockedMembers = Array.isArray(p.saved_members)
+                ? p.saved_members.map(m => ({ ...m, is_vip_member: false, vip_locked: false }))
+                : [];
+
+            const endLabel = (p.vip_details && (p.vip_details.end_date || p.vip_details.vip_end_date)) || "expiry date";
+            const expiryMsg = `Your 6-month Bhavya VIP Membership expired on ${endLabel} and your account has been automatically converted to Standard Basic plan. Renew anytime to enjoy up to 50% OFF again!`;
+
+            await db.collection("patients").doc(p.uid).set({
+                current_plan_status: "basic",
+                plan: "basic",
+                isVip: false,
+                vipMembers: [],
+                vip_blood_pkg_remaining: 0,
+                vip_ecg_pft_pkg_remaining: 0,
+                saved_members: unlockedMembers,
+                vip_details: { ...(p.vip_details || {}), vip_status: "expired" },
+                vip_expiry_notice: expiryMsg,
+                vip_expired_at: firebase.firestore.FieldValue.serverTimestamp(),
+                updated_at: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
+
+            // Mark vip_requests as "expired" (without affecting P&L revenue)
+            const vrRef = db.collection("vip_requests").doc(p.uid);
+            const vrSnap = await vrRef.get().catch(() => null);
+            if (vrSnap && vrSnap.exists && String(vrSnap.data().status || "").toLowerCase() === "active") {
+                await vrRef.update({
+                    status: "expired",
+                    expired_at: firebase.firestore.FieldValue.serverTimestamp(),
+                    updated_at: firebase.firestore.FieldValue.serverTimestamp()
+                }).catch(() => {});
+            }
+
+            // Send Dashboard Bell & Push Notification to Patient
+            queuePushNotification({
+                uid: p.uid,
+                mobile: p.mobile || p.mobile_number || "",
+                title: "VIP Membership Expired — Converted to Basic",
+                body: `Your 6-month Bhavya VIP Membership expired on ${endLabel}. Your account is now on Basic plan.`,
+                url: "/vip/vip_member.html",
+                type: "vip_expired"
+            });
+
+            if (p.email && String(p.email).includes("@")) {
+                sendAutoEmail({
+                    type: "contact",
+                    to: p.email,
+                    subject: "Your 6-Month Bhavya VIP Membership Has Expired",
+                    html: `<p>Dear <b>${escapeHtml(p.name || p.patient_name || "Patient")}</b>,</p>
+                           <p>Your 6-month Bhavya VIP Membership expired on <b>${escapeHtml(endLabel)}</b> and your account has been automatically converted to the <b>Standard Basic Plan</b>.</p>
+                           <p>Renew anytime at <a href="https://www.bhavyadiagnostics.com/vip/vip_member.html">bhavyadiagnostics.com</a> or call <b>89501 12467</b>.</p>`
+                });
+            }
+
+            convertedCount++;
+        } catch (err) {
+            console.error("Admin VIP auto-expiry failed for", p.uid, err);
+            adminAutoExpiredUids.delete(p.uid);
+        }
+    }
+
+    if (convertedCount > 0) {
+        showAdminToast(`⏰ ${convertedCount} expired 6-month VIP account(s) auto-converted to Basic!`, "info");
+    }
+}
 
 const ROLE_PERMISSIONS = {
     super_admin: ["bookings", "camp", "retests", "patients", "promos", "push", "withdrawals", "support", "pnl", "staff"],
