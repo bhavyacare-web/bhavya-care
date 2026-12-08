@@ -1,4 +1,9 @@
 // =======================================================
+// BHAVYA DIAGNOSTICS - BOOKING ENGINE
+// Part 1 of 3: Sections 1 to 13
+// =======================================================
+
+// =======================================================
 // 1. FIREBASE CONFIGURATION & INITIALIZATION
 // =======================================================
 const firebaseConfig = {
@@ -50,6 +55,29 @@ function generateCustomUserId(name, mobile) {
     const prefix = (cleanName + "XXX").slice(0, 3);
     const digits = String(mobile || "").replace(/\D/g, "").slice(-4) || Math.floor(1000 + Math.random() * 9000);
     return prefix + digits;
+}
+
+function parseBookingVipExpiryMillis(vd) {
+    if (!vd || typeof vd !== "object") return 0;
+    const explicitMs = Number(vd.end_timestamp_ms || 0);
+    if (explicitMs > 0) return explicitMs;
+
+    const raw = String(vd.end_date || vd.vip_end_date || "").trim();
+    if (!raw || /^(active|pending|n\/a|-|1 year|6 months)$/i.test(raw)) return 0;
+
+    let m = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59, 999).getTime();
+
+    m = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+    if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), 23, 59, 59, 999).getTime();
+
+    const parsed = Date.parse(raw);
+    if (!isNaN(parsed)) {
+        const d = new Date(parsed);
+        d.setHours(23, 59, 59, 999);
+        return d.getTime();
+    }
+    return 0;
 }
 
 function getTodayIsoDateLocal() {
@@ -236,6 +264,7 @@ const homeServiceCategories = ["pathology", "profile", "package", "discount_prof
 let allServices = [];
 let userPlanStatus = "basic";
 let currentVipEntitlements = { discount_enabled: true, include_blood_pkg: true, include_ecg_pft_pkg: true };
+let hasBookingTriggeredAutoExpiry = false;
 let accountHolderName = "";
 let accountHolderDob = "";
 let accountHolderAge = "";
@@ -364,14 +393,12 @@ function recomputeUserBookingLimits() {
         const st = String(bk.status || "").toLowerCase();
         if (st.includes("cancel")) return;
 
-        // One-Time Referral Lock check across all active/completed bookings
         if (Number(bk.referral_discount || 0) > 0 || (bk.referral_code && String(bk.referral_code).trim() !== "")) {
             refUsed = true;
         }
 
-        // Daily Wallet Limit check: count wallet_used on bookings created today OR scheduled for today
         const createdIso = getBookingCreatedIsoDate(bk.created_at);
-        const wAmt = Number(bk.wallet_used || 0);
+        const wAmt = Number(bk.wallet_used ?? bk.wallet_discount ?? 0);
         if (wAmt > 0 && createdIso === todayIso) {
             usedToday += wAmt;
         }
@@ -381,7 +408,6 @@ function recomputeUserBookingLimits() {
     hasUsedReferralBefore = refUsed;
 }
 
-// Same Address & Same Date/Slot = Free Clubbed Collection Matcher
 function findMatchingClubbedBooking(dateStr, timeStr, addressStr, pincodeStr, addressId = "") {
     if (!dateStr || !timeStr || !Array.isArray(userActiveBookings) || userActiveBookings.length === 0) {
         return null;
@@ -452,7 +478,7 @@ let userWalletBalance = 0;
 let finalBill = {
     subtotal: 0, totalMrp: 0, totalBasic: 0, collectionCharge: 0,
     mrpDiscount: 0, vipDiscount: 0, freeCollectionDiscount: 0,
-    walletUsed: 0, refDiscount: 0, promoDiscount: 0, totalPayable: 0,
+    walletUsed: 0, refDiscount: 0, actualRefDiscount: 0, promoDiscount: 0, totalPayable: 0,
     refCode: "", promoCode: "", isClubbedVisit: false, clubbedOrderId: ""
 };
 let labSlots = {};
@@ -954,7 +980,7 @@ function applyCampModeState() {
 
     vipCard.innerHTML = `
         <div style="flex:1; min-width:200px;">
-            <div style="font-size:12px; font-weight:900; color:#92400e;"><i class="fas fa-crown" style="color:#d97706;"></i> Camp VIP Membership Offer • ${escapeHtml(area)} (Pay at Camp Only)</div>
+            <div style="font-size:12px; font-weight:900; color:#92400e;"><i class="fas fa-crown" style="color:#d97706;"></i> Camp VIP Membership Offer (6 Months) • ${escapeHtml(area)} (Pay at Camp Only)</div>
             <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:5px;">${chips}</div>
         </div>
         <button type="button" onclick="goToCampVipFromBooking()" style="background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%); color:#ffffff; border:none; padding:9px 14px; border-radius:10px; font-size:12px; font-weight:800; cursor:pointer; white-space:nowrap;">
@@ -977,8 +1003,54 @@ function exitCampMode() {
 }
 
 // =======================================================
-// 8. REAL-TIME PATIENT & BOOKINGS SYNC (SINGLE MEMBER + LIMITS)
+// 8. REAL-TIME PATIENT & BOOKINGS SYNC (6-MONTH AUTO-EXPIRY + SINGLE MEMBER)
 // =======================================================
+async function checkAndAutoExpireBookingVip(authUser, data) {
+    if (!db || !authUser || !data || hasBookingTriggeredAutoExpiry) return false;
+    const plan = String(data.current_plan_status || data.plan || "basic").toLowerCase().trim();
+    if (plan !== "vip") return false;
+
+    const expMs = parseBookingVipExpiryMillis(data.vip_details);
+    if (!expMs || Date.now() <= expMs) return false;
+
+    hasBookingTriggeredAutoExpiry = true;
+    try {
+        const unlockedMembers = Array.isArray(data.saved_members)
+            ? data.saved_members.map(m => ({ ...m, is_vip_member: false, vip_locked: false }))
+            : [];
+        const endLabel = (data.vip_details && (data.vip_details.end_date || data.vip_details.vip_end_date)) || "expiry date";
+        const expiryMsg = `Your 6-month Bhavya VIP Membership expired on ${endLabel} and your account has been automatically converted to Standard Basic plan.`;
+
+        await db.collection("patients").doc(authUser.uid).set({
+            current_plan_status: "basic",
+            plan: "basic",
+            isVip: false,
+            vipMembers: [],
+            saved_members: unlockedMembers,
+            vip_details: { ...(data.vip_details || {}), vip_status: "expired" },
+            vip_expiry_notice: expiryMsg,
+            vip_expired_at: firebase.firestore.FieldValue.serverTimestamp(),
+            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+
+        localStorage.setItem("bhavya_plan_cache", "basic");
+        queuePushNotification({
+            uid: authUser.uid,
+            mobile: data.mobile || data.mobile_number || authUser.phoneNumber || "",
+            title: "VIP Membership Expired — Converted to Basic",
+            body: `Your 6-month Bhavya VIP Membership expired on ${endLabel}. Your account is now on Basic plan.`,
+            url: "/vip/vip_member.html",
+            type: "vip_expired"
+        });
+        showToast("Your 6-month VIP plan has expired & converted to Basic.", "error");
+        return true;
+    } catch (err) {
+        console.error("Booking VIP auto-expiry error:", err);
+        hasBookingTriggeredAutoExpiry = false;
+        return false;
+    }
+}
+
 function buildMergedSavedMembers(data) {
     const primaryName = data.name || data.patient_name || localStorage.getItem("bhavya_name") || "";
     const planStr = String(data.current_plan_status || data.plan || "basic").toLowerCase().trim();
@@ -1151,6 +1223,11 @@ async function startRealtimePatientSync() {
         patientRealtimeUnsub = patientRef.onSnapshot(async (doc) => {
             if (!doc.exists) return;
             const data = doc.data();
+
+            // Auto-convert expired 6-month VIP to Basic
+            const didExpireNow = await checkAndAutoExpireBookingVip(authUser, data);
+            if (didExpireNow) return;
+
             const pName = data.name || data.patient_name || localStorage.getItem("bhavya_name") || "Patient";
             accountHolderName = pName;
             accountHolderDob = data.dob ? String(data.dob) : accountHolderDob;
@@ -1199,7 +1276,6 @@ async function startRealtimePatientSync() {
 
             savedMembers = buildMergedSavedMembers(data);
 
-            // Strictly enforce Single Member selection
             selectedMemberIds = selectedMemberIds.filter(id => savedMembers.some(m => m.id === id)).slice(0, 1);
             if (selectedVipClaimMember && savedMembers.length > 0) {
                 const targetMem = savedMembers.find(m => String(m.name || "").trim().toLowerCase() === selectedVipClaimMember.trim().toLowerCase());
@@ -1510,7 +1586,7 @@ function handleBannerDisplay() {
 }
 
 // =======================================================
-// 10. HEALTH CHIPS, CATEGORIES & DASHBOARD-STYLE SEARCH
+// 10. HEALTH CHIPS, CATEGORIES & SMART SEARCH (INFO ICON ON EVERY TEST)
 // =======================================================
 function updateHealthChipUI() {
     document.querySelectorAll("#bookingHealthChips .b-chip-btn").forEach(btn => {
@@ -1707,9 +1783,10 @@ function handleAutoSuggest() {
         const safeName = formatText(m.service_name).replace(/'/g, "\\'").replace(/"/g, "&quot;");
         const safeType = String(m.service_type || "").replace(/'/g, "\\'");
 
+        const infoIconHtml = ` <i class="fas fa-info-circle" style="color:var(--primary);font-size:13px;cursor:pointer;margin-left:4px;vertical-align:middle;" onclick="event.stopPropagation(); openServiceDetailsById('${sId}')" title="View test details"></i>`;
         const badge = isPkg
-            ? `<span style="background:#e0f2fe;color:#0284c7;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;margin-left:5px;">PACKAGE${m.number_of_test ? " • " + escapeHtml(m.number_of_test) + " Tests" : ""}</span> <i class="fas fa-info-circle" style="color:var(--primary);font-size:12px;cursor:pointer;margin-left:3px;" onclick="event.stopPropagation(); openServiceDetailsById('${sId}')" title="View included tests"></i>`
-            : "";
+            ? `<span style="background:#e0f2fe;color:#0284c7;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;margin-left:5px;vertical-align:middle;">PACKAGE${m.number_of_test ? " • " + escapeHtml(m.number_of_test) + " Tests" : ""}</span>${infoIconHtml}`
+            : infoIconHtml;
 
         const includedNote = (isPkg && includesTag)
             ? `<div style="font-size:11px;color:#059669;font-weight:700;margin-top:2px;"><i class="fas fa-check-circle"></i> Includes this test</div>`
@@ -1758,7 +1835,7 @@ function selectSuggested(name) {
 }
 
 // =======================================================
-// 11. CART SEARCH OVERLAY (ONLY ADD + RELATED PACKAGES)
+// 11. CART SEARCH OVERLAY (INFO ICON ON EVERY TEST & PACKAGE)
 // =======================================================
 function handleOverlayCartSearchInput() {
     const input = document.getElementById("overlayCartSearchInput");
@@ -1789,9 +1866,10 @@ function handleOverlayCartSearchInput() {
         const safeName = formatText(m.service_name).replace(/'/g, "\\'").replace(/"/g, "&quot;");
         const safeType = String(m.service_type || "").replace(/'/g, "\\'");
 
+        const infoIconHtml = ` <i class="fas fa-info-circle" style="color:var(--primary);font-size:13px;cursor:pointer;margin-left:4px;vertical-align:middle;" onclick="event.stopPropagation(); openServiceDetailsById('${sId}')" title="View test details"></i>`;
         const badge = isPkg
-            ? `<span style="background:#e0f2fe;color:#0284c7;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;margin-left:5px;">PACKAGE${m.number_of_test ? " • " + escapeHtml(m.number_of_test) + " Tests" : ""}</span> <i class="fas fa-info-circle" style="color:var(--primary);font-size:12px;cursor:pointer;margin-left:3px;" onclick="event.stopPropagation(); openServiceDetailsById('${sId}')" title="View included tests"></i>`
-            : "";
+            ? `<span style="background:#e0f2fe;color:#0284c7;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;margin-left:5px;vertical-align:middle;">PACKAGE${m.number_of_test ? " • " + escapeHtml(m.number_of_test) + " Tests" : ""}</span>${infoIconHtml}`
+            : infoIconHtml;
 
         const incNote = (isPkg && includesTag)
             ? `<div style="font-size:11px;color:#059669;font-weight:700;margin-top:2px;"><i class="fas fa-check-circle"></i> Includes this test</div>`
@@ -1875,7 +1953,7 @@ document.addEventListener("click", function (e) {
 });
 
 // =======================================================
-// 12. RENDER CATALOG SERVICES (ONLY 'ADD +' / '✓ ADDED', NO QTY)
+// 12. RENDER CATALOG SERVICES (INFO ICON ON EVERY TEST & PACKAGE)
 // =======================================================
 function renderServices(searchQuery = "") {
     const container = document.getElementById("servicesList");
@@ -1996,12 +2074,9 @@ function renderServices(searchQuery = "") {
         let isPackageOrProfile = (sTypeLowerCase === "profile" || sTypeLowerCase === "package" || sTypeLowerCase === "discount_profile");
         let descText = service.description ? String(service.description).trim() : "";
 
-        let infoIconHtml = "";
-        if (descText !== "") {
-            infoIconHtml = isPackageOrProfile
-                ? `<i class="fas fa-info-circle" onclick="openModal('${s_id}')" style="color:#3b82f6; cursor:pointer; margin-left:7px; font-size:15px;"></i>`
-                : `<i class="fas fa-info-circle" onclick="showTestInfo('${s_id}')" style="color:#3b82f6; cursor:pointer; margin-left:7px; font-size:15px;"></i>`;
-        }
+        const infoIconHtml = isPackageOrProfile
+            ? `<i class="fas fa-info-circle" onclick="openModal('${s_id}')" style="color:#3b82f6; cursor:pointer; margin-left:7px; font-size:15px;" title="View package details"></i>`
+            : `<i class="fas fa-info-circle" onclick="showTestInfo('${s_id}')" style="color:#3b82f6; cursor:pointer; margin-left:7px; font-size:15px;" title="View test details"></i>`;
 
         let fastingVal = service.fasting ? String(service.fasting).trim() : "";
         let reportVal = service.reporting_time ? String(service.reporting_time).trim() : "";
@@ -2201,6 +2276,11 @@ function toggleView(view) {
     }
 }
 // =======================================================
+// BHAVYA DIAGNOSTICS - BOOKING ENGINE
+// Part 2 of 3: Sections 14 to 20
+// =======================================================
+
+// =======================================================
 // 14. 5-STEP ACCORDION CHECKOUT CONTROLLER
 // =======================================================
 function toggleAccordionStep(stepNum) {
@@ -2261,6 +2341,9 @@ async function syncLoggedInAccordionState() {
                 const doc = await db.collection("patients").doc(authUser.uid).get();
                 if (doc.exists) {
                     const data = doc.data();
+                    const didExpire = await checkAndAutoExpireBookingVip(authUser, data);
+                    if (didExpire) return;
+
                     localStorage.setItem("bhavya_profile_cache", JSON.stringify(data));
                     currentVipEntitlements = getParsedVipEntitlements(data);
                     patientReferralFlagFromDoc = !!data.referral_code_used;
@@ -3860,7 +3943,7 @@ window.applyLabChangeForCartItem = function (cartIdx, labId, rawLabel) {
 };
 
 // =======================================================
-// 20. SELECTED PACKAGE / TESTS (NO QTY STEPPER + VIP PROTECTION)
+// 20. SELECTED PACKAGE / TESTS (WITH INFO ICON + VIP PROTECTION)
 // =======================================================
 function detectCartDuplicatesAndOverlaps() {
     const warnings = [];
@@ -3964,6 +4047,7 @@ function renderSelectedPackagesSection() {
         const availableLabs = getLabsForService(item);
         const hasMultipleLabs = availableLabs.length > 1 && !isVipEcgPftItem(item);
         const labDisplay = item.selected_lab_name || (availableLabs[0] && availableLabs[0].raw_label) || "Bhavya Diagnostics (NABL)";
+        const safeSid = String(item.service_id || "").replace(/'/g, "\\'");
 
         const changeLabBtnHtml = hasMultipleLabs
             ? `<button type="button" class="btn-change-lab" onclick="openChangeLabModal(${idx})"><i class="fas fa-exchange-alt"></i> Change Lab</button>`
@@ -4023,7 +4107,7 @@ function renderSelectedPackagesSection() {
             <div class="sel-item-card">
                 <div class="sel-item-top">
                     <div style="min-width:0; flex:1;">
-                        <h4 class="sel-item-title">${escapeHtml(item.service_name)}</h4>
+                        <h4 class="sel-item-title">${escapeHtml(item.service_name)} <i class="fas fa-info-circle" onclick="openServiceDetailsById('${safeSid}')" style="color:var(--primary); font-size:13.5px; cursor:pointer; margin-left:4px;" title="View details"></i></h4>
                         <div class="sel-lab-row">
                             <span class="sel-lab-tag">
                                 <i class="fas fa-microscope"></i> ${escapeHtml(labDisplay)}
@@ -4070,9 +4154,13 @@ function removeCartItem(originalIndex) {
     }
     showToast("Item removed from cart.", "error");
 }
+// =======================================================
+// BHAVYA DIAGNOSTICS - BOOKING ENGINE
+// Part 3 of 3: Sections 21 to 25
+// =======================================================
 
 // =======================================================
-// 21. RECOMMENDED RELATED TESTS & PACKAGES
+// 21. RECOMMENDED RELATED TESTS & PACKAGES (INFO ICON ON ALL)
 // =======================================================
 function extractKeywordsFromText(str) {
     const stopWords = new Set(["test", "tests", "blood", "serum", "profile", "package", "health", "checkup", "complete", "total", "panel", "routine", "fasting", "with", "and", "for", "the", "basic", "gold", "platinum", "arogya", "bhavya", "vip"]);
@@ -4158,15 +4246,12 @@ function renderCartRecommendations() {
         const sId = String(svc.service_id).replace(/'/g, "\\'");
         const safeName = formatText(svc.service_name).replace(/'/g, "\\'").replace(/"/g, "&quot;");
         const safeType = String(svc.service_type || "").replace(/'/g, "\\'");
-        const hasDesc = svc.description && String(svc.description).trim() !== "";
 
         const badgeHtml = isPkg
             ? `<span class="rec-badge" style="background:#e0f2fe; color:#0284c7;">📦 Package${svc.number_of_test ? " • " + escapeHtml(svc.number_of_test) + " Tests" : ""}</span>`
             : `<span class="rec-badge" style="background:#f1f5f9; color:#475569;">🧪 Related Test</span>`;
 
-        const infoBtnHtml = hasDesc
-            ? `<button type="button" class="rec-info-btn" onclick="openServiceDetailsById('${sId}')" title="View Details"><i class="fas fa-info"></i></button>`
-            : "";
+        const infoBtnHtml = `<button type="button" class="rec-info-btn" onclick="openServiceDetailsById('${sId}')" title="View Details"><i class="fas fa-info"></i></button>`;
 
         const vipBasicLine = (targetIsVip && priceToUse < basicP)
             ? `<div style="font-size:10px; color:#92400e; font-weight:800;">Basic: <del>₹${basicP}</del></div>`
@@ -4204,7 +4289,6 @@ function renderCartRecommendations() {
 
 // =======================================================
 // 22. ONE-TIME REFERRAL, DAILY WALLET & CLUBBED COLLECTION BILL
-// (ALL SERVICE RULES VALUES PRESERVED FROM appRules)
 // =======================================================
 function getEligibleReferralAndWalletSubtotal() {
     let allowedTypesStr = appRules.wallet_applicable_services_type || appRules.referral_applicable_services_type || "pathology, test, blood test, profile, package";
@@ -4275,7 +4359,7 @@ async function applyCodeOrReferral() {
     try {
         if (!db) throw new Error("offline");
 
-        // 1. Check Promo Codes first (Promo codes unaffected by referral lock)
+        // 1. Check Promo Codes first
         const promoSnap = await db.collection("promo_codes").doc(code).get();
         if (promoSnap.exists) {
             const promo = promoSnap.data();
@@ -4304,6 +4388,7 @@ async function applyCodeOrReferral() {
             validReferrerUserId = "";
             finalBill.refCode = "";
             finalBill.refDiscount = 0;
+            finalBill.actualRefDiscount = 0;
 
             const label = appliedPromo.discount_type === "percent"
                 ? `${appliedPromo.discount_value}% OFF`
@@ -4318,7 +4403,7 @@ async function applyCodeOrReferral() {
             return;
         }
 
-        // 2. Referral Code — Enforce One-Time Referral Lock per account (preserving all appRules)
+        // 2. Referral Code — Enforce One-Time Referral Lock per account
         const authUser = await getAuthUser();
         const eligibleSubtotal = getEligibleReferralAndWalletSubtotal();
         let minOrderRef = Number(appRules.min_order_for_referral || 300);
@@ -4333,7 +4418,6 @@ async function applyCodeOrReferral() {
 
         const refDocSnap = await db.collection("referral_codes").doc(code).get();
         if (refDocSnap.exists) {
-            // One-Time Referral Lock Check
             if (hasUsedReferralBefore) {
                 msg.innerHTML = `<i class="fas fa-lock"></i> Referral discount is valid only once per account and has already been used.`;
                 msg.style.color = "var(--danger)";
@@ -4372,6 +4456,7 @@ async function applyCodeOrReferral() {
         validReferrerUserId = "";
         finalBill.refCode = "";
         finalBill.refDiscount = 0;
+        finalBill.actualRefDiscount = 0;
         msg.innerHTML = `<i class="fas fa-times-circle"></i> Coupon or Referral code not matched. Please check and try again.`;
         msg.style.color = "var(--danger)";
         calculateFinalBill();
@@ -4390,6 +4475,7 @@ function removeAppliedCode() {
     validReferrerUserId = "";
     finalBill.refCode = "";
     finalBill.refDiscount = 0;
+    finalBill.actualRefDiscount = 0;
     finalBill.promoCode = "";
     finalBill.promoDiscount = 0;
 
@@ -4432,7 +4518,7 @@ function calculateFinalBill() {
         if (item.fulfillment === "home") isHomeCollection = true;
     });
 
-    // Home Sample Collection Charge (Respects appRules + Same Address & Slot = Free Clubbed Collection)
+    // Home Sample Collection Charge (+ Same Address & Slot = Free Clubbed Collection)
     const standardCollCharge = Number(appRules.home_collection_charge || 50);
     let collectionCharge = 0;
     let freeCollectionDiscount = 0;
@@ -4469,7 +4555,7 @@ function calculateFinalBill() {
         }
     }
 
-    // Daily Wallet Limit (Uses exact service rules values from appRules)
+    // Daily Wallet Limit
     const dailyWalletCap = orderIsVip ? Number(appRules.vip_max_wallet_use || 200) : Number(appRules.basic_max_wallet_use || 50);
     const remainingDailyWallet = Math.max(0, dailyWalletCap - walletUsedToday);
     updateDailyWalletHintNote(dailyWalletCap, remainingDailyWallet);
@@ -4503,7 +4589,6 @@ function calculateFinalBill() {
         promoDiscount = Math.min(promoDiscount, Math.max(0, subtotal - walletUsed));
     }
 
-    // Re-enforce One-Time Referral Lock if bookings snapshot loaded after code entry
     if (hasUsedReferralBefore && finalBill.refCode) {
         removeAppliedCode();
     }
@@ -4527,6 +4612,7 @@ function calculateFinalBill() {
     finalBill.vipDiscount = vipMemberDiscount;
     finalBill.freeCollectionDiscount = freeCollectionDiscount;
     finalBill.walletUsed = walletUsed;
+    finalBill.actualRefDiscount = actualRefDiscount;
     finalBill.promoDiscount = promoDiscount;
     finalBill.promoCode = promoCode;
     finalBill.totalPayable = totalPayable;
@@ -4594,10 +4680,20 @@ function calculateFinalBill() {
         }
     }
 
+    // Clear itemized Wallet / Referral / Promo discount breakdown in Checkout Summary
     const discRow = document.getElementById("summaryDiscountRow");
     const discTxt = document.getElementById("summaryDiscountTxt");
     if (discRow && discTxt) {
         if (extraDiscount > 0) {
+            const labelParts = [];
+            if (walletUsed > 0) labelParts.push(`Wallet ₹${Math.round(walletUsed)}`);
+            if (actualRefDiscount > 0) labelParts.push(`Referral${finalBill.refCode ? " (" + escapeHtml(finalBill.refCode) + ")" : ""} ₹${Math.round(actualRefDiscount)}`);
+            if (promoDiscount > 0) labelParts.push(`Promo${promoCode ? " (" + escapeHtml(promoCode) + ")" : ""} ₹${Math.round(promoDiscount)}`);
+
+            const leftLabelSpan = discRow.querySelector("span:first-child");
+            if (leftLabelSpan) {
+                leftLabelSpan.innerHTML = `<i class="fas fa-wallet"></i> ${labelParts.join(" + ")}`;
+            }
             discRow.style.display = "flex";
             discTxt.innerText = `-₹${Math.round(extraDiscount)}`;
         } else {
@@ -4666,7 +4762,7 @@ function validateCheckout() {
 }
 
 // =======================================================
-// 23. FINALIZE BOOKING (SINGLE MEMBER + VIP LOCK + CLUBBING)
+// 23. FINALIZE BOOKING (SAVES EXACT WALLET & REFERRAL DISCOUNTS + RECEIPT)
 // =======================================================
 function runWithTimeout(promise, ms = 3500) {
     return Promise.race([
@@ -4719,7 +4815,6 @@ async function finalizeBooking() {
         return;
     }
 
-    // Recompute bill right before submit to enforce daily wallet, referral lock & clubbing
     calculateFinalBill();
 
     const btn = document.getElementById("confirmBtn");
@@ -4747,8 +4842,8 @@ async function finalizeBooking() {
         const customUserId = localStorage.getItem("bhavya_user_id") || generateCustomUserId(accountHolderName || singleMember.name, bookingData.mobile);
 
         const allowSelf = String(appRules.allow_self_referral || "FALSE").toUpperCase() === "TRUE";
-        let appliedRefCode = (!hasUsedReferralBefore && finalBill.refCode) ? finalBill.refCode : "";
-        let appliedRefDiscount = (!hasUsedReferralBefore && appliedRefCode) ? Number(finalBill.refDiscount || 0) : 0;
+        let appliedRefCode = (!campActive && !hasUsedReferralBefore && finalBill.refCode) ? finalBill.refCode : "";
+        let appliedRefDiscount = (!campActive && !hasUsedReferralBefore && appliedRefCode) ? Number(finalBill.actualRefDiscount ?? finalBill.refDiscount ?? 0) : 0;
         let refUidForCompletion = appliedRefCode ? (validReferrerUid || "") : "";
         let refUserIdForCompletion = appliedRefCode ? (validReferrerUserId || "") : "";
 
@@ -4867,11 +4962,13 @@ async function finalizeBooking() {
             vip_discount: finalBill.vipDiscount,
             free_collection_discount: finalBill.freeCollectionDiscount,
             wallet_used: finalBill.walletUsed,
+            wallet_discount: finalBill.walletUsed,
             referral_discount: appliedRefDiscount,
             promo_code: finalBill.promoCode || "",
             promo_discount: finalBill.promoDiscount || 0,
             total_discount: (finalBill.mrpDiscount + finalBill.vipDiscount + finalBill.freeCollectionDiscount + finalBill.walletUsed + appliedRefDiscount + (finalBill.promoDiscount || 0)),
             referral_code: appliedRefCode,
+            referral_code_used: appliedRefCode,
             referrer_uid: refUidForCompletion,
             referrer_user_id: refUserIdForCompletion,
             referral_bonus_amount: appliedRefCode ? Number(appRules.referral_bonus || 50) : 0,
@@ -4960,6 +5057,18 @@ async function finalizeBooking() {
             ? `<div style="margin-bottom:12px;background:#ecfdf5;border:1px solid #86efac;color:#065f46;padding:10px 12px;border-radius:8px;font-size:13px;"><b>🤝 Same Visit / Clubbed Collection:</b> Linked with Order <b>#${escapeHtml(clubbedOrderId)}</b> (Same Address &amp; Slot — Collection Charge FREE).</div>`
             : "";
 
+        const emailDiscountsHtml = `
+            <div style="margin-top:12px;font-size:13px;line-height:1.75;background:#f8fafc;padding:11px 13px;border-radius:8px;border:1px dashed #cbd5e1;">
+                <div style="display:flex;justify-content:space-between;"><span>Package / Test Subtotal:</span><b>₹${Math.round(finalBill.subtotal)}</b></div>
+                <div style="display:flex;justify-content:space-between;"><span>Collection Charge:</span><b>${finalBill.collectionCharge > 0 ? "₹" + finalBill.collectionCharge : "FREE"}</b></div>
+                ${finalBill.walletUsed > 0 ? `<div style="display:flex;justify-content:space-between;color:#059669;"><span>Wallet Balance Discount:</span><b>-₹${Math.round(finalBill.walletUsed)}</b></div>` : ""}
+                ${appliedRefDiscount > 0 ? `<div style="display:flex;justify-content:space-between;color:#6d28d9;"><span>Referral Code Discount${appliedRefCode ? " (" + escapeHtml(appliedRefCode) + ")" : ""}:</span><b>-₹${Math.round(appliedRefDiscount)}</b></div>` : ""}
+                ${finalBill.promoDiscount > 0 ? `<div style="display:flex;justify-content:space-between;color:#059669;"><span>Promo Code Discount${finalBill.promoCode ? " (" + escapeHtml(finalBill.promoCode) + ")" : ""}:</span><b>-₹${Math.round(finalBill.promoDiscount)}</b></div>` : ""}
+                <div style="display:flex;justify-content:space-between;font-size:15.5px;color:#0056b3;border-top:1px solid #cbd5e1;margin-top:6px;padding-top:6px;">
+                    <b>Net Payable:</b><b>₹${finalNetPayable}</b>
+                </div>
+            </div>`;
+
         const confirmationHtml = `
             <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
                 <div style="background:#0056b3;color:#ffffff;padding:18px 24px;">
@@ -4981,7 +5090,7 @@ async function finalizeBooking() {
                         <thead><tr style="background:#f1f5f9;"><th style="padding:8px;text-align:left;">Test / Package</th><th style="padding:8px;text-align:right;">Amount</th></tr></thead>
                         <tbody>${itemsRowsHtml}</tbody>
                     </table>
-                    <p style="text-align:right;font-size:16px;margin-top:14px;"><b>Total Payable: ₹${finalNetPayable}</b></p>
+                    ${emailDiscountsHtml}
                     <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0;">
                     <p style="font-size:12px;color:#64748b;margin:0;">Bhavya Diagnostics • Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh • Helpline: 89501 12467</p>
                 </div>
@@ -5049,30 +5158,76 @@ async function finalizeBooking() {
 }
 
 // =======================================================
-// 24. MODALS, BOOK FOR OTHER MEMBER, VIP CLAIM & NAVIGATION
+// 24. RICH TEST/PACKAGE INFO MODALS, VIP CLAIM & NAVIGATION
 // =======================================================
+function buildRichServiceDetailsHtml(service) {
+    const badges = [];
+    if (service.service_category) {
+        badges.push(`<span style="background:#eff6ff;color:#1d4ed8;padding:4px 9px;border-radius:7px;font-weight:800;font-size:11px;">${escapeHtml(formatText(service.service_category))}</span>`);
+    }
+    if (service.number_of_test) {
+        badges.push(`<span style="background:#fef3c7;color:#b45309;padding:4px 9px;border-radius:7px;font-weight:800;font-size:11px;"><i class="fas fa-microscope"></i> ${escapeHtml(service.number_of_test)} Parameters</span>`);
+    }
+    const fastingVal = String(service.fasting || "").trim();
+    if (fastingVal) {
+        const fLbl = (fastingVal.toLowerCase().includes("fast") || fastingVal.toLowerCase().includes("empty")) ? fastingVal : `Fasting: ${fastingVal}`;
+        badges.push(`<span style="background:#fff7ed;color:#c2410c;padding:4px 9px;border-radius:7px;font-weight:800;font-size:11px;"><i class="fas fa-utensils"></i> ${escapeHtml(fLbl)}</span>`);
+    }
+    const reportVal = String(service.reporting_time || "").trim();
+    if (reportVal) {
+        const rLbl = reportVal.toLowerCase().includes("report") ? reportVal : `Report: ${reportVal}`;
+        badges.push(`<span style="background:#f0fdf4;color:#15803d;padding:4px 9px;border-radius:7px;font-weight:800;font-size:11px;"><i class="fas fa-clock"></i> ${escapeHtml(rLbl)}</span>`);
+    }
+
+    const headerMeta = badges.length > 0 ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:11px;">${badges.join("")}</div>` : "";
+
+    const basicP = formatPrice(service.basic_price || service.service_price);
+    const mrpP = formatPrice(service.service_price);
+    const vipP = formatPrice(service.vip_price || basicP);
+
+    const rateStrip = !isVipFreePackage(service.service_id)
+        ? `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px 11px;margin-bottom:11px;font-size:12px;color:#0f172a;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+            <span><strong>Basic Rate:</strong> ₹${basicP}</span>
+            ${mrpP > basicP ? `<span style="color:#64748b;">MRP: <del>₹${mrpP}</del></span>` : ""}
+            ${vipP < basicP ? `<span style="color:#b45309;font-weight:800;"><i class="fas fa-crown" style="color:#d97706;"></i> VIP: ₹${vipP}</span>` : ""}
+           </div>`
+        : "";
+
+    const descRaw = String(service.description || "").trim();
+    let bodyHtml = "";
+    if (descRaw !== "") {
+        let items = descRaw.split(/<br\s*\/?>|\n/i).filter(i => i.trim() !== "");
+        if (items.length === 1 && descRaw.includes(",")) items = descRaw.split(",").filter(i => i.trim() !== "");
+        bodyHtml = "<ul style='margin:0;padding-left:18px;'>" + items.map(i => `<li style="margin-bottom:6px; border-bottom:1px dashed #eee; padding-bottom:4px;">${escapeHtml(formatText(i.trim()))}</li>`).join("") + "</ul>";
+    } else {
+        const aka = String(service.second_name || "").trim();
+        bodyHtml = `<p style="margin:0;line-height:1.6;color:#475569;">${aka ? `<strong>Also Known As:</strong> ${escapeHtml(formatText(aka))}<br>` : ""}NABL accredited partner laboratory test processed under Bhavya Diagnostics Triple Protection quality verification.</p>`;
+    }
+
+    return headerMeta + rateStrip + bodyHtml;
+}
+
 function openModal(serviceId) {
     const service = findCatalogServiceById(serviceId);
     if (!service) return;
 
     document.getElementById("modalTitle").innerText = formatText(service.service_name);
-    let descRaw = String(service.description || "");
-    let formattedDesc = "<p style='text-align:center;'>No details available.</p>";
-    if (descRaw.trim() !== "") {
-        let items = descRaw.split(/<br\s*\/?>|\n/i).filter(i => i.trim() !== "");
-        formattedDesc = "<ul>" + items.map(i => `<li style="margin-bottom:6px; border-bottom:1px dashed #eee; padding-bottom:4px;">${escapeHtml(formatText(i.trim()))}</li>`).join("") + "</ul>";
-        if (service.number_of_test) {
-            formattedDesc = `<div style="background:#e0f2fe; color:#0284c7; padding:8px 12px; border-radius:8px; font-weight:bold; font-size:12px; margin-bottom:12px; display:inline-block;"><i class="fas fa-microscope"></i> Includes ${escapeHtml(service.number_of_test)} Parameters</div>` + formattedDesc;
-        }
-    }
-    document.getElementById("modalBody").innerHTML = formattedDesc;
+    document.getElementById("modalBody").innerHTML = buildRichServiceDetailsHtml(service);
     document.getElementById("infoModal").classList.add("active");
 }
 function closeModal() { document.getElementById("infoModal").classList.remove("active"); }
 
 window.openServiceDetailsById = function (serviceId) {
     const svc = findCatalogServiceById(serviceId);
-    if (!svc) return showToast("Details not available right now.", "error");
+    if (!svc) {
+        if (String(serviceId || "").toUpperCase() === "VIP-FREE-002") {
+            document.getElementById("modalTitle").innerText = "VIP Package: ECG + PFT + 50+ Body Parameters";
+            document.getElementById("modalBody").innerHTML = "<ul><li>ECG (Heart Screening)</li><li>PFT (Pulmonary Function Test)</li><li>50+ Body Composition Parameters Analysis</li></ul>";
+            document.getElementById("infoModal").classList.add("active");
+            return;
+        }
+        return showToast("Details loading or unavailable.", "error");
+    }
     const t = String(svc.service_type || "").toLowerCase().trim();
     if (t === "profile" || t === "package" || t === "discount_profile") {
         openModal(serviceId);
@@ -5082,13 +5237,21 @@ window.openServiceDetailsById = function (serviceId) {
 };
 
 window.showTestInfo = function (serviceId) {
-    let service = findCatalogServiceById(serviceId);
-    if (service && service.description && String(service.description).trim() !== "") {
-        document.getElementById("testInfoTitle").innerText = formatText(service.service_name);
-        document.getElementById("testInfoDesc").innerHTML = escapeHtml(String(service.description).trim()).replace(/\n/g, "<br>");
-        document.getElementById("testInfoModal").style.display = "flex";
+    const service = findCatalogServiceById(serviceId);
+    if (!service) {
+        showToast("Details loading or unavailable.", "error");
+        return;
+    }
+    const titleEl = document.getElementById("testInfoTitle");
+    const descEl = document.getElementById("testInfoDesc");
+    const modalEl = document.getElementById("testInfoModal");
+
+    if (titleEl && descEl && modalEl) {
+        titleEl.innerText = formatText(service.service_name);
+        descEl.innerHTML = buildRichServiceDetailsHtml(service);
+        modalEl.style.display = "flex";
     } else {
-        showToast("Details not available for this test.", "error");
+        openModal(serviceId);
     }
 };
 
@@ -5097,6 +5260,7 @@ function closeVipPromo() { document.getElementById("vipPromoModal").classList.re
 
 function goToVipPage() {
     closeVipPromo();
+    try { sessionStorage.removeItem("bhavya_vip_camp_mode"); } catch (e) {}
     window.location.href = "../vip/vip_member.html";
 }
 
@@ -5111,8 +5275,6 @@ function bookForAnotherMember() {
     const walletCb = document.getElementById("useWalletCb");
     if (walletCb) walletCb.checked = false;
 
-    // Keep previous selectedAddressId, selectedCollectionDate & selectedCollectionTime intact
-    // so Same-Visit Clubbed Collection automatically applies FREE collection for the 2nd member!
     const accStep2 = document.getElementById("accStep2");
     if (accStep2) accStep2.classList.remove("done");
     const accSum2 = document.getElementById("accSum2");
