@@ -34,6 +34,7 @@ const GOOGLE_REVIEW_URL = "https://www.google.com/maps/search/?api=1&query=Bhavy
 let isUserVip = false;
 let currentPlanStatus = "basic";
 let currentVipEntitlements = { discount_enabled: true, include_blood_pkg: true, include_ecg_pft_pkg: true };
+let hasDashTriggeredAutoExpiry = false;
 let currentAuthUser = null;
 let currentPatientDoc = null;
 let globalBookingsData = [];
@@ -76,7 +77,7 @@ let ticketsByUidMap = new Map();
 let ticketsByMobileMap = new Map();
 
 // =======================================================
-// 2. SECURITY, AVATAR, DETAILED AGE & FORMATTING HELPERS
+// 2. SECURITY, AVATAR, DETAILED AGE, VIP EXPIRY & HELPERS
 // =======================================================
 function escapeHtml(str) {
     return String(str || "")
@@ -93,6 +94,29 @@ function escapeRegex(str) {
 
 function normalizeOrderId(id) {
     return String(id || "").replace(/^#/, "").trim().toUpperCase();
+}
+
+function parseDashVipExpiryMillis(vd) {
+    if (!vd || typeof vd !== "object") return 0;
+    const explicitMs = Number(vd.end_timestamp_ms || 0);
+    if (explicitMs > 0) return explicitMs;
+
+    const raw = String(vd.end_date || vd.vip_end_date || "").trim();
+    if (!raw || /^(active|pending|n\/a|-|1 year|6 months)$/i.test(raw)) return 0;
+
+    let m = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59, 999).getTime();
+
+    m = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+    if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), 23, 59, 59, 999).getTime();
+
+    const parsed = Date.parse(raw);
+    if (!isNaN(parsed)) {
+        const d = new Date(parsed);
+        d.setHours(23, 59, 59, 999);
+        return d.getTime();
+    }
+    return 0;
 }
 
 function getDashDetailedAgeFromDob(dobStr) {
@@ -329,6 +353,21 @@ async function sendAutoEmail({ type = "contact", to, subject, html, replyTo = "c
         to: recipients,
         message: { subject: subject, html: html }
     }).catch(err => console.error("Auto email error:", err));
+}
+
+function queueDashPushNotification({ uid = "", mobile = "", title, body, url = "/patient_dashboard/patient_dashboard.html", type = "vip" }) {
+    if (!db || (!uid && !mobile)) return Promise.resolve();
+    return db.collection("push_notifications").add({
+        target: "user",
+        uid: String(uid || ""),
+        mobile: String(mobile || ""),
+        title: String(title || "Bhavya Diagnostics"),
+        body: String(body || ""),
+        url: String(url),
+        type: String(type),
+        status: "pending",
+        created_at: firebase.firestore.FieldValue.serverTimestamp()
+    }).catch(() => {});
 }
 
 function showToast(message, type = "success") {
@@ -666,7 +705,8 @@ async function logoutDashboard() {
 function isDashNotificationsEnabled() {
     const browserGranted = (typeof Notification !== "undefined" && Notification.permission === "granted");
     const docPushEnabled = !!(currentPatientDoc && currentPatientDoc.push_enabled === true);
-    return browserGranted || docPushEnabled;
+    const hasRecentNotifs = globalNotificationsList.length > 0;
+    return browserGranted || docPushEnabled || hasRecentNotifs;
 }
 
 function refreshDashNotificationBellVisibility() {
@@ -799,7 +839,7 @@ function openDashManagerSection(sectionType) {
 }
 
 // =======================================================
-// 4. SMART DASHBOARD SEARCH (ONLY ADD/ADDED + VIP BASIC & MRP COMP)
+// 4. SMART DASHBOARD SEARCH (INFO ICON ON EVERY TEST & PACKAGE)
 // =======================================================
 function handleGlobalSearch(e) {
     if (e.key === "Enter") executeGlobalSearch();
@@ -843,9 +883,10 @@ function handleDashLiveSearch() {
         const safeName = dashFormatText(s.service_name).replace(/'/g, "\\'").replace(/"/g, "&quot;");
         const safeType = String(s.service_type || "").replace(/'/g, "\\'");
 
+        const infoIconHtml = ` <i class="fas fa-info-circle" style="color:var(--primary);font-size:13px;cursor:pointer;margin-left:4px;vertical-align:middle;" onclick="event.stopPropagation(); showDashPopup('${sId}')" title="View test details"></i>`;
         const pkgBadge = isPkg
-            ? `<span style="background:#e0f2fe;color:#0284c7;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;margin-left:5px;">PACKAGE${s.number_of_test ? " • " + escapeHtml(s.number_of_test) + " Tests" : ""}</span> <i class="fas fa-info-circle" style="color:var(--primary);font-size:12px;cursor:pointer;margin-left:3px;" onclick="event.stopPropagation(); showDashPopup('${sId}')" title="View included tests"></i>`
-            : "";
+            ? `<span style="background:#e0f2fe;color:#0284c7;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;margin-left:5px;vertical-align:middle;">PACKAGE${s.number_of_test ? " • " + escapeHtml(s.number_of_test) + " Tests" : ""}</span>${infoIconHtml}`
+            : infoIconHtml;
 
         const includedNote = (isPkg && includesTag)
             ? `<div style="font-size:11px;color:#059669;font-weight:700;margin-top:2px;"><i class="fas fa-check-circle"></i> Includes this test</div>`
@@ -996,6 +1037,7 @@ function getLatestVipEditReqForMember(member) {
     const mNameLow = String(member.name || "").trim().toLowerCase();
 
     return dashVipEditRequests.find(r => {
+        if (String(r.request_type || "").toLowerCase() === "add_vip_member") return false;
         if (mid && r.member_id && String(r.member_id) === mid) return true;
         if (mNameLow && r.old_name && String(r.old_name).trim().toLowerCase() === mNameLow) return true;
         if (mNameLow && r.applied_name && String(r.applied_name).trim().toLowerCase() === mNameLow) return true;
@@ -1170,6 +1212,7 @@ window.submitDashVipEditRequest = async function () {
         const pUserId = pData.user_id || localStorage.getItem("bhavya_user_id") || currentAuthUser.uid;
 
         await db.collection("vip_edit_requests").add({
+            request_type: "edit_vip_member",
             uid: currentAuthUser.uid,
             user_id: pUserId,
             patient_name: pName,
@@ -1316,6 +1359,11 @@ function renderDashProfileMembersAndAddresses() {
     const addrSubEl = document.getElementById("dashOverviewAddrSub");
     if (addrSubEl) {
         addrSubEl.innerText = `${dashSavedAddresses.length} Saved Address${dashSavedAddresses.length === 1 ? "" : "es"}`;
+    }
+
+    const btnAddToVip = document.getElementById("btnDashAddMemberToVip");
+    if (btnAddToVip) {
+        btnAddToVip.style.display = isUserVip ? "flex" : "none";
     }
 
     const memListEl = document.getElementById("dashSavedMembersList");
@@ -1935,8 +1983,69 @@ async function saveProfilePhotoOnly() {
 }
 
 // =======================================================
-// 7. REAL-TIME FIRESTORE LISTENERS (INCLUDING RECENT 10 NOTIFICATIONS)
+// 7. REAL-TIME FIRESTORE LISTENERS (6M AUTO-EXPIRY + REJECTION BANNER)
 // =======================================================
+async function checkAndAutoExpireDashVip(user, patient) {
+    if (!db || !user || !patient || hasDashTriggeredAutoExpiry) return false;
+    const planRaw = String(patient.current_plan_status || patient.plan || "basic").toLowerCase().trim();
+    if (planRaw !== "vip") return false;
+
+    const expMs = parseDashVipExpiryMillis(patient.vip_details);
+    if (!expMs || Date.now() <= expMs) return false;
+
+    hasDashTriggeredAutoExpiry = true;
+    try {
+        const unlockedMembers = Array.isArray(patient.saved_members)
+            ? patient.saved_members.map(m => ({ ...m, is_vip_member: false, vip_locked: false }))
+            : [];
+
+        const endLabel = (patient.vip_details && (patient.vip_details.end_date || patient.vip_details.vip_end_date)) || "expiry date";
+        const expiryMsg = `Your 6-month Bhavya VIP Membership expired on ${endLabel} and your account has been automatically converted to Standard Basic plan. Renew anytime to enjoy up to 50% OFF again!`;
+
+        await db.collection("patients").doc(user.uid).set({
+            current_plan_status: "basic",
+            plan: "basic",
+            isVip: false,
+            vipMembers: [],
+            saved_members: unlockedMembers,
+            vip_details: { ...(patient.vip_details || {}), vip_status: "expired" },
+            vip_expiry_notice: expiryMsg,
+            vip_expired_at: firebase.firestore.FieldValue.serverTimestamp(),
+            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+
+        localStorage.setItem("bhavya_plan_cache", "basic");
+
+        queueDashPushNotification({
+            uid: user.uid,
+            mobile: patient.mobile || patient.mobile_number || user.phoneNumber || "",
+            title: "VIP Membership Expired — Converted to Basic",
+            body: `Your 6-month Bhavya VIP Membership expired on ${endLabel}. Your account is now on Basic plan.`,
+            url: "/vip/vip_member.html",
+            type: "vip_expired"
+        });
+
+        showToast("Your 6-month VIP plan has expired & converted to Basic.", "info");
+        return true;
+    } catch (err) {
+        console.error("Dashboard VIP auto-expiry error:", err);
+        hasDashTriggeredAutoExpiry = false;
+        return false;
+    }
+}
+
+window.dismissDashVipNotice = async function () {
+    const banner = document.getElementById("dashVipRejectionBanner");
+    if (banner) banner.style.display = "none";
+    if (!db || !currentAuthUser) return;
+    try {
+        await db.collection("patients").doc(currentAuthUser.uid).set({
+            vip_rejection_notice: "",
+            vip_expiry_notice: ""
+        }, { merge: true });
+    } catch (e) {}
+};
+
 function startRealtimeDashboard(user) {
     if (!db || !user) return;
     [
@@ -1978,6 +2087,10 @@ function startRealtimeDashboard(user) {
                 };
                 await patientRef.set(patient, { merge: true });
             }
+
+            // Auto-convert expired 6-month VIP to Basic
+            const didExpireNow = await checkAndAutoExpireDashVip(user, patient);
+            if (didExpireNow) return;
 
             currentPatientDoc = patient;
             refreshDashNotificationBellVisibility();
@@ -2038,6 +2151,26 @@ function startRealtimeDashboard(user) {
             const pendingWarnEl = document.getElementById("dashPendingVipWarning");
             if (pendingWarnEl) {
                 pendingWarnEl.style.display = (planRaw === "pending") ? "flex" : "none";
+            }
+
+            // Show Admin VIP Rejection / 6-Month Expiry Alert Banner
+            const rejBanner = document.getElementById("dashVipRejectionBanner");
+            const rejText = document.getElementById("dashVipRejectionText");
+            const rejIcon = document.getElementById("dashVipRejIcon");
+            if (rejBanner && rejText) {
+                if (planRaw === "basic" && patient.vip_rejection_notice) {
+                    rejBanner.classList.remove("expiry");
+                    if (rejIcon) { rejIcon.className = "fas fa-exclamation-circle"; rejIcon.style.color = "#dc2626"; }
+                    rejText.innerHTML = `<strong>VIP Request Update:</strong> ${escapeHtml(patient.vip_rejection_notice)}`;
+                    rejBanner.style.display = "flex";
+                } else if (planRaw === "basic" && patient.vip_expiry_notice) {
+                    rejBanner.classList.add("expiry");
+                    if (rejIcon) { rejIcon.className = "fas fa-clock"; rejIcon.style.color = "#d97706"; }
+                    rejText.innerHTML = `<strong>VIP Plan Expired (6 Months):</strong> ${escapeHtml(patient.vip_expiry_notice)}`;
+                    rejBanner.style.display = "flex";
+                } else {
+                    rejBanner.style.display = "none";
+                }
             }
 
             const isDiscountOnly = isUserVip && !currentVipEntitlements.include_blood_pkg && !currentVipEntitlements.include_ecg_pft_pkg;
@@ -2319,7 +2452,7 @@ function renderSupportTicketsList() {
 }
 
 // =======================================================
-// 10. VIP ENTITLEMENT-AWARE PACKAGES & UNLIMITED MEMBERS MODAL
+// 10. VIP ENTITLEMENT-AWARE PACKAGES (6 MONTHS) & MEMBERS MODAL
 // =======================================================
 function renderVipPackagesSection(patient, pName, pUserId) {
     const cardBox = document.getElementById("vipPackagesCard");
@@ -2347,10 +2480,10 @@ function renderVipPackagesSection(patient, pName, pUserId) {
 
     safeSetText(
         "vd-plan-type",
-        `${memberCount} Member${memberCount > 1 ? "s" : ""} ${isDiscountOnly ? "Discount-Only VIP" : (memberCount >= 2 ? "Family VIP Plan" : "Individual VIP Plan")}`
+        `${memberCount} Member${memberCount > 1 ? "s" : ""} ${isDiscountOnly ? "Discount-Only VIP" : (memberCount >= 2 ? "Family VIP" : "Individual VIP")} (6 Months)`
     );
     safeSetText("vd-start", vd.start_date || vd.vip_start_date || (isUserVip ? "Active" : "Pending"));
-    safeSetText("vd-end", vd.end_date || vd.vip_end_date || (isUserVip ? "Active" : "Pending"));
+    safeSetText("vd-end", vd.end_date || vd.vip_end_date || (isUserVip ? "6 Months" : "Pending"));
 
     const pkgStatusBox = document.getElementById("vd-pkg-status");
     if (pkgStatusBox) {
@@ -2397,7 +2530,7 @@ function renderVipPackagesSection(patient, pName, pUserId) {
     cardBox.style.display = "block";
     if (validityMini) {
         const endStr = vd.end_date || vd.vip_end_date || "";
-        validityMini.innerText = `${memberCount} Member${memberCount > 1 ? "s" : ""} Plan${endStr ? " • Valid till " + endStr : ""}${ent.discount_enabled ? " • Up to 50% OFF on Tests" : ""}`;
+        validityMini.innerText = `${memberCount} Member${memberCount > 1 ? "s" : ""} 6-Month Plan${endStr ? " • Valid till " + endStr : ""}${ent.discount_enabled ? " • Up to 50% OFF on Tests" : ""}`;
     }
 
     const buildMemberRows = (pkgId, claimedListLower, btnBg) => {
@@ -2445,7 +2578,7 @@ function renderVipPackagesSection(patient, pName, pUserId) {
         grid.innerHTML = `
             <div class="vip-pkg-item" style="background:rgba(16,185,129,0.14); border-color:rgba(52,211,153,0.4);">
                 <div>
-                    <h5 style="color:#34d399;"><span>🏷️ VIP Discount Membership Active</span></h5>
+                    <h5 style="color:#34d399;"><span>🏷️ VIP Discount Membership Active (6 Months)</span></h5>
                     <p>You enjoy exclusive VIP discounted rates (up to 50% OFF) on 700+ NABL blood tests &amp; packages for <strong>${escapeHtml(activeMembers.join(", "))}</strong>.</p>
                 </div>
                 <button class="vip-pkg-claim-btn" style="background:#facc15; color:#0f172a; width:max-content; padding:8px 14px;" onclick="window.location.href='../booking/booking.html'">
@@ -2504,6 +2637,7 @@ function handleVipCardClick() {
     if (isUserVip) {
         document.getElementById("vip-details-modal").style.display = "block";
     } else {
+        try { sessionStorage.removeItem("bhavya_vip_camp_mode"); } catch (e) {}
         window.location.href = "../vip/vip_member.html";
     }
 }
@@ -2559,6 +2693,24 @@ function normalizeBookingDoc(docId, d) {
     const fullAddress = [d.address, d.area, d.city, d.pincode].filter(Boolean).join(", ");
     const createdTs = getTimestampMillis(d.created_at || d.date);
 
+    // Support all possible discount field names saved by booking.js / admin.js
+    const walletUsed = Number(d.wallet_used ?? d.wallet_discount ?? d.wallet_deducted ?? d.wallet_amount ?? 0) || 0;
+    const referralDiscount = Number(d.referral_discount ?? d.ref_discount ?? d.referral_bonus_discount ?? 0) || 0;
+    const referralCode = String(d.referral_code_used || d.referral_code || d.applied_referral_code || "").trim().toUpperCase();
+    const promoDiscount = Number(d.promo_discount ?? d.coupon_discount ?? 0) || 0;
+    const promoCode = String(d.promo_code || d.promo_code_used || d.coupon_code || "").trim().toUpperCase();
+    const collectionCharge = Number(d.collection_charge ?? 0) || 0;
+    const finalPayable = Number(d.final_total ?? d.final_payable ?? 0) || 0;
+
+    const itemsSum = items.reduce((sum, it) => sum + ((Number(it.price || 0)) * (Number(it.qty || 1))), 0);
+    let computedSubtotal = Number(d.subtotal ?? 0) || 0;
+    const totalAppliedDisc = walletUsed + referralDiscount + promoDiscount;
+    if (computedSubtotal <= 0) {
+        computedSubtotal = itemsSum > 0 ? itemsSum : Math.max(0, finalPayable - collectionCharge + totalAppliedDisc);
+    } else if (itemsSum > 0 && computedSubtotal === finalPayable && totalAppliedDisc > 0 && itemsSum > finalPayable) {
+        computedSubtotal = itemsSum;
+    }
+
     return {
         order_id: d.order_id || docId,
         date: formatFirestoreDate(d.created_at || d.date),
@@ -2576,23 +2728,24 @@ function normalizeBookingDoc(docId, d) {
         collection_date: collDate,
         collection_time: collTime,
         cart_items: items,
-        subtotal: Number(d.subtotal ?? d.final_total ?? d.final_payable ?? 0),
-        total_mrp: Number(d.total_mrp ?? 0),
-        collection_charge: Number(d.collection_charge ?? 0),
-        mrp_discount: Number(d.mrp_discount ?? 0),
-        vip_discount: Number(d.vip_discount ?? 0),
-        free_collection_discount: Number(d.free_collection_discount ?? 0),
-        wallet_used: Number(d.wallet_used ?? 0),
-        referral_discount: Number(d.referral_discount ?? 0),
-        promo_discount: Number(d.promo_discount ?? 0),
-        promo_code: d.promo_code || "",
-        total_discount: Number(d.total_discount ?? ((Number(d.wallet_used) || 0) + (Number(d.referral_discount) || 0) + (Number(d.promo_discount) || 0))),
+        subtotal: computedSubtotal,
+        total_mrp: Number(d.total_mrp ?? 0) || 0,
+        collection_charge: collectionCharge,
+        mrp_discount: Number(d.mrp_discount ?? 0) || 0,
+        vip_discount: Number(d.vip_discount ?? 0) || 0,
+        free_collection_discount: Number(d.free_collection_discount ?? 0) || 0,
+        wallet_used: walletUsed,
+        referral_discount: referralDiscount,
+        referral_code: referralCode,
+        promo_discount: promoDiscount,
+        promo_code: promoCode,
+        total_discount: Number(d.total_discount ?? totalAppliedDisc) || totalAppliedDisc,
         pricing_tier: String(d.pricing_tier || "basic").toUpperCase(),
         booking_source: String(d.booking_source || "online").toLowerCase(),
         camp_area: d.camp_area || "",
         is_clubbed_visit: !!d.is_clubbed_visit,
         clubbed_with_order_id: d.clubbed_with_order_id || "",
-        final_payable: Number(d.final_total ?? d.final_payable ?? 0),
+        final_payable: finalPayable,
         fulfillment: d.fulfillment || (items.some(i => i.fulfillment === "home") ? "home" : "center"),
         address: fullAddress || "Center / Camp Walk-in",
         slot: slotDisplay,
@@ -3065,16 +3218,24 @@ function renderBookingCards(bookings) {
                 ${hasRepeatableItems ? `<button type="button" class="btn-book-again" onclick="bookAgainOrder('${safeOrderIdEsc}')"><i class="fas fa-redo-alt"></i> Book Again</button>` : ""}
             </div>`;
 
-        // Wallet / Promo Discount lines inside Booking Details Card
+        // Wallet, Referral & Promo Discount Breakdown inside Booking Card
         let billDiscountLinesHtml = "";
+        if (bk.wallet_used > 0 || bk.promo_discount > 0 || bk.referral_discount > 0 || bk.collection_charge > 0) {
+            billDiscountLinesHtml += `<div style="display:flex; justify-content:space-between; font-weight:600; color:#475569; margin-bottom:4px;"><span>Test Subtotal:</span><span>₹${bk.subtotal}</span></div>`;
+        }
+        if (bk.collection_charge > 0) {
+            billDiscountLinesHtml += `<div style="display:flex; justify-content:space-between; font-weight:600; color:#475569; margin-bottom:4px;"><span>Collection Charge:</span><span>+₹${bk.collection_charge}</span></div>`;
+        }
         if (bk.wallet_used > 0) {
             billDiscountLinesHtml += `<div style="display:flex; justify-content:space-between; font-weight:700; color:#059669; margin-bottom:4px;"><span><i class="fas fa-wallet"></i> Wallet Discount:</span><span>-₹${bk.wallet_used}</span></div>`;
         }
-        if (bk.promo_discount > 0) {
-            billDiscountLinesHtml += `<div style="display:flex; justify-content:space-between; font-weight:700; color:#6d28d9; margin-bottom:4px;"><span>Promo${bk.promo_code ? " (" + escapeHtml(bk.promo_code) + ")" : ""}:</span><span>-₹${bk.promo_discount}</span></div>`;
-        }
         if (bk.referral_discount > 0) {
-            billDiscountLinesHtml += `<div style="display:flex; justify-content:space-between; font-weight:700; color:#6d28d9; margin-bottom:4px;"><span>Referral Discount:</span><span>-₹${bk.referral_discount}</span></div>`;
+            billDiscountLinesHtml += `<div style="display:flex; justify-content:space-between; font-weight:700; color:#6d28d9; margin-bottom:4px;"><span><i class="fas fa-gift"></i> Referral Discount${bk.referral_code ? " (" + escapeHtml(bk.referral_code) + ")" : ""}:</span><span>-₹${bk.referral_discount}</span></div>`;
+        } else if (bk.referral_code) {
+            billDiscountLinesHtml += `<div style="display:flex; justify-content:space-between; font-weight:700; color:#6d28d9; margin-bottom:4px;"><span><i class="fas fa-gift"></i> Referral Code Applied:</span><span>${escapeHtml(bk.referral_code)}</span></div>`;
+        }
+        if (bk.promo_discount > 0) {
+            billDiscountLinesHtml += `<div style="display:flex; justify-content:space-between; font-weight:700; color:#6d28d9; margin-bottom:4px;"><span><i class="fas fa-tag"></i> Promo${bk.promo_code ? " (" + escapeHtml(bk.promo_code) + ")" : ""}:</span><span>-₹${bk.promo_discount}</span></div>`;
         }
 
         // 30-Minute Reschedule Button / Closed Notice
@@ -3142,7 +3303,7 @@ function renderBookingCards(bookings) {
             </div>
             <div style="background:#f8fafc; border:1px dashed var(--border); border-radius:10px; padding:11px 12px; font-size:12px;">
                 ${billDiscountLinesHtml}
-                <div style="display:flex; justify-content:space-between; font-weight:800; font-size:14.5px; color:var(--text-main); align-items:center;">
+                <div style="display:flex; justify-content:space-between; font-weight:800; font-size:14.5px; color:var(--text-main); align-items:center; ${billDiscountLinesHtml ? "border-top:1px solid #e2e8f0; padding-top:6px; margin-top:4px;" : ""}">
                     <span>Total Payable:</span> <span>₹${bk.final_payable}${paymentBadge}</span>
                 </div>
             </div>
@@ -3153,7 +3314,7 @@ function renderBookingCards(bookings) {
 }
 
 // =======================================================
-// 12. PRINTABLE DIAGNOSTIC BILL / PAYMENT RECEIPT
+// 12. PRINTABLE DIAGNOSTIC BILL / RECEIPT (WITH WALLET & REFERRAL DISCOUNTS)
 // =======================================================
 function openBillPreview(orderId) {
     const bk = globalBookingsData.find(b => normalizeOrderId(b.order_id) === normalizeOrderId(orderId));
@@ -3190,6 +3351,8 @@ function openBillPreview(orderId) {
                 <td style="padding:8px 6px; border-bottom:1px solid #e2e8f0; text-align:right; font-weight:700;">₹${lineTotal}</td>
             </tr>`;
     }).join("");
+
+    const totalExtraDiscounts = bk.wallet_used + bk.referral_discount + bk.promo_discount;
 
     const billHtml = `
         <div class="receipt-sheet" style="font-family:'Inter',Arial,sans-serif; color:#0f172a;">
@@ -3236,12 +3399,15 @@ function openBillPreview(orderId) {
                 <tbody>${rowsHtml}</tbody>
             </table>
 
-            <div style="border-top:1.5px dashed #cbd5e1; padding-top:10px; font-size:12px; line-height:1.7;">
+            <div style="border-top:1.5px dashed #cbd5e1; padding-top:10px; font-size:12px; line-height:1.75;">
+                ${bk.total_mrp > bk.subtotal ? `<div style="display:flex; justify-content:space-between; color:#64748b;"><span>Total MRP:</span><span><del>₹${bk.total_mrp}</del></span></div>` : ""}
                 <div style="display:flex; justify-content:space-between;"><span>Package / Test Subtotal:</span><strong>₹${bk.subtotal}</strong></div>
                 <div style="display:flex; justify-content:space-between;"><span>Collection Charge:</span><strong>${bk.collection_charge > 0 ? "₹" + bk.collection_charge : (bk.is_clubbed_visit ? "FREE (Clubbed Visit)" : "FREE")}</strong></div>
-                ${bk.wallet_used > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669;"><span>Wallet Discount Used:</span><strong>-₹${bk.wallet_used}</strong></div>` : ""}
-                ${bk.promo_discount > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669;"><span>Promo Discount${bk.promo_code ? " (" + escapeHtml(bk.promo_code) + ")" : ""}:</span><strong>-₹${bk.promo_discount}</strong></div>` : ""}
-                ${bk.referral_discount > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669;"><span>Referral Discount:</span><strong>-₹${bk.referral_discount}</strong></div>` : ""}
+                ${bk.vip_discount > 0 ? `<div style="display:flex; justify-content:space-between; color:#b45309;"><span>VIP Member Savings (Included in Rates):</span><strong>₹${bk.vip_discount} Saved</strong></div>` : ""}
+                ${bk.wallet_used > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669; font-weight:700;"><span>Wallet Balance Discount:</span><strong>-₹${bk.wallet_used}</strong></div>` : ""}
+                ${bk.referral_discount > 0 ? `<div style="display:flex; justify-content:space-between; color:#6d28d9; font-weight:700;"><span>Referral Code Discount${bk.referral_code ? " (" + escapeHtml(bk.referral_code) + ")" : ""}:</span><strong>-₹${bk.referral_discount}</strong></div>` : (bk.referral_code ? `<div style="display:flex; justify-content:space-between; color:#6d28d9; font-weight:700;"><span>Referral Code Applied:</span><strong>${escapeHtml(bk.referral_code)}</strong></div>` : "")}
+                ${bk.promo_discount > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669; font-weight:700;"><span>Promo Code Discount${bk.promo_code ? " (" + escapeHtml(bk.promo_code) + ")" : ""}:</span><strong>-₹${bk.promo_discount}</strong></div>` : ""}
+                ${totalExtraDiscounts > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669; font-weight:800; background:#ecfdf5; padding:4px 8px; border-radius:6px; margin:4px 0;"><span>Total Extra Discounts Applied:</span><span>-₹${totalExtraDiscounts}</span></div>` : ""}
                 <div style="display:flex; justify-content:space-between; font-size:15px; font-weight:900; color:#0056b3; border-top:1px solid #cbd5e1; margin-top:6px; padding-top:8px;">
                     <span>Net Payable (${payStatus}):</span>
                     <span>₹${bk.final_payable}</span>
@@ -3548,7 +3714,7 @@ async function submitCancelOrder() {
             const pData = pSnap.data();
             const updates = {};
 
-            const walletUsedAmt = Number(oData.wallet_used || 0);
+            const walletUsedAmt = Number(oData.wallet_used ?? oData.wallet_discount ?? 0);
             if (walletUsedAmt > 0) {
                 const curBal = Number(pData.current_wallet_balance ?? pData.wallet_balance ?? 0);
                 updates.current_wallet_balance = curBal + walletUsedAmt;
@@ -3882,8 +4048,7 @@ async function submitFeedback() {
 }
 
 // =======================================================
-// 15. VIP SPECIAL OFFERS & TRENDING PACKAGES
-// (ONLY ADD / ADDED + VIP COMPARISON WITH BASIC & MRP)
+// 15. VIP SPECIAL OFFERS, TRENDING PACKAGES & RICH TEST DETAILS MODAL
 // =======================================================
 function loadDashboardPackages() {
     try {
@@ -4091,18 +4256,60 @@ window.updateDashCartQty = function (id, change, price, name, type) {
     renderDashboardPackages(dashCurrentSubCat);
 };
 
+// RICH TEST & PACKAGE INFO MODAL (WORKS FOR EVERY SINGLE TEST & PACKAGE)
 window.showDashPopup = function (id) {
-    let srv = dashAllServices.find(s => String(s.service_id).toUpperCase() === String(id).toUpperCase());
-    if (srv && srv.description) {
+    const cleanId = String(id || "").toUpperCase();
+    const srv = dashAllServices.find(s => String(s.service_id || "").toUpperCase() === cleanId);
+
+    if (srv) {
         document.getElementById("dashModalTitle").innerText = dashFormatText(srv.service_name);
-        let items = String(srv.description).split(/<br\s*\/?>|\n/i).filter(i => i.trim() !== "");
-        let html = "<ul>" + items.map(i => `<li style="margin-bottom:5px;border-bottom:1px dashed #eee;padding-bottom:4px;">${escapeHtml(dashFormatText(i.trim()))}</li>`).join("") + "</ul>";
-        if (srv.number_of_test) {
-            html = `<div style="background:#e0f2fe;color:#0284c7;padding:7px 12px;border-radius:8px;font-weight:bold;font-size:12px;margin-bottom:12px;display:inline-block;"><i class="fas fa-microscope"></i> Includes ${escapeHtml(srv.number_of_test)} Parameters</div>` + html;
+
+        const badges = [];
+        if (srv.service_category) {
+            badges.push(`<span style="background:#eff6ff;color:#1d4ed8;padding:4px 9px;border-radius:7px;font-weight:800;font-size:11px;">${escapeHtml(dashFormatText(srv.service_category))}</span>`);
         }
-        document.getElementById("dashModalDesc").innerHTML = html;
+        if (srv.number_of_test) {
+            badges.push(`<span style="background:#fef3c7;color:#b45309;padding:4px 9px;border-radius:7px;font-weight:800;font-size:11px;"><i class="fas fa-microscope"></i> ${escapeHtml(srv.number_of_test)} Parameters</span>`);
+        }
+        const fastingVal = String(srv.fasting || "").trim();
+        if (fastingVal) {
+            const fLbl = (fastingVal.toLowerCase().includes("fast") || fastingVal.toLowerCase().includes("empty")) ? fastingVal : `Fasting: ${fastingVal}`;
+            badges.push(`<span style="background:#fff7ed;color:#c2410c;padding:4px 9px;border-radius:7px;font-weight:800;font-size:11px;"><i class="fas fa-utensils"></i> ${escapeHtml(fLbl)}</span>`);
+        }
+        const reportVal = String(srv.reporting_time || "").trim();
+        if (reportVal) {
+            const rLbl = reportVal.toLowerCase().includes("report") ? reportVal : `Report: ${reportVal}`;
+            badges.push(`<span style="background:#f0fdf4;color:#15803d;padding:4px 9px;border-radius:7px;font-weight:800;font-size:11px;"><i class="fas fa-clock"></i> ${escapeHtml(rLbl)}</span>`);
+        }
+
+        const headerMeta = badges.length > 0 ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:11px;">${badges.join("")}</div>` : "";
+
+        const basicP = dashFormatPrice(srv.basic_price || srv.service_price);
+        const mrpP = dashFormatPrice(srv.service_price);
+        const vipP = dashFormatPrice(srv.vip_price || basicP);
+
+        const rateStrip = !isVipFreeServiceId(srv.service_id)
+            ? `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px 11px;margin-bottom:11px;font-size:12px;color:#0f172a;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                <span><strong>Basic Rate:</strong> ₹${basicP}</span>
+                ${mrpP > basicP ? `<span style="color:#64748b;">MRP: <del>₹${mrpP}</del></span>` : ""}
+                ${vipP < basicP ? `<span style="color:#b45309;font-weight:800;"><i class="fas fa-crown" style="color:#d97706;"></i> VIP: ₹${vipP}</span>` : ""}
+               </div>`
+            : "";
+
+        const descRaw = String(srv.description || "").trim();
+        let bodyHtml = "";
+        if (descRaw !== "") {
+            let items = descRaw.split(/<br\s*\/?>|\n/i).filter(i => i.trim() !== "");
+            if (items.length === 1 && descRaw.includes(",")) items = descRaw.split(",").filter(i => i.trim() !== "");
+            bodyHtml = "<ul style='margin:0;padding-left:18px;'>" + items.map(i => `<li style="margin-bottom:5px;border-bottom:1px dashed #eee;padding-bottom:4px;">${escapeHtml(dashFormatText(i.trim()))}</li>`).join("") + "</ul>";
+        } else {
+            const aka = String(srv.second_name || "").trim();
+            bodyHtml = `<p style="margin:0;line-height:1.6;color:#475569;">${aka ? `<strong>Also Known As:</strong> ${escapeHtml(dashFormatText(aka))}<br>` : ""}NABL accredited partner laboratory test processed under Bhavya Diagnostics Triple Protection quality verification.</p>`;
+        }
+
+        document.getElementById("dashModalDesc").innerHTML = headerMeta + rateStrip + bodyHtml;
         document.getElementById("dashboardInfoModal").style.display = "flex";
-    } else if (String(id).toUpperCase() === "VIP-FREE-002") {
+    } else if (cleanId === "VIP-FREE-002") {
         document.getElementById("dashModalTitle").innerText = "VIP Package: ECG + PFT + 50+ Body Parameters";
         document.getElementById("dashModalDesc").innerHTML = "<ul><li>ECG (Heart Screening)</li><li>PFT (Pulmonary Function Test)</li><li>50+ Body Composition Parameters Analysis</li></ul>";
         document.getElementById("dashboardInfoModal").style.display = "flex";
@@ -4112,6 +4319,7 @@ window.showDashPopup = function (id) {
 };
 
 window.openVipPromo = function () {
+    try { sessionStorage.removeItem("bhavya_vip_camp_mode"); } catch (e) {}
     window.location.href = "../vip/vip_member.html";
 };
 
@@ -4126,7 +4334,7 @@ window.copyDashReferralCode = function () {
 };
 
 // =======================================================
-// 16. PROFESSIONAL VIP PRIVILEGE ID CARD (UNLIMITED MEMBERS)
+// 16. PROFESSIONAL VIP PRIVILEGE ID CARD (6 MONTHS • UNLIMITED MEMBERS)
 // =======================================================
 function generateAndShowVipCard() {
     document.getElementById("vip-details-modal").style.display = "none";
@@ -4150,7 +4358,7 @@ function generateAndShowVipCard() {
     document.getElementById("vc-ref").innerText = refCode;
 
     document.getElementById("vc-start").innerText = vd.start_date || vd.vip_start_date || document.getElementById("vd-start").innerText || "Active";
-    document.getElementById("vc-end").innerText = vd.end_date || vd.vip_end_date || document.getElementById("vd-end").innerText || "Active";
+    document.getElementById("vc-end").innerText = vd.end_date || vd.vip_end_date || document.getElementById("vd-end").innerText || "6 Months";
 
     const membersArr = (Array.isArray(pData.vipMembers) && pData.vipMembers.length > 0) ? pData.vipMembers : [name];
     const mCount = Number(pData.vip_member_count || vd.member_count || membersArr.length || 1);
@@ -4160,8 +4368,8 @@ function generateAndShowVipCard() {
     const planBadge = document.getElementById("vc-plan-badge");
     if (planBadge) {
         planBadge.innerText = isDiscountOnly
-            ? `${mCount}M DISCOUNT VIP`
-            : (mCount >= 2 ? `${mCount} MEMBERS PLAN` : "1 MEMBER PLAN");
+            ? `${mCount}M DISCOUNT • 6M VIP`
+            : (mCount >= 2 ? `${mCount} MEMBERS • 6M VIP` : "1 MEMBER • 6M VIP");
     }
 
     const memHtml = activeMembers.map((m, idx) => {
@@ -4191,7 +4399,7 @@ function downloadVipCard() {
 
     html2canvas(cardElement, { scale: 3, backgroundColor: null, useCORS: true, logging: false }).then(canvas => {
         let link = document.createElement("a");
-        link.download = `BhavyaDiagnostics_VIP_ID_Card_${name.replace(/\s+/g, "_")}.png`;
+        link.download = `BhavyaDiagnostics_6M_VIP_ID_Card_${name.replace(/\s+/g, "_")}.png`;
         link.href = canvas.toDataURL("image/png");
         link.click();
 
@@ -4199,7 +4407,7 @@ function downloadVipCard() {
         setTimeout(() => {
             btn.innerHTML = originalText;
             btn.disabled = false;
-            showToast("VIP ID Card downloaded successfully!", "success");
+            showToast("6-Month VIP ID Card downloaded successfully!", "success");
         }, 1800);
     }).catch((err) => {
         console.error("Card download error:", err);
