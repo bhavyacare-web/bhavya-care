@@ -226,7 +226,7 @@
             cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
         }
 
-        /* PENDING VIP WARNING */
+        /* PENDING VIP WARNING & REJECTION/EXPIRY NOTIFICATION BANNER */
         .dash-vip-warning {
             display: none; align-items: flex-start; gap: 10px;
             background: #fffbeb; border: 1.5px solid #f59e0b; color: #92400e;
@@ -234,6 +234,22 @@
             margin-bottom: 16px; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.12);
         }
         .dash-vip-warning i { color: #d97706; font-size: 17px; margin-top: 2px; flex-shrink: 0; }
+
+        .dash-vip-rejection {
+            display: none; align-items: flex-start; justify-content: space-between; gap: 10px;
+            background: #fef2f2; border: 1.5px solid #f87171; color: #991b1b;
+            padding: 12px 14px; border-radius: 14px; font-size: 12.5px; line-height: 1.5;
+            margin-bottom: 16px; box-shadow: 0 4px 12px rgba(239, 68, 68, 0.12);
+        }
+        .dash-vip-rejection.expiry {
+            background: #fffbeb; border-color: #f59e0b; color: #92400e;
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.12);
+        }
+        .dash-vip-rej-close {
+            background: rgba(255,255,255,0.85); border: 1px solid #fca5a5; color: #991b1b;
+            width: 26px; height: 26px; border-radius: 50%; font-size: 12px; font-weight: 800;
+            cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+        }
 
         /* ===================================================== */
         /* DISTINCT HIGHLIGHTED SEARCH BAR                       */
@@ -421,6 +437,21 @@
         .vip-pkg-claim-btn { border: none; padding: 6px 11px; border-radius: 7px; font-size: 11px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
         .vip-pkg-claim-btn:disabled { cursor: not-allowed; opacity: 0.75; }
 
+        .btn-add-vip-member-dash {
+            background: linear-gradient(135deg, #f59e0b 0%, #eab308 100%);
+            color: #0f172a;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 11.5px;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+
         /* EXCLUSIVE VIP SPECIAL OFFERS */
         .vip-offers-box { display: none; background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border: 1.5px solid #f59e0b; padding: 16px 18px; border-radius: 20px; margin-bottom: 20px; box-shadow: 0 6px 20px rgba(245, 158, 11, 0.12); }
 
@@ -607,7 +638,7 @@
         @keyframes slideUpToast { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
         @keyframes fadeOutToast { from { opacity: 1; } to { opacity: 0; } }
 
-        /* PROFESSIONAL VIP PRIVILEGE ID CARD */
+        /* PROFESSIONAL VIP PRIVILEGE ID CARD (6 MONTHS) */
         .vip-card-wrapper { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.88); z-index: 9999; align-items: center; justify-content: center; backdrop-filter: blur(6px); padding: 16px; overflow-y: auto; }
         .vip-card-wrapper.active { display: flex; }
         .vip-card-modal-inner { width: 100%; max-width: 400px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
@@ -620,7 +651,7 @@
         .vip-brand-title { font-family: 'Outfit', sans-serif; font-size: 16.5px; font-weight: 900; margin: 0; color: #ffffff; letter-spacing: -0.2px; line-height: 1.15; }
         .vip-brand-title span { color: #34d399; }
         .vip-brand-sub { font-size: 9px; font-weight: 700; color: #cbd5e1; letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; display: block; }
-        .vip-priv-pill { background: linear-gradient(135deg, #f59e0b 0%, #eab308 100%); color: #0f172a; font-size: 9.5px; font-weight: 900; padding: 5px 9px; border-radius: 8px; text-transform: uppercase; letter-spacing: 0.7px; white-space: nowrap; }
+        .vip-priv-pill { background: linear-gradient(135deg, #f59e0b 0%, #eab308 100%); color: #0f172a; font-size: 9.5px; font-weight: 900; padding: 5px 9px; border-radius: 8px; text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; }
         .patient-info-row { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
         .patient-photo { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; border: 2.5px solid #facc15; background: #1e293b; flex-shrink: 0; }
         .patient-details { min-width: 0; flex: 1; }
@@ -848,7 +879,7 @@
                     <div id="dashCampTitle" style="font-size:15px; font-weight:800; color:#064e3b; margin-top:2px;">Special Camp Rates Active</div>
                     <div id="dashCampSub" style="font-size:12px; color:#047857; font-weight:600; margin-top:2px;">Pre-book online &amp; pay at the Health Camp desk (no home collection for camp bookings).</div>
                     <div id="dashCampVipStrip" style="display:none; margin-top:8px; background:rgba(255,255,255,0.88); border:1.5px solid #f59e0b; border-radius:11px; padding:8px 10px;">
-                        <div style="font-size:11px; font-weight:800; color:#92400e; margin-bottom:5px;"><i class="fas fa-crown" style="color:#f59e0b;"></i> Exclusive Camp VIP Membership Offer (Pay at Camp Only):</div>
+                        <div style="font-size:11px; font-weight:800; color:#92400e; margin-bottom:5px;"><i class="fas fa-crown" style="color:#f59e0b;"></i> Exclusive Camp VIP Membership Offer (6 Months • Pay at Camp Only):</div>
                         <div id="dashCampVipChips" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
                     </div>
                 </div>
@@ -888,6 +919,15 @@
                 <div>
                     <strong>VIP Activation Pending:</strong> Your VIP Membership is not active yet. If your VIP Membership is not activated before or at sample collection time, your booking prices will be automatically converted to <strong>Standard Basic rates</strong>.
                 </div>
+            </div>
+
+            <!-- VIP REJECTION / 6-MONTH EXPIRY NOTIFICATION BANNER -->
+            <div id="dashVipRejectionBanner" class="dash-vip-rejection">
+                <div style="display:flex; align-items:flex-start; gap:10px; flex:1;">
+                    <i id="dashVipRejIcon" class="fas fa-exclamation-circle" style="font-size:17px; margin-top:2px; flex-shrink:0;"></i>
+                    <div id="dashVipRejectionText"></div>
+                </div>
+                <button type="button" class="dash-vip-rej-close" onclick="dismissDashVipNotice()" title="Dismiss" aria-label="Dismiss Notice">✖</button>
             </div>
 
             <!-- DISTINCT HIGHLIGHTED SEARCH BAR -->
@@ -936,11 +976,16 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                     <div>
                         <div style="font-size:15px; font-weight:800; color:#facc15;"><i class="fas fa-crown"></i> Your Complimentary VIP Packages (₹0)</div>
-                        <div id="vipValidityMini" style="font-size:11.5px; color:#cbd5e1; margin-top:2px;">Active Membership Benefits</div>
+                        <div id="vipValidityMini" style="font-size:11.5px; color:#cbd5e1; margin-top:2px;">Active 6-Month Membership Benefits</div>
                     </div>
-                    <button onclick="handleVipCardClick()" style="background:rgba(255,255,255,0.14); color:#ffffff; border:1px solid rgba(255,255,255,0.28); padding:6px 12px; border-radius:8px; font-size:11.5px; font-weight:700; cursor:pointer;">
-                        <i class="fas fa-id-card"></i> VIP ID Card &amp; Details
-                    </button>
+                    <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                        <button type="button" class="btn-add-vip-member-dash" onclick="try{sessionStorage.removeItem('bhavya_vip_camp_mode');}catch(e){} window.location.href='../vip/vip_member.html?action=add_member'">
+                            <i class="fas fa-user-plus"></i> + Add VIP Member
+                        </button>
+                        <button onclick="handleVipCardClick()" style="background:rgba(255,255,255,0.14); color:#ffffff; border:1px solid rgba(255,255,255,0.28); padding:6px 12px; border-radius:8px; font-size:11.5px; font-weight:700; cursor:pointer;">
+                            <i class="fas fa-id-card"></i> VIP ID Card &amp; Details
+                        </button>
+                    </div>
                 </div>
                 <div class="vip-pkg-grid" id="vipPackagesGrid"></div>
             </div>
@@ -986,7 +1031,7 @@
                     <i class="fas fa-crown cc-icon"></i>
                     <div class="cc-title">Current Plan <i class="fas fa-arrow-right" style="opacity:0.8;"></i></div>
                     <div class="cc-value" id="vipStatus" style="font-size: 19px;">BASIC</div>
-                    <button class="cc-action" id="btn-vip-action" style="display: none;" onclick="event.stopPropagation(); window.location.href='../vip/vip_member.html'">Upgrade Now</button>
+                    <button class="cc-action" id="btn-vip-action" style="display: none;" onclick="event.stopPropagation(); try{sessionStorage.removeItem('bhavya_vip_camp_mode');}catch(e){} window.location.href='../vip/vip_member.html'">Upgrade Now</button>
                 </div>
             </div>
 
@@ -1012,6 +1057,7 @@
                 </div>
             </div>
         </div>
+
         <!-- TAB 2: BOOKINGS (WITH "SELECT DATE AND TIME" FILTER LABEL) -->
         <div id="bookings" class="tab-content">
             <div class="data-box">
@@ -1162,6 +1208,10 @@
 
                 <button type="button" id="btnDashShowAddMember" class="btn-outline-add-dash" onclick="openDashMemberForm()">
                     <i class="fas fa-user-plus"></i> + Add Family Member
+                </button>
+
+                <button type="button" id="btnDashAddMemberToVip" class="btn-outline-add-dash" style="display:none; margin-top:9px; background:#fffbeb; color:#92400e; border-color:#f59e0b;" onclick="try{sessionStorage.removeItem('bhavya_vip_camp_mode');}catch(e){} window.location.href='../vip/vip_member.html?action=add_member'">
+                    <i class="fas fa-crown" style="color:#d97706;"></i> + Add New Member to Active VIP Plan (₹1,800)
                 </button>
 
                 <!-- ADD / EDIT MEMBER INLINE FORM (DOB OR DIRECT AGE) -->
@@ -1427,7 +1477,7 @@
         <button class="close-btn-modal" onclick="document.getElementById('vip-details-modal').style.display='none'">✖</button>
         <div style="text-align: center; margin-bottom: 14px;">
             <div style="background: var(--text-main); width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 8px;"><i class="fas fa-crown" style="font-size: 24px; color: var(--warning);"></i></div>
-            <h3 style="margin:0; color: var(--text-main); font-size: 18px;">VIP Membership Details</h3>
+            <h3 style="margin:0; color: var(--text-main); font-size: 18px;">VIP Membership Details (6 Months)</h3>
         </div>
         <div style="background: #f8fafc; padding: 14px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 14px;">
             <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:13px;">
@@ -1437,7 +1487,7 @@
                 <span style="color:var(--text-light); font-weight:600;">Start Date:</span> <strong id="vd-start">Loading...</strong>
             </div>
             <div style="display:flex; justify-content:space-between; font-size:13px;">
-                <span style="color:var(--text-light); font-weight:600;">Valid Till:</span> <strong id="vd-end" style="color:var(--danger);">Loading...</strong>
+                <span style="color:var(--text-light); font-weight:600;">Valid Till (6 Months):</span> <strong id="vd-end" style="color:var(--danger);">Loading...</strong>
             </div>
         </div>
 
@@ -1449,7 +1499,11 @@
         <div style="display:flex; justify-content:space-between; background:white; border:1px solid var(--border); padding:10px 14px; border-radius:10px; margin-bottom:8px; align-items:center;" id="vd-mem2"></div>
         <div style="display:none; justify-content:space-between; background:white; border:1px solid var(--border); padding:10px 14px; border-radius:10px; margin-bottom:8px; align-items:center;" id="vd-mem3"></div>
 
-        <button onclick="generateAndShowVipCard()" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); width: 100%; color: white; border: none; margin-top: 12px; font-weight: 800; padding: 13px; border-radius: 12px; cursor: pointer; font-size: 14.5px;">
+        <button type="button" onclick="try{sessionStorage.removeItem('bhavya_vip_camp_mode');}catch(e){} window.location.href='../vip/vip_member.html?action=add_member'" style="background: #eff6ff; width: 100%; color: var(--primary); border: 1.5px solid #93c5fd; margin-top: 8px; font-weight: 800; padding: 11px; border-radius: 12px; cursor: pointer; font-size: 13.5px;">
+            <i class="fas fa-user-plus"></i> + Add New Member to VIP Plan (₹1,800)
+        </button>
+
+        <button onclick="generateAndShowVipCard()" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); width: 100%; color: white; border: none; margin-top: 10px; font-weight: 800; padding: 13px; border-radius: 12px; cursor: pointer; font-size: 14.5px;">
             <i class="fas fa-id-card"></i> View &amp; Download Official VIP ID Card
         </button>
     </div>
@@ -1563,7 +1617,7 @@
         </div>
     </div>
 
-    <!-- PROFESSIONAL VIP PRIVILEGE ID CARD MODAL -->
+    <!-- PROFESSIONAL VIP PRIVILEGE ID CARD MODAL (6 MONTHS) -->
     <div id="vipCardModal" class="vip-card-wrapper">
         <div class="vip-card-modal-inner">
             <div id="vipCardElement" class="premium-vip-card notranslate">
@@ -1577,7 +1631,7 @@
                                 <span class="vip-brand-sub">NABL Partner Labs • Triple Protection</span>
                             </div>
                         </div>
-                        <span class="vip-priv-pill">👑 VIP ID CARD</span>
+                        <span class="vip-priv-pill">👑 VIP • 6 MONTHS</span>
                     </div>
 
                     <div class="patient-info-row">
@@ -1590,14 +1644,14 @@
                     </div>
 
                     <div class="members-list">
-                        <h5><span>Covered Family Members</span><span id="vc-plan-badge" style="color:#34d399;">VIP PLAN</span></h5>
+                        <h5><span>Covered Family Members</span><span id="vc-plan-badge" style="color:#34d399;">6M VIP PLAN</span></h5>
                         <div id="vc-members-container"></div>
                     </div>
 
                     <div class="card-footer-inner">
                         <div style="display: flex; gap: 16px;">
                             <div class="footer-item"><span class="footer-label">Valid From</span><span class="footer-value" id="vc-start">--/--/--</span></div>
-                            <div class="footer-item"><span class="footer-label">Valid Thru</span><span class="footer-value" id="vc-end" style="color: #fca5a5;">--/--/--</span></div>
+                            <div class="footer-item"><span class="footer-label">Valid Thru (6M)</span><span class="footer-value" id="vc-end" style="color: #fca5a5;">--/--/--</span></div>
                         </div>
                         <div class="ref-box">
                             <span class="footer-label" style="color: #fde047;">Referral Code</span>
@@ -1623,7 +1677,7 @@
     <div id="dashboardInfoModal" style="display:none; position:fixed; z-index:9999; inset:0; background:rgba(15,23,42,0.55); align-items:center; justify-content:center; padding:16px;">
         <div style="background:#fff; padding:20px; border-radius:16px; width:100%; max-width:410px; position:relative; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
             <button onclick="document.getElementById('dashboardInfoModal').style.display='none'" style="position:absolute; right:14px; top:14px; border:none; background:#f1f5f9; color:#64748b; width:30px; height:30px; border-radius:50%; cursor:pointer; font-size:15px;">✖</button>
-            <h3 id="dashModalTitle" style="margin-top:0; font-size:16px; font-weight:800; border-bottom:1px solid #e2e8f0; padding-bottom:10px; padding-right:26px; color:#1e293b;">Package Details</h3>
+            <h3 id="dashModalTitle" style="margin-top:0; font-size:16px; font-weight:800; border-bottom:1px solid #e2e8f0; padding-bottom:10px; padding-right:26px; color:#1e293b;">Test / Package Details</h3>
             <div id="dashModalDesc" style="font-size:13px; line-height:1.6; max-height:60vh; overflow-y:auto; padding-top:10px; color:#475569;"></div>
         </div>
     </div>
@@ -1636,7 +1690,7 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="../custom-alert.js"></script>
     <script src="../bhavya-utils.js"></script>
-    <script src="patient_dashboard.js?v=20261207_2"></script>
+    <script src="patient_dashboard.js?v=20261208_1"></script>
 
     <!-- DASHBOARD MENU SYNC, DOB/DIRECT AGE (YRS/MOS/DAYS) & BELL HELPERS -->
     <script>
