@@ -34,6 +34,7 @@ const VIP_VALIDITY_MONTHS = 6;
 const VIP_REFERRAL_SELF_REWARD = 100;
 const VIP_REFERRAL_REFERRER_REWARD = 100;
 const VIP_B2B_PER_MEMBER = 800;
+
 const adminAutoExpiredUids = new Set();
 
 function parseAdminVipExpiryMillis(vd) {
@@ -100,7 +101,6 @@ async function runAdminVipAutoExpirySweep(patientsList) {
                 updated_at: firebase.firestore.FieldValue.serverTimestamp()
             }, { merge: true });
 
-            // Mark vip_requests as "expired" (without affecting P&L revenue)
             const vrRef = db.collection("vip_requests").doc(p.uid);
             const vrSnap = await vrRef.get().catch(() => null);
             if (vrSnap && vrSnap.exists && String(vrSnap.data().status || "").toLowerCase() === "active") {
@@ -111,7 +111,6 @@ async function runAdminVipAutoExpirySweep(patientsList) {
                 }).catch(() => {});
             }
 
-            // Send Dashboard Bell & Push Notification to Patient
             queuePushNotification({
                 uid: p.uid,
                 mobile: p.mobile || p.mobile_number || "",
@@ -145,11 +144,11 @@ async function runAdminVipAutoExpirySweep(patientsList) {
 }
 
 const ROLE_PERMISSIONS = {
-    super_admin: ["bookings", "camp", "retests", "patients", "promos", "push", "withdrawals", "support", "pnl", "staff"],
-    booking_staff: ["bookings", "camp", "retests", "support"],
+    super_admin: ["bookings", "supersearch", "camp", "retests", "patients", "promos", "push", "withdrawals", "support", "pnl", "staff"],
+    booking_staff: ["bookings", "supersearch", "camp", "retests", "support"],
     report_staff: ["bookings", "retests"],
     phlebo_staff: ["bookings", "camp"],
-    vip_staff: ["patients"]
+    vip_staff: ["patients", "supersearch"]
 };
 
 // Global State
@@ -818,7 +817,7 @@ function startRealtimeAdminListeners() {
     clearAllRealtimeListeners();
     const allowed = ROLE_PERMISSIONS[currentStaff.role] || [];
 
-    if (allowed.includes("bookings") || allowed.includes("camp") || allowed.includes("pnl")) {
+    if (allowed.includes("bookings") || allowed.includes("camp") || allowed.includes("pnl") || allowed.includes("supersearch")) {
         const unsub = db.collection("bookings").onSnapshot((snap) => {
             const prevCount = allBookings.length;
             allBookings = [];
@@ -854,7 +853,7 @@ function startRealtimeAdminListeners() {
         liveUnsubscribers.push(uCamp);
     }
 
-    if (allowed.includes("retests")) {
+    if (allowed.includes("retests") || allowed.includes("supersearch")) {
         const unsub = db.collection("retest_requests").onSnapshot((snap) => {
             allRetestRequests = [];
             snap.forEach(doc => {
@@ -863,13 +862,13 @@ function startRealtimeAdminListeners() {
                 allRetestRequests.push({ docId: doc.id, ...d, tsMillis: ts ? ts.getTime() : 0 });
             });
             allRetestRequests.sort((a, b) => b.tsMillis - a.tsMillis);
-            renderRetestsTable();
+            if (allowed.includes("retests")) renderRetestsTable();
         }, (err) => console.warn("Retests listener:", err.message));
         liveUnsubscribers.push(unsub);
     }
 
-    if (allowed.includes("patients") || allowed.includes("pnl") || allowed.includes("bookings") || allowed.includes("camp")) {
-       const uPat = db.collection("patients").onSnapshot((snap) => {
+    if (allowed.includes("patients") || allowed.includes("pnl") || allowed.includes("bookings") || allowed.includes("camp") || allowed.includes("supersearch")) {
+        const uPat = db.collection("patients").onSnapshot((snap) => {
             allPatients = [];
             snap.forEach(doc => allPatients.push({ uid: doc.id, ...doc.data() }));
             if (allowed.includes("patients")) {
@@ -881,7 +880,7 @@ function startRealtimeAdminListeners() {
         }, (err) => console.warn("Patients listener:", err.message));
         liveUnsubscribers.push(uPat);
 
-        if (allowed.includes("patients") || allowed.includes("pnl")) {
+        if (allowed.includes("patients") || allowed.includes("pnl") || allowed.includes("supersearch")) {
             const uVip = db.collection("vip_requests").onSnapshot((snap) => {
                 allVipRequests = [];
                 snap.forEach(doc => {
@@ -896,7 +895,7 @@ function startRealtimeAdminListeners() {
             liveUnsubscribers.push(uVip);
         }
 
-        if (allowed.includes("patients")) {
+        if (allowed.includes("patients") || allowed.includes("supersearch")) {
             const uVipEdits = db.collection("vip_edit_requests").onSnapshot((snap) => {
                 allVipEditRequests = [];
                 snap.forEach(doc => {
@@ -905,7 +904,7 @@ function startRealtimeAdminListeners() {
                     allVipEditRequests.push({ docId: doc.id, ...d, tsMillis: ts ? ts.getTime() : 0 });
                 });
                 allVipEditRequests.sort((a, b) => b.tsMillis - a.tsMillis);
-                renderVipEditRequestsTable();
+                if (allowed.includes("patients")) renderVipEditRequestsTable();
             }, (err) => console.warn("VIP Edit Requests listener:", err.message));
             liveUnsubscribers.push(uVipEdits);
         }
@@ -948,16 +947,16 @@ function startRealtimeAdminListeners() {
         liveUnsubscribers.push(uKyc, uPay);
     }
 
-    if (allowed.includes("support")) {
+    if (allowed.includes("support") || allowed.includes("supersearch")) {
         const uRx = db.collection("prescriptions").onSnapshot((snap) => {
             allPrescriptions = [];
             snap.forEach(d => allPrescriptions.push({ docId: d.id, ...d.data() }));
-            renderRxAndSupportTables();
+            if (allowed.includes("support")) renderRxAndSupportTables();
         });
         const uSup = db.collection("support_queries").onSnapshot((snap) => {
             allSupportQueries = [];
             snap.forEach(d => allSupportQueries.push({ docId: d.id, ...d.data() }));
-            renderRxAndSupportTables();
+            if (allowed.includes("support")) renderRxAndSupportTables();
         });
         liveUnsubscribers.push(uRx, uSup);
     }
@@ -2067,13 +2066,17 @@ async function updateOrderStatus(docId, newStatus) {
     if (!canManageSampleCollection()) return;
     const order = allBookings.find(b => b.docId === docId);
 
-    await db.collection("bookings").doc(docId).update({
+    const payload = {
         status: newStatus,
-        confirmed_by: newStatus === "Confirmed" ? currentStaff.name : undefined,
-        confirmed_at: newStatus === "Confirmed" ? firebase.firestore.FieldValue.serverTimestamp() : undefined,
         updated_by: currentStaff.name,
         updated_at: firebase.firestore.FieldValue.serverTimestamp()
-    });
+    };
+    if (newStatus === "Confirmed") {
+        payload.confirmed_by = currentStaff.name;
+        payload.confirmed_at = firebase.firestore.FieldValue.serverTimestamp();
+    }
+
+    await db.collection("bookings").doc(docId).update(payload);
 
     if (order) {
         queuePushNotification({
@@ -3234,11 +3237,12 @@ function renderVipTable() {
 
     tbody.innerHTML = list.map(v => {
         const st = String(v.status || "pending").toLowerCase();
-      const badge = st === "active"
-    ? `<span class="badge b-completed">Active (6M)</span>`
-    : (st === "expired"
-        ? `<span class="badge b-cancelled" style="background:#f1f5f9; color:#475569;">Expired (6M)</span>`
-        : (st === "rejected" ? `<span class="badge b-cancelled">Rejected</span>` : `<span class="badge b-pending">Pending</span>`));
+        const badge = st === "active"
+            ? `<span class="badge b-completed">Active (6M)</span>`
+            : (st === "expired"
+                ? `<span class="badge b-cancelled" style="background:#f1f5f9; color:#475569;">Expired (6M)</span>`
+                : (st === "rejected" ? `<span class="badge b-cancelled">Rejected</span>` : `<span class="badge b-pending">Pending</span>`));
+
         const members = Array.isArray(v.members) ? v.members.join(", ") : (v.patient_name || "-");
         const mCount = Number(v.member_count || (Array.isArray(v.members) ? v.members.length : 1));
         const ssHtml = v.payment_screenshot ? `<button class="btn-act btn-gray" onclick="viewBase64Image('${escapeHtml(v.uid)}')"><i class="fas fa-image"></i> View SS</button>` : "";
@@ -3256,7 +3260,7 @@ function renderVipTable() {
         let actBtn = "";
         if (st === "pending") {
             actBtn = `<button class="btn-act btn-blue btn-full" onclick="openVipReviewModal('${escapeHtml(v.uid)}')">Review / Edit / Approve</button>`;
-       } else if (st === "active") {
+        } else if (st === "active") {
             actBtn = `
                 <button class="btn-act btn-gold" onclick="openDirectVipModal('${escapeHtml(v.uid)}')"><i class="fas fa-edit"></i> Edit VIP</button>
                 <button class="btn-act btn-red" onclick="openVipReviewModal('${escapeHtml(v.uid)}')">Revoke</button>`;
@@ -3269,6 +3273,7 @@ function renderVipTable() {
         const codeInfo = v.promo_code_used
             ? `Promo: <b>${escapeHtml(v.promo_code_used)}</b>`
             : ((v.referral_code_used || v.referrer_user_id) ? `Ref: <b>${escapeHtml(v.referral_code_used || v.referrer_user_id)}</b><br><small style="color:#059669;">(₹100+₹100 on Approval)</small>` : "None");
+
         return `
         <tr>
             <td data-label="User ID & Mode"><strong>${escapeHtml(v.user_id || v.uid.slice(0, 8))}</strong>${campTag}${centerOnlyBadge}</td>
@@ -3484,7 +3489,6 @@ async function processVipEditRequest(decision) {
             const pData = pSnap.data();
 
             if (isAddNew) {
-                // ===== APPROVE "ADD NEW MEMBER TO ACTIVE VIP" (₹1,800) =====
                 const detAge = finalDob ? getAdminDetailedAgeFromDob(finalDob) : null;
                 const resolvedAge = detAge ? detAge.years : (req.new_age || "");
                 const resolvedAgeDisplay = detAge ? detAge.label : (resolvedAge !== "" ? `${resolvedAge} Yrs` : "");
@@ -3552,7 +3556,6 @@ async function processVipEditRequest(decision) {
                     updated_at: firebase.firestore.FieldValue.serverTimestamp()
                 }, { merge: true }).catch(() => {});
 
-                // Sync vip_requests revenue & member count for P&L accuracy
                 const vrRef = db.collection("vip_requests").doc(uid);
                 const vrSnap = await vrRef.get().catch(() => null);
                 if (vrSnap && vrSnap.exists) {
@@ -3600,7 +3603,6 @@ async function processVipEditRequest(decision) {
 
                 showAdminToast(`✅ ${finalName} added to Active VIP Plan (${newCount}M)!`, "success");
             } else {
-                // ===== EXISTING VIP MEMBER CORRECTION REQUEST =====
                 const oldName = String(req.old_name || "").trim();
                 const oldNameLow = oldName.toLowerCase();
 
@@ -3985,7 +3987,6 @@ async function processVipApproval(newStatus) {
             const memberNames = cleanedMembers.map(m => m.name);
             const vipB2bCost = Number(document.getElementById("vipModalB2bCost")?.value || computeVipB2bCost(memberCount, entitlements.include_blood_pkg));
 
-            // 6 MONTHS VALIDITY + EXACT EXPIRY TIMESTAMP FOR AUTO-CONVERSION TO BASIC
             const today = new Date();
             const end = new Date(today.getTime());
             end.setMonth(end.getMonth() + VIP_VALIDITY_MONTHS);
@@ -4011,6 +4012,8 @@ async function processVipApproval(newStatus) {
 
             const bloodRem = entitlements.include_blood_pkg ? Math.max(0, memberCount - existingBloodClaimed.length) : 0;
             const ecgRem = entitlements.include_ecg_pft_pkg ? Math.max(0, memberCount - existingEcgClaimed.length) : 0;
+
+            adminAutoExpiredUids.delete(uid);
 
             await patientRef.set({
                 name: cleanedMembers[0].name,
@@ -4122,7 +4125,6 @@ async function processVipApproval(newStatus) {
 
             showAdminToast(`✅ 6-Month VIP Approved (${memberCount}M, B2B ₹${vipB2bCost})!`, "success");
         } else {
-            // ===== REJECT / UNAPPROVE VIP + SEND DASHBOARD, BELL, PUSH & EMAIL NOTIFICATION =====
             const unlockedMembers = (Array.isArray(pData.saved_members) ? pData.saved_members : []).map(m => ({
                 ...m,
                 is_vip_member: false,
@@ -4309,12 +4311,18 @@ async function submitDirectVipGrant() {
 
     try {
         const today = new Date();
-        const end = new Date(today.getTime());
+        const isEditingActiveVip = (String(p.current_plan_status || "").toLowerCase() === "vip" && p.vip_details && p.vip_details.start_date);
+        const startStr = isEditingActiveVip ? p.vip_details.start_date : today.toLocaleDateString("en-GB");
+
+        let baseStartDate = new Date(today.getTime());
+        if (isEditingActiveVip) {
+            const dm = String(startStr).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+            if (dm) baseStartDate = new Date(Number(dm[3]), Number(dm[2]) - 1, Number(dm[1]));
+        }
+
+        const end = new Date(baseStartDate.getTime());
         end.setMonth(end.getMonth() + months);
         end.setHours(23, 59, 59, 999);
-        const startStr = (p.vip_details && p.vip_details.start_date && String(p.current_plan_status || "").toLowerCase() === "vip")
-            ? p.vip_details.start_date
-            : today.toLocaleDateString("en-GB");
         const endStr = end.toLocaleDateString("en-GB");
         const endTimestampMs = end.getTime();
 
@@ -4323,8 +4331,8 @@ async function submitDirectVipGrant() {
         const mobile = p.mobile || p.mobile_number || "";
         const userId = p.user_id || generateCustomUserId(cleanedMembers[0].name, mobile);
 
-        const existingBloodClaimed = Array.isArray(p.vip_blood_claimed_by) ? p.vip_blood_claimed_by : [];
-        const existingEcgClaimed = Array.isArray(p.vip_ecg_pft_claimed_by) ? p.vip_ecg_pft_claimed_by : [];
+        const existingBloodClaimed = isEditingActiveVip && Array.isArray(p.vip_blood_claimed_by) ? p.vip_blood_claimed_by : [];
+        const existingEcgClaimed = isEditingActiveVip && Array.isArray(p.vip_ecg_pft_claimed_by) ? p.vip_ecg_pft_claimed_by : [];
         const bloodRem = entitlements.include_blood_pkg ? Math.max(0, memberCount - existingBloodClaimed.length) : 0;
         const ecgRem = entitlements.include_ecg_pft_pkg ? Math.max(0, memberCount - existingEcgClaimed.length) : 0;
 
@@ -4350,6 +4358,8 @@ async function submitDirectVipGrant() {
             granted_by_admin: currentStaff.email
         };
 
+        adminAutoExpiredUids.delete(uid);
+
         await db.collection("patients").doc(uid).set({
             name: cleanedMembers[0].name,
             patient_name: cleanedMembers[0].name,
@@ -4367,6 +4377,8 @@ async function submitDirectVipGrant() {
             vip_member_count: memberCount,
             vip_entitlements: entitlements,
             vip_b2b_cost: b2bCost,
+            vip_blood_claimed_by: existingBloodClaimed,
+            vip_ecg_pft_claimed_by: existingEcgClaimed,
             vip_blood_pkg_remaining: bloodRem,
             vip_ecg_pft_pkg_remaining: ecgRem,
             vip_details: vipDetailsObj,
@@ -4413,7 +4425,7 @@ async function submitDirectVipGrant() {
         });
 
         closeAllModals();
-        showAdminToast(`✅ Direct VIP (${months}M) saved for ${cleanedMembers[0].name}!`, "success");
+        showAdminToast(`✅ Direct VIP (${months}M: ${startStr} → ${endStr}) saved for ${cleanedMembers[0].name}!`, "success");
     } catch (err) {
         showMsg("Error saving Direct VIP: " + err.message, "Error");
     } finally {
@@ -4520,6 +4532,9 @@ function renderPatientsMasterTable() {
         const plan = String(p.current_plan_status || p.plan || "basic").toUpperCase();
         const isVipActive = plan === "VIP";
         const mCount = Number(p.vip_member_count || (Array.isArray(p.vipMembers) ? p.vipMembers.length : 1) || 1);
+        const vipDatesTag = (isVipActive && p.vip_details && (p.vip_details.start_date || p.vip_details.end_date))
+            ? `<div style="font-size:10.5px; color:#475569; font-weight:700; margin-top:3px;"><i class="far fa-calendar-alt"></i> ${escapeHtml(p.vip_details.start_date || "-")} → <span style="color:#dc2626;">${escapeHtml(p.vip_details.end_date || "-")}</span></div>`
+            : "";
         const benefitPills = isVipActive ? `<div style="margin-top:4px; display:flex; flex-wrap:wrap; gap:3px;">${buildBenefitBadgesHtml(p)}</div>` : "";
         const centerOnlyTag = (p.vip_details && p.vip_details.fulfillment_mode === "center_only")
             ? `<br><span class="badge-center-only" style="font-size:9px;">Center Only</span>` : "";
@@ -4532,12 +4547,12 @@ function renderPatientsMasterTable() {
         <tr>
             <td data-label="Photo"><img src="${avatar}" class="patient-avatar" alt="Pic"></td>
             <td data-label="User ID"><strong>${escapeHtml(p.user_id || p.uid.slice(0, 8))}</strong></td>
-            <td data-label="Name, DOB/Age & Contact"><strong>${escapeHtml(name)}</strong>${ageGender}${dobPill}<br><small>📞 ${escapeHtml(mobile)}</small><br><small style="color:#64748b;">${escapeHtml(p.email || "")}</small></td>
+            <td data-label="Name, DOB/Age & Contact"><strong onclick="jumpToPatientSuperSearch('${escapeHtml(p.uid)}')" style="color:var(--primary); cursor:pointer; text-decoration:underline;" title="Open A-to-Z 360° History">${escapeHtml(name)} <i class="fas fa-external-link-alt" style="font-size:10px;"></i></strong>${ageGender}${dobPill}<br><small>📞 ${escapeHtml(mobile)}</small><br><small style="color:#64748b;">${escapeHtml(p.email || "")}</small></td>
             <td data-label="Sector / Area & Address">${areaPill}<small>${escapeHtml([p.address, p.city, p.pincode].filter(Boolean).join(", ") || "Not Provided")}</small></td>
             <td data-label="Wallet"><strong style="color:var(--success); font-size:15px;">₹${wallet}</strong></td>
             <td data-label="VIP Plan & Benefits">
                 <span class="badge ${isVipActive ? "b-completed" : "b-confirmed"}">${escapeHtml(plan)}${isVipActive ? ` (${mCount}M)` : ""}</span>
-                ${centerOnlyTag}${benefitPills}
+                ${vipDatesTag}${centerOnlyTag}${benefitPills}
             </td>
             <td data-label="Withdraw Access"><button class="btn-act ${wStatus === "active" ? "btn-green" : "btn-red"}" ${!isSuperAdmin ? "disabled" : ""} onclick="togglePatientField('${escapeHtml(p.uid)}', 'withdraw', '${wStatus}')">${wStatus.toUpperCase()}</button></td>
             <td data-label="Account Status"><button class="btn-act ${aStatus === "active" ? "btn-green" : "btn-red"}" ${!isSuperAdmin ? "disabled" : ""} onclick="togglePatientField('${escapeHtml(p.uid)}', 'status', '${aStatus}')">${aStatus.toUpperCase()}</button></td>
@@ -4605,7 +4620,7 @@ async function submitAdminWalletAdjustment() {
 }
 // =======================================================
 // BHAVYA DIAGNOSTICS - ADMIN & OPERATIONS PANEL ENGINE
-// Part 3 of 3: Sections 10 to 15
+// Part 3 of 3: Sections 10 to 16
 // =======================================================
 
 // =======================================================
@@ -5046,7 +5061,7 @@ async function resolveTicket(docId) {
 }
 
 // =======================================================
-// 13. PROFIT & LOSS ACCOUNTING (WITH VIP B2B ₹800/MEMBER)
+// 13. PROFIT & LOSS ACCOUNTING (ACTIVE + EXPIRED 6M VIP SAFE)
 // =======================================================
 function toggleCustomPnlDates() {
     const period = document.getElementById("pnlPeriodFilter").value;
@@ -5094,7 +5109,7 @@ function getPnlComputedSnapshot() {
     let vipLabCost = 0;
     allVipRequests.forEach(v => {
         const vSt = String(v.status || "").toLowerCase();
-if (vSt !== "active" && vSt !== "expired") return;
+        if (vSt !== "active" && vSt !== "expired") return;
         const vDate = getIsoDateStr(v.approved_at || v.created_at);
         if (!isDateInPnlRange(vDate)) return;
         vipRev += Number(v.amount_paid || 0);
@@ -5708,4 +5723,616 @@ async function backupAndDeleteOldRecords() {
         btn.disabled = false;
         btn.innerHTML = '<i class="fas fa-download"></i> Download CSV Backup &amp; Delete Old Data';
     }
+}
+
+// =======================================================
+// 16. PATIENT 360° SUPER SEARCH (A TO Z COMPLETE HISTORY)
+// =======================================================
+let superSearchCurrentKey = "";
+let superSearchBookingFilter = "all";
+let superSearchWalletTxnsCache = {};
+
+function ssParseVipExpiryMs(vd) {
+    if (!vd || typeof vd !== "object") return 0;
+    const explicitMs = Number(vd.end_timestamp_ms || 0);
+    if (explicitMs > 0) return explicitMs;
+    const raw = String(vd.end_date || vd.vip_end_date || "").trim();
+    if (!raw || /^(active|pending|n\/a|-|1 year|6 months)$/i.test(raw)) return 0;
+
+    let m = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59, 999).getTime();
+
+    m = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+    if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), 23, 59, 59, 999).getTime();
+
+    const parsed = Date.parse(raw);
+    if (!isNaN(parsed)) {
+        const d = new Date(parsed);
+        d.setHours(23, 59, 59, 999);
+        return d.getTime();
+    }
+    return 0;
+}
+
+function buildSuperSearchDirectory() {
+    const entries = [];
+    const seenMobiles = new Set();
+
+    allPatients.forEach(p => {
+        const mob10 = String(p.mobile || p.mobile_number || "").replace(/\D/g, "").slice(-10);
+        if (mob10.length === 10) seenMobiles.add(mob10);
+
+        const relBookings = allBookings.filter(b =>
+            (b.uid && b.uid === p.uid) ||
+            (mob10.length === 10 && String(b.mobile || "").replace(/\D/g, "").slice(-10) === mob10)
+        );
+
+        const memberNames = [
+            ...(Array.isArray(p.vipMembers) ? p.vipMembers : []),
+            ...(Array.isArray(p.saved_members) ? p.saved_members.map(m => m.name || "") : [])
+        ].filter(Boolean).join(" ");
+
+        const addrBlob = [
+            p.area || "", p.address || "", p.city || "", p.pincode || "",
+            ...(Array.isArray(p.saved_addresses) ? p.saved_addresses.map(a => `${a.area || ""} ${a.address_line || ""} ${a.pincode || ""}`) : [])
+        ].join(" ");
+
+        const orderIdsBlob = relBookings.map(b => `${b.order_id || b.docId} ${b.patient_name || ""}`).join(" ");
+
+        entries.push({
+            key: "uid:" + p.uid,
+            type: "registered",
+            uid: p.uid,
+            name: p.name || p.patient_name || "Patient",
+            mobile: mob10 || String(p.mobile || p.mobile_number || ""),
+            user_id: p.user_id || p.uid.slice(0, 8),
+            plan: String(p.current_plan_status || p.plan || "basic").toLowerCase(),
+            wallet: Number(p.current_wallet_balance ?? p.wallet_balance ?? 0),
+            bookingsCount: relBookings.length,
+            dueAmount: relBookings.reduce((s, b) => {
+                const st = String(b.status || "").toLowerCase();
+                const ps = String(b.payment_status || "DUE").toUpperCase();
+                return (!st.includes("cancel") && !ps.includes("PAID")) ? (s + Number(b.final_total || 0)) : s;
+            }, 0),
+            patientObj: p,
+            searchBlob: `${p.name || ""} ${p.patient_name || ""} ${mob10} ${p.mobile || ""} ${p.user_id || ""} ${p.referral_code || ""} ${p.email || ""} ${memberNames} ${addrBlob} ${orderIdsBlob}`.toLowerCase()
+        });
+    });
+
+    const walkinGroups = new Map();
+    allBookings.forEach(b => {
+        if (b.uid && allPatients.some(p => p.uid === b.uid)) return;
+        const mob10 = String(b.mobile || "").replace(/\D/g, "").slice(-10);
+        if (mob10.length === 10 && seenMobiles.has(mob10)) return;
+
+        const gKey = mob10.length === 10 ? ("mob:" + mob10) : ("ord:" + b.docId);
+        if (!walkinGroups.has(gKey)) {
+            walkinGroups.set(gKey, {
+                key: gKey,
+                type: "walkin_only",
+                uid: "",
+                name: b.patient_name || "Walk-in Patient",
+                mobile: mob10 || String(b.mobile || ""),
+                user_id: String(b.booking_source || "WALKIN").toUpperCase(),
+                plan: "walk-in",
+                wallet: 0,
+                bookings: []
+            });
+        }
+        walkinGroups.get(gKey).bookings.push(b);
+    });
+
+    walkinGroups.forEach(g => {
+        const orderBlob = g.bookings.map(b => `${b.order_id || b.docId} ${b.patient_name || ""} ${b.area || ""} ${b.address || ""} ${b.camp_area || ""}`).join(" ");
+        entries.push({
+            key: g.key,
+            type: "walkin_only",
+            uid: "",
+            name: g.name,
+            mobile: g.mobile,
+            user_id: g.user_id,
+            plan: "walk-in",
+            wallet: 0,
+            bookingsCount: g.bookings.length,
+            dueAmount: g.bookings.reduce((s, b) => {
+                const st = String(b.status || "").toLowerCase();
+                const ps = String(b.payment_status || "DUE").toUpperCase();
+                return (!st.includes("cancel") && !ps.includes("PAID")) ? (s + Number(b.final_total || 0)) : s;
+            }, 0),
+            patientObj: null,
+            walkinBookings: g.bookings,
+            searchBlob: `${g.name} ${g.mobile} ${orderBlob}`.toLowerCase()
+        });
+    });
+
+    return entries;
+}
+
+function handleSuperSearchInput() {
+    const q = String(document.getElementById("superSearchInput")?.value || "").toLowerCase().trim();
+    const wrap = document.getElementById("superSearchMatchesWrap");
+    const listEl = document.getElementById("superSearchMatchesList");
+    const titleEl = document.getElementById("superSearchMatchesTitle");
+    if (!wrap || !listEl) return;
+
+    if (q.length < 2) {
+        wrap.style.display = "none";
+        listEl.innerHTML = "";
+        return;
+    }
+
+    const dir = buildSuperSearchDirectory();
+    const matches = dir.filter(e => e.searchBlob.includes(q)).slice(0, 12);
+
+    wrap.style.display = "block";
+    if (titleEl) titleEl.innerText = `Matching Patients (${matches.length})`;
+
+    if (matches.length === 0) {
+        listEl.innerHTML = `<div class="ss-item-box" style="grid-column:1/-1; text-align:center; color:#64748b; font-weight:700;">No patient, order, or mobile matched "${escapeHtml(q)}".</div>`;
+        return;
+    }
+
+    listEl.innerHTML = matches.map(m => {
+        const planBadge = m.plan === "vip"
+            ? `<span class="badge b-completed">VIP</span>`
+            : (m.plan === "pending" ? `<span class="badge b-pending">VIP PENDING</span>` : (m.plan === "walk-in" ? `<span class="badge b-sample">WALK-IN</span>` : `<span class="badge b-confirmed">BASIC</span>`));
+        const duePill = m.dueAmount > 0
+            ? ` <span style="background:#fee2e2; color:#dc2626; font-size:10px; font-weight:800; padding:2px 6px; border-radius:5px;">DUE ₹${m.dueAmount}</span>`
+            : "";
+        const avatar = (m.patientObj && m.patientObj.image && String(m.patientObj.image).startsWith("data:image"))
+            ? m.patientObj.image
+            : `https://ui-avatars.com/api/?name=${encodeURIComponent(m.name)}&background=e6f0fa&color=0056b3`;
+        const safeKey = escapeHtml(m.key).replace(/'/g, "\\'");
+
+        return `
+            <div class="ss-match-card" onclick="openSuperSearchProfile('${safeKey}')">
+                <img src="${avatar}" class="patient-avatar" alt="Pic">
+                <div style="min-width:0; flex:1;">
+                    <div style="font-size:13.5px; font-weight:800; color:var(--text-main); display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                        <span>${escapeHtml(m.name)}</span> ${planBadge}
+                    </div>
+                    <div style="font-size:11.5px; color:var(--text-muted); font-weight:600; margin-top:2px;">
+                        📞 ${escapeHtml(m.mobile || "-")} • ID: <b>${escapeHtml(m.user_id)}</b>
+                    </div>
+                    <div style="font-size:11px; color:#334155; font-weight:700; margin-top:3px;">
+                        Orders: ${m.bookingsCount} • Wallet: ₹${m.wallet}${duePill}
+                    </div>
+                </div>
+                <i class="fas fa-chevron-right" style="color:var(--primary);"></i>
+            </div>`;
+    }).join("");
+
+    if (matches.length === 1 && (q.length >= 6 || /^ord-|^wlk-|^cmp-/i.test(q))) {
+        openSuperSearchProfile(matches[0].key);
+    }
+}
+
+function clearSuperSearch() {
+    const inp = document.getElementById("superSearchInput");
+    if (inp) inp.value = "";
+    const wrap = document.getElementById("superSearchMatchesWrap");
+    if (wrap) wrap.style.display = "none";
+    superSearchCurrentKey = "";
+    const box = document.getElementById("superSearchProfileContainer");
+    if (box) {
+        box.innerHTML = `<div class="ss-section-card" style="text-align:center; padding:38px 18px; color:var(--text-muted);">
+            <i class="fas fa-user-md" style="font-size:36px; color:#93c5fd; margin-bottom:10px; display:block;"></i>
+            <strong style="font-size:15px; color:var(--text-main); display:block; margin-bottom:5px;">Search any patient to view complete A-to-Z record</strong>
+            <span style="font-size:12.5px;">Profile, VIP Plan &amp; Expiry, Wallet Balance &amp; Ledger, Pending DUE, All Bookings &amp; Reports, Saved Members, Addresses, Re-tests &amp; Support Tickets.</span>
+        </div>`;
+    }
+}
+
+async function openSuperSearchProfile(key, keepFilter = false) {
+    superSearchCurrentKey = key;
+    if (!keepFilter) superSearchBookingFilter = "all";
+
+    const dir = buildSuperSearchDirectory();
+    const entry = dir.find(e => e.key === key);
+    const container = document.getElementById("superSearchProfileContainer");
+    if (!entry || !container) return;
+
+    const p = entry.patientObj || {};
+    const uid = entry.uid || "";
+    const mob10 = String(entry.mobile || "").replace(/\D/g, "").slice(-10);
+
+    const bookings = entry.type === "walkin_only"
+        ? (entry.walkinBookings || [])
+        : allBookings.filter(b =>
+            (uid && b.uid === uid) ||
+            (mob10.length === 10 && String(b.mobile || "").replace(/\D/g, "").slice(-10) === mob10)
+          );
+    bookings.sort((a, b) => (b.tsMillis || 0) - (a.tsMillis || 0));
+
+    const vipReq = uid ? allVipRequests.find(v => v.uid === uid) : null;
+    const vipEdits = uid ? allVipEditRequests.filter(r => r.uid === uid) : [];
+    const retests = allRetestRequests.filter(r =>
+        (uid && r.uid === uid) ||
+        (mob10.length === 10 && String(r.mobile || "").replace(/\D/g, "").slice(-10) === mob10)
+    );
+    const prescriptions = allPrescriptions.filter(r =>
+        (uid && r.uid === uid) ||
+        (mob10.length === 10 && String(r.mobile || r.mobile_number || "").replace(/\D/g, "").slice(-10) === mob10)
+    );
+    const tickets = allSupportQueries.filter(q =>
+        (uid && q.uid === uid) ||
+        (mob10.length === 10 && String(q.mobile || "").replace(/\D/g, "").slice(-10) === mob10)
+    );
+    const kycDoc = uid ? allKycProfiles.find(k => k.docId === uid || k.uid === uid) : null;
+    const payouts = uid ? allPayouts.filter(x => x.uid === uid) : [];
+
+    let totalPaid = 0;
+    let totalDue = 0;
+    let totalWalletDiscountUsed = 0;
+    bookings.forEach(b => {
+        const st = String(b.status || "").toLowerCase();
+        if (st.includes("cancel")) return;
+        const amt = Number(b.final_total || 0);
+        const isPaid = String(b.payment_status || "DUE").toUpperCase().includes("PAID");
+        if (isPaid) totalPaid += amt;
+        else totalDue += amt;
+        totalWalletDiscountUsed += Number(b.wallet_used ?? b.wallet_discount ?? 0);
+    });
+    if (vipReq && (String(vipReq.status || "").toLowerCase() === "active" || String(vipReq.status || "").toLowerCase() === "expired")) {
+        totalPaid += Number(vipReq.amount_paid || 0);
+    }
+
+    const vd = p.vip_details || {};
+    const planRaw = entry.plan;
+    const startDateStr = vd.start_date || vd.vip_start_date || (vipReq && vipReq.start_date) || "-";
+    const endDateStr = vd.end_date || vd.vip_end_date || (vipReq && vipReq.end_date) || "-";
+    const expMs = ssParseVipExpiryMs(vd) || ssParseVipExpiryMs(vipReq);
+    let expiryDaysHtml = "";
+    if (planRaw === "vip" && expMs > 0) {
+        const daysLeft = Math.ceil((expMs - Date.now()) / (1000 * 60 * 60 * 24));
+        expiryDaysHtml = daysLeft > 0
+            ? `<span style="background:#dcfce7; color:#065f46; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:800;">${daysLeft} Days Left</span>`
+            : `<span style="background:#fee2e2; color:#991b1b; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:800;">Expired</span>`;
+    }
+
+    const avatar = (p.image && String(p.image).startsWith("data:image"))
+        ? p.image
+        : `https://ui-avatars.com/api/?name=${encodeURIComponent(entry.name)}&background=e6f0fa&color=0056b3`;
+    const ageLabel = formatAdminBookingAge(p) || (bookings[0] ? formatAdminBookingAge(bookings[0]) : "");
+    const dobLabel = p.dob ? formatShortDob(p.dob) : (bookings[0] && bookings[0].patient_dob ? formatShortDob(bookings[0].patient_dob) : "");
+    const genderLabel = p.gender || (bookings[0] && bookings[0].patient_gender) || "";
+    const emailLabel = p.email || (bookings[0] && bookings[0].email) || "Not added";
+    const refCode = p.referral_code || entry.user_id || "-";
+
+    const isSuperAdmin = currentStaff.role === "super_admin";
+    const canBook = canManageSampleCollection();
+    const canVip = hasTabAccess("patients");
+
+    const savedMembersArr = Array.isArray(p.saved_members) ? p.saved_members : [];
+    const savedAddrArr = getLinkedPatientAddressesList(p);
+    const membersHtml = savedMembersArr.length > 0
+        ? savedMembersArr.map(m => {
+            const mAge = formatAdminBookingAge(m) || (m.age ? `${m.age} Yrs` : "-");
+            const isVipM = m.is_vip_member || m.vip_locked;
+            return `<div class="ss-item-box" style="${isVipM ? "border-color:#fde68a; background:#fffdf5;" : ""}">
+                <strong>${escapeHtml(m.name || "-")}</strong> ${isVipM ? `<span class="badge b-completed" style="font-size:9px;">VIP Locked</span>` : `<span class="badge b-confirmed" style="font-size:9px;">Basic</span>`}
+                <div style="color:#64748b; font-size:11.5px; margin-top:2px;">${m.dob ? `DOB: ${escapeHtml(formatShortDob(m.dob))} • ` : ""}${escapeHtml(mAge)} • ${escapeHtml(m.gender || "-")}</div>
+            </div>`;
+        }).join("")
+        : `<div class="ss-item-box" style="color:#64748b;">No saved family members in profile.</div>`;
+
+    const addressesHtml = savedAddrArr.length > 0
+        ? savedAddrArr.map((a, idx) => {
+            const okPin = isAdminPincodeServiceable(a.pincode);
+            const mapUrl = a.map_link || (a.lat && a.lng ? `https://www.google.com/maps?q=${a.lat},${a.lng}` : "");
+            return `<div class="ss-item-box">
+                <strong>${escapeHtml(a.label || "Home")} ${idx === 0 ? "(Default #1)" : ""}</strong>
+                <span class="badge ${okPin ? "b-completed" : "b-pending"}" style="font-size:9px; margin-left:4px;">${okPin ? "Home ✓" : "Centre Only"}</span>
+                <div style="color:#334155; font-size:12px; margin-top:3px;">${escapeHtml([a.address_line, a.area, a.city, a.pincode].filter(Boolean).join(", "))}</div>
+                ${mapUrl ? `<a href="${escapeHtml(mapUrl)}" target="_blank" style="font-size:11px; color:var(--primary); font-weight:800; text-decoration:none;"><i class="fas fa-map-marker-alt"></i> Open GPS Map</a>` : ""}
+            </div>`;
+        }).join("")
+        : `<div class="ss-item-box" style="color:#64748b;">${escapeHtml((bookings[0] && bookings[0].address) || "No saved address found.")}</div>`;
+
+    const ent = getVipEntitlements(p.vip_entitlements ? p : (vipReq || {}));
+    const vipNames = Array.isArray(p.vipMembers) && p.vipMembers.length > 0 ? p.vipMembers : (vipReq && Array.isArray(vipReq.members) ? vipReq.members : []);
+    const bloodClaimed = Array.isArray(p.vip_blood_claimed_by) ? p.vip_blood_claimed_by : [];
+    const ecgClaimed = Array.isArray(p.vip_ecg_pft_claimed_by) ? p.vip_ecg_pft_claimed_by : [];
+    const vipDetailsHtml = `
+        <div class="ss-mini-grid">
+            <div class="ss-item-box">
+                <div><strong>Current Plan:</strong> <span class="badge ${planRaw === "vip" ? "b-completed" : (planRaw === "pending" ? "b-pending" : "b-confirmed")}">${escapeHtml(planRaw.toUpperCase())}</span> ${expiryDaysHtml}</div>
+                <div style="margin-top:4px;"><strong>Start Date:</strong> ${escapeHtml(startDateStr)} &nbsp;|&nbsp; <strong>Expiry Date:</strong> <span style="color:#dc2626; font-weight:800;">${escapeHtml(endDateStr)}</span></div>
+                <div style="margin-top:4px;"><strong>VIP Members (${vipNames.length}):</strong> ${escapeHtml(vipNames.join(", ") || "None")}</div>
+                <div style="margin-top:4px;"><strong>VIP Fee Paid:</strong> ₹${Number((vipReq && vipReq.amount_paid) || 0)} &nbsp;|&nbsp; <strong>UTR/Mode:</strong> ${escapeHtml((vipReq && (vipReq.payment_id || vipReq.payment_mode_label)) || "-")}</div>
+            </div>
+            <div class="ss-item-box">
+                <div><strong>Benefits Enabled:</strong> ${buildBenefitBadgesHtml(p.vip_entitlements ? p : (vipReq || {}))}</div>
+                <div style="margin-top:5px;"><strong>🩸 Blood Package:</strong> ${ent.include_blood_pkg ? `Remaining: <b>${Number(p.vip_blood_pkg_remaining || 0)}</b>` : "Not in plan"} ${bloodClaimed.length ? `<br><small style="color:#059669;">Claimed by: ${escapeHtml(bloodClaimed.join(", "))}</small>` : ""}</div>
+                <div style="margin-top:4px;"><strong>❤️ ECG+PFT+BCA:</strong> ${ent.include_ecg_pft_pkg ? `Remaining: <b>${Number(p.vip_ecg_pft_pkg_remaining || 0)}</b>` : "Not in plan"} ${ecgClaimed.length ? `<br><small style="color:#059669;">Claimed by: ${escapeHtml(ecgClaimed.join(", "))}</small>` : ""}</div>
+                ${p.vip_rejection_notice ? `<div style="margin-top:5px; color:#dc2626; font-size:11px;"><b>Last Notice:</b> ${escapeHtml(p.vip_rejection_notice)}</div>` : ""}
+                ${p.vip_expiry_notice ? `<div style="margin-top:5px; color:#b45309; font-size:11px;"><b>Expiry Notice:</b> ${escapeHtml(p.vip_expiry_notice)}</div>` : ""}
+            </div>
+        </div>
+        ${vipEdits.length > 0 ? `<div style="margin-top:10px; font-size:12px;"><strong>VIP Edit / Add-Member Requests (${vipEdits.length}):</strong>
+            ${vipEdits.map(r => `<div style="background:#f8fafc; border:1px solid #e2e8f0; padding:7px 10px; border-radius:8px; margin-top:5px;">
+                <span class="badge ${r.status === "approved" ? "b-completed" : (r.status === "rejected" ? "b-cancelled" : "b-pending")}" style="font-size:9px;">${escapeHtml(r.status)}</span>
+                <strong>${r.request_type === "add_vip_member" ? `Add Member (+₹${Number(r.amount_paid || 1800)}): ${escapeHtml(r.new_name)}` : `Edit: ${escapeHtml(r.old_name)} → ${escapeHtml(r.new_name)}`}</strong>
+                <small style="color:#64748b;"> • ${formatDateDisplay(r.created_at)}${r.admin_remarks ? " • " + escapeHtml(r.admin_remarks) : ""}</small>
+            </div>`).join("")}
+        </div>` : ""}`;
+
+    const filteredBookings = bookings.filter(b => {
+        const st = String(b.status || "pending").toLowerCase();
+        const ps = String(b.payment_status || "DUE").toUpperCase();
+        if (superSearchBookingFilter === "due") return !st.includes("cancel") && !ps.includes("PAID");
+        if (superSearchBookingFilter === "completed") return st.includes("complete");
+        if (superSearchBookingFilter === "pending") return !st.includes("complete") && !st.includes("cancel");
+        if (superSearchBookingFilter === "camp") return String(b.booking_source || "").toLowerCase() === "camp";
+        return true;
+    });
+
+    const bookingsHtml = filteredBookings.length > 0
+        ? filteredBookings.map(b => {
+            const st = String(b.status || "Pending").toLowerCase();
+            const bCls = st.includes("complete") ? "b-completed" : (st.includes("cancel") ? "b-cancelled" : (st.includes("sample") ? "b-sample" : (st.includes("confirm") ? "b-confirmed" : "b-pending")));
+            const ps = String(b.payment_status || "DUE").toUpperCase();
+            const isPaid = ps.includes("PAID");
+            const items = Array.isArray(b.cart_items) ? b.cart_items : [];
+            const testsTxt = items.map(i => `${i.service_name || "Test"} (₹${Number(i.price || 0)})`).join(", ") || "Diagnostic Order";
+            const repUrls = getOrderReportUrls(b);
+            const wDisc = Number(b.wallet_used ?? b.wallet_discount ?? 0);
+            const rDisc = Number(b.referral_discount ?? b.ref_discount ?? 0);
+            const pDisc = Number(b.promo_discount || 0);
+
+            return `<div class="ss-item-box" style="margin-bottom:9px; border-left:4px solid ${isPaid ? "#10b981" : (st.includes("cancel") ? "#94a3b8" : "#ef4444")};">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px;">
+                    <div>
+                        <strong style="font-size:13.5px; color:var(--primary);">#${escapeHtml(b.order_id || b.docId)}</strong>
+                        <span class="badge ${bCls}" style="margin-left:5px;">${escapeHtml(b.status || "Pending")}</span>
+                        <span class="badge ${isPaid ? "b-completed" : "b-cancelled"}" style="margin-left:4px;">${escapeHtml(ps)}</span>
+                        <span style="font-size:11px; color:#64748b; margin-left:6px;">${formatDateDisplay(b.created_at)} • ${escapeHtml(String(b.booking_source || "online").toUpperCase())}</span>
+                    </div>
+                    <strong style="font-size:15px; color:#0f172a;">₹${Number(b.final_total || 0)}</strong>
+                </div>
+                <div style="margin-top:5px; font-size:12.5px; color:#1e293b;"><strong>Patient:</strong> ${escapeHtml(b.patient_name || "-")} &nbsp;|&nbsp; <strong>Slot:</strong> ${escapeHtml(b.slot || `${b.collection_date || ""} ${b.collection_time || ""}`)} (${escapeHtml(b.fulfillment || "home")})</div>
+                <div style="margin-top:3px; font-size:12px; color:#334155;"><strong>Tests:</strong> ${escapeHtml(testsTxt)}</div>
+                ${(wDisc > 0 || rDisc > 0 || pDisc > 0) ? `<div style="margin-top:4px; font-size:11.5px; color:#059669; font-weight:700;">Discounts Applied: ${wDisc > 0 ? `Wallet -₹${wDisc} ` : ""}${rDisc > 0 ? `Referral -₹${rDisc} ` : ""}${pDisc > 0 ? `Promo -₹${pDisc}` : ""}</div>` : ""}
+                ${b.rating ? `<div style="margin-top:4px; font-size:11.5px; color:#b45309; font-weight:700;">⭐ Rated ${b.rating}/5 ${b.feedback ? `— "${escapeHtml(b.feedback)}"` : ""}</div>` : ""}
+                <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
+                    <button type="button" class="btn-act btn-bill" onclick="openAdminBillPreview('${escapeHtml(b.docId)}')"><i class="fas fa-file-invoice"></i> View Bill</button>
+                    ${repUrls.map((u, i) => `<a href="${escapeHtml(u)}" target="_blank" class="btn-act btn-green"><i class="fas fa-file-pdf"></i> Report ${repUrls.length > 1 ? i + 1 : "PDF"}</a>`).join("")}
+                    ${(!isPaid && !st.includes("cancel") && canBook) ? `<button type="button" class="btn-act btn-amber" onclick="markOrderPaid('${escapeHtml(b.docId)}'); setTimeout(() => openSuperSearchProfile('${escapeHtml(key).replace(/'/g, "\\'")}', true), 450);"><i class="fas fa-rupee-sign"></i> Mark Paid</button>` : ""}
+                </div>
+            </div>`;
+        }).join("")
+        : `<div class="ss-item-box" style="color:#64748b; text-align:center;">No bookings found in this filter.</div>`;
+
+    const extraOpsHtml = `
+        <div class="ss-mini-grid">
+            <div class="ss-item-box">
+                <strong style="color:var(--primary);"><i class="fas fa-shield-alt"></i> Re-test Requests (${retests.length})</strong>
+                ${retests.length ? retests.map(r => `<div style="margin-top:6px; padding-top:6px; border-top:1px dashed #cbd5e1;">
+                    <b>#${escapeHtml(r.order_id)} — ${escapeHtml(r.test_name)}</b> <span class="badge b-confirmed" style="font-size:9px;">${escapeHtml(r.status)}</span>
+                    <div style="font-size:11.5px; color:#475569;">${escapeHtml(r.reason || "-")}</div>
+                    ${r.retest_report_url ? `<a href="${escapeHtml(r.retest_report_url)}" target="_blank" style="font-size:11px; color:#059669; font-weight:800;">View Re-test PDF</a>` : ""}
+                </div>`).join("") : `<div style="color:#94a3b8; margin-top:5px;">No re-test requests.</div>`}
+            </div>
+            <div class="ss-item-box">
+                <strong style="color:var(--primary);"><i class="fas fa-file-prescription"></i> Prescriptions (${prescriptions.length})</strong>
+                ${prescriptions.length ? prescriptions.map(r => `<div style="margin-top:6px; padding-top:6px; border-top:1px dashed #cbd5e1;">
+                    <b>${escapeHtml(r.prescription_id || r.docId)}</b> <span class="badge b-confirmed" style="font-size:9px;">${escapeHtml(r.status || "Pending")}</span>
+                    <div style="font-size:11.5px; color:#475569;">${escapeHtml(r.notes || r.patient_notes || "-")}</div>
+                    ${(r.prescription_url || r.file_url) ? `<a href="${escapeHtml(r.prescription_url || r.file_url)}" target="_blank" style="font-size:11px; color:var(--primary); font-weight:800;">Open Rx</a>` : ""}
+                </div>`).join("") : `<div style="color:#94a3b8; margin-top:5px;">No prescriptions uploaded.</div>`}
+            </div>
+            <div class="ss-item-box">
+                <strong style="color:var(--primary);"><i class="fas fa-headset"></i> Support Tickets (${tickets.length})</strong>
+                ${tickets.length ? tickets.map(t => `<div style="margin-top:6px; padding-top:6px; border-top:1px dashed #cbd5e1;">
+                    <b>${escapeHtml(t.issue_type || "Query")}</b> <span class="badge ${String(t.status).toLowerCase() === "resolved" ? "b-completed" : "b-pending"}" style="font-size:9px;">${escapeHtml(t.status || "Open")}</span>
+                    <div style="font-size:11.5px; color:#475569;">${escapeHtml(t.message || "-")}</div>
+                    ${t.admin_reply ? `<div style="font-size:11px; color:#059669;"><b>Reply:</b> ${escapeHtml(t.admin_reply)}</div>` : ""}
+                </div>`).join("") : `<div style="color:#94a3b8; margin-top:5px;">No support tickets.</div>`}
+            </div>
+        </div>`;
+
+    const safeKeyAttr = escapeHtml(key).replace(/'/g, "\\'");
+
+    container.innerHTML = `
+        <div id="superSearchPrintableArea">
+            <div class="ss-dossier-head">
+                <div style="display:flex; gap:13px; align-items:flex-start; flex:1; min-width:240px;">
+                    <img src="${avatar}" style="width:62px; height:62px; border-radius:16px; object-fit:cover; border:2px solid #bfdbfe;" alt="Patient">
+                    <div style="min-width:0;">
+                        <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                            <h3 style="margin:0; font-size:19px; font-weight:900; color:var(--text-main);">${escapeHtml(entry.name)}</h3>
+                            <span class="badge ${planRaw === "vip" ? "b-completed" : (planRaw === "pending" ? "b-pending" : "b-confirmed")}">${escapeHtml(planRaw.toUpperCase())}</span>
+                            <span class="badge ${String(p.status || "active").toLowerCase() === "blocked" ? "b-cancelled" : "b-completed"}">${escapeHtml(String(p.status || "active").toUpperCase())}</span>
+                        </div>
+                        <div style="font-size:12.5px; color:#334155; font-weight:600; margin-top:5px; line-height:1.6;">
+                            <strong>User ID:</strong> ${escapeHtml(entry.user_id)} &bull;
+                            <strong>Referral Code:</strong> <span style="color:var(--primary); font-weight:800;">${escapeHtml(refCode)}</span> &bull;
+                            <strong>Withdraw:</strong> ${escapeHtml(String(p.withdraw || "inactive").toUpperCase())}<br>
+                            <strong>Mobile:</strong> 📞 ${escapeHtml(mob10 || entry.mobile || "-")} &bull;
+                            <strong>Email:</strong> ${escapeHtml(emailLabel)}<br>
+                            <strong>DOB / Age / Gender:</strong> ${escapeHtml([dobLabel, ageLabel, genderLabel].filter(Boolean).join(" • ") || "Not set")} &bull;
+                            <strong>Joined:</strong> ${formatDateDisplay(p.created_at || (bookings[bookings.length - 1] && bookings[bookings.length - 1].created_at))}
+                        </div>
+                    </div>
+                </div>
+                <div class="actions-wrap">
+                    ${mob10.length === 10 ? `<a href="tel:${mob10}" class="btn-act btn-green"><i class="fas fa-phone-alt"></i> Call</a>` : ""}
+                    ${mob10.length === 10 ? `<a href="https://wa.me/91${mob10}" target="_blank" class="btn-act btn-wa"><i class="fab fa-whatsapp"></i> WhatsApp</a>` : ""}
+                    ${(canBook && uid) ? `<button type="button" class="btn-act btn-blue" onclick="openWalkinModal('online', '${escapeHtml(uid)}')"><i class="fas fa-plus-circle"></i> Book Test</button>` : ""}
+                    ${(canVip && uid) ? `<button type="button" class="btn-act btn-gold" onclick="openDirectVipModal('${escapeHtml(uid)}')"><i class="fas fa-crown"></i> ${planRaw === "vip" ? "Edit VIP" : "Give VIP"}</button>` : ""}
+                    ${(isSuperAdmin && uid) ? `<button type="button" class="btn-act btn-sky" onclick="openWalletAdjustModal('${escapeHtml(uid)}')"><i class="fas fa-wallet"></i> +/- Wallet</button>` : ""}
+                    <button type="button" class="btn-act btn-gray" onclick="printSuperSearchProfile()"><i class="fas fa-print"></i> Print PDF</button>
+                </div>
+            </div>
+
+            <div class="kpi-grid">
+                <div class="kpi-card" style="border-left:4px solid var(--success);">
+                    <div class="kpi-label">Total Paid (Bookings + VIP)</div>
+                    <div class="kpi-val" style="color:var(--success);">₹${totalPaid.toLocaleString("en-IN")}</div>
+                    <div class="kpi-sub">Wallet Discount Used: ₹${totalWalletDiscountUsed}</div>
+                </div>
+                <div class="kpi-card" style="border-left:4px solid ${totalDue > 0 ? "var(--danger)" : "#cbd5e1"}; background:${totalDue > 0 ? "#fff5f5" : "#fff"};">
+                    <div class="kpi-label">Pending DUE (बकाया)</div>
+                    <div class="kpi-val" style="color:${totalDue > 0 ? "var(--danger)" : "#64748b"};">₹${totalDue.toLocaleString("en-IN")}</div>
+                    <div class="kpi-sub">${totalDue > 0 ? "Payment Pending on Orders" : "All Clear ✓"}</div>
+                </div>
+                <div class="kpi-card" style="border-left:4px solid var(--primary);">
+                    <div class="kpi-label">Current Wallet Balance</div>
+                    <div class="kpi-val" style="color:var(--primary);">₹${Number(entry.wallet || 0).toLocaleString("en-IN")}</div>
+                    <div class="kpi-sub">KYC: ${escapeHtml((kycDoc && kycDoc.status) || "Not Submitted")}</div>
+                </div>
+                <div class="kpi-card" style="border-left:4px solid var(--warning);">
+                    <div class="kpi-label">VIP Plan &amp; Expiry</div>
+                    <div class="kpi-val" style="font-size:17px; color:#b45309;">${escapeHtml(planRaw.toUpperCase())} ${planRaw === "vip" ? `(${vipNames.length}M)` : ""}</div>
+                    <div class="kpi-sub">Valid Thru: <b>${escapeHtml(endDateStr)}</b></div>
+                </div>
+                <div class="kpi-card" style="border-left:4px solid #6366f1;">
+                    <div class="kpi-label">Total Bookings</div>
+                    <div class="kpi-val" style="color:#4f46e5;">${bookings.length}</div>
+                    <div class="kpi-sub">Re-tests: ${retests.length} • Tickets: ${tickets.length}</div>
+                </div>
+            </div>
+
+            <div class="ss-section-card">
+                <h4 class="ss-sec-title"><span><i class="fas fa-crown" style="color:var(--warning);"></i> 1. VIP Plan, 6-Month Expiry &amp; Complimentary Packages</span></h4>
+                ${vipDetailsHtml}
+            </div>
+
+            <div class="ss-section-card">
+                <h4 class="ss-sec-title"><span><i class="fas fa-users"></i> 2. Saved Family Members (${savedMembersArr.length}) &amp; Addresses (${savedAddrArr.length})</span></h4>
+                <div class="two-col-grid">
+                    <div>
+                        <div style="font-size:11.5px; font-weight:800; color:#475569; margin-bottom:6px; text-transform:uppercase;">Family Members</div>
+                        <div style="display:flex; flex-direction:column; gap:7px;">${membersHtml}</div>
+                    </div>
+                    <div>
+                        <div style="font-size:11.5px; font-weight:800; color:#475569; margin-bottom:6px; text-transform:uppercase;">Saved Collection Addresses</div>
+                        <div style="display:flex; flex-direction:column; gap:7px;">${addressesHtml}</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="ss-section-card">
+                <h4 class="ss-sec-title">
+                    <span><i class="fas fa-microscope"></i> 3. All Bookings, Bills &amp; Reports (${filteredBookings.length}/${bookings.length})</span>
+                    <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                        <button type="button" class="ss-filter-chip ${superSearchBookingFilter === "all" ? "active" : ""}" onclick="setSuperSearchBookingFilter('all', '${safeKeyAttr}')">All</button>
+                        <button type="button" class="ss-filter-chip ${superSearchBookingFilter === "due" ? "active" : ""}" onclick="setSuperSearchBookingFilter('due', '${safeKeyAttr}')">DUE Only</button>
+                        <button type="button" class="ss-filter-chip ${superSearchBookingFilter === "pending" ? "active" : ""}" onclick="setSuperSearchBookingFilter('pending', '${safeKeyAttr}')">Active</button>
+                        <button type="button" class="ss-filter-chip ${superSearchBookingFilter === "completed" ? "active" : ""}" onclick="setSuperSearchBookingFilter('completed', '${safeKeyAttr}')">Completed</button>
+                        <button type="button" class="ss-filter-chip ${superSearchBookingFilter === "camp" ? "active" : ""}" onclick="setSuperSearchBookingFilter('camp', '${safeKeyAttr}')">Camp</button>
+                    </div>
+                </h4>
+                ${bookingsHtml}
+            </div>
+
+            <div class="ss-section-card">
+                <h4 class="ss-sec-title"><span><i class="fas fa-wallet" style="color:var(--success);"></i> 4. Wallet Transactions Ledger, KYC &amp; Payouts</span></h4>
+                <div class="two-col-grid">
+                    <div>
+                        <div style="font-size:11.5px; font-weight:800; color:#475569; margin-bottom:6px; text-transform:uppercase;">Wallet Credit / Debit History</div>
+                        <div id="ssWalletLedgerBox" class="ss-item-box" style="max-height:260px; overflow-y:auto;">
+                            ${uid ? '<i class="fas fa-spinner fa-spin"></i> Loading wallet transactions...' : 'Walk-in patient (no registered wallet).'}
+                        </div>
+                    </div>
+                    <div>
+                        <div style="font-size:11.5px; font-weight:800; color:#475569; margin-bottom:6px; text-transform:uppercase;">Partner KYC &amp; Withdrawal Payouts</div>
+                        <div class="ss-item-box">
+                            ${kycDoc ? `<div><strong>KYC Status:</strong> <span class="badge ${String(kycDoc.status).toLowerCase() === "approved" ? "b-completed" : "b-pending"}">${escapeHtml(kycDoc.status)}</span><br><strong>UPI ID:</strong> ${escapeHtml(kycDoc.upi_id || kycDoc.upiId || "-")} • <strong>Profession:</strong> ${escapeHtml(kycDoc.profession || "-")}</div>` : `<div style="color:#94a3b8;">No KYC submitted.</div>`}
+                            ${payouts.length > 0 ? `<div style="margin-top:8px; padding-top:8px; border-top:1px dashed #cbd5e1;"><strong>Payouts (${payouts.length}):</strong>` + payouts.map(po => `<div style="font-size:11.5px; margin-top:4px;">• <b>₹${Number(po.amount || 0)}</b> (${escapeHtml(po.status)}) — UTR: ${escapeHtml(po.txn_id || "-")}</div>`).join("") + `</div>` : ""}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="ss-section-card">
+                <h4 class="ss-sec-title"><span><i class="fas fa-clipboard-check"></i> 5. Re-tests, Prescriptions &amp; Support History</span></h4>
+                ${extraOpsHtml}
+            </div>
+        </div>
+    `;
+
+    if (uid) {
+        loadSuperSearchWalletTxns(uid);
+    }
+}
+
+function setSuperSearchBookingFilter(filterType, key) {
+    superSearchBookingFilter = filterType;
+    openSuperSearchProfile(key, true);
+}
+
+async function loadSuperSearchWalletTxns(uid) {
+    const box = document.getElementById("ssWalletLedgerBox");
+    if (!box) return;
+    try {
+        const snap = await db.collection("wallet_transactions").where("uid", "==", uid).get();
+        const txns = [];
+        snap.forEach(doc => {
+            const d = doc.data();
+            const dt = getDateObj(d.created_at || d.date);
+            txns.push({ ...d, ts: dt ? dt.getTime() : 0 });
+        });
+        txns.sort((a, b) => b.ts - a.ts);
+        superSearchWalletTxnsCache[uid] = txns;
+
+        if (txns.length === 0) {
+            box.innerHTML = `<span style="color:#94a3b8;">No wallet transactions recorded yet.</span>`;
+            return;
+        }
+        box.innerHTML = txns.map(t => {
+            const isCr = String(t.type || "").toLowerCase() === "credit";
+            return `<div style="display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px dashed #e2e8f0;">
+                <div>
+                    <div style="font-weight:700; color:#0f172a;">${escapeHtml(t.description || "-")}</div>
+                    <div style="font-size:10.5px; color:#64748b;">${formatDateDisplay(t.created_at || t.date)}</div>
+                </div>
+                <strong style="color:${isCr ? "#059669" : "#dc2626"}; white-space:nowrap;">${isCr ? "+" : "-"}₹${Number(t.amount || 0)}</strong>
+            </div>`;
+        }).join("");
+    } catch (e) {
+        box.innerHTML = `<span style="color:#dc2626;">Could not load wallet ledger.</span>`;
+    }
+}
+
+function printSuperSearchProfile() {
+    const area = document.getElementById("superSearchPrintableArea");
+    if (!area) return;
+    const win = window.open("", "_blank", "width=950,height=850");
+    if (!win) return showMsg("Please allow popups to print patient summary PDF.", "Popup Blocked");
+    win.document.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Bhavya Diagnostics — Patient 360° Record</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', Arial, sans-serif; margin: 18px; color: #0f172a; }
+    .actions-wrap, .ss-filter-chip, button { display: none !important; }
+    .ss-section-card, .ss-dossier-head, .kpi-card, .ss-item-box { border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .two-col-grid, .ss-mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .badge { padding: 2px 7px; border-radius: 10px; font-size: 10px; font-weight: 800; background: #e2e8f0; }
+    img { max-width: 56px; border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <h2 style="margin:0 0 12px; color:#0056b3;">BHAVYA DIAGNOSTICS — PATIENT 360° COMPLETE RECORD</h2>
+  ${area.innerHTML}
+  <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 350); };<\/script>
+</body>
+</html>`);
+    win.document.close();
+}
+
+function jumpToPatientSuperSearch(uid) {
+    if (!uid || !hasTabAccess("supersearch")) return;
+    switchMainTab("supersearch");
+    const pat = allPatients.find(p => p.uid === uid);
+    const inp = document.getElementById("superSearchInput");
+    if (inp && pat) inp.value = pat.mobile || pat.mobile_number || pat.name || pat.patient_name || "";
+    const wrap = document.getElementById("superSearchMatchesWrap");
+    if (wrap) wrap.style.display = "none";
+    openSuperSearchProfile("uid:" + uid);
+    window.scrollTo({ top: 0, behavior: "smooth" });
 }
