@@ -508,7 +508,7 @@
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--border);">
                         <div>
                             <h3 style="margin:0; color:#065f46; font-size:18px;"><i class="fas fa-campground"></i> Live Health Camp Control</h3>
-                            <p style="margin:4px 0 0; font-size:12.5px; color:var(--text-muted);">Uses Column <strong>T (<code>camp_price</code>)</strong> from Google Sheet. Main VIP card on Homepage stays unchanged; Camp VIP offers show only inside the Camp Card.</p>
+                            <p style="margin:4px 0 0; font-size:12.5px; color:var(--text-muted);">Uses Column <strong>T (<code>camp_price</code>)</strong> from Google Sheet. Main 6-Month VIP card stays unchanged; Camp VIP offers show only inside the Camp Card.</p>
                         </div>
                         <span id="campStatusLiveBadge" class="badge b-cancelled" style="font-size:12px; padding:6px 12px;">CAMP OFF</span>
                     </div>
@@ -526,15 +526,15 @@
 
                    <div class="three-col-grid">
                         <div>
-                            <label class="form-label">Camp VIP Offer — 1 Member (₹)</label>
+                            <label class="form-label">Camp 6M VIP Offer — 1 Member (₹)</label>
                             <input type="number" id="campVip1Input" class="full-input" placeholder="e.g. 1500 (0 to hide)">
                         </div>
                         <div>
-                            <label class="form-label">Camp VIP Offer — 2 Members (₹)</label>
+                            <label class="form-label">Camp 6M VIP Offer — 2 Members (₹)</label>
                             <input type="number" id="campVip2Input" class="full-input" placeholder="e.g. 2800 (0 to hide)">
                         </div>
                         <div>
-                            <label class="form-label">Camp VIP — 3rd+ Extra Member (₹)</label>
+                            <label class="form-label">Camp 6M VIP — 3rd+ Extra Member (₹)</label>
                             <input type="number" id="campVipExtraInput" class="full-input" value="1600" placeholder="1600">
                         </div>
                     </div>
@@ -618,12 +618,12 @@
             </section>
 
             <!-- =================================================== -->
-            <!-- TAB 4: PATIENTS, VIP APPROVALS & VIP NAME EDIT REQ  -->
+            <!-- TAB 4: PATIENTS, VIP APPROVALS & EDIT / ADD MEMBER  -->
             <!-- =================================================== -->
             <section id="panel-patients" class="section-panel">
                 <div class="sub-tabs">
-                    <button class="sub-tab active" id="subtab-vip" onclick="switchPatientSubTab('vip')">👑 VIP Applications</button>
-                    <button class="sub-tab" id="subtab-vipedits" onclick="switchPatientSubTab('vipedits')">✏️ VIP Name / Edit Requests <span id="vipEditCountBadge" class="tab-count-badge">0</span></button>
+                    <button class="sub-tab active" id="subtab-vip" onclick="switchPatientSubTab('vip')">👑 VIP Applications (6M)</button>
+                    <button class="sub-tab" id="subtab-vipedits" onclick="switchPatientSubTab('vipedits')">✏️ VIP Edit / Add Member Requests <span id="vipEditCountBadge" class="tab-count-badge">0</span></button>
                     <button class="sub-tab" id="subtab-allpatients" onclick="switchPatientSubTab('allpatients')">👥 All Patients &amp; Direct VIP</button>
                 </div>
 
@@ -648,7 +648,7 @@
                                     <th>Code / Referrer</th>
                                     <th>Payment &amp; Screenshot</th>
                                     <th>Amount &amp; B2B Cost</th>
-                                    <th>Status &amp; Validity</th>
+                                    <th>Status &amp; Validity (6M)</th>
                                     <th>Action</th>
                                 </tr>
                             </thead>
@@ -657,15 +657,15 @@
                     </div>
                 </div>
 
-                <!-- SUBPANEL 4B: VIP MEMBER NAME / DETAIL CHANGE REQUESTS -->
+                <!-- SUBPANEL 4B: VIP MEMBER EDIT & ADD NEW MEMBER (₹1,800) REQUESTS -->
                 <div id="subpanel-vipedits" style="display:none;">
                     <div class="toolbar">
-                        <strong style="font-size:13.5px; color:var(--primary);"><i class="fas fa-user-edit"></i> VIP Member Name / DOB / Gender Change Requests</strong>
-                        <input type="text" id="vipEditSearchInput" class="input-ctrl search-grow" placeholder="🔍 Search Patient, Mobile, Old Name or New Name..." onkeyup="renderVipEditRequestsTable()">
+                        <strong style="font-size:13.5px; color:var(--primary);"><i class="fas fa-user-edit"></i> VIP Member Edit &amp; Add New VIP Member (₹1,800) Requests</strong>
+                        <input type="text" id="vipEditSearchInput" class="input-ctrl search-grow" placeholder="🔍 Search Patient, Mobile, Old Name or New Member..." onkeyup="renderVipEditRequestsTable()">
                         <select id="vipEditStatusFilter" class="input-ctrl" onchange="renderVipEditRequestsTable()">
                             <option value="ALL">All Requests</option>
                             <option value="pending" selected>Pending Review</option>
-                            <option value="approved">Accepted &amp; Applied</option>
+                            <option value="approved">Approved &amp; Applied</option>
                             <option value="rejected">Rejected</option>
                         </select>
                     </div>
@@ -675,14 +675,14 @@
                                 <tr>
                                     <th>Date &amp; User ID</th>
                                     <th>Patient &amp; Mobile</th>
-                                    <th>Current VIP Member (Old)</th>
-                                    <th>Requested Change (New)</th>
+                                    <th>Current (Old) / Payment Proof</th>
+                                    <th>Requested / New VIP Member</th>
                                     <th>Reason &amp; Status</th>
-                                    <th>Accept &amp; Apply / Reject</th>
+                                    <th>Approve / Reject</th>
                                 </tr>
                             </thead>
                             <tbody id="vipEditRequestsBody">
-                                <tr><td colspan="6" class="empty-row-cell" style="text-align:center; padding:26px; color:#64748b;">No VIP member name/detail change requests yet.</td></tr>
+                                <tr><td colspan="6" class="empty-row-cell" style="text-align:center; padding:26px; color:#64748b;">No VIP member edit or add-member requests yet.</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -1351,12 +1351,12 @@
     </div>
 
     <!-- =================================================== -->
-    <!-- MODAL 4: ONLINE VIP APPROVAL / SPELLING FIX / B2B   -->
+    <!-- MODAL 4: ONLINE 6-MONTH VIP APPROVAL / SPELLING FIX -->
     <!-- =================================================== -->
     <div class="modal-backdrop" id="vipActionModal">
         <div class="modal-box">
             <button class="modal-close" onclick="closeAllModals()">&times;</button>
-            <h3 style="margin-top:0; color:var(--primary); font-size:17px;"><i class="fas fa-crown" style="color:var(--warning);"></i> Review &amp; Approve VIP Application</h3>
+            <h3 style="margin-top:0; color:var(--primary); font-size:17px;"><i class="fas fa-crown" style="color:var(--warning);"></i> Review &amp; Approve 6-Month VIP Application</h3>
             <p style="font-size:13px; color:var(--text-muted); margin-bottom:6px;">
                 Applicant: <strong id="vipModalApplicant">-</strong>
                 <span id="vipModalCenterOnlyBadge" class="badge-center-only" style="display:none; margin-left:6px;"><i class="fas fa-hospital"></i> Center Visit Only</span>
@@ -1375,12 +1375,12 @@
 
             <div class="entitlement-panel">
                 <div style="font-size:11.5px; font-weight:800; color:var(--primary); text-transform:uppercase; margin-bottom:8px;">
-                    <i class="fas fa-sliders-h"></i> Control VIP Benefits for This Patient
+                    <i class="fas fa-sliders-h"></i> Control 6-Month VIP Benefits for This Patient
                 </div>
                 <label class="ent-check-card">
                     <input type="checkbox" id="vipAppCbDiscount" checked>
                     <div>
-                        <strong>VIP Test Discounts (Up to 50% OFF)</strong>
+                        <strong>VIP Test Discounts (Up to 50% OFF for 6 Months)</strong>
                         <small>Always keep ON for Discount-Only or Full VIP Plans.</small>
                     </div>
                 </label>
@@ -1405,16 +1405,16 @@
                 <input type="number" id="vipModalB2bCost" class="input-ctrl" style="width:110px; padding:6px 10px; background:#ffffff; text-align:right; font-weight:900; color:#b45309;" value="800">
             </div>
 
-            <div style="background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; padding:9px 11px; border-radius:9px; font-size:11.5px; margin-bottom:8px;">
-                <i class="fas fa-check-circle"></i> <strong>Policy:</strong> Unchecking both packages grants <strong>Discount-Only VIP</strong>. Rejecting automatically reverts uncompleted VIP-rate bookings to Standard Basic rates.
+            <div style="background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; padding:9px 11px; border-radius:9px; font-size:11.5px; margin-bottom:8px; line-height:1.5;">
+                <i class="fas fa-check-circle"></i> <strong>6-Month Policy:</strong> Approving activates VIP for <strong>6 Months</strong> (auto-converts to Basic after expiry). Rejecting sends a <strong>Dashboard &amp; Bell Notification</strong> with your reason and reverts pending VIP bookings to Basic rates.
             </div>
 
             <label class="form-label">Admin Remarks (Mandatory if rejecting/unapproving)</label>
             <textarea id="vipModalRemarks" rows="2" class="full-input" placeholder="e.g. Payment verified / Payment not received"></textarea>
 
             <div style="display:flex; gap:10px; margin-top:14px;">
-                <button id="btnApproveVip" onclick="processVipApproval('active')" class="btn-act btn-green" style="flex:1; padding:12px; margin:0;">Approve VIP</button>
-                <button id="btnRejectVip" onclick="processVipApproval('rejected')" class="btn-act btn-red" style="flex:1; padding:12px; margin:0;">Reject / Unapprove</button>
+                <button id="btnApproveVip" onclick="processVipApproval('active')" class="btn-act btn-green" style="flex:1; padding:12px; margin:0;">Approve VIP (6 Months)</button>
+                <button id="btnRejectVip" onclick="processVipApproval('rejected')" class="btn-act btn-red" style="flex:1; padding:12px; margin:0;">Reject / Remove</button>
             </div>
         </div>
     </div>
@@ -1425,7 +1425,7 @@
     <div class="modal-backdrop" id="directVipModal">
         <div class="modal-box">
             <button class="modal-close" onclick="closeAllModals()">&times;</button>
-            <h3 style="margin-top:0; color:#b45309; font-size:17.5px;"><i class="fas fa-crown" style="color:var(--warning);"></i> Direct Give / Edit VIP Membership</h3>
+            <h3 style="margin-top:0; color:#b45309; font-size:17.5px;"><i class="fas fa-crown" style="color:var(--warning);"></i> Direct Give / Edit 6-Month VIP Membership</h3>
             <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:10px;">
                 Patient: <strong id="dvPatientLabel">-</strong> (<span id="dvPatientMobile">-</span>)
             </p>
@@ -1486,13 +1486,13 @@
                     </select>
                 </div>
                 <div>
-                    <label class="form-label">Validity (Months)</label>
-                    <input type="number" id="dvValidityMonths" class="full-input" value="12" min="1" max="36">
+                    <label class="form-label">Validity (Months — Default 6M)</label>
+                    <input type="number" id="dvValidityMonths" class="full-input" value="6" min="1" max="36">
                 </div>
             </div>
 
             <label class="form-label">Admin Note / Reason (Optional)</label>
-            <input type="text" id="dvAdminNote" class="full-input" placeholder="e.g. Direct VIP granted at Center / Spelling corrected">
+            <input type="text" id="dvAdminNote" class="full-input" placeholder="e.g. Direct 6-Month VIP granted at Center / Spelling corrected">
 
             <div style="display:flex; gap:10px; margin-top:15px;">
                 <button id="btnSaveDirectVip" onclick="submitDirectVipGrant()" class="btn-act btn-green" style="flex:1.4; padding:13px; margin:0; font-size:14px;">
@@ -1506,12 +1506,12 @@
     </div>
 
     <!-- =================================================== -->
-    <!-- MODAL 6: VIP MEMBER NAME / DETAIL CHANGE REVIEW     -->
+    <!-- MODAL 6: VIP MEMBER EDIT / ADD NEW MEMBER REVIEW    -->
     <!-- =================================================== -->
     <div class="modal-backdrop" id="vipEditReviewModal">
         <div class="modal-box" style="max-width:520px;">
             <button class="modal-close" onclick="closeAllModals()">&times;</button>
-            <h3 style="margin-top:0; color:var(--primary); font-size:17px;"><i class="fas fa-user-edit"></i> VIP Member Name / Detail Change Request</h3>
+            <h3 style="margin-top:0; color:var(--primary); font-size:17px;"><i class="fas fa-user-edit"></i> VIP Member Edit / Add Member Request</h3>
             <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:8px;">
                 Account: <strong id="verAccountInfo">-</strong>
             </p>
@@ -1521,24 +1521,24 @@
 
             <div class="vip-diff-grid">
                 <div class="vip-diff-box vip-diff-old">
-                    <div style="font-size:10.5px; font-weight:800; text-transform:uppercase; margin-bottom:4px;"><i class="fas fa-history"></i> Current (Old)</div>
+                    <div style="font-size:10.5px; font-weight:800; text-transform:uppercase; margin-bottom:4px;"><i class="fas fa-history"></i> Current / Payment Info</div>
                     <div id="verOldSummary">-</div>
                 </div>
                 <div class="vip-diff-box vip-diff-new">
-                    <div style="font-size:10.5px; font-weight:800; text-transform:uppercase; margin-bottom:4px;"><i class="fas fa-check-circle"></i> Requested (New)</div>
+                    <div style="font-size:10.5px; font-weight:800; text-transform:uppercase; margin-bottom:4px;"><i class="fas fa-check-circle"></i> Requested / New Member</div>
                     <div id="verNewSummary">-</div>
                 </div>
             </div>
 
             <div id="verPatientReasonBox" style="background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:9px 11px; font-size:12px; color:#334155; margin-bottom:10px;">
-                <strong>Patient Reason:</strong> <span id="verPatientReasonTxt">-</span>
+                <strong>Patient Note:</strong> <span id="verPatientReasonTxt">-</span>
             </div>
 
             <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px; padding:11px; margin-bottom:10px;">
                 <div style="font-size:11px; font-weight:800; color:var(--primary); text-transform:uppercase; margin-bottom:6px;">
-                    <i class="fas fa-pen"></i> Final Values to Apply (Admin Can Double-Check / Tweak)
+                    <i class="fas fa-pen"></i> Final Member Details to Apply (Admin Can Double-Check)
                 </div>
-                <label class="form-label" style="margin-top:4px;">Final Corrected Full Name *</label>
+                <label class="form-label" style="margin-top:4px;">Final Full Name *</label>
                 <input type="text" id="verFinalName" class="full-input" placeholder="Full Name">
 
                 <div class="two-col-grid">
@@ -1559,10 +1559,10 @@
             </div>
 
             <label class="form-label">Admin Remarks (Mandatory if rejecting)</label>
-            <textarea id="verAdminRemarks" rows="2" class="full-input" placeholder="e.g. Spelling corrected and updated on VIP Card / Different person change not allowed"></textarea>
+            <textarea id="verAdminRemarks" rows="2" class="full-input" placeholder="e.g. Payment verified & new member added / Spelling updated on VIP Card"></textarea>
 
             <div style="background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; padding:8px 11px; border-radius:9px; font-size:11.5px; margin-top:10px;">
-                <i class="fas fa-lock"></i> Clicking <strong>Accept &amp; Apply</strong> automatically updates the locked VIP member across Profile, VIP Card, and Booking, and notifies the patient.
+                <i class="fas fa-lock"></i> Approving automatically updates Profile, VIP ID Card, complimentary package counts &amp; P&amp;L revenue, and notifies the patient.
             </div>
 
             <div style="display:flex; gap:10px; margin-top:14px;">
@@ -1746,7 +1746,7 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="custom-alert.js"></script>
-    <script src="admin.js?v=20261208_1"></script>
+    <script src="admin.js?v=20261208_2"></script>
 
     <!-- WALK-IN DOB/DIRECT AGE (YRS/MOS/DAYS) & PUSH BANNER PREVIEW HELPERS -->
     <script>
