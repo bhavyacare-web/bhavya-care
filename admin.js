@@ -869,10 +869,13 @@ function startRealtimeAdminListeners() {
     }
 
     if (allowed.includes("patients") || allowed.includes("pnl") || allowed.includes("bookings") || allowed.includes("camp")) {
-        const uPat = db.collection("patients").onSnapshot((snap) => {
+       const uPat = db.collection("patients").onSnapshot((snap) => {
             allPatients = [];
             snap.forEach(doc => allPatients.push({ uid: doc.id, ...doc.data() }));
-            if (allowed.includes("patients")) renderPatientsMasterTable();
+            if (allowed.includes("patients")) {
+                renderPatientsMasterTable();
+                runAdminVipAutoExpirySweep(allPatients);
+            }
             if (allowed.includes("bookings")) renderBookingsTable();
             if (allowed.includes("camp")) renderCampBookingsTable();
         }, (err) => console.warn("Patients listener:", err.message));
@@ -3231,7 +3234,11 @@ function renderVipTable() {
 
     tbody.innerHTML = list.map(v => {
         const st = String(v.status || "pending").toLowerCase();
-        const badge = st === "active" ? `<span class="badge b-completed">Active (6M)</span>` : (st === "rejected" ? `<span class="badge b-cancelled">Rejected</span>` : `<span class="badge b-pending">Pending</span>`);
+      const badge = st === "active"
+    ? `<span class="badge b-completed">Active (6M)</span>`
+    : (st === "expired"
+        ? `<span class="badge b-cancelled" style="background:#f1f5f9; color:#475569;">Expired (6M)</span>`
+        : (st === "rejected" ? `<span class="badge b-cancelled">Rejected</span>` : `<span class="badge b-pending">Pending</span>`));
         const members = Array.isArray(v.members) ? v.members.join(", ") : (v.patient_name || "-");
         const mCount = Number(v.member_count || (Array.isArray(v.members) ? v.members.length : 1));
         const ssHtml = v.payment_screenshot ? `<button class="btn-act btn-gray" onclick="viewBase64Image('${escapeHtml(v.uid)}')"><i class="fas fa-image"></i> View SS</button>` : "";
@@ -3249,10 +3256,12 @@ function renderVipTable() {
         let actBtn = "";
         if (st === "pending") {
             actBtn = `<button class="btn-act btn-blue btn-full" onclick="openVipReviewModal('${escapeHtml(v.uid)}')">Review / Edit / Approve</button>`;
-        } else if (st === "active") {
+       } else if (st === "active") {
             actBtn = `
                 <button class="btn-act btn-gold" onclick="openDirectVipModal('${escapeHtml(v.uid)}')"><i class="fas fa-edit"></i> Edit VIP</button>
                 <button class="btn-act btn-red" onclick="openVipReviewModal('${escapeHtml(v.uid)}')">Revoke</button>`;
+        } else if (st === "expired") {
+            actBtn = `<small style="color:#64748b;">Auto-converted to Basic</small><br><button class="btn-act btn-gold" style="margin-top:4px;" onclick="openDirectVipModal('${escapeHtml(v.uid)}')"><i class="fas fa-redo"></i> Renew VIP (6M)</button>`;
         } else {
             actBtn = `<small style="color:#64748b;">${escapeHtml(v.admin_remarks || "Rejected")}</small><br><button class="btn-act btn-gold" style="margin-top:4px;" onclick="openDirectVipModal('${escapeHtml(v.uid)}')">Grant VIP</button>`;
         }
@@ -3260,7 +3269,6 @@ function renderVipTable() {
         const codeInfo = v.promo_code_used
             ? `Promo: <b>${escapeHtml(v.promo_code_used)}</b>`
             : ((v.referral_code_used || v.referrer_user_id) ? `Ref: <b>${escapeHtml(v.referral_code_used || v.referrer_user_id)}</b><br><small style="color:#059669;">(₹100+₹100 on Approval)</small>` : "None");
-
         return `
         <tr>
             <td data-label="User ID & Mode"><strong>${escapeHtml(v.user_id || v.uid.slice(0, 8))}</strong>${campTag}${centerOnlyBadge}</td>
@@ -5085,7 +5093,8 @@ function getPnlComputedSnapshot() {
     let vipRev = 0;
     let vipLabCost = 0;
     allVipRequests.forEach(v => {
-        if (String(v.status || "").toLowerCase() !== "active") return;
+        const vSt = String(v.status || "").toLowerCase();
+if (vSt !== "active" && vSt !== "expired") return;
         const vDate = getIsoDateStr(v.approved_at || v.created_at);
         if (!isDateInPnlRange(vDate)) return;
         vipRev += Number(v.amount_paid || 0);
