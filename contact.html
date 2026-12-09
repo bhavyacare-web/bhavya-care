@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <title>Help &amp; Support | Bhavya Diagnostics Bahadurgarh</title>
-    <meta name="description" content="Contact Bhavya Diagnostics, Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh for blood test bookings, home sample collection, reports, or VIP membership support. Call/WhatsApp +91 89501 12467.">
+    <meta name="description" content="Contact Bhavya Diagnostics, Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Haryana – 124507 for blood test bookings, home sample collection, reports, or VIP membership support. Call/WhatsApp +91 89501 12467.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://www.bhavyadiagnostics.com/contact.html">
     <link rel="icon" href="image/logo.jpeg" type="image/jpeg">
@@ -45,12 +45,26 @@
             border-radius: 9px; font-size: 12.5px; font-weight: 800; white-space: nowrap;
         }
 
-        .contact-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 24px; }
+        .contact-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 18px; }
         .c-card { background: var(--card-bg); padding: 20px; border-radius: 16px; border: 1px solid var(--border); text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.02); transition: 0.25s; text-decoration: none; color: inherit; display: block; }
         .c-card:hover { transform: translateY(-3px); border-color: var(--primary); box-shadow: 0 8px 20px rgba(0, 86, 179, 0.1); }
         .c-card i { font-size: 28px; margin-bottom: 10px; }
         .c-card h4 { margin: 0 0 4px 0; font-size: 15px; font-weight: 800; }
         .c-card p { margin: 0; font-size: 13px; color: var(--text-muted); font-weight: 600; }
+
+        .address-banner {
+            background: var(--card-bg); border: 1px solid var(--border); border-left: 4px solid var(--primary);
+            border-radius: 16px; padding: 18px 20px; margin-bottom: 24px;
+            display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.02);
+        }
+        .address-banner h4 { margin: 0 0 4px 0; font-size: 15px; font-weight: 800; color: var(--text-main); display: flex; align-items: center; gap: 7px; }
+        .address-banner p { margin: 0; font-size: 13.5px; color: var(--text-muted); font-weight: 600; line-height: 1.5; }
+        .map-btn {
+            background: var(--primary-light); color: var(--primary); text-decoration: none;
+            padding: 9px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 800;
+            display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+        }
 
         .form-card { background: var(--card-bg); border-radius: 18px; padding: 26px; box-shadow: 0 10px 30px rgba(0,0,0,0.04); border: 1px solid var(--border); margin-bottom: 25px; }
         .form-card h3 { margin: 0 0 18px 0; color: var(--primary); display: flex; align-items: center; gap: 8px; font-size: 18px; }
@@ -97,7 +111,7 @@
 <main class="container">
     <div class="page-title">
         <h1>How can we help you?</h1>
-        <p>Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh • Timings: 7:00 AM – 8:00 PM</p>
+        <p>Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Haryana – 124507 • Timings: 7:00 AM – 8:00 PM</p>
     </div>
 
     <!-- Shown automatically to logged-in patients -->
@@ -122,6 +136,17 @@
             <i class="fas fa-envelope" style="color: var(--warning);"></i>
             <h4>Email Support</h4>
             <p>contact@bhavyadiagnostics.com</p>
+        </a>
+    </div>
+
+    <!-- Full Center Address Box -->
+    <div class="address-banner">
+        <div>
+            <h4><i class="fas fa-map-marker-alt" style="color: var(--danger);"></i> Bhavya Diagnostics — Collection Center</h4>
+            <p>Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Dist. Jhajjar, Haryana – 124507</p>
+        </div>
+        <a href="https://www.google.com/maps/search/?api=1&query=Bhavya+Diagnostics+Main+Jhajjar+Road+Opp+Narendra+Farm+Bahadurgarh+124507" target="_blank" rel="noopener noreferrer" class="map-btn">
+            <i class="fas fa-directions"></i> Open in Maps
         </a>
     </div>
 
@@ -371,7 +396,7 @@
                         subject: `Support Ticket Received (${ticketId}) - Bhavya Diagnostics`,
                         html: `<p>Dear <b>${escapeHtml(name)}</b>,</p>
                                <p>We have received your support query (Ticket ID: <b>${escapeHtml(ticketId)}</b>). Our team will contact you shortly on <b>+91 ${escapeHtml(mobile)}</b>.</p>
-                               <p style="font-size:12px;color:#64748b;">Bhavya Diagnostics Bahadurgarh • Helpline: 89501 12467</p>`
+                               <p style="font-size:12px;color:#64748b;">Bhavya Diagnostics, Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Haryana – 124507 • Helpline: 89501 12467</p>`
                     }
                 }).catch(() => {});
             }
