@@ -1,0 +1,125 @@
+name: WhatsApp Backend - Check and Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Check first; deploy only after configuration is verified'
+        type: choice
+        required: true
+        default: check
+        options:
+          - check
+          - deploy
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bhavya-whatsapp-backend
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: whatsapp-functions
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generate lockfile if missing or empty (check mode only)
+        if: inputs.mode == 'check'
+        shell: bash
+        run: |
+          if ! node -e 'const p = require("./package-lock.json"); if (!p.lockfileVersion || !p.packages) process.exit(1)' >/dev/null 2>&1; then
+            rm -f package-lock.json
+            npm install --package-lock-only --no-audit --no-fund
+          fi
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Check JavaScript syntax
+        run: npm run check
+      - name: Check backend exports (no live requests)
+        env:
+          GCLOUD_PROJECT: bhavya-care
+          FIREBASE_CONFIG: '{"projectId":"bhavya-care"}'
+        run: |
+          node -e 'const f = require("./index.js"); for (const n of ["whatsappWebhook", "whatsappInbox", "whatsappReply"]) { if (typeof f[n] !== "function") throw new Error("Missing export: " + n); } console.log("All three exports found");'
+      - name: Save package lockfile for review
+        if: inputs.mode == 'check'
+        uses: actions/upload-artifact@v4
+        with:
+          name: whatsapp-package-lock
+          path: whatsapp-functions/package-lock.json
+          if-no-files-found: error
+          retention-days: 7
+
+  identity-check:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Verify Google Cloud Workload Identity
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: bhavya-care
+          workload_identity_provider: projects/979254809111/locations/global/workloadIdentityPools/bhavya-github-actions/providers/github-actions
+          service_account: bhavya-whatsapp-deployer@bhavya-care.iam.gserviceaccount.com
+          token_format: access_token
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Identity check passed
+        run: echo 'Google Cloud authentication succeeded. No application secrets were read.'
+
+  deploy:
+    needs: [check, identity-check]
+    if: github.ref == 'refs/heads/main' && inputs.mode == 'deploy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        working-directory: whatsapp-functions
+        run: npm ci --no-audit --no-fund
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools@15.38.1 --no-audit --no-fund
+      - name: Write non-secret deployment parameters
+        shell: bash
+        run: |
+          cat > whatsapp-functions/.env.bhavya-care <<'PARAMETERS'
+          WHATSAPP_PHONE_NUMBER_ID=1507783782421135
+          WHATSAPP_BUSINESS_ACCOUNT_ID=1849775339384029
+          WHATSAPP_GRAPH_VERSION=v26.0
+          PARAMETERS
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: bhavya-care
+          workload_identity_provider: projects/979254809111/locations/global/workloadIdentityPools/bhavya-github-actions/providers/github-actions
+          service_account: bhavya-whatsapp-deployer@bhavya-care.iam.gserviceaccount.com
+      - name: Deploy WhatsApp functions only
+        run: >-
+          firebase deploy
+          --project bhavya-care
+          --config firebase.whatsapp.json
+          --only functions:whatsapp
+          --non-interactive
