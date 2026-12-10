@@ -1,1 +1,19 @@
 
+{
+  "name": "bhavya-whatsapp-functions",
+  "version": "1.0.0",
+  "description": "Secure WhatsApp Cloud API backend for Bhavya Diagnostics - Incoming Messages, Admin Inbox and Manual Replies",
+  "private": true,
+  "main": "index.js",
+  "type": "commonjs",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "check": "node --check index.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.2.0",
+    "firebase-functions": "^7.4.0"
+  }
+}
