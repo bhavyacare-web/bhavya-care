@@ -34,14 +34,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Generate lockfile if missing or empty (check mode only)
-        if: inputs.mode == 'check'
-        shell: bash
-        run: |
-          if ! node -e 'const p = require("./package-lock.json"); if (!p.lockfileVersion || !p.packages) process.exit(1)' >/dev/null 2>&1; then
-            rm -f package-lock.json
-            npm install --package-lock-only --no-audit --no-fund
-          fi
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Check JavaScript syntax
@@ -52,14 +44,6 @@ jobs:
           FIREBASE_CONFIG: '{"projectId":"bhavya-care"}'
         run: |
           node -e 'const f = require("./index.js"); for (const n of ["whatsappWebhook", "whatsappInbox", "whatsappReply"]) { if (typeof f[n] !== "function") throw new Error("Missing export: " + n); } console.log("All three exports found");'
-      - name: Save package lockfile for review
-        if: inputs.mode == 'check'
-        uses: actions/upload-artifact@v4
-        with:
-          name: whatsapp-package-lock
-          path: whatsapp-functions/package-lock.json
-          if-no-files-found: error
-          retention-days: 7
 
   identity-check:
     needs: check
@@ -86,29 +70,30 @@ jobs:
     needs: [check, identity-check]
     if: github.ref == 'refs/heads/main' && inputs.mode == 'deploy'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     permissions:
       contents: read
       id-token: write
+    env:
+      PROJECT_ID: bhavya-care
+      REGION: asia-south1
+      BUILD_SA: bhavya-whatsapp-build@bhavya-care.iam.gserviceaccount.com
+      RUNTIME_SA: bhavya-whatsapp-runtime@bhavya-care.iam.gserviceaccount.com
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Install locked dependencies
-        working-directory: whatsapp-functions
-        run: npm ci --no-audit --no-fund
-      - name: Install Firebase CLI
-        run: npm install --global firebase-tools@15.38.1 --no-audit --no-fund
-      - name: Write non-secret deployment parameters
+      - name: Prepare isolated source directory
         shell: bash
         run: |
-          cat > whatsapp-functions/.env.bhavya-care <<'PARAMETERS'
-          WHATSAPP_PHONE_NUMBER_ID=1507783782421135
-          WHATSAPP_BUSINESS_ACCOUNT_ID=1849775339384029
-          WHATSAPP_GRAPH_VERSION=v26.0
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/whatsapp-source"
+          cp whatsapp-functions/{index.js,logic.js,logic.test.js,package.json,package-lock.json} "$RUNNER_TEMP/whatsapp-source/"
+          cat > "$RUNNER_TEMP/whatsapp-env.yaml" <<'PARAMETERS'
+          WHATSAPP_PHONE_NUMBER_ID: '1507783782421135'
+          WHATSAPP_BUSINESS_ACCOUNT_ID: '1849775339384029'
+          WHATSAPP_GRAPH_VERSION: 'v26.0'
+          FIREBASE_CONFIG: '{"projectId":"bhavya-care"}'
           PARAMETERS
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v3
@@ -116,10 +101,60 @@ jobs:
           project_id: bhavya-care
           workload_identity_provider: projects/979254809111/locations/global/workloadIdentityPools/bhavya-github-actions/providers/github-actions
           service_account: bhavya-whatsapp-deployer@bhavya-care.iam.gserviceaccount.com
-      - name: Deploy WhatsApp functions only
-        run: >-
-          firebase deploy
-          --project bhavya-care
-          --config firebase.whatsapp.json
-          --only functions:whatsapp
-          --non-interactive
+      - name: Set up Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v3
+        with:
+          project_id: bhavya-care
+      - name: Deploy three WhatsApp functions only
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Resolve enabled secret versions using metadata only; never read secret values.
+          secret_version() {
+            local meta version state
+            meta="$(gcloud secrets versions describe latest --secret="$1" --project="$PROJECT_ID" --format='value(name,state)')"
+            read -r version state <<< "$meta"
+            version="${version##*/}"
+            if [[ ! "$version" =~ ^[0-9]+$ || "$state" != 'ENABLED' ]]; then
+              echo "No enabled latest version for $1" >&2
+              return 1
+            fi
+            printf '%s' "$version"
+          }
+          verify_version="$(secret_version WHATSAPP_VERIFY_TOKEN)"
+          app_version="$(secret_version WHATSAPP_APP_SECRET)"
+          access_version="$(secret_version WHATSAPP_ACCESS_TOKEN)"
+          common=(
+            --gen2
+            --project="$PROJECT_ID"
+            --region="$REGION"
+            --runtime=nodejs22
+            --source="$RUNNER_TEMP/whatsapp-source"
+            --trigger-http
+            --allow-unauthenticated
+            --run-service-account="$RUNTIME_SA"
+            --build-service-account="projects/$PROJECT_ID/serviceAccounts/$BUILD_SA"
+            --env-vars-file="$RUNNER_TEMP/whatsapp-env.yaml"
+            --timeout=60s
+            --max-instances=5
+            --memory=256Mi
+            --update-labels=firebase-functions-codebase=whatsapp
+            --quiet
+          )
+          gcloud functions deploy whatsappWebhook "${common[@]}" \
+            --entry-point=whatsappWebhook \
+            --set-secrets="WHATSAPP_VERIFY_TOKEN=WHATSAPP_VERIFY_TOKEN:$verify_version,WHATSAPP_APP_SECRET=WHATSAPP_APP_SECRET:$app_version"
+          gcloud functions deploy whatsappInbox "${common[@]}" \
+            --entry-point=whatsappInbox \
+            --clear-secrets
+          gcloud functions deploy whatsappReply "${common[@]}" \
+            --entry-point=whatsappReply \
+            --set-secrets="WHATSAPP_ACCESS_TOKEN=WHATSAPP_ACCESS_TOKEN:$access_version"
+      - name: Show deployed function identities and URLs
+        shell: bash
+        run: |
+          set -euo pipefail
+          for fn in whatsappWebhook whatsappInbox whatsappReply; do
+            gcloud functions describe "$fn" --gen2 --project="$PROJECT_ID" --region="$REGION" \
+              --format='yaml(name,state,buildConfig.serviceAccount,serviceConfig.serviceAccountEmail,serviceConfig.uri)'
+          done
