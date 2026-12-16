@@ -1,4 +1,4 @@
-/* Bhavya Diagnostics — isolated WhatsApp inbox, phase 3.
+/* Bhavya Diagnostics — isolated WhatsApp inbox, phase 4.
  * Persistent shared conversation unread state comes only from authorized APIs.
  * Opening a visible conversation acknowledges its server-provided readThrough.
  */
@@ -49,6 +49,11 @@
     #bh-wa-dialog textarea{box-sizing:border-box;width:100%;min-height:75px;resize:vertical;border:1px solid #cbd5e1;border-radius:8px;padding:10px;font:inherit;margin-top:10px}
     #bh-wa-dialog .wa-status{min-height:22px;overflow-wrap:anywhere}
     #bh-wa-dialog .wa-send{background:#087c5a;color:white}
+    #bh-wa-dialog .wa-media{border:1px solid #cbd5e1;background:#f0f9f5;padding:10px;margin-top:8px;border-radius:8px;overflow-wrap:anywhere}
+    #bh-wa-dialog .wa-media[hidden]{display:none}
+    #bh-wa-dialog .wa-media img{display:block;max-width:100%;max-height:300px;object-fit:contain;margin:8px auto;border-radius:6px}
+    #bh-wa-dialog .wa-media a{display:inline-block;padding:9px 12px;margin:5px 8px 5px 0;border:1px solid #087c5a;border-radius:8px;color:#087c5a;font-weight:600;text-decoration:none;background:white}
+    #bh-wa-dialog .wa-message .wa-file{display:block;margin-top:6px;color:#087c5a;font-size:12px;font-weight:600}
     #bh-wa-dialog .wa-alert{color:#087c5a;font-weight:600;min-height:18px}
     @media(max-width:650px){#bh-wa-dialog{padding:12px}#bh-wa-dialog .wa-grid{grid-template-columns:1fr}#bh-wa-dialog .wa-list{max-height:22vh}#bh-wa-dialog .wa-history{max-height:35vh}#bh-wa-dialog button{min-height:40px}}
   `);
@@ -59,7 +64,7 @@
   const heading = make('h2','WhatsApp Inbox'); heading.id='bh-wa-title';
   const refresh = button('Refresh'); const close = button('Close');
   head.append(heading,refresh,close);
-  const notice = make('p','Text replies only • Up to 50 conversations per view • Latest 100 messages. Opening a chat marks the conversation read (shared inbox).');
+  const notice = make('p','Text replies • View incoming JPEG/PNG/PDF • Up to 50 chats and latest 100 messages. Opening a chat marks it read (shared inbox).');
   const tools = make('div',undefined,'wa-tools');
   const search = make('input',undefined,'wa-search'); search.type='search'; search.placeholder='Search name or phone'; search.setAttribute('aria-label','Search conversations');
   const auto = make('input'); auto.type='checkbox'; auto.checked=true;
@@ -79,12 +84,86 @@
   const rule=make('p','');
   const draft=make('textarea'); draft.maxLength=4096; draft.placeholder='Type a text reply'; draft.setAttribute('aria-label','Reply');
   const send=button('Send reply'); send.className='wa-send';
-  chat.append(person,history,rule,draft,send); grid.append(list,chat);
+  const mediaBox=make('div',undefined,'wa-media');mediaBox.hidden=true;mediaBox.setAttribute('aria-label','Secure attachment');
+  chat.append(person,history,mediaBox,rule,draft,send); grid.append(list,chat);
   dialog.append(head,notice,tools,alert,status,grid); document.body.append(dialog);
   let items=[], selected=null, busy=false, sending=false, epoch=0, chatEpoch=0;
   let timer=null, sessionUid=null, fresh=false, historyReady=false, messageKey='';
   let badgeTimer=null,badgeTicket=0,badgeBusy=false,globalUnread=null,mode='all',selectedRecord=null;
   let lastAck=null;
+  let mediaTicket=0,mediaController=null,mediaUrl=null;
+  const mediaTypes={'image/jpeg':'jpg','image/png':'png','application/pdf':'pdf'};
+  const mediaErrors={
+    MEDIA_NOT_FOUND:'Attachment not available. Old messages may not contain a media reference.',
+    MEDIA_EXPIRED_OR_UNAVAILABLE:'Media is no longer available from WhatsApp. Ask the sender to resend it if needed.',
+    MEDIA_TOO_LARGE:'File exceeds the current limit (images 5 MB; PDFs 10 MB).',
+    MEDIA_INTEGRITY_FAILED:'Attachment verification failed. File was not opened.',
+    MEDIA_TYPE_MISMATCH:'Unsupported or mismatched file type.',
+    MEDIA_METADATA_MISMATCH:'Attachment metadata could not be verified.',
+    MEDIA_AUTH_UNAVAILABLE:'Media authorization unavailable. Ask the administrator to verify runtime permissions.',
+    MEDIA_UNAVAILABLE:'Unable to load attachment. Retry using View / Download.'
+  };
+  function supportedMedia(m){
+    return m?.direction==='incoming'&&['image','document'].includes(m.type)&&
+      /^[a-f0-9]{64}$/.test(m.id||'')&&Object.hasOwn(mediaTypes,m.media?.mime);
+  }
+  function clearMedia(){
+    mediaTicket++;
+    if(mediaController){mediaController.abort();mediaController=null;}
+    if(mediaUrl){URL.revokeObjectURL(mediaUrl);mediaUrl=null;}
+    mediaBox.replaceChildren();mediaBox.hidden=true;
+  }
+  function safeFileName(value,mime){
+    const ext=mediaTypes[mime];
+    const stem=typeof value==='string'?value.replace(/[^a-zA-Z0-9 ._-]/g,'_').replace(/\.[^.]*$/,'').replace(/^[ .]+|[ .]+$/g,'').slice(0,100):'';
+    return (stem||'whatsapp-attachment')+'.'+ext;
+  }
+  async function viewMedia(m,phone){
+    if(!supportedMedia(m)||!canOpen()||!dialog.open||selected!==phone||document.hidden)return;
+    clearMedia();
+    const stamp=epoch,uid=auth.currentUser?.uid,ticket=mediaTicket;
+    const controller=new AbortController();mediaController=controller;
+    const timeout=setTimeout(()=>controller.abort(),50000);
+    const stillValid=()=>valid(stamp,uid)&&selected===phone&&mediaTicket===ticket&&!document.hidden;
+    const dismiss=button('Close attachment');dismiss.addEventListener('click',clearMedia);
+    const title=make('strong',safeFileName(m.media.filename,m.media.mime));
+    const feedback=make('p','Loading securely…');feedback.setAttribute('role','status');
+    mediaBox.hidden=false;mediaBox.append(title,dismiss,feedback);
+    try{
+      const user=auth.currentUser;
+      const token=await user.getIdToken();
+      if(!stillValid())return;
+      const response=await fetch(origin+'whatsappMedia?phone='+encodeURIComponent(phone)+'&message='+encodeURIComponent(m.id),
+        {cache:'no-store',credentials:'omit',headers:{Authorization:'Bearer '+token},signal:controller.signal});
+      if(!stillValid())return;
+      if(!response.ok){
+        let data;try{data=await response.json();}catch{}
+        throw new Error(data?.error||('HTTP_'+response.status));
+      }
+      if(response.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!==m.media.mime)throw new Error('MEDIA_TYPE_MISMATCH');
+      const blob=await response.blob();
+      if(!stillValid())return;
+      const limit=m.media.mime==='application/pdf'?10*1024*1024:5*1024*1024;
+      if(blob.size<=0||blob.size>limit)throw new Error('MEDIA_TOO_LARGE');
+      if(blob.type!==m.media.mime)throw new Error('MEDIA_TYPE_MISMATCH');
+      mediaUrl=URL.createObjectURL(blob);
+      feedback.textContent='Attachment loaded. Close when no longer needed.';
+      if(m.media.mime.startsWith('image/')){
+        const img=make('img');img.alt='Incoming WhatsApp attachment';img.src=mediaUrl;mediaBox.append(img);
+        img.addEventListener('error',()=>{if(stillValid())feedback.textContent='Image could not be decoded. Download only if you trust the sender.';});
+      }else{
+        const preview=make('a','Open PDF in new tab');preview.href=mediaUrl;preview.target='_blank';preview.rel='noopener noreferrer';mediaBox.append(preview);
+      }
+      const download=make('a','Download');download.href=mediaUrl;download.download=safeFileName(m.media.filename,m.media.mime);mediaBox.append(download);
+    }catch(e){
+      if(!stillValid())return;
+      if(authErrors.includes(e.message)){deny(e.message);return;}
+      feedback.textContent=mediaErrors[e.message]||'Attachment could not be loaded. Retry.';
+    }finally{
+      clearTimeout(timeout);
+      if(mediaTicket===ticket)mediaController=null;
+    }
+  }
   const uncertain=new Map();
   const isCount=n=>Number.isSafeInteger(n)&&n>=0;
   const canOpen=()=>auth.currentUser?.email?.trim().toLowerCase()===operator;
@@ -170,20 +249,28 @@
     paintBadge();
   }
   function renderMessages(messages,forceBottom){
-    const key=JSON.stringify(messages.map(m=>[m.id,m.direction,m.type,m.text,m.at,m.status]));
+    const key=JSON.stringify(messages.map(m=>[m.id,m.direction,m.type,m.text,m.at,m.status,m.media]));
     if(key===messageKey&&!forceBottom)return;
     const nearBottom=history.scrollHeight-history.scrollTop-history.clientHeight<70;
     const oldTop=history.scrollTop;
     history.replaceChildren();
     if(!messages.length)history.append(make('p','No messages yet.'));
     for(const m of messages){
-      const b=make('div',m.type==='text'?(m.text||''):'['+(m.type||'unknown')+' — preview not supported]','wa-message'+(m.direction==='outgoing'?' wa-out':''));
+      const available=supportedMedia(m);
+      const label=available?(m.media.mime==='application/pdf'?'PDF document':'Image')+' · '+safeFileName(m.media.filename,m.media.mime):
+        m.type==='text'?(m.text||''):'['+(m.type||'unknown')+' — attachment not available or unsupported]';
+      const b=make('div',label,'wa-message'+(m.direction==='outgoing'?' wa-out':''));
+      if(available){
+        if(m.media.caption)b.append(make('div',m.media.caption,'wa-meta'));
+        const action=button('View / Download');action.className='wa-file';
+        const phone=selected;action.addEventListener('click',()=>viewMedia(m,phone));b.append(action);
+      }
       b.append(make('div',(m.direction==='outgoing'?'Outgoing':'Incoming')+' · '+date(m.at)+(m.status?' · '+m.status:''),'wa-meta'));history.append(b);
     }
     messageKey=key;history.scrollTop=forceBottom||nearBottom?history.scrollHeight:oldTop;
   }
   function valid(stamp,uid){return stamp===epoch&&dialog.open&&canOpen()&&auth.currentUser?.uid===uid;}
-  function clearChat(){selected=null;selectedRecord=null;lastAck=null;historyReady=false;messageKey='';draft.value='';person.textContent='Select a conversation';history.replaceChildren();chatEpoch++;}
+  function clearChat(){clearMedia();selected=null;selectedRecord=null;lastAck=null;historyReady=false;messageKey='';draft.value='';person.textContent='Select a conversation';history.replaceChildren();chatEpoch++;}
   function deny(error){
     stopBadge(true);reset();if(dialog.open)dialog.close();window.alert(errors[error]||'WhatsApp session is not authorized.');
   }
@@ -223,7 +310,7 @@
     if(sending||busy||!fresh||selected===phone&&historyReady)return;
     if(selected!==phone&&draft.value.trim()&&!window.confirm('Discard the unsent draft and switch conversation?'))return;
     const stamp=epoch,uid=auth.currentUser?.uid;
-    if(selected!==phone){draft.value='';messageKey='';}
+    if(selected!==phone){clearMedia();draft.value='';messageKey='';}
     selectedRecord=items.find(c=>c.phone===phone)||selectedRecord;
     selected=phone;lastAck=null;historyReady=false;busy=true;
     person.textContent=(current()?.name||'WhatsApp contact')+' · +'+phone;
@@ -281,7 +368,7 @@
   });
   auto.addEventListener('change',()=>{start();if(auto.checked)load(true);});
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){stop();stopBadge();}
+    if(document.hidden){stop();stopBadge();if(mediaController)clearMedia();}
     else {startBadge();if(dialog.open){start();if(auto.checked)load(true);update();}}
   });
   window.addEventListener('pagehide',()=>{stopBadge(true);reset();if(dialog.open)dialog.close();});
