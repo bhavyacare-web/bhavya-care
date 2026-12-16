@@ -1,4 +1,4 @@
-/* Bhavya Diagnostics — isolated WhatsApp inbox, phase 5.
+/* Bhavya Diagnostics — isolated WhatsApp inbox, phase 6A.
  * Persistent shared conversation unread state comes only from authorized APIs.
  * Opening a visible conversation acknowledges its server-provided readThrough.
  */
@@ -41,6 +41,9 @@
     #bh-wa-dialog .wa-list{max-height:55vh;overflow:auto}
     #bh-wa-dialog .wa-list button{display:block;width:100%;margin-bottom:6px;overflow-wrap:anywhere}
     #bh-wa-dialog .wa-list button[aria-pressed=true]{border-color:#087c5a;background:#e7f5ef}
+    #bh-wa-dialog .wa-list button[data-unread=true]{border-left:4px solid #087c5a;background:#f0faf5}
+    #bh-wa-dialog .wa-quick{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+    #bh-wa-dialog .wa-quick select{flex:1;min-width:140px;max-width:100%}
     #bh-wa-dialog .wa-new{display:block;color:#087c5a;font-weight:700;font-size:12px;margin-top:4px}
     #bh-wa-dialog .wa-history{min-height:120px;max-height:38vh;overflow:auto;background:#f4f7f6;padding:10px;border-radius:8px}
     #bh-wa-dialog .wa-message{width:fit-content;max-width:88%;padding:9px 12px;margin:6px 0;background:white;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -78,7 +81,10 @@
   const filter=make('select',undefined,'wa-filter');filter.setAttribute('aria-label','Conversation filter');
   const all=make('option','All chats');all.value='all';
   const unread=make('option','Unread chats');unread.value='unread';filter.append(all,unread);
-  tools.append(search,filter,autoLabel,count);
+  const sound=button('Sound OFF');sound.setAttribute('aria-pressed','false');
+  sound.title='Enable notification sound for this open admin tab';
+  const soundStatus=make('small','Sound is off.');soundStatus.setAttribute('role','status');
+  tools.append(search,filter,autoLabel,count,sound,soundStatus);
   const alert=make('p','','wa-alert'); alert.setAttribute('role','status');
   const status=make('p','','wa-status'); status.setAttribute('role','status');
   const grid=make('div',undefined,'wa-grid');
@@ -88,6 +94,20 @@
   const history=make('div',undefined,'wa-history'); history.setAttribute('aria-label','Message history');
   const rule=make('p','');
   const draft=make('textarea'); draft.maxLength=4096; draft.placeholder='Type a text reply'; draft.setAttribute('aria-label','Reply');
+  const quickReplies=[
+    ['Greeting','Hello! Thank you for contacting Bhavya Diagnostics. How may we help you?'],
+    ['Please share details','Please share your booking ID or let us know which service you are looking for.'],
+    ['Collection preference','Would you prefer home sample collection or a visit to our centre?'],
+    ['Checking request','Thank you. We are checking your request and will respond shortly.'],
+    ['Patient account','You can sign in to your patient account to check your booking and report status.'],
+    ['Thank you','Thank you for choosing Bhavya Diagnostics. Please let us know if you need any further assistance.']
+  ];
+  const quick=make('div',undefined,'wa-quick');
+  const quickSelect=make('select',undefined,'wa-filter');quickSelect.setAttribute('aria-label','Quick reply');
+  const placeholder=make('option','Choose quick reply');placeholder.value='';quickSelect.append(placeholder);
+  for(const [i,[label]] of quickReplies.entries()){const option=make('option',label);option.value=String(i);quickSelect.append(option);}
+  const quickInsert=button('Insert reply');quick.append(quickSelect,quickInsert);
+  const resetQuick=()=>{quickSelect.value='';};
   const send=button('Send reply'); send.className='wa-send';
   const mediaBox=make('div',undefined,'wa-media');mediaBox.hidden=true;mediaBox.setAttribute('aria-label','Secure attachment');
   const attachBox=make('div',undefined,'wa-compose-file');
@@ -98,12 +118,51 @@
   const attachStatus=make('small','Images up to 5 MB • PDFs up to 10 MB');attachStatus.setAttribute('role','status');
   const sendFile=button('Send attachment');sendFile.className='wa-send';
   attachBox.append(attachTitle,file,caption,attachStatus,sendFile);
-  chat.append(person,history,mediaBox,rule,draft,send,attachBox); grid.append(list,chat);
+  chat.append(person,history,mediaBox,rule,quick,draft,send,attachBox); grid.append(list,chat);
   dialog.append(head,notice,tools,alert,status,grid); document.body.append(dialog);
   let items=[], selected=null, busy=false, sending=false, epoch=0, chatEpoch=0;
   let timer=null, sessionUid=null, fresh=false, historyReady=false, messageKey='';
   let badgeTimer=null,badgeTicket=0,badgeBusy=false,globalUnread=null,mode='all',selectedRecord=null;
   let lastAck=null;
+  let incomingTotal=null,signalAvailable=false,soundEnabled=false,audioContext=null,soundTicket=0;
+  function paintSound(){
+    sound.textContent=soundEnabled?'Sound ON':'Sound OFF';
+    sound.setAttribute('aria-pressed',String(soundEnabled));
+    soundStatus.textContent=soundEnabled?(signalAvailable?'Sound enabled in this tab.':'Waiting for notification signal…'):'Sound is off.';
+  }
+  function stopSound(){
+    soundTicket++;soundEnabled=false;
+    const context=audioContext;audioContext=null;
+    if(context)try{context.close().catch(()=>{});}catch{}
+    paintSound();
+  }
+  function beep(){
+    const context=audioContext;
+    if(!soundEnabled||!context||context.state!=='running'||document.hidden)return;
+    try{
+      const now=context.currentTime;
+      for(const [offset,hz] of [[0,660],[0.15,880]]){
+        const tone=context.createOscillator(),gain=context.createGain(),at=now+offset;
+        tone.type='sine';tone.frequency.value=hz;
+        gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(0.12,at+0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001,at+0.12);
+        tone.connect(gain);gain.connect(context.destination);tone.start(at);tone.stop(at+0.13);
+      }
+    }catch{}
+  }
+  sound.addEventListener('click',async()=>{
+    if(!canOpen())return;
+    if(soundEnabled||audioContext){stopSound();return;}
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    if(!Audio){soundStatus.textContent='Sound not supported by this browser.';return;}
+    const ticket=++soundTicket;
+    try{
+      audioContext=new Audio();await audioContext.resume();
+      if(ticket!==soundTicket||!canOpen())return;
+      if(audioContext.state!=='running')throw Error('AUDIO_BLOCKED');
+      soundEnabled=true;paintSound();beep();
+    }catch{if(ticket===soundTicket){stopSound();soundStatus.textContent='Could not enable sound. Click again to retry.';}}
+  });
   let mediaTicket=0,mediaController=null,mediaUrl=null;
   const mediaTypes={'image/jpeg':'jpg','image/png':'png','application/pdf':'pdf','audio/ogg':'ogg','audio/mpeg':'mp3','audio/mp4':'m4a','audio/aac':'aac','video/mp4':'mp4'};
   const sendTypes=new Set(['image/jpeg','image/png','application/pdf']);
@@ -204,6 +263,8 @@
     file.disabled=caption.disabled=draft.disabled||busy;
     sendFile.disabled=file.disabled||!fileAllowed(pickedFile());
 
+    quickSelect.disabled=draft.disabled||busy;
+    quickInsert.disabled=quickSelect.disabled||quickSelect.value===''||!Object.hasOwn(quickReplies,quickSelect.value);
     refresh.disabled=busy||sending;filter.disabled=busy||sending;
     close.disabled=sending;
     rule.textContent=blocked?'Previous send outcome needs verification. Do not resend blindly.':!c?'':!fresh||!historyReady?'Refresh and load messages before replying.':c.optedOut?'Contact opted out.':eligible(c)?'24-hour reply window open.':'24-hour reply window closed. Templates are not supported in this version.';
@@ -237,15 +298,21 @@
     const uid=auth.currentUser?.uid,ticket=++badgeTicket;
     badgeBusy=true;
     try{
-      const data=await api('whatsappUnread',{},uid);
+      const data=await api('whatsappUnread?signal=1',{},uid);
       if(ticket!==badgeTicket||auth.currentUser?.uid!==uid||!canOpen())return;
       if(!isCount(data.unreadConversations))throw new Error('UNEXPECTED_RESPONSE');
       globalUnread=data.unreadConversations;paintBadge();
+      signalAvailable=isCount(data.incomingTotal);
+      if(signalAvailable){
+        const previous=incomingTotal;incomingTotal=data.incomingTotal;
+        if(previous!==null&&incomingTotal>previous)beep();
+      }
+      paintSound();
     }catch(e){
       if(ticket!==badgeTicket||auth.currentUser?.uid!==uid)return;
-      globalUnread=null;paintBadge();
+      globalUnread=null;signalAvailable=false;paintBadge();paintSound();
       if(authErrors.includes(e.message)){
-        stopBadge(true);
+        stopSound();incomingTotal=null;signalAvailable=false;stopBadge(true);
         if(dialog.open)deny(e.message);
         else open.title=errors[e.message]||'WhatsApp access denied';
       }
@@ -268,6 +335,7 @@
     if(!shown.length)list.append(make('p',items.length?'No matching conversations.':'No conversations yet.'));
     for(const c of shown){
       const b=button((c.name||'WhatsApp contact')+' · +'+c.phone+(c.optedOut?' · Opted out':''));
+      b.dataset.unread=String(c.unreadCount>0);
       if(c.unreadCount>0)b.append(make('span',c.unreadCount+' unread message'+(c.unreadCount===1?'':'s'),'wa-new'));
       else if(mode==='unread'&&c.phone===selected)b.append(make('span','Open chat · read','wa-new'));
       b.disabled=sending||busy;b.setAttribute('aria-pressed',String(c.phone===selected));
@@ -298,9 +366,9 @@
     messageKey=key;history.scrollTop=forceBottom||nearBottom?history.scrollHeight:oldTop;
   }
   function valid(stamp,uid){return stamp===epoch&&dialog.open&&canOpen()&&auth.currentUser?.uid===uid;}
-  function clearChat(){clearMedia();clearFile();selected=null;selectedRecord=null;lastAck=null;historyReady=false;messageKey='';draft.value='';person.textContent='Select a conversation';history.replaceChildren();chatEpoch++;}
+  function clearChat(){clearMedia();clearFile();resetQuick();selected=null;selectedRecord=null;lastAck=null;historyReady=false;messageKey='';draft.value='';person.textContent='Select a conversation';history.replaceChildren();chatEpoch++;}
   function deny(error){
-    stopBadge(true);reset();if(dialog.open)dialog.close();window.alert(errors[error]||'WhatsApp session is not authorized.');
+    stopSound();incomingTotal=null;signalAvailable=false;stopBadge(true);reset();if(dialog.open)dialog.close();window.alert(errors[error]||'WhatsApp session is not authorized.');
   }
   async function loadMessages(phone,forceBottom=false){
     const stamp=epoch,req=++chatEpoch,uid=auth.currentUser?.uid;
@@ -338,7 +406,7 @@
     if(sending||busy||!fresh||selected===phone&&historyReady)return;
     if(selected!==phone&&hasDraft()&&!window.confirm('Discard the unsent draft/attachment and switch conversation?'))return;
     const stamp=epoch,uid=auth.currentUser?.uid;
-    if(selected!==phone){clearMedia();clearFile();draft.value='';messageKey='';}
+    if(selected!==phone){clearMedia();clearFile();resetQuick();draft.value='';messageKey='';}
     selectedRecord=items.find(c=>c.phone===phone)||selectedRecord;
     selected=phone;lastAck=null;historyReady=false;busy=true;
     person.textContent=(current()?.name||'WhatsApp contact')+' · +'+phone;
@@ -388,6 +456,14 @@
   dialog.addEventListener('cancel',e=>{e.preventDefault();shut();});
   dialog.addEventListener('close',()=>{if(!dialog.open)reset();});
   refresh.addEventListener('click',()=>{refreshBadge(true);load();});search.addEventListener('input',renderList);draft.addEventListener('input',update);
+  quickSelect.addEventListener('change',update);
+  quickInsert.addEventListener('click',()=>{
+    if(!canOpen()||quickInsert.disabled||!Object.hasOwn(quickReplies,quickSelect.value))return;
+    const text=quickReplies[Number(quickSelect.value)][1];
+    const next=draft.value?draft.value+'\n'+text:text;
+    if(next.length>draft.maxLength){status.textContent='Quick reply would exceed the text limit. Edit the draft first.';return;}
+    draft.value=next;resetQuick();update();
+  });
   filter.addEventListener('change',()=>{
     const next=filter.value;
     if(busy||sending){filter.value=mode;return;}
@@ -399,7 +475,7 @@
     if(document.hidden){stop();stopBadge();if(mediaController)clearMedia();}
     else {startBadge();if(dialog.open){start();if(auto.checked)load(true);update();}}
   });
-  window.addEventListener('pagehide',()=>{stopBadge(true);reset();if(dialog.open)dialog.close();});
+  window.addEventListener('pagehide',()=>{stopSound();incomingTotal=null;signalAvailable=false;stopBadge(true);reset();if(dialog.open)dialog.close();});
   window.addEventListener('pageshow',()=>{startBadge();});
   send.addEventListener('click',async()=>{
     const c=current(),text=draft.value.trim(),uid=auth.currentUser?.uid;
@@ -463,7 +539,7 @@
   });
   auth.onAuthStateChanged(user=>{
     const allowed=user?.email?.trim().toLowerCase()===operator;
-    if(!allowed||sessionUid!==user?.uid){stopBadge(true);reset();if(dialog.open)dialog.close();}
+    if(!allowed||sessionUid!==user?.uid){stopSound();incomingTotal=null;signalAvailable=false;stopBadge(true);reset();if(dialog.open)dialog.close();}
     sessionUid=allowed?user.uid:null;
     open.hidden=!allowed;open.style.display=allowed?'':'none';
     if(allowed)startBadge();
