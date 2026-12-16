@@ -1,6 +1,6 @@
 'use strict';
 
-// Bhavya Diagnostics — WhatsApp Cloud API, phase 6A (V5 preserved; incoming notification sequence).
+// Bhavya Diagnostics — WhatsApp Cloud API, phase 6B (approved manual Utility templates; V6A preserved).
 // All data access uses the dedicated named database. Never add credentials here.
 const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret, defineString } = require('firebase-functions/params');
@@ -640,5 +640,133 @@ exports.whatsappSendMedia = onRequest({ ...adminOptions, memory: '512MiB', concu
     if (attempt) { try { await attempt.update({status:sendStarted?'unknown':'rejected'}); } catch {} }
     safeLog('whatsapp_send_media_failed');
     return fail(res,sendStarted?502:(e.mediaStatus||503),sendStarted?'SEND_OUTCOME_UNKNOWN':(e.mediaCode||'MEDIA_SEND_UNAVAILABLE'));
+  }
+});
+
+// V6B approved English (en) Utility templates, static login CTA.
+// Keep the server and local preview catalogue in sync with approved Meta settings.
+const TEMPLATE_URL = 'https://bhavyadiagnostics.com/patient_dashboard/patient_dashboard.html';
+const TEMPLATE_LANGUAGE = 'en';
+const TEMPLATES = Object.freeze({
+  booking_confirmed: {title:'Booking Confirmed',button:'View Booking',fields:['name','booking','date','collection'],body:'Dear {{1}},\n\nYour booking with Bhavya Diagnostics has been successfully confirmed.\n\nBooking ID: {{2}}\nBooking Date: {{3}}\nSample Collection Date And Time : {{4}}\n\nYou can view your booking details by logging in to your patient account.\n\nFor any assistance regarding your booking, please reply to this message.\n\nThank you for choosing Bhavya Diagnostics.'},
+  payment_confirmed: {title:'Payment Received',button:'View Booking',fields:['name','booking','amount','paymentAt','mode'],body:'Dear {{1}},\n\nWe have successfully received your payment for your booking with Bhavya Diagnostics.\n\nBooking ID: {{2}}\nAmount Paid: Rs. {{3}}\nPayment Date & Time: {{4}}\nPayment Mode: {{5}}\nPayment Status: Successful\n\nYou can view your booking and payment details by logging in to your patient account.\n\nFor any assistance regarding your payment, please reply to this message.\n\nThank you for choosing Bhavya Diagnostics.'},
+  sample_collected: {title:'Sample Collection Confirmed',button:'Track Booking',fields:['name','booking','collection'],body:'Dear {{1}},\n\nYour sample has been successfully collected by Bhavya Diagnostics.\n\nBooking ID: {{2}}\nSample Collection Date & Time: {{3}}\n\nWe will notify you once your report is ready.\n\nYou can check your booking status by logging in to your patient account.\n\nFor any assistance, please reply to this message.\n\nThank you for choosing Bhavya Diagnostics.'},
+  report_ready: {title:'Your Report Is Ready',button:'View Report',fields:['name','booking'],body:'Dear {{1}},\n\nYour report from Bhavya Diagnostics is now available.\n\nBooking ID: {{2}}\n\nYou can securely view and download your report by logging in to your patient account.\n\nPlease click the button below to access your report.\n\nFor any assistance regarding your report, please reply to this message.\n\nThank you for choosing Bhavya Diagnostics.'},
+  appointment_reminder: {title:'Appointment Reminder',button:'View Appointment',fields:['name','booking','appointment','collectionType'],body:'Dear {{1}},\n\nThis is a friendly reminder about your upcoming appointment with Bhavya Diagnostics.\n\nBooking ID: {{2}}\nAppointment Date & Time: {{3}}\nCollection Type: {{4}}\n\nPlease be available at your scheduled appointment time.\n\nYou can view your appointment details by logging in to your patient account.\n\nIf you need any assistance or wish to reschedule your appointment, please reply to this message.\n\nThank you for choosing Bhavya Diagnostics.'}
+});
+const TEMPLATE_FIELDS = Object.freeze({
+  name:{label:'Patient name',type:'text',max:100},booking:{label:'Booking ID',type:'text',max:40},
+  date:{label:'Booking date (IST)',type:'date'},
+  collection:{label:'Sample collection date and time (IST)',type:'datetime-local'},
+  amount:{label:'Amount paid (INR)',type:'text',max:12},
+  paymentAt:{label:'Payment date and time (IST)',type:'datetime-local'},
+  mode:{label:'Payment mode',options:['UPI','Cash','Card','Bank Transfer','Wallet','Other']},
+  appointment:{label:'Appointment date and time (IST)',type:'datetime-local'},
+  collectionType:{label:'Collection type',options:['Home Collection','Centre Visit']}
+});
+function templateDate(value,withTime){
+  const m=(withTime?/^(20\d\d)-(\d\d)-(\d\d)T(\d\d):(\d\d)$/:/^(20\d\d)-(\d\d)-(\d\d)$/).exec(value);
+  if(!m)return null;
+  const [,y,mo,d,h='00',min='00']=m;
+  const year=Number(y),month=Number(mo),day=Number(d),hour=Number(h);
+  const dt=new Date(Date.UTC(year,month-1,day,hour,Number(min)));
+  if(dt.getUTCFullYear()!==year||dt.getUTCMonth()!==month-1||dt.getUTCDate()!==day||hour>23||Number(min)>59)return null;
+  const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  return day+' '+months[month-1]+' '+year+(withTime?', '+(hour%12||12)+':'+min+' '+(hour<12?'AM':'PM'):'');
+}
+function templateParams(name,values){
+  if(typeof name!=='string'||!Object.hasOwn(TEMPLATES,name)||!Array.isArray(values))return null;
+  const spec=TEMPLATES[name];if(values.length!==spec.fields.length)return null;
+  const result=[];
+  for(let i=0;i<values.length;i++){
+    if(typeof values[i]!=='string'||values[i].length>120)return null;
+    const v=values[i].trim(),field=spec.fields[i],def=TEMPLATE_FIELDS[field];
+    let formatted=null;
+    if(field==='name'&&v.length<=100&&/^[\p{L}\p{M}][\p{L}\p{M} .’'-]*$/u.test(v))formatted=v.replace(/ +/g,' ');
+    if(field==='booking'&&/^ORD-[A-Za-z0-9-]{1,35}$/i.test(v))formatted=v.toUpperCase();
+    if(field==='amount'&&/^\d{1,8}(?:\.\d{1,2})?$/.test(v)&&Number(v)>0)formatted=String(Number(v));
+    if(def.type==='date'||def.type==='datetime-local')formatted=templateDate(v,def.type==='datetime-local');
+    if(def.options?.includes(v))formatted=v;
+    if(formatted===null)return null;
+    result.push(formatted);
+  }
+  return result;
+}
+function templatePreview(name,params){
+  const spec=TEMPLATES[name];
+  return spec.title+'\n\n'+spec.body.replace(/\{\{(\d+)\}\}/g,(_,i)=>params[Number(i)-1])+'\n\nBhavya Diagnostics | Bahadurgarh\n['+spec.button+']';
+}
+
+
+// Manual approved-template sending only, including outside the service window.
+// Recipient must already exist in the dedicated inbox. No booking writes, bulk
+// send, arbitrary body, URL, template name, language or client Meta credentials.
+exports.whatsappSendTemplate = onRequest({...adminOptions,secrets:[accessToken]},async (req,res)=>{
+  noCache(res);
+  if(req.method!=='POST')return fail(res,405,'METHOD_NOT_ALLOWED');
+  let attempt=null,sendStarted=false;
+  try{
+    const user=await requireAdmin(req,res,true);if(!user)return;
+    const {phone,template,values,consentConfirmed}=req.body||{};
+    const params=templateParams(template,values);
+    if(!isPhone(phone)||!params)return fail(res,400,'INVALID_TEMPLATE');
+    if(consentConfirmed!==true)return fail(res,400,'CONSENT_REQUIRED');
+    const version=graphVersion.value(),productionPhone=phoneId.value();
+    if(!/^v\d+\.\d+$/.test(version)||!/^\d+$/.test(productionPhone))return fail(res,503,'CONFIG_REQUIRED');
+    const ref=conversations.doc(phone);
+    // Persistent exact-content dedup, including across tabs and browser reloads.
+    // An ambiguous attempt remains blocked; only explicit retry after known
+    // rejection is allowed. No automatic retry and no arbitrary reset endpoint.
+    const key=hash(JSON.stringify(['template-v6b',phone,template,params]));
+    const attemptRef=ref.collection('send_requests').doc(key);
+    const decision=await db.runTransaction(async tx=>{
+      const [permission,c,prior]=await Promise.all([tx.get(admins.doc(user.uid)),tx.get(ref),tx.get(attemptRef)]);
+      if(!permission.exists||permission.get('enabled')!==true)return {error:'ADMIN_REQUIRED',code:403};
+      if(!c.exists||c.get('optedOut')===true)return {error:'NOT_CONTACTABLE',code:409};
+      if(prior.exists&&prior.get('status')!=='rejected')return {duplicate:true,status:prior.get('status')};
+      tx.set(attemptRef,{fingerprint:key,operatorUid:user.uid,consentAttested:true,status:'pending',at:FieldValue.serverTimestamp()});
+      return {ready:true};
+    });
+    if(decision.error)return fail(res,decision.code,decision.error);
+    if(decision.duplicate){
+      if(decision.status==='accepted')return res.json({status:'accepted',duplicate:true});
+      return fail(res,409,'TEMPLATE_OUTCOME_UNKNOWN');
+    }
+    attempt=attemptRef;
+    const [permission,c]=await Promise.all([admins.doc(user.uid).get(),ref.get()]);
+    if(!permission.exists||permission.get('enabled')!==true){await attempt.update({status:'rejected'});return fail(res,403,'ADMIN_REQUIRED');}
+    if(!c.exists||c.get('optedOut')===true){await attempt.update({status:'rejected'});return fail(res,409,'NOT_CONTACTABLE');}
+    let response,payload;
+    sendStarted=true;
+    try{
+      response=await fetch('https://graph.facebook.com/'+version+'/'+productionPhone+'/messages',{
+        method:'POST',redirect:'error',headers:{Authorization:'Bearer '+accessToken.value(),'Content-Type':'application/json'},
+        body:JSON.stringify({messaging_product:'whatsapp',recipient_type:'individual',to:phone,type:'template',
+          template:{name:template,language:{code:TEMPLATE_LANGUAGE},components:[{type:'body',parameters:params.map(text=>({type:'text',text}))}]}}),
+        signal:AbortSignal.timeout(15000)
+      });
+      payload=await metaJSON(response);
+    }catch{
+      await attempt.update({status:'unknown'});return fail(res,502,'SEND_OUTCOME_UNKNOWN');
+    }
+    const id=payload?.messages?.[0]?.id;
+    if(!response.ok||!isMessageId(id)){
+      const rejected=response.status>=400&&response.status<500&&response.status!==408&&response.status!==429;
+      await attempt.update({status:rejected?'rejected':'unknown'});
+      return fail(res,502,rejected?'META_REJECTED':'SEND_OUTCOME_UNKNOWN');
+    }
+    const now=Timestamp.now();
+    await db.runTransaction(async tx=>{
+      const latest=await tx.get(ref);
+      tx.set(ref.collection('messages').doc(hash(id)),{messageId:id,direction:'outgoing',type:'template',text:templatePreview(template,params),
+        status:'accepted',at:now,operatorUid:user.uid,templateName:template});
+      if(now.toMillis()>=(latest.get('lastActivityAt')?.toMillis()||0))tx.update(ref,{lastActivityAt:now});
+      tx.update(attempt,{status:'accepted',messageId:id});
+    });
+    return res.json({status:'accepted',messageId:id});
+  }catch{
+    if(attempt)try{await attempt.update({status:sendStarted?'unknown':'rejected'});}catch{}
+    safeLog('whatsapp_send_template_failed');
+    return fail(res,sendStarted?502:503,sendStarted?'SEND_OUTCOME_UNKNOWN':'TEMPLATE_UNAVAILABLE');
   }
 });
