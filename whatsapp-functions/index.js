@@ -1,6 +1,6 @@
 'use strict';
 
-// Bhavya Diagnostics — WhatsApp Cloud API, phase 3 (persistent inbox unread state).
+// Bhavya Diagnostics — WhatsApp Cloud API, phase 4 (persistent inbox + authenticated media retrieval).
 // All data access uses the dedicated named database. Never add credentials here.
 const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret, defineString } = require('firebase-functions/params');
@@ -59,17 +59,72 @@ function unreadState(data) {
 
 // Dedicated database authorization. Create whatsapp_admins/<Firebase Auth UID>
 // with enabled: true for each trusted operator. Missing records deny access.
-async function requireAdmin(req, res) {
+async function requireAdmin(req, res, checkRevoked = false) {
   const header = req.get('authorization') || '';
   if (!header.startsWith('Bearer ')) { fail(res, 401, 'AUTH_REQUIRED'); return null; }
   let user;
-  try { user = await getAuth(app).verifyIdToken(header.slice(7)); }
-  catch { fail(res, 401, 'INVALID_TOKEN'); return null; }
+  try { user = await getAuth(app).verifyIdToken(header.slice(7), checkRevoked); }
+  catch (error) {
+    // V4 media access checks revocation; distinguish server/IAM errors.
+    const invalid = ['auth/id-token-expired', 'auth/id-token-revoked', 'auth/user-disabled',
+      'auth/user-not-found', 'auth/invalid-id-token', 'auth/argument-error', 'auth/invalid-argument'];
+    if (checkRevoked && !invalid.includes(error?.code)) {
+      fail(res, 503, 'MEDIA_AUTH_UNAVAILABLE'); return null;
+    }
+    fail(res, 401, 'INVALID_TOKEN'); return null;
+  }
   const snap = await admins.doc(user.uid).get();
   if (!snap.exists || snap.get('enabled') !== true) {
     fail(res, 403, 'ADMIN_REQUIRED'); return null;
   }
   return user;
+}
+
+// Media bytes and access tokens are never stored in Firestore.
+// Supported types and intentionally conservative size limits for phase 4.
+const MEDIA_TYPES = Object.freeze({
+  'image/jpeg': { ext: 'jpg', limit: 5 * 1024 * 1024 },
+  'image/png': { ext: 'png', limit: 5 * 1024 * 1024 },
+  'application/pdf': { ext: 'pdf', limit: 10 * 1024 * 1024 },
+});
+const isMediaId = v => typeof v === 'string' && /^[0-9]{1,40}$/.test(v);
+const isDocKey = v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
+function mediaType(v) {
+  const mime = typeof v === 'string' ? v.split(';')[0].trim().toLowerCase() : '';
+  return Object.hasOwn(MEDIA_TYPES, mime) ? mime : null;
+}
+function mediaFilename(value, mime) {
+  const ext = MEDIA_TYPES[mime].ext;
+  const baseName = typeof value === 'string'
+    ? value.replace(/[^a-zA-Z0-9 ._-]/g, '_').replace(/\.[^.]*$/, '').replace(/^[ .]+|[ .]+$/g, '').slice(0, 100)
+    : '';
+  return (baseName || 'whatsapp-attachment') + '.' + ext;
+}
+function mediaDigest(v) {
+  if (typeof v !== 'string') return null;
+  if (/^[a-fA-F0-9]{64}$/.test(v)) return v.toLowerCase();
+  if (/^[A-Za-z0-9+/]{43}=?$/.test(v)) {
+    const b = Buffer.from(v, 'base64');
+    if (b.length === 32) return b.toString('hex');
+  }
+  return null;
+}
+function incomingMedia(m) {
+  if (!['image', 'document'].includes(m.type)) return null;
+  const x = m[m.type];
+  const mime = mediaType(x?.mime_type);
+  if (!mime || !isMediaId(x?.id) || (m.type === 'image' && mime === 'application/pdf')) return null;
+  return { id: x.id, mime, filename: mediaFilename(x.filename, mime),
+    sha256: mediaDigest(x.sha256),
+    caption: typeof x.caption === 'string' ? x.caption.slice(0, 4096) : '' };
+}
+function isStoredMedia(x) {
+  return !!x && isMediaId(x.id) && !!mediaType(x.mime) && x.mime === mediaType(x.mime);
+}
+function publicMedia(x) {
+  if (!isStoredMedia(x)) return null;
+  return { mime: x.mime, filename: mediaFilename(x.filename, x.mime),
+    caption: typeof x.caption === 'string' ? x.caption.slice(0, 4096) : '' };
 }
 
 async function storeIncoming(m, contacts) {
@@ -82,6 +137,7 @@ async function storeIncoming(m, contacts) {
   const kind = typeof m.type === 'string' ? m.type.slice(0, 40) : 'unknown';
   const body = kind === 'text' && typeof m.text?.body === 'string'
     ? m.text.body.slice(0, 4096) : '';
+  const media = incomingMedia(m);
   const ref = conversations.doc(m.from);
   const message = ref.collection('messages').doc(hash(m.id));
   await db.runTransaction(async (tx) => {
@@ -90,6 +146,7 @@ async function storeIncoming(m, contacts) {
     tx.create(message, {
       direction: 'incoming', messageId: m.id, type: kind, text: body,
       at: timestamp(ms), receivedAt: FieldValue.serverTimestamp(),
+      ...(media ? { media } : {}),
     });
     const old = conversation.data() || {};
     const state = unreadState(old);
@@ -192,7 +249,8 @@ exports.whatsappInbox = onRequest(adminOptions, async (req, res) => {
       const m = d.data();
       const receipt = m.direction === 'outgoing' ? await ref.collection('delivery').doc(d.id).get() : null;
       return { id: d.id, direction: m.direction, type: m.type, text: m.text,
-        at: m.at.toMillis(), status: receipt?.get('status') || m.status || null };
+        at: m.at.toMillis(), status: receipt?.get('status') || m.status || null,
+        ...(m.direction === 'incoming' && publicMedia(m.media) ? { media: publicMedia(m.media) } : {}) };
     }));
     return res.json({ messages: items.reverse(), readThrough });
   } catch {
@@ -235,6 +293,128 @@ exports.whatsappUnread = onRequest(adminOptions, async (req, res) => {
   } catch {
     safeLog('whatsapp_unread_failed');
     return fail(res, 500, 'UNREAD_UNAVAILABLE');
+  }
+});
+
+// Never accept a media ID, URL, or filename from the browser. Resolve only
+// from a verified webhook's stored message, scoped to the production phone ID.
+function trustedMediaURL(value) {
+  try {
+    const u = new URL(value);
+    if (u.protocol !== 'https:' || u.username || u.password || u.port || u.hash) return null;
+    if (!['lookaside.fbsbx.com', 'lookaside.facebook.com'].includes(u.hostname)) return null;
+    if (!u.pathname.startsWith('/whatsapp_business/attachments/')) return null;
+    return u.href;
+  } catch { return null; }
+}
+function mediaError(status, code) {
+  return Object.assign(new Error(code), { mediaStatus: status, mediaCode: code });
+}
+async function boundedBody(response, limit) {
+  const declared = response.headers.get('content-length');
+  if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > limit)) {
+    await response.body?.cancel().catch(() => {});
+    throw mediaError(413, 'MEDIA_TOO_LARGE');
+  }
+  if (!response.body) throw mediaError(502, 'MEDIA_UNAVAILABLE');
+  const reader = response.body.getReader();
+  let total = 0;
+  const chunks = [];
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limit) throw mediaError(413, 'MEDIA_TOO_LARGE');
+      chunks.push(Buffer.from(value));
+    }
+    return Buffer.concat(chunks, total);
+  } catch (e) {
+    await reader.cancel().catch(() => {});
+    throw e;
+  } finally { reader.releaseLock(); }
+}
+function validMediaBytes(mime, bytes) {
+  if (mime === 'image/jpeg') return bytes.length > 3 && bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255]));
+  if (mime === 'image/png') return bytes.length > 8 && bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+  if (mime === 'application/pdf') return bytes.length > 5 && bytes.subarray(0,5).toString('ascii') === '%PDF-';
+  return false;
+}
+async function fetchMedia(stored) {
+  const mime = stored.mime, limit = MEDIA_TYPES[mime].limit;
+  const version = graphVersion.value(), phone = phoneId.value();
+  if (!/^v\d+\.\d+$/.test(version) || !/^\d+$/.test(phone)) throw mediaError(503, 'CONFIG_REQUIRED');
+  const token = accessToken.value();
+  const headers = { Authorization: 'Bearer ' + token };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const meta = await fetch('https://graph.facebook.com/' + version + '/' + stored.id
+      + '?phone_number_id=' + encodeURIComponent(phone),
+      { headers, redirect: 'error', signal: AbortSignal.timeout(5000) });
+    if (!meta.ok) {
+      await meta.body?.cancel().catch(() => {});
+      throw mediaError(meta.status === 404 ? 404 : 502, meta.status === 404 ? 'MEDIA_EXPIRED_OR_UNAVAILABLE' : 'MEDIA_UNAVAILABLE');
+    }
+    const rawMeta = await boundedBody(meta, 64 * 1024);
+    let data;
+    try { data = JSON.parse(rawMeta.toString('utf8')); } catch { throw mediaError(502, 'MEDIA_UNAVAILABLE'); }
+    const url = trustedMediaURL(data.url);
+    if (!url || String(data.id) !== stored.id || mediaType(data.mime_type) !== mime) throw mediaError(502, 'MEDIA_METADATA_MISMATCH');
+    const size = Number(data.file_size);
+    if (!Number.isSafeInteger(size) || size <= 0) throw mediaError(502, 'MEDIA_METADATA_MISMATCH');
+    if (size > limit) throw mediaError(413, 'MEDIA_TOO_LARGE');
+    const expected = mediaDigest(data.sha256);
+    if (!expected || (stored.sha256 && !equals(stored.sha256, expected))) throw mediaError(502, 'MEDIA_INTEGRITY_FAILED');
+    const response = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(15000) });
+    if (response.status === 404 && attempt === 0) {
+      await response.body?.cancel().catch(() => {});
+      continue; // Fresh URL once, never blindly retry beyond this.
+    }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
+      throw mediaError(response.status === 404 ? 404 : 502, response.status === 404 ? 'MEDIA_EXPIRED_OR_UNAVAILABLE' : 'MEDIA_UNAVAILABLE');
+    }
+    const actualMime = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+    if (actualMime !== mime && actualMime !== 'application/octet-stream') {
+      await response.body?.cancel().catch(() => {});
+      throw mediaError(415, 'MEDIA_TYPE_MISMATCH');
+    }
+    const bytes = await boundedBody(response, limit);
+    if (bytes.length !== size || !validMediaBytes(mime, bytes) ||
+        !equals(createHash('sha256').update(bytes).digest('hex'), expected)) {
+      throw mediaError(502, 'MEDIA_INTEGRITY_FAILED');
+    }
+    return bytes;
+  }
+  throw mediaError(404, 'MEDIA_EXPIRED_OR_UNAVAILABLE');
+}
+
+exports.whatsappMedia = onRequest({ ...adminOptions, concurrency: 1, secrets: [accessToken] }, async (req, res) => {
+  noCache(res);
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('Referrer-Policy', 'no-referrer');
+  res.set('Content-Security-Policy', "default-src 'none'; sandbox");
+  if (req.method !== 'GET') return fail(res, 405, 'METHOD_NOT_ALLOWED');
+  try {
+    const user = await requireAdmin(req, res, true);
+    if (!user) return;
+    const { phone, message } = req.query;
+    if (!isPhone(phone) || !isDocKey(message)) return fail(res, 400, 'INVALID_REQUEST');
+    const snap = await conversations.doc(phone).collection('messages').doc(message).get();
+    const record = snap.data();
+    if (!snap.exists || record.direction !== 'incoming' || !['image', 'document'].includes(record.type) || !isStoredMedia(record.media)) {
+      return fail(res, 404, 'MEDIA_NOT_FOUND');
+    }
+    const bytes = await fetchMedia(record.media);
+    // Recheck operator membership before releasing sensitive bytes.
+    const permission = await admins.doc(user.uid).get();
+    if (!permission.exists || permission.get('enabled') !== true) return fail(res, 403, 'ADMIN_REQUIRED');
+    res.set('Content-Type', record.media.mime);
+    res.set('Content-Disposition', 'attachment; filename="' + mediaFilename(record.media.filename, record.media.mime) + '"');
+    res.set('Content-Length', String(bytes.length));
+    return res.status(200).send(bytes);
+  } catch (e) {
+    safeLog('whatsapp_media_failed');
+    return fail(res, e.mediaStatus || 502, e.mediaCode || 'MEDIA_UNAVAILABLE');
   }
 });
 
