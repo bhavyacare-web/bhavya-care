@@ -43,7 +43,7 @@ jobs:
           GCLOUD_PROJECT: bhavya-care
           FIREBASE_CONFIG: '{"projectId":"bhavya-care"}'
         run: |
-          node -e 'const f = require("./index.js"); for (const n of ["whatsappWebhook", "whatsappInbox", "whatsappReply"]) { if (typeof f[n] !== "function") throw new Error("Missing export: " + n); } console.log("All three exports found");'
+          node -e 'const f = require("./index.js"); for (const n of ["whatsappWebhook", "whatsappInbox", "whatsappReply", "whatsappUnread"]) { if (typeof f[n] !== "function") throw new Error("Missing export: " + n); } console.log("All four exports found");'
 
   identity-check:
     needs: check
@@ -105,7 +105,7 @@ jobs:
         uses: google-github-actions/setup-gcloud@v3
         with:
           project_id: bhavya-care
-      - name: Deploy three WhatsApp functions only
+      - name: Deploy four WhatsApp functions only
         shell: bash
         run: |
           set -euo pipefail
@@ -150,11 +150,14 @@ jobs:
           gcloud functions deploy whatsappReply "${common[@]}" \
             --entry-point=whatsappReply \
             --set-secrets="WHATSAPP_ACCESS_TOKEN=WHATSAPP_ACCESS_TOKEN:$access_version"
+          gcloud functions deploy whatsappUnread "${common[@]}" \
+            --entry-point=whatsappUnread \
+            --clear-secrets
       - name: Show deployed function identities and URLs
         shell: bash
         run: |
           set -euo pipefail
-          for fn in whatsappWebhook whatsappInbox whatsappReply; do
+          for fn in whatsappWebhook whatsappInbox whatsappReply whatsappUnread; do
             gcloud functions describe "$fn" --gen2 --project="$PROJECT_ID" --region="$REGION" \
               --format='yaml(name,state,buildConfig.serviceAccount,serviceConfig.serviceAccountEmail,serviceConfig.uri)'
           done
