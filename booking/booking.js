@@ -4915,7 +4915,11 @@ async function finalizeBooking() {
         const isClubbedVisit = !!finalBill.isClubbedVisit;
         const clubbedOrderId = finalBill.clubbedOrderId || "";
 
+        // Preference service is independent of the booking transaction.
+        const whatsappBookingMobile = bookingData.mobile;
+        const whatsappRequested = await waV7ASaveBookingPreference(authUser, whatsappBookingMobile);
         await db.collection("bookings").doc(orderId).set({
+            whatsapp_updates_requested: whatsappRequested,
             order_id: orderId,
             uid: authUser.uid,
             user_id: customUserId,
@@ -4932,7 +4936,7 @@ async function finalizeBooking() {
             member_count: 1,
             booked_for_other: !!bookingData.bookedForOther,
             account_holder_name: accountHolderName || singleMember.name,
-            mobile: bookingData.mobile,
+            mobile: whatsappBookingMobile,
             email: bookingData.email || "",
             selected_address_id: isCentreMode ? "" : ((addr && addr.id) || selectedAddressId || ""),
             area: finalArea,
@@ -5589,3 +5593,60 @@ function addSurpriseToCart() {
         validateCheckout();
     }, 1100);
 }
+
+// V7A: explicit first opt-in; remembered preference for verified phone only.
+const waV7AEndpoint = "https://asia-south1-bhavya-care.cloudfunctions.net/whatsappConsent";
+let waV7AState = {uid:null,ready:false,enabled:false,dirty:false};
+const waV7APhone = v => String(v || "").trim().replace(/^\+91(?=[6-9]\d{9}$)/,"").replace(/^91(?=[6-9]\d{9}$)/,"");
+async function waV7ARequest(user, method, enabled) {
+    const token=await user.getIdToken();
+    const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),8000);
+    try{
+        const r=await fetch(waV7AEndpoint,{method,cache:"no-store",credentials:"omit",signal:ctl.signal,
+            headers:{Authorization:"Bearer "+token,...(method==="POST"?{"Content-Type":"application/json"}:{})},
+            ...(method==="POST"?{body:JSON.stringify({enabled})}:{})});
+        if(!r.ok)throw new Error("PREFERENCE_UNAVAILABLE");
+        return await r.json();
+    }finally{clearTimeout(timer);}
+}
+function waV7AInit(){
+    const box=document.getElementById("waV7AConsent"), status=document.getElementById("waV7AStatus");
+    if(!box||!status||!db)return;
+    box.addEventListener("change",()=>{waV7AState.dirty=true;});
+    firebase.auth().onAuthStateChanged(async user=>{
+        const state={uid:user?.uid||null,ready:false,enabled:false,dirty:false};
+        waV7AState=state;box.checked=false;box.disabled=true;
+        status.textContent="Login with your mobile number to choose WhatsApp updates.";
+        if(!user?.phoneNumber)return;
+        try{
+            const data=await waV7ARequest(user,"GET");
+            if(waV7AState!==state)return;
+            state.ready=true;state.enabled=data.enabled===true;
+            box.checked=state.enabled;box.disabled=data.stopped===true;
+            status.textContent=data.stopped?"WhatsApp updates are stopped. Send START on WhatsApp to enable them again.":"Optional. Your choice will be saved when you confirm booking. You can also send STOP on WhatsApp.";
+        }catch{
+            if(waV7AState===state)status.textContent="WhatsApp preference unavailable. Booking can still continue without automatic WhatsApp updates.";
+        }
+    });
+}
+async function waV7ASaveBookingPreference(user,mobile){
+    const box=document.getElementById("waV7AConsent"), status=document.getElementById("waV7AStatus"), state=waV7AState;
+    if(!box||!state.ready||state.uid!==user.uid||firebase.auth().currentUser?.uid!==user.uid)return false;
+    // An alternate booking mobile cannot inherit consent from the login number.
+    const same=/^[6-9]\d{9}$/.test(waV7APhone(mobile))&&waV7APhone(mobile)===waV7APhone(user.phoneNumber);
+    if(!same)return false;
+    const wanted=box.checked===true&&!box.disabled;
+    if(!state.dirty && !wanted)return false;
+    const wasDisabled=box.disabled;box.disabled=true;
+    try{
+        const data=await waV7ARequest(user,"POST",wanted);
+        if(waV7AState!==state||firebase.auth().currentUser?.uid!==user.uid)return false;
+        state.enabled=data.enabled===true;state.dirty=false;
+        return wanted&&state.enabled;
+    }catch{
+        if(status)status.textContent="Preference could not be saved. This booking will not send automatic WhatsApp updates. To stop earlier updates, send STOP on WhatsApp.";
+        if(!wanted) await showMsg("WhatsApp opt-out could not be saved. This booking will not request WhatsApp updates. Please send STOP to stop earlier updates.","WhatsApp preference");
+        return false;
+    }finally{if(waV7AState===state)box.disabled=wasDisabled;}
+}
+waV7AInit();
