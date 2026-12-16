@@ -720,7 +720,8 @@ exports.whatsappSendTemplate = onRequest({...adminOptions,secrets:[accessToken]}
     const key=hash(JSON.stringify(['template-v6b',phone,template,params]));
     const attemptRef=ref.collection('send_requests').doc(key);
     const decision=await db.runTransaction(async tx=>{
-      const [permission,c,prior]=await Promise.all([tx.get(admins.doc(user.uid)),tx.get(ref),tx.get(attemptRef)]);
+      const [permission,c,prior,pref]=await Promise.all([tx.get(admins.doc(user.uid)),tx.get(ref),tx.get(attemptRef),tx.get(waConsents.doc(phone))]);
+      if(pref.exists && pref.get('enabled')===false)return {error:'NOT_CONTACTABLE',code:409};
       if(!permission.exists||permission.get('enabled')!==true)return {error:'ADMIN_REQUIRED',code:403};
       if(!c.exists||c.get('optedOut')===true)return {error:'NOT_CONTACTABLE',code:409};
       if(prior.exists&&prior.get('status')!=='rejected')return {duplicate:true,status:prior.get('status')};
@@ -733,7 +734,8 @@ exports.whatsappSendTemplate = onRequest({...adminOptions,secrets:[accessToken]}
       return fail(res,409,'TEMPLATE_OUTCOME_UNKNOWN');
     }
     attempt=attemptRef;
-    const [permission,c]=await Promise.all([admins.doc(user.uid).get(),ref.get()]);
+    const [permission,c,pref]=await Promise.all([admins.doc(user.uid).get(),ref.get(),waConsents.doc(phone).get()]);
+    if(pref.exists && pref.get('enabled')===false){await attempt.update({status:'rejected'});return fail(res,409,'NOT_CONTACTABLE');}
     if(!permission.exists||permission.get('enabled')!==true){await attempt.update({status:'rejected'});return fail(res,403,'ADMIN_REQUIRED');}
     if(!c.exists||c.get('optedOut')===true){await attempt.update({status:'rejected'});return fail(res,409,'NOT_CONTACTABLE');}
     let response,payload;
@@ -768,5 +770,156 @@ exports.whatsappSendTemplate = onRequest({...adminOptions,secrets:[accessToken]}
     if(attempt)try{await attempt.update({status:sendStarted?'unknown':'rejected'});}catch{}
     safeLog('whatsapp_send_template_failed');
     return fail(res,sendStarted?502:503,sendStarted?'SEND_OUTCOME_UNKNOWN':'TEMPLATE_UNAVAILABLE');
+  }
+});
+
+
+// V7A: verified consent + one booking-confirmation notification per order.
+// The default database is read ONLY as the authenticated operator via Firestore REST.
+// Automatic sends remain off until the dedicated settings document explicitly enables them.
+const waConsents = db.collection('whatsapp_consents');
+const waAutoSettings = db.collection('whatsapp_settings').doc('automation');
+const waAutoEvents = db.collection('whatsapp_automation');
+const indianPhone = value => {
+  const v = typeof value === 'string' ? value.trim() : '';
+  if (/^[6-9]\d{9}$/.test(v)) return '91'+v;
+  if (/^\+?91[6-9]\d{9}$/.test(v)) return v.replace(/^\+/, '');
+  return null;
+};
+exports.whatsappConsent = onRequest(adminOptions, async (req,res) => {
+  noCache(res);
+  if (!['GET','POST'].includes(req.method)) return fail(res,405,'METHOD_NOT_ALLOWED');
+  try {
+    const header = req.get('authorization') || '';
+    if (!header.startsWith('Bearer ')) return fail(res,401,'AUTH_REQUIRED');
+    let user;
+    try { user = await getAuth(app).verifyIdToken(header.slice(7),true); }
+    catch { return fail(res,401,'INVALID_TOKEN'); }
+    const phone = indianPhone(user.phone_number);
+    if (!phone) return fail(res,403,'VERIFIED_PHONE_REQUIRED');
+    const pref = waConsents.doc(phone), contact = conversations.doc(phone);
+    if (req.method==='POST') {
+      if (typeof req.body?.enabled !== 'boolean') return fail(res,400,'INVALID_PREFERENCE');
+      const enabled = req.body.enabled;
+      const result = await db.runTransaction(async tx => {
+        const c = await tx.get(contact);
+        if (enabled && c.get('optedOut')===true) return false;
+        tx.set(pref,{uid:user.uid,enabled,policyVersion:'booking-updates-v7a',updatedAt:FieldValue.serverTimestamp()});
+        return true;
+      });
+      if (!result) return fail(res,409,'WHATSAPP_STOP_ACTIVE');
+    }
+    const [p,c] = await Promise.all([pref.get(),contact.get()]);
+    return res.json({enabled:p.get('uid')===user.uid && p.get('enabled')===true && c.get('optedOut')!==true,
+      stopped:c.get('optedOut')===true});
+  } catch { safeLog('whatsapp_consent_unavailable'); return fail(res,503,'CONSENT_UNAVAILABLE'); }
+});
+async function readBookingV7A(req,orderId) {
+  const url = new URL('https://firestore.googleapis.com/v1/projects/bhavya-care/databases/(default)/documents/bookings/'+encodeURIComponent(orderId));
+  const fields = ['order_id','uid','mobile','patient_name','status','created_at','confirmed_at','booked_by_admin','whatsapp_updates_requested','collection_date','collection_time'];
+  for (const field of fields) url.searchParams.append('mask.fieldPaths',field);
+  const r = await fetch(url,{headers:{Authorization:req.get('authorization')},redirect:'error',signal:AbortSignal.timeout(8000)});
+  if (r.status===404) return null;
+  if (!r.ok) throw new Error('BOOKING_READ_UNAVAILABLE');
+  const f=(await r.json()).fields || {};
+  const data={};
+  for (const k of fields) data[k]=f[k]?.stringValue ?? f[k]?.booleanValue ?? f[k]?.timestampValue ?? null;
+  return data;
+}
+function bookingAutoDataV7A(b,orderId) {
+  if (!b || b.order_id!==orderId || b.status!=='Confirmed' || !b.uid ||
+      !(b.whatsapp_updates_requested===true || b.booked_by_admin===true)) return null;
+  const phone=indianPhone(b.mobile);
+  const eventAt=Date.parse(b.confirmed_at || (b.booked_by_admin===true?b.created_at:''));
+  const bookingAt=Date.parse(b.created_at);
+  if (!phone || !Number.isFinite(eventAt) || !Number.isFinite(bookingAt) ||
+      eventAt>Date.now()+30000 || Date.now()-eventAt>5*60*1000) return null;
+  const m=/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(b.collection_time || '');
+  if (!m || +m[1]<1 || +m[1]>12 || +m[2]>59) return null;
+  const time=String(+m[1]%12+(m[3].toUpperCase()==='PM'?12:0)).padStart(2,'0')+':'+m[2];
+  const day=new Date(bookingAt+330*60000).toISOString().slice(0,10);
+  const params=templateParams('booking_confirmed',[b.patient_name,orderId,day,b.collection_date+'T'+time]);
+  return params?{phone,uid:b.uid,eventAt,params}:null;
+}
+function autoAllowsV7A(settings,pref,c,booking,identifier) {
+  return settings.get('bookingConfirmationEnabled')===true &&
+    // Test-only until owner explicitly enables production, with a verified test number.
+    (settings.get('productionEnabled')===true || settings.get('testPhone')===booking.phone) &&
+    pref.get('uid')===booking.uid && pref.get('enabled')===true &&
+    c.get('optedOut')!==true && identifier.get('enabled')===true;
+}
+exports.whatsappAutoConfirmBooking=onRequest({...adminOptions,secrets:[accessToken]},async(req,res)=>{
+  noCache(res);
+  if(req.method!=='POST') return fail(res,405,'METHOD_NOT_ALLOWED');
+  let reservation=null, sendStarted=false;
+  const skip=reason=>res.json({status:'skipped',reason});
+  const finish=async status=>{
+    if(!reservation)return;
+    await db.runTransaction(async tx=>{
+      tx.update(reservation.event,{status});
+      tx.update(reservation.attempt,{status});
+    });
+  };
+  try{
+    const user=await requireAdmin(req,res,true);if(!user)return;
+    const orderId=req.body?.orderId;
+    if(typeof orderId!=='string'||!/^ORD-[A-Z0-9-]{1,35}$/.test(orderId))return skip('UNSUPPORTED_BOOKING');
+    const settings=await waAutoSettings.get();
+    if(settings.get('bookingConfirmationEnabled')!==true)return skip('AUTOMATION_OFF');
+    const booking=bookingAutoDataV7A(await readBookingV7A(req,orderId),orderId);
+    if(!booking)return skip('BOOKING_NOT_ELIGIBLE');
+    const {phone,params}=booking;
+    const version=graphVersion.value(), productionPhone=phoneId.value();
+    if(!/^v\d+\.\d+$/.test(version)||!/^\d+$/.test(productionPhone))return fail(res,503,'CONFIG_REQUIRED');
+    const ref=conversations.doc(phone), pref=waConsents.doc(phone), permission=admins.doc(user.uid);
+    const event=waAutoEvents.doc(hash('booking-confirmed-v7a:'+orderId));
+    const key=hash(JSON.stringify(['template-v6b',phone,'booking_confirmed',params]));
+    const attempt=ref.collection('send_requests').doc(key);
+    const decision=await db.runTransaction(async tx=>{
+      const [s,p,c,a,prior,exact]=await Promise.all([waAutoSettings,pref,ref,permission,event,attempt].map(d=>tx.get(d)));
+      if(!autoAllowsV7A(s,p,c,booking,a))return 'NO_CONSENT_OR_DISABLED';
+      if(prior.exists)return 'ALREADY_ATTEMPTED';
+      if(exact.exists && exact.get('status')!=='rejected')return 'EXISTING_TEMPLATE_ATTEMPT';
+      tx.set(event,{status:'pending',createdAt:FieldValue.serverTimestamp(),fingerprint:key});
+      tx.set(attempt,{status:'pending',operatorUid:user.uid,fingerprint:key,consentAttested:true,at:FieldValue.serverTimestamp()});
+      return 'READY';
+    });
+    if(decision!=='READY')return skip(decision);
+    reservation={event,attempt};
+    const current=bookingAutoDataV7A(await readBookingV7A(req,orderId),orderId);
+    const [s,p,c,a]=await Promise.all([waAutoSettings,pref,ref,permission].map(d=>d.get()));
+    if(!current || JSON.stringify(current)!==JSON.stringify(booking) || !autoAllowsV7A(s,p,c,booking,a)){
+      await finish('rejected');return skip('BOOKING_OR_CONSENT_CHANGED');
+    }
+    sendStarted=true;
+    const response=await fetch('https://graph.facebook.com/'+version+'/'+productionPhone+'/messages',{
+      method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
+      headers:{Authorization:'Bearer '+accessToken.value(),'Content-Type':'application/json'},
+      body:JSON.stringify({messaging_product:'whatsapp',recipient_type:'individual',to:phone,type:'template',
+        template:{name:'booking_confirmed',language:{code:TEMPLATE_LANGUAGE},components:[{type:'body',parameters:params.map(text=>({type:'text',text}))}]}})
+    });
+    const payload=await metaJSON(response), id=payload?.messages?.[0]?.id;
+    if(!response.ok || !isMessageId(id)){
+      const rejected=response.status>=400&&response.status<500&&response.status!==408&&response.status!==429;
+      await finish(rejected?'rejected':'unknown');
+      return fail(res,502,rejected?'META_REJECTED':'SEND_OUTCOME_UNKNOWN');
+    }
+    const now=Timestamp.now();
+    await db.runTransaction(async tx=>{
+      const latest=await tx.get(ref);
+      tx.set(ref.collection('messages').doc(hash(id)),{messageId:id,direction:'outgoing',type:'template',
+        text:templatePreview('booking_confirmed',params),status:'accepted',at:now,operatorUid:user.uid,templateName:'booking_confirmed',automatic:true});
+      const patch={phone};
+      if(!latest.exists){patch.waIncomingSeq=0;patch.waReadSeq=0;patch.waUnreadCount=0;}
+      if(now.toMillis()>=(latest.get('lastActivityAt')?.toMillis()||0))patch.lastActivityAt=now;
+      tx.set(ref,patch,{merge:true});
+      tx.update(attempt,{status:'accepted',messageId:id});
+      tx.update(event,{status:'accepted',messageId:id});
+    });
+    return res.json({status:'accepted'});
+  } catch{
+    if(reservation)try{await finish(sendStarted?'unknown':'rejected');}catch{}
+    safeLog('whatsapp_auto_booking_unavailable');
+    return fail(res,sendStarted?502:503,sendStarted?'SEND_OUTCOME_UNKNOWN':'AUTOMATION_UNAVAILABLE');
   }
 });
