@@ -1,4 +1,4 @@
-/* Bhavya Diagnostics — isolated WhatsApp inbox, phase 4.
+/* Bhavya Diagnostics — isolated WhatsApp inbox, phase 5.
  * Persistent shared conversation unread state comes only from authorized APIs.
  * Opening a visible conversation acknowledges its server-provided readThrough.
  */
@@ -51,6 +51,11 @@
     #bh-wa-dialog .wa-send{background:#087c5a;color:white}
     #bh-wa-dialog .wa-media{border:1px solid #cbd5e1;background:#f0f9f5;padding:10px;margin-top:8px;border-radius:8px;overflow-wrap:anywhere}
     #bh-wa-dialog .wa-media[hidden]{display:none}
+    #bh-wa-dialog .wa-media video{display:block;width:100%;max-height:300px;margin:8px 0;background:#101820;border-radius:6px}
+    #bh-wa-dialog .wa-media audio{display:block;width:100%;margin:8px 0}
+    #bh-wa-dialog .wa-compose-file{border:1px solid #d3e6db;background:#f7faf8;padding:10px;margin-top:9px;border-radius:8px;display:grid;gap:8px}
+    #bh-wa-dialog .wa-compose-file input{max-width:100%;min-width:0;font:inherit}
+    #bh-wa-dialog .wa-compose-file input[type=text]{padding:8px;border:1px solid #cbd5e1;border-radius:6px}
     #bh-wa-dialog .wa-media img{display:block;max-width:100%;max-height:300px;object-fit:contain;margin:8px auto;border-radius:6px}
     #bh-wa-dialog .wa-media a{display:inline-block;padding:9px 12px;margin:5px 8px 5px 0;border:1px solid #087c5a;border-radius:8px;color:#087c5a;font-weight:600;text-decoration:none;background:white}
     #bh-wa-dialog .wa-message .wa-file{display:block;margin-top:6px;color:#087c5a;font-size:12px;font-weight:600}
@@ -64,7 +69,7 @@
   const heading = make('h2','WhatsApp Inbox'); heading.id='bh-wa-title';
   const refresh = button('Refresh'); const close = button('Close');
   head.append(heading,refresh,close);
-  const notice = make('p','Text replies • View incoming JPEG/PNG/PDF • Up to 50 chats and latest 100 messages. Opening a chat marks it read (shared inbox).');
+  const notice = make('p','Text and image/PDF replies • View audio, MP4 video, images and PDFs • Up to 50 chats and latest 100 messages. Opening a chat marks it read (shared inbox).');
   const tools = make('div',undefined,'wa-tools');
   const search = make('input',undefined,'wa-search'); search.type='search'; search.placeholder='Search name or phone'; search.setAttribute('aria-label','Search conversations');
   const auto = make('input'); auto.type='checkbox'; auto.checked=true;
@@ -85,18 +90,32 @@
   const draft=make('textarea'); draft.maxLength=4096; draft.placeholder='Type a text reply'; draft.setAttribute('aria-label','Reply');
   const send=button('Send reply'); send.className='wa-send';
   const mediaBox=make('div',undefined,'wa-media');mediaBox.hidden=true;mediaBox.setAttribute('aria-label','Secure attachment');
-  chat.append(person,history,mediaBox,rule,draft,send); grid.append(list,chat);
+  const attachBox=make('div',undefined,'wa-compose-file');
+  const attachTitle=make('strong','Send image or PDF');
+  const file=make('input');file.type='file';file.accept='image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf';
+  file.setAttribute('aria-label','Choose image or PDF to send');
+  const caption=make('input');caption.type='text';caption.maxLength=1024;caption.placeholder='Optional attachment caption';caption.setAttribute('aria-label','Attachment caption');
+  const attachStatus=make('small','Images up to 5 MB • PDFs up to 10 MB');attachStatus.setAttribute('role','status');
+  const sendFile=button('Send attachment');sendFile.className='wa-send';
+  attachBox.append(attachTitle,file,caption,attachStatus,sendFile);
+  chat.append(person,history,mediaBox,rule,draft,send,attachBox); grid.append(list,chat);
   dialog.append(head,notice,tools,alert,status,grid); document.body.append(dialog);
   let items=[], selected=null, busy=false, sending=false, epoch=0, chatEpoch=0;
   let timer=null, sessionUid=null, fresh=false, historyReady=false, messageKey='';
   let badgeTimer=null,badgeTicket=0,badgeBusy=false,globalUnread=null,mode='all',selectedRecord=null;
   let lastAck=null;
   let mediaTicket=0,mediaController=null,mediaUrl=null;
-  const mediaTypes={'image/jpeg':'jpg','image/png':'png','application/pdf':'pdf'};
+  const mediaTypes={'image/jpeg':'jpg','image/png':'png','application/pdf':'pdf','audio/ogg':'ogg','audio/mpeg':'mp3','audio/mp4':'m4a','audio/aac':'aac','video/mp4':'mp4'};
+  const sendTypes=new Set(['image/jpeg','image/png','application/pdf']);
+  const mediaLimit=mime=>mime.startsWith('image/')?5*1024*1024:10*1024*1024;
+  const pickedFile=()=>file.files?.[0]||null;
+  const fileAllowed=f=>!!f&&sendTypes.has(f.type)&&f.size>0&&f.size<=mediaLimit(f.type);
+  function clearFile(){file.value='';caption.value='';attachStatus.textContent='Images up to 5 MB • PDFs up to 10 MB';}
+  const hasDraft=()=>!!(draft.value.trim()||pickedFile()||caption.value.trim());
   const mediaErrors={
     MEDIA_NOT_FOUND:'Attachment not available. Old messages may not contain a media reference.',
     MEDIA_EXPIRED_OR_UNAVAILABLE:'Media is no longer available from WhatsApp. Ask the sender to resend it if needed.',
-    MEDIA_TOO_LARGE:'File exceeds the current limit (images 5 MB; PDFs 10 MB).',
+    MEDIA_TOO_LARGE:'File exceeds the current limit (images 5 MB; PDFs, audio and video 10 MB).',
     MEDIA_INTEGRITY_FAILED:'Attachment verification failed. File was not opened.',
     MEDIA_TYPE_MISMATCH:'Unsupported or mismatched file type.',
     MEDIA_METADATA_MISMATCH:'Attachment metadata could not be verified.',
@@ -104,12 +123,13 @@
     MEDIA_UNAVAILABLE:'Unable to load attachment. Retry using View / Download.'
   };
   function supportedMedia(m){
-    return m?.direction==='incoming'&&['image','document'].includes(m.type)&&
+    return ['incoming','outgoing'].includes(m?.direction)&&['image','document','audio','video'].includes(m.type)&&
       /^[a-f0-9]{64}$/.test(m.id||'')&&Object.hasOwn(mediaTypes,m.media?.mime);
   }
   function clearMedia(){
     mediaTicket++;
     if(mediaController){mediaController.abort();mediaController=null;}
+    for(const player of mediaBox.querySelectorAll?.('audio,video')||[]){try{player.pause();player.removeAttribute('src');player.load();}catch{}}
     if(mediaUrl){URL.revokeObjectURL(mediaUrl);mediaUrl=null;}
     mediaBox.replaceChildren();mediaBox.hidden=true;
   }
@@ -143,14 +163,19 @@
       if(response.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!==m.media.mime)throw new Error('MEDIA_TYPE_MISMATCH');
       const blob=await response.blob();
       if(!stillValid())return;
-      const limit=m.media.mime==='application/pdf'?10*1024*1024:5*1024*1024;
+      const limit=mediaLimit(m.media.mime);
       if(blob.size<=0||blob.size>limit)throw new Error('MEDIA_TOO_LARGE');
       if(blob.type!==m.media.mime)throw new Error('MEDIA_TYPE_MISMATCH');
       mediaUrl=URL.createObjectURL(blob);
       feedback.textContent='Attachment loaded. Close when no longer needed.';
       if(m.media.mime.startsWith('image/')){
-        const img=make('img');img.alt='Incoming WhatsApp attachment';img.src=mediaUrl;mediaBox.append(img);
+        const img=make('img');img.alt='WhatsApp attachment';img.src=mediaUrl;mediaBox.append(img);
         img.addEventListener('error',()=>{if(stillValid())feedback.textContent='Image could not be decoded. Download only if you trust the sender.';});
+      }else if(m.media.mime.startsWith('audio/')||m.media.mime.startsWith('video/')){
+        const player=make(m.media.mime.startsWith('audio/')?'audio':'video');
+        player.controls=true;player.preload='metadata';player.playsInline=true;player.src=mediaUrl;
+        player.addEventListener('error',()=>{if(stillValid())feedback.textContent='Browser could not play this codec. You can download the file.';});
+        mediaBox.append(player);
       }else{
         const preview=make('a','Open PDF in new tab');preview.href=mediaUrl;preview.target='_blank';preview.rel='noopener noreferrer';mediaBox.append(preview);
       }
@@ -176,6 +201,9 @@
     const c=current(), blocked=uncertain.has(selected);
     draft.disabled=sending||blocked||!fresh||!historyReady||!eligible(c);
     send.disabled=draft.disabled||busy||!draft.value.trim();
+    file.disabled=caption.disabled=draft.disabled||busy;
+    sendFile.disabled=file.disabled||!fileAllowed(pickedFile());
+
     refresh.disabled=busy||sending;filter.disabled=busy||sending;
     close.disabled=sending;
     rule.textContent=blocked?'Previous send outcome needs verification. Do not resend blindly.':!c?'':!fresh||!historyReady?'Refresh and load messages before replying.':c.optedOut?'Contact opted out.':eligible(c)?'24-hour reply window open.':'24-hour reply window closed. Templates are not supported in this version.';
@@ -185,7 +213,7 @@
     if(!user||user.uid!==uid||!canOpen())throw new Error('AUTH_REQUIRED');
     const token=await user.getIdToken();
     if(auth.currentUser?.uid!==uid||!canOpen())throw new Error('AUTH_REQUIRED');
-    const response=await fetch(origin+path,{...options,cache:'no-store',credentials:'omit',headers:{...options.headers,Authorization:'Bearer '+token},signal:AbortSignal.timeout(options.method==='POST'?45000:20000)});
+    const response=await fetch(origin+path,{...options,cache:'no-store',credentials:'omit',headers:{...options.headers,Authorization:'Bearer '+token},signal:AbortSignal.timeout(path==='whatsappSendMedia'?55000:options.method==='POST'?45000:20000)});
     let data;try{data=await response.json();}catch{throw new Error('HTTP_'+response.status);}
     if(!response.ok)throw new Error(data?.error||('HTTP_'+response.status));
     if(auth.currentUser?.uid!==uid||!canOpen())throw new Error('AUTH_REQUIRED');
@@ -257,7 +285,7 @@
     if(!messages.length)history.append(make('p','No messages yet.'));
     for(const m of messages){
       const available=supportedMedia(m);
-      const label=available?(m.media.mime==='application/pdf'?'PDF document':'Image')+' · '+safeFileName(m.media.filename,m.media.mime):
+      const label=available?(m.media.mime==='application/pdf'?'PDF document':m.media.mime.startsWith('audio/')?(m.media.voice?'Voice note':'Audio'):m.media.mime.startsWith('video/')?'Video':'Image')+' · '+safeFileName(m.media.filename,m.media.mime):
         m.type==='text'?(m.text||''):'['+(m.type||'unknown')+' — attachment not available or unsupported]';
       const b=make('div',label,'wa-message'+(m.direction==='outgoing'?' wa-out':''));
       if(available){
@@ -270,7 +298,7 @@
     messageKey=key;history.scrollTop=forceBottom||nearBottom?history.scrollHeight:oldTop;
   }
   function valid(stamp,uid){return stamp===epoch&&dialog.open&&canOpen()&&auth.currentUser?.uid===uid;}
-  function clearChat(){clearMedia();selected=null;selectedRecord=null;lastAck=null;historyReady=false;messageKey='';draft.value='';person.textContent='Select a conversation';history.replaceChildren();chatEpoch++;}
+  function clearChat(){clearMedia();clearFile();selected=null;selectedRecord=null;lastAck=null;historyReady=false;messageKey='';draft.value='';person.textContent='Select a conversation';history.replaceChildren();chatEpoch++;}
   function deny(error){
     stopBadge(true);reset();if(dialog.open)dialog.close();window.alert(errors[error]||'WhatsApp session is not authorized.');
   }
@@ -308,9 +336,9 @@
   }
   async function select(phone){
     if(sending||busy||!fresh||selected===phone&&historyReady)return;
-    if(selected!==phone&&draft.value.trim()&&!window.confirm('Discard the unsent draft and switch conversation?'))return;
+    if(selected!==phone&&hasDraft()&&!window.confirm('Discard the unsent draft/attachment and switch conversation?'))return;
     const stamp=epoch,uid=auth.currentUser?.uid;
-    if(selected!==phone){clearMedia();draft.value='';messageKey='';}
+    if(selected!==phone){clearMedia();clearFile();draft.value='';messageKey='';}
     selectedRecord=items.find(c=>c.phone===phone)||selectedRecord;
     selected=phone;lastAck=null;historyReady=false;busy=true;
     person.textContent=(current()?.name||'WhatsApp contact')+' · +'+phone;
@@ -354,7 +382,7 @@
     stop();epoch++;chatEpoch++;items=[];busy=false;sending=false;fresh=false;clearChat();
     mode='all';filter.value='all';search.value='';list.replaceChildren();status.textContent='';alert.textContent='';paintBadge();update();
   }
-  function shut(){if(sending)return;if(draft.value.trim()&&!window.confirm('Close inbox and discard unsent draft?'))return;reset();if(dialog.open)dialog.close();}
+  function shut(){if(sending)return;if(hasDraft()&&!window.confirm('Close inbox and discard unsent draft/attachment?'))return;reset();if(dialog.open)dialog.close();}
   open.addEventListener('click',()=>{if(!canOpen()||dialog.open)return;reset();dialog.showModal();startBadge();start();load();});
   close.addEventListener('click',shut);
   dialog.addEventListener('cancel',e=>{e.preventDefault();shut();});
@@ -363,7 +391,7 @@
   filter.addEventListener('change',()=>{
     const next=filter.value;
     if(busy||sending){filter.value=mode;return;}
-    if(draft.value.trim()&&!window.confirm('Discard the unsent draft and change chat filter?')){filter.value=mode;return;}
+    if(hasDraft()&&!window.confirm('Discard the unsent draft/attachment and change chat filter?')){filter.value=mode;return;}
     clearChat();items=[];fresh=false;mode=next==='unread'?'unread':'all';alert.textContent='';load();
   });
   auto.addEventListener('change',()=>{start();if(auto.checked)load(true);});
@@ -389,6 +417,47 @@
       if(!valid(stamp,uid))return;
       if(authErrors.includes(e.message)){deny(e.message);return;}
       status.textContent=errors[e.message]||'Send outcome unknown. Do not resend without verification.';
+      if(['WINDOW_CLOSED','NOT_CONTACTABLE'].includes(e.message))fresh=false;
+    }finally{if(valid(stamp,uid)){sending=false;renderList();update();}}
+  });
+  file.addEventListener('change',()=>{
+    const f=pickedFile();
+    if(f&&!fileAllowed(f)){clearFile();attachStatus.textContent='Choose JPEG/PNG up to 5 MB or PDF up to 10 MB.';}
+    else attachStatus.textContent=f?safeFileName(f.name,f.type)+' · '+Math.ceil(f.size/1024)+' KB':'Images up to 5 MB • PDFs up to 10 MB';
+    update();
+  });
+  caption.addEventListener('input',update);
+  async function encodeFile(f){
+    const bytes=new Uint8Array(await f.arrayBuffer());
+    if(bytes.length!==f.size||bytes.length>mediaLimit(f.type))throw Error('INVALID_MEDIA_DATA');
+    const chunks=[];
+    for(let i=0;i<bytes.length;i+=32768)chunks.push(String.fromCharCode(...bytes.subarray(i,i+32768)));
+    return btoa(chunks.join(''));
+  }
+  sendFile.addEventListener('click',async()=>{
+    const c=current(),f=pickedFile(),uid=auth.currentUser?.uid;
+    if(sending||busy||!fresh||!historyReady||!eligible(c)||!fileAllowed(f)||uncertain.has(selected)||!canOpen()||caption.value.length>1024)return;
+    const name=safeFileName(f.name,f.type),text=caption.value.trim();
+    if(!window.confirm('Send '+name+' to +'+c.phone+'? Confirm the recipient is authorized to receive this file.'))return;
+    const stamp=epoch,phone=c.phone,requestId=crypto.randomUUID();
+    let submitted=false;
+    sending=true;status.textContent='Preparing attachment…';update();renderList();
+    try{
+      const base64=await encodeFile(f);
+      if(!valid(stamp,uid)||selected!==phone)return;
+      status.textContent='Sending attachment…';submitted=true;
+      const data=await api('whatsappSendMedia',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({phone,requestId,mime:f.type,filename:name,caption:text,base64})},uid);
+      if(!valid(stamp,uid)||selected!==phone)return;
+      if(data.status!=='accepted')throw new Error('SEND_OUTCOME_UNKNOWN');
+      clearFile();status.textContent='Attachment accepted by Meta. Delivery is not yet confirmed.';await loadMessages(phone,true);
+    }catch(e){
+      const safeFailure=['AUTH_REQUIRED','INVALID_TOKEN','ADMIN_REQUIRED','MEDIA_AUTH_UNAVAILABLE','WINDOW_CLOSED','NOT_CONTACTABLE','META_REJECTED','MEDIA_UPLOAD_FAILED','INVALID_MEDIA_DATA','MEDIA_TYPE_MISMATCH','MEDIA_TOO_LARGE','INVALID_REQUEST','CONFIG_REQUIRED'];
+      if(submitted&&!safeFailure.includes(e.message))uncertain.set(phone,requestId);
+      if(!valid(stamp,uid))return;
+      if(authErrors.includes(e.message)){deny(e.message);return;}
+      status.textContent=errors[e.message]||mediaErrors[e.message]||(e.message==='MEDIA_UPLOAD_FAILED'?'Upload failed; no message was sent. Try again.':
+        !submitted?'Unable to read selected file. Choose it again.':'Send outcome unknown or unavailable. Verify before sending again.');
       if(['WINDOW_CLOSED','NOT_CONTACTABLE'].includes(e.message))fresh=false;
     }finally{if(valid(stamp,uid)){sending=false;renderList();update();}}
   });
