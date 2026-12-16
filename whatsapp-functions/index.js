@@ -1,6 +1,6 @@
 'use strict';
 
-// Bhavya Diagnostics — WhatsApp Cloud API, phase 4 (persistent inbox + authenticated media retrieval).
+// Bhavya Diagnostics — WhatsApp Cloud API, phase 5 (persistent inbox + secure audio/video + attachment replies).
 // All data access uses the dedicated named database. Never add credentials here.
 const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret, defineString } = require('firebase-functions/params');
@@ -86,6 +86,11 @@ const MEDIA_TYPES = Object.freeze({
   'image/jpeg': { ext: 'jpg', limit: 5 * 1024 * 1024 },
   'image/png': { ext: 'png', limit: 5 * 1024 * 1024 },
   'application/pdf': { ext: 'pdf', limit: 10 * 1024 * 1024 },
+  'audio/ogg': { ext: 'ogg', limit: 10 * 1024 * 1024 },
+  'audio/mpeg': { ext: 'mp3', limit: 10 * 1024 * 1024 },
+  'audio/mp4': { ext: 'm4a', limit: 10 * 1024 * 1024 },
+  'audio/aac': { ext: 'aac', limit: 10 * 1024 * 1024 },
+  'video/mp4': { ext: 'mp4', limit: 10 * 1024 * 1024 },
 });
 const isMediaId = v => typeof v === 'string' && /^[0-9]{1,40}$/.test(v);
 const isDocKey = v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
@@ -109,13 +114,20 @@ function mediaDigest(v) {
   }
   return null;
 }
+function mediaMatchesKind(kind, mime) {
+  if (kind === 'image') return ['image/jpeg','image/png'].includes(mime);
+  if (kind === 'document') return ['application/pdf','image/jpeg','image/png'].includes(mime);
+  if (kind === 'audio') return ['audio/ogg','audio/mpeg','audio/mp4','audio/aac'].includes(mime);
+  if (kind === 'video') return mime === 'video/mp4';
+  return false;
+}
 function incomingMedia(m) {
-  if (!['image', 'document'].includes(m.type)) return null;
+  if (!['image', 'document', 'audio', 'video'].includes(m.type)) return null;
   const x = m[m.type];
   const mime = mediaType(x?.mime_type);
-  if (!mime || !isMediaId(x?.id) || (m.type === 'image' && mime === 'application/pdf')) return null;
+  if (!mime || !isMediaId(x?.id) || !mediaMatchesKind(m.type, mime)) return null;
   return { id: x.id, mime, filename: mediaFilename(x.filename, mime),
-    sha256: mediaDigest(x.sha256),
+    sha256: mediaDigest(x.sha256), voice: m.type === 'audio' && x.voice === true,
     caption: typeof x.caption === 'string' ? x.caption.slice(0, 4096) : '' };
 }
 function isStoredMedia(x) {
@@ -123,7 +135,7 @@ function isStoredMedia(x) {
 }
 function publicMedia(x) {
   if (!isStoredMedia(x)) return null;
-  return { mime: x.mime, filename: mediaFilename(x.filename, x.mime),
+  return { mime: x.mime, filename: mediaFilename(x.filename, x.mime), voice: x.voice === true,
     caption: typeof x.caption === 'string' ? x.caption.slice(0, 4096) : '' };
 }
 
@@ -250,7 +262,7 @@ exports.whatsappInbox = onRequest(adminOptions, async (req, res) => {
       const receipt = m.direction === 'outgoing' ? await ref.collection('delivery').doc(d.id).get() : null;
       return { id: d.id, direction: m.direction, type: m.type, text: m.text,
         at: m.at.toMillis(), status: receipt?.get('status') || m.status || null,
-        ...(m.direction === 'incoming' && publicMedia(m.media) ? { media: publicMedia(m.media) } : {}) };
+        ...(['incoming','outgoing'].includes(m.direction) && mediaMatchesKind(m.type,m.media?.mime) && publicMedia(m.media) ? { media: publicMedia(m.media) } : {}) };
     }));
     return res.json({ messages: items.reverse(), readThrough });
   } catch {
@@ -338,6 +350,12 @@ function validMediaBytes(mime, bytes) {
   if (mime === 'image/jpeg') return bytes.length > 3 && bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255]));
   if (mime === 'image/png') return bytes.length > 8 && bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
   if (mime === 'application/pdf') return bytes.length > 5 && bytes.subarray(0,5).toString('ascii') === '%PDF-';
+  if (mime === 'audio/ogg') return bytes.length > 32 && bytes.subarray(0,4).toString('ascii') === 'OggS'
+    && bytes.subarray(0,512).includes(Buffer.from('OpusHead'));
+  if (mime === 'audio/mpeg') return bytes.length > 3 && (bytes.subarray(0,3).toString('ascii') === 'ID3' ||
+    (bytes[0] === 255 && (bytes[1] & 224) === 224));
+  if (mime === 'audio/aac') return bytes.length > 7 && bytes[0] === 255 && (bytes[1] & 246) === 240;
+  if (mime === 'audio/mp4' || mime === 'video/mp4') return bytes.length > 12 && bytes.subarray(4,8).toString('ascii') === 'ftyp';
   return false;
 }
 async function fetchMedia(stored) {
@@ -401,7 +419,7 @@ exports.whatsappMedia = onRequest({ ...adminOptions, concurrency: 1, secrets: [a
     if (!isPhone(phone) || !isDocKey(message)) return fail(res, 400, 'INVALID_REQUEST');
     const snap = await conversations.doc(phone).collection('messages').doc(message).get();
     const record = snap.data();
-    if (!snap.exists || record.direction !== 'incoming' || !['image', 'document'].includes(record.type) || !isStoredMedia(record.media)) {
+    if (!snap.exists || !['incoming','outgoing'].includes(record.direction) || !isStoredMedia(record.media) || !mediaMatchesKind(record.type,record.media.mime)) {
       return fail(res, 404, 'MEDIA_NOT_FOUND');
     }
     const bytes = await fetchMedia(record.media);
@@ -486,5 +504,128 @@ exports.whatsappReply = onRequest({ ...adminOptions, secrets: [accessToken] }, a
   } catch {
     safeLog('whatsapp_reply_failed');
     return fail(res, 500, 'REPLY_UNAVAILABLE');
+  }
+});
+
+// V5 attachment replies: accept only bounded JPEG/PNG/PDF bytes from a
+// verified operator. Never accept a client-supplied Meta URL or media ID.
+const SEND_MEDIA_TYPES = new Set(['image/jpeg', 'image/png', 'application/pdf']);
+function decodeUpload(value, mime) {
+  const limit = MEDIA_TYPES[mime].limit;
+  if (typeof value !== 'string' || value.length === 0 || value.length > 4 * Math.ceil(limit / 3) ||
+      value.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
+    throw mediaError(400, 'INVALID_MEDIA_DATA');
+  }
+  const bytes = Buffer.from(value, 'base64');
+  if (!bytes.length || bytes.length > limit) throw mediaError(413, 'MEDIA_TOO_LARGE');
+  if (bytes.toString('base64') !== value || !validMediaBytes(mime, bytes)) throw mediaError(415, 'MEDIA_TYPE_MISMATCH');
+  return bytes;
+}
+function sendEligibility(c) {
+  if (!c.exists || c.get('optedOut') === true) return 'NOT_CONTACTABLE';
+  const last = c.get('lastIncomingAt')?.toMillis() || 0;
+  if (!last || Date.now() >= last + 24 * 60 * 60 * 1000) return 'WINDOW_CLOSED';
+  return null;
+}
+async function metaJSON(response) {
+  const bytes = await boundedBody(response, 64 * 1024);
+  return JSON.parse(bytes.toString('utf8'));
+}
+exports.whatsappSendMedia = onRequest({ ...adminOptions, memory: '512MiB', concurrency: 1, secrets: [accessToken] }, async (req, res) => {
+  noCache(res);
+  if (req.method !== 'POST') return fail(res, 405, 'METHOD_NOT_ALLOWED');
+  let attempt = null, sendStarted = false;
+  try {
+    const user = await requireAdmin(req, res, true);
+    if (!user) return;
+    const { phone, requestId, mime, filename, caption = '', base64 } = req.body || {};
+    if (!isPhone(phone) || typeof requestId !== 'string' || !/^[A-Za-z0-9_-]{16,100}$/.test(requestId)
+        || !SEND_MEDIA_TYPES.has(mime) || typeof filename !== 'string' || filename.length > 250
+        || typeof caption !== 'string' || caption.length > 1024) return fail(res, 400, 'INVALID_REQUEST');
+    const version = graphVersion.value(), productionPhone = phoneId.value();
+    if (!/^v\d+\.\d+$/.test(version) || !/^\d+$/.test(productionPhone)) return fail(res, 503, 'CONFIG_REQUIRED');
+    const bytes = decodeUpload(base64, mime);
+    const name = mediaFilename(filename, mime);
+    const text = caption.trim();
+    const kind = mime === 'application/pdf' ? 'document' : 'image';
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    const fingerprint = hash(JSON.stringify(['media-v5', phone, mime, name, text, digest]));
+    const ref = conversations.doc(phone), attemptRef = ref.collection('send_requests').doc(hash(requestId));
+    const decision = await db.runTransaction(async tx => {
+      const [permission,c,prior] = await Promise.all([tx.get(admins.doc(user.uid)),tx.get(ref),tx.get(attemptRef)]);
+      if (!permission.exists || permission.get('enabled') !== true) return { denied: 'ADMIN_REQUIRED', code: 403 };
+      if (prior.exists) return { duplicate:true, same:prior.get('fingerprint')===fingerprint, status:prior.get('status') };
+      const denied = sendEligibility(c);
+      if (denied) return {denied, code:409};
+      tx.create(attemptRef,{fingerprint,operatorUid:user.uid,status:'pending',at:FieldValue.serverTimestamp()});
+      return {ready:true};
+    });
+    if (decision.denied) return fail(res,decision.code,decision.denied);
+    if (decision.duplicate) {
+      if (!decision.same) return fail(res,409,'REQUEST_ID_REUSED');
+      return res.status(decision.status==='accepted'?200:409).json({duplicate:true,status:decision.status});
+    }
+    attempt=attemptRef;
+    const endpoint='https://graph.facebook.com/'+version+'/'+productionPhone;
+    const headers={Authorization:'Bearer '+accessToken.value()};
+    // First upload bytes to Meta; no WhatsApp message is sent in this call.
+    const form=new FormData();
+    form.append('messaging_product','whatsapp');
+    form.append('type',mime);
+    form.append('file',new Blob([bytes],{type:mime}),name);
+    let mediaId;
+    try {
+      const upload=await fetch(endpoint+'/media',{method:'POST',headers,body:form,redirect:'error',signal:AbortSignal.timeout(15000)});
+      const data=await metaJSON(upload);
+      if (!upload.ok || !isMediaId(data?.id)) throw Error('UPLOAD_FAILED');
+      mediaId=data.id;
+    } catch {
+      await attempt.update({status:'rejected'});
+      return fail(res,502,'MEDIA_UPLOAD_FAILED');
+    }
+    // Recheck permission and the 24-hour window immediately before sending.
+    const [permission,c]=await Promise.all([admins.doc(user.uid).get(),ref.get()]);
+    if (!permission.exists || permission.get('enabled')!==true) {
+      await attempt.update({status:'rejected'});return fail(res,403,'ADMIN_REQUIRED');
+    }
+    const denied=sendEligibility(c);
+    if (denied) { await attempt.update({status:'rejected'}); return fail(res,409,denied); }
+    const attachment={id:mediaId,...(text?{caption:text}:{}),...(kind==='document'?{filename:name}:{})};
+    let response,payload;
+    sendStarted=true;
+    try {
+      response=await fetch(endpoint+'/messages',{
+        method:'POST',headers:{...headers,'Content-Type':'application/json'},
+        body:JSON.stringify({messaging_product:'whatsapp',recipient_type:'individual',to:phone,type:kind,[kind]:attachment}),
+        redirect:'error',signal:AbortSignal.timeout(15000)
+      });
+      payload=await metaJSON(response);
+    } catch {
+      await attempt.update({status:'unknown'});
+      return fail(res,502,'SEND_OUTCOME_UNKNOWN');
+    }
+    const id=payload?.messages?.[0]?.id;
+    if (!response.ok || !isMessageId(id)) {
+      const rejection=response.status>=400&&response.status<500&&response.status!==408&&response.status!==429;
+      await attempt.update({status:rejection?'rejected':'unknown'});
+      return fail(res,502,rejection?'META_REJECTED':'SEND_OUTCOME_UNKNOWN');
+    }
+    const now=Timestamp.now();
+    // Meta may transform an uploaded image. Verify its eventual download against
+    // Meta's authenticated metadata hash, rather than assuming identical bytes.
+    const media={id:mediaId,mime,filename:name,caption:text,sha256:null};
+    await db.runTransaction(async tx=>{
+      const latest=await tx.get(ref);
+      tx.set(ref.collection('messages').doc(hash(id)),{messageId:id,direction:'outgoing',type:kind,text:'',
+        status:'accepted',at:now,operatorUid:user.uid,media});
+      if (now.toMillis()>=(latest.get('lastActivityAt')?.toMillis()||0)) tx.update(ref,{lastActivityAt:now});
+      tx.update(attempt,{status:'accepted',messageId:id});
+    });
+    return res.json({status:'accepted',messageId:id});
+  } catch(e) {
+    // A failure after the message call is ambiguous: do not automatically resend.
+    if (attempt) { try { await attempt.update({status:sendStarted?'unknown':'rejected'}); } catch {} }
+    safeLog('whatsapp_send_media_failed');
+    return fail(res,sendStarted?502:(e.mediaStatus||503),sendStarted?'SEND_OUTCOME_UNKNOWN':(e.mediaCode||'MEDIA_SEND_UNAVAILABLE'));
   }
 });
