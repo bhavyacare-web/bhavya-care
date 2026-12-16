@@ -1,6 +1,6 @@
 'use strict';
 
-// Bhavya Diagnostics — WhatsApp Cloud API, phase 1.
+// Bhavya Diagnostics — WhatsApp Cloud API, phase 3 (persistent inbox unread state).
 // All data access uses the dedicated named database. Never add credentials here.
 const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret, defineString } = require('firebase-functions/params');
@@ -48,6 +48,15 @@ const fail = (res, status, code) => res.status(status).json({ error: code });
 const noCache = (res) => res.set('Cache-Control', 'no-store');
 const safeLog = (event) => console.error(event); // Never log request bodies or tokens.
 
+// Shared inbox state; legacy conversations start at zero without rewriting history.
+const isSeq = (v) => Number.isSafeInteger(v) && v >= 0;
+function unreadState(data) {
+  const incoming = data?.waIncomingSeq ?? 0;
+  const read = data?.waReadSeq ?? 0;
+  if (!isSeq(incoming) || !isSeq(read) || read > incoming) throw new Error('INVALID_UNREAD_STATE');
+  return { incoming, read, count: incoming - read };
+}
+
 // Dedicated database authorization. Create whatsapp_admins/<Firebase Auth UID>
 // with enabled: true for each trusted operator. Missing records deny access.
 async function requireAdmin(req, res) {
@@ -83,7 +92,12 @@ async function storeIncoming(m, contacts) {
       at: timestamp(ms), receivedAt: FieldValue.serverTimestamp(),
     });
     const old = conversation.data() || {};
-    const patch = { phone: m.from };
+    const state = unreadState(old);
+    const incoming = state.incoming + 1;
+    if (!isSeq(incoming)) throw new Error('UNREAD_SEQUENCE_OVERFLOW');
+    // Increment only inside the existing deduplicating transaction.
+    const patch = { phone: m.from, waIncomingSeq: incoming,
+      waReadSeq: state.read, waUnreadCount: incoming - state.read };
     if (name && (!old.name || ms >= (old.lastIncomingAt?.toMillis() || 0))) patch.name = name;
     if (ms >= (old.lastIncomingAt?.toMillis() || 0)) patch.lastIncomingAt = timestamp(ms);
     if (ms >= (old.lastActivityAt?.toMillis() || 0)) patch.lastActivityAt = timestamp(ms);
@@ -153,15 +167,26 @@ exports.whatsappInbox = onRequest(adminOptions, async (req, res) => {
     if (!await requireAdmin(req, res)) return;
     const phone = req.query.phone;
     if (phone === undefined) {
-      const snap = await conversations.orderBy('lastActivityAt', 'desc').limit(50).get();
-      return res.json({ conversations: snap.docs.map((d) => ({
+      const unreadOnly = req.query.unread === '1';
+      const query = unreadOnly
+        ? conversations.where('waUnreadCount', '>', 0).orderBy('waUnreadCount', 'desc')
+        : conversations.orderBy('lastActivityAt', 'desc');
+      const snap = await query.limit(50).get();
+      const docs = unreadOnly ? [...snap.docs].sort((a, b) =>
+        (b.get('lastActivityAt')?.toMillis() || 0) - (a.get('lastActivityAt')?.toMillis() || 0)) : snap.docs;
+      return res.json({ conversations: docs.map((d) => ({
         phone: d.id, name: d.get('name') || '', optedOut: d.get('optedOut') === true,
         lastIncomingAt: d.get('lastIncomingAt')?.toMillis() || null,
         lastActivityAt: d.get('lastActivityAt')?.toMillis() || null,
+        unreadCount: unreadState(d.data()).count,
       })) });
     }
     if (!isPhone(phone)) return fail(res, 400, 'INVALID_PHONE');
     const ref = conversations.doc(phone);
+    // Capture the watermark BEFORE loading history. Later arrivals cannot be
+    // acknowledged by this response, even if they appear in the history query.
+    const conversation = await ref.get();
+    const readThrough = unreadState(conversation.data()).incoming;
     const snap = await ref.collection('messages').orderBy('at', 'desc').limit(100).get();
     const items = await Promise.all(snap.docs.map(async (d) => {
       const m = d.data();
@@ -169,10 +194,47 @@ exports.whatsappInbox = onRequest(adminOptions, async (req, res) => {
       return { id: d.id, direction: m.direction, type: m.type, text: m.text,
         at: m.at.toMillis(), status: receipt?.get('status') || m.status || null };
     }));
-    return res.json({ messages: items.reverse() });
+    return res.json({ messages: items.reverse(), readThrough });
   } catch {
     safeLog('whatsapp_inbox_failed');
     return fail(res, 500, 'INBOX_UNAVAILABLE');
+  }
+});
+
+// GET: global unread conversation count, including those outside the latest 50.
+// POST: acknowledge a previously loaded conversation watermark; never sends to Meta.
+exports.whatsappUnread = onRequest(adminOptions, async (req, res) => {
+  noCache(res);
+  if (!['GET', 'POST'].includes(req.method)) return fail(res, 405, 'METHOD_NOT_ALLOWED');
+  try {
+    const user = await requireAdmin(req, res);
+    if (!user) return;
+    if (req.method === 'GET') {
+      const snap = await conversations.where('waUnreadCount', '>', 0).count().get();
+      return res.json({ unreadConversations: snap.data().count });
+    }
+    const { phone, readThrough } = req.body || {};
+    if (!isPhone(phone) || !isSeq(readThrough)) return fail(res, 400, 'INVALID_REQUEST');
+    const ref = conversations.doc(phone);
+    const decision = await db.runTransaction(async (tx) => {
+      // Recheck authorization in the same transaction as the write.
+      const [permission, conversation] = await Promise.all([tx.get(admins.doc(user.uid)), tx.get(ref)]);
+      if (!permission.exists || permission.get('enabled') !== true) return { error: 'ADMIN_REQUIRED', code: 403 };
+      if (!conversation.exists) return { error: 'CONVERSATION_NOT_FOUND', code: 404 };
+      const state = unreadState(conversation.data());
+      if (readThrough > state.incoming) return { error: 'INVALID_READ_THROUGH', code: 409 };
+      const read = Math.max(state.read, readThrough);
+      const unreadCount = state.incoming - read;
+      if (read > state.read || conversation.get('waUnreadCount') !== unreadCount) tx.update(ref, {
+        waReadSeq: read, waUnreadCount: unreadCount,
+      });
+      return { unreadCount, readThrough: read };
+    });
+    if (decision.error) return fail(res, decision.code, decision.error);
+    return res.json(decision);
+  } catch {
+    safeLog('whatsapp_unread_failed');
+    return fail(res, 500, 'UNREAD_UNAVAILABLE');
   }
 });
 
