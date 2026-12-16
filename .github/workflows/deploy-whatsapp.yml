@@ -43,7 +43,7 @@ jobs:
           GCLOUD_PROJECT: bhavya-care
           FIREBASE_CONFIG: '{"projectId":"bhavya-care"}'
         run: |
-          node -e 'const f = require("./index.js"); for (const n of ["whatsappWebhook", "whatsappInbox", "whatsappReply", "whatsappUnread", "whatsappMedia"]) { if (typeof f[n] !== "function") throw new Error("Missing export: " + n); } console.log("All five exports found");'
+          node -e 'const f = require("./index.js"); for (const n of ["whatsappWebhook", "whatsappInbox", "whatsappReply", "whatsappUnread", "whatsappMedia", "whatsappSendMedia"]) { if (typeof f[n] !== "function") throw new Error("Missing export: " + n); } console.log("All six exports found");'
 
   identity-check:
     needs: check
@@ -105,7 +105,7 @@ jobs:
         uses: google-github-actions/setup-gcloud@v3
         with:
           project_id: bhavya-care
-      - name: Deploy five WhatsApp functions only
+      - name: Deploy six WhatsApp functions only
         shell: bash
         run: |
           set -euo pipefail
@@ -157,11 +157,16 @@ jobs:
             --entry-point=whatsappMedia \
             --concurrency=1 \
             --set-secrets="WHATSAPP_ACCESS_TOKEN=WHATSAPP_ACCESS_TOKEN:$access_version"
+          send_common=("${common[@]/--memory=256Mi/--memory=512Mi}")
+          gcloud functions deploy whatsappSendMedia "${send_common[@]}" \
+            --entry-point=whatsappSendMedia \
+            --concurrency=1 \
+            --set-secrets="WHATSAPP_ACCESS_TOKEN=WHATSAPP_ACCESS_TOKEN:$access_version"
       - name: Show deployed function identities and URLs
         shell: bash
         run: |
           set -euo pipefail
-          for fn in whatsappWebhook whatsappInbox whatsappReply whatsappUnread whatsappMedia; do
+          for fn in whatsappWebhook whatsappInbox whatsappReply whatsappUnread whatsappMedia whatsappSendMedia; do
             gcloud functions describe "$fn" --gen2 --project="$PROJECT_ID" --region="$REGION" \
               --format='yaml(name,state,buildConfig.serviceAccount,serviceConfig.serviceAccountEmail,serviceConfig.uri)'
           done
