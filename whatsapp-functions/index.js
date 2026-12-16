@@ -1,12 +1,12 @@
 'use strict';
 
-// Bhavya Diagnostics — WhatsApp Cloud API, phase 5 (persistent inbox + secure audio/video + attachment replies).
+// Bhavya Diagnostics — WhatsApp Cloud API, phase 6A (V5 preserved; incoming notification sequence).
 // All data access uses the dedicated named database. Never add credentials here.
 const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret, defineString } = require('firebase-functions/params');
 const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
-const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore');
+const { getFirestore, FieldValue, Timestamp, AggregateField } = require('firebase-admin/firestore');
 const { createHmac, createHash, timingSafeEqual } = require('node:crypto');
 
 const app = initializeApp();
@@ -281,7 +281,20 @@ exports.whatsappUnread = onRequest(adminOptions, async (req, res) => {
     if (!user) return;
     if (req.method === 'GET') {
       const snap = await conversations.where('waUnreadCount', '>', 0).count().get();
-      return res.json({ unreadConversations: snap.data().count });
+      const result = { unreadConversations: snap.data().count };
+      // Optional notification signal: sum of deduplicated incoming watermarks.
+      // Reading a chat does not change the signal. Legacy rows without a sequence
+      // are ignored. Failure of the added query must not break the V5 badge.
+      if (req.query?.signal === '1') {
+        try {
+          const signal = await conversations.aggregate({
+            incomingTotal: AggregateField.sum('waIncomingSeq'),
+          }).get();
+          const total = signal.data().incomingTotal;
+          if (isSeq(total)) result.incomingTotal = total;
+        } catch { safeLog('whatsapp_notification_signal_unavailable'); }
+      }
+      return res.json(result);
     }
     const { phone, readThrough } = req.body || {};
     if (!isPhone(phone) || !isSeq(readThrough)) return fail(res, 400, 'INVALID_REQUEST');
