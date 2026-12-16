@@ -1,9 +1,63 @@
-/* Bhavya Diagnostics — isolated WhatsApp inbox, phase 6A.
+/* Bhavya Diagnostics — isolated WhatsApp inbox, phase 6B.
  * Persistent shared conversation unread state comes only from authorized APIs.
  * Opening a visible conversation acknowledges its server-provided readThrough.
  */
 (() => {
   'use strict';
+// V6B approved English (en) Utility templates, static login CTA.
+// Keep the server and local preview catalogue in sync with approved Meta settings.
+const TEMPLATE_URL = 'https://bhavyadiagnostics.com/patient_dashboard/patient_dashboard.html';
+const TEMPLATE_LANGUAGE = 'en';
+const TEMPLATES = Object.freeze({
+  booking_confirmed: {title:'Booking Confirmed',button:'View Booking',fields:['name','booking','date','collection'],body:'Dear {{1}},\n\nYour booking with Bhavya Diagnostics has been successfully confirmed.\n\nBooking ID: {{2}}\nBooking Date: {{3}}\nSample Collection Date And Time : {{4}}\n\nYou can view your booking details by logging in to your patient account.\n\nFor any assistance regarding your booking, please reply to this message.\n\nThank you for choosing Bhavya Diagnostics.'},
+  payment_confirmed: {title:'Payment Received',button:'View Booking',fields:['name','booking','amount','paymentAt','mode'],body:'Dear {{1}},\n\nWe have successfully received your payment for your booking with Bhavya Diagnostics.\n\nBooking ID: {{2}}\nAmount Paid: Rs. {{3}}\nPayment Date & Time: {{4}}\nPayment Mode: {{5}}\nPayment Status: Successful\n\nYou can view your booking and payment details by logging in to your patient account.\n\nFor any assistance regarding your payment, please reply to this message.\n\nThank you for choosing Bhavya Diagnostics.'},
+  sample_collected: {title:'Sample Collection Confirmed',button:'Track Booking',fields:['name','booking','collection'],body:'Dear {{1}},\n\nYour sample has been successfully collected by Bhavya Diagnostics.\n\nBooking ID: {{2}}\nSample Collection Date & Time: {{3}}\n\nWe will notify you once your report is ready.\n\nYou can check your booking status by logging in to your patient account.\n\nFor any assistance, please reply to this message.\n\nThank you for choosing Bhavya Diagnostics.'},
+  report_ready: {title:'Your Report Is Ready',button:'View Report',fields:['name','booking'],body:'Dear {{1}},\n\nYour report from Bhavya Diagnostics is now available.\n\nBooking ID: {{2}}\n\nYou can securely view and download your report by logging in to your patient account.\n\nPlease click the button below to access your report.\n\nFor any assistance regarding your report, please reply to this message.\n\nThank you for choosing Bhavya Diagnostics.'},
+  appointment_reminder: {title:'Appointment Reminder',button:'View Appointment',fields:['name','booking','appointment','collectionType'],body:'Dear {{1}},\n\nThis is a friendly reminder about your upcoming appointment with Bhavya Diagnostics.\n\nBooking ID: {{2}}\nAppointment Date & Time: {{3}}\nCollection Type: {{4}}\n\nPlease be available at your scheduled appointment time.\n\nYou can view your appointment details by logging in to your patient account.\n\nIf you need any assistance or wish to reschedule your appointment, please reply to this message.\n\nThank you for choosing Bhavya Diagnostics.'}
+});
+const TEMPLATE_FIELDS = Object.freeze({
+  name:{label:'Patient name',type:'text',max:100},booking:{label:'Booking ID',type:'text',max:40},
+  date:{label:'Booking date (IST)',type:'date'},
+  collection:{label:'Sample collection date and time (IST)',type:'datetime-local'},
+  amount:{label:'Amount paid (INR)',type:'text',max:12},
+  paymentAt:{label:'Payment date and time (IST)',type:'datetime-local'},
+  mode:{label:'Payment mode',options:['UPI','Cash','Card','Bank Transfer','Wallet','Other']},
+  appointment:{label:'Appointment date and time (IST)',type:'datetime-local'},
+  collectionType:{label:'Collection type',options:['Home Collection','Centre Visit']}
+});
+function templateDate(value,withTime){
+  const m=(withTime?/^(20\d\d)-(\d\d)-(\d\d)T(\d\d):(\d\d)$/:/^(20\d\d)-(\d\d)-(\d\d)$/).exec(value);
+  if(!m)return null;
+  const [,y,mo,d,h='00',min='00']=m;
+  const year=Number(y),month=Number(mo),day=Number(d),hour=Number(h);
+  const dt=new Date(Date.UTC(year,month-1,day,hour,Number(min)));
+  if(dt.getUTCFullYear()!==year||dt.getUTCMonth()!==month-1||dt.getUTCDate()!==day||hour>23||Number(min)>59)return null;
+  const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  return day+' '+months[month-1]+' '+year+(withTime?', '+(hour%12||12)+':'+min+' '+(hour<12?'AM':'PM'):'');
+}
+function templateParams(name,values){
+  if(typeof name!=='string'||!Object.hasOwn(TEMPLATES,name)||!Array.isArray(values))return null;
+  const spec=TEMPLATES[name];if(values.length!==spec.fields.length)return null;
+  const result=[];
+  for(let i=0;i<values.length;i++){
+    if(typeof values[i]!=='string'||values[i].length>120)return null;
+    const v=values[i].trim(),field=spec.fields[i],def=TEMPLATE_FIELDS[field];
+    let formatted=null;
+    if(field==='name'&&v.length<=100&&/^[\p{L}\p{M}][\p{L}\p{M} .’'-]*$/u.test(v))formatted=v.replace(/ +/g,' ');
+    if(field==='booking'&&/^ORD-[A-Za-z0-9-]{1,35}$/i.test(v))formatted=v.toUpperCase();
+    if(field==='amount'&&/^\d{1,8}(?:\.\d{1,2})?$/.test(v)&&Number(v)>0)formatted=String(Number(v));
+    if(def.type==='date'||def.type==='datetime-local')formatted=templateDate(v,def.type==='datetime-local');
+    if(def.options?.includes(v))formatted=v;
+    if(formatted===null)return null;
+    result.push(formatted);
+  }
+  return result;
+}
+function templatePreview(name,params){
+  const spec=TEMPLATES[name];
+  return spec.title+'\n\n'+spec.body.replace(/\{\{(\d+)\}\}/g,(_,i)=>params[Number(i)-1])+'\n\nBhavya Diagnostics | Bahadurgarh\n['+spec.button+']';
+}
+
   const origin = 'https://asia-south1-bhavya-care.cloudfunctions.net/';
   const operator = 'diagnosticsbhavya@gmail.com'; // UI visibility only; server checks UID.
   const auth = firebase.auth();
@@ -42,6 +96,11 @@
     #bh-wa-dialog .wa-list button{display:block;width:100%;margin-bottom:6px;overflow-wrap:anywhere}
     #bh-wa-dialog .wa-list button[aria-pressed=true]{border-color:#087c5a;background:#e7f5ef}
     #bh-wa-dialog .wa-list button[data-unread=true]{border-left:4px solid #087c5a;background:#f0faf5}
+    #bh-wa-dialog .wa-template-fields{display:grid;gap:8px}
+    #bh-wa-dialog .wa-template-fields label{display:grid;gap:4px}
+    #bh-wa-dialog .wa-template-fields input,#bh-wa-dialog .wa-template-fields select{box-sizing:border-box;width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;background:white;color:#172b35;font:inherit}
+    #bh-wa-dialog .wa-template-preview{white-space:pre-wrap;overflow-wrap:anywhere;background:white;border:1px solid #d3e6db;border-radius:8px;padding:10px}
+    #bh-wa-dialog .wa-template-preview:empty{display:none}
     #bh-wa-dialog .wa-quick{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
     #bh-wa-dialog .wa-quick select{flex:1;min-width:140px;max-width:100%}
     #bh-wa-dialog .wa-new{display:block;color:#087c5a;font-weight:700;font-size:12px;margin-top:4px}
@@ -72,7 +131,7 @@
   const heading = make('h2','WhatsApp Inbox'); heading.id='bh-wa-title';
   const refresh = button('Refresh'); const close = button('Close');
   head.append(heading,refresh,close);
-  const notice = make('p','Text and image/PDF replies • View audio, MP4 video, images and PDFs • Up to 50 chats and latest 100 messages. Opening a chat marks it read (shared inbox).');
+  const notice = make('p','Text, image/PDF and approved template replies • View audio, MP4 video, images and PDFs • Up to 50 chats and latest 100 messages. Opening a chat marks it read (shared inbox).');
   const tools = make('div',undefined,'wa-tools');
   const search = make('input',undefined,'wa-search'); search.type='search'; search.placeholder='Search name or phone'; search.setAttribute('aria-label','Search conversations');
   const auto = make('input'); auto.type='checkbox'; auto.checked=true;
@@ -118,7 +177,38 @@
   const attachStatus=make('small','Images up to 5 MB • PDFs up to 10 MB');attachStatus.setAttribute('role','status');
   const sendFile=button('Send attachment');sendFile.className='wa-send';
   attachBox.append(attachTitle,file,caption,attachStatus,sendFile);
-  chat.append(person,history,mediaBox,rule,quick,draft,send,attachBox); grid.append(list,chat);
+  const templateBox=make('div',undefined,'wa-compose-file');
+  const templateTitle=make('strong','Send approved WhatsApp template');
+  const templateSelect=make('select',undefined,'wa-filter');templateSelect.setAttribute('aria-label','Approved template');
+  const noTemplate=make('option','Choose approved template');noTemplate.value='';templateSelect.append(noTemplate);
+  for(const [key,spec] of Object.entries(TEMPLATES)){const opt=make('option',spec.title);opt.value=key;templateSelect.append(opt);}
+  const templateFields=make('div',undefined,'wa-template-fields');
+  const templateView=make('div','','wa-template-preview');
+  const templateInfo=make('small','Select a template and enter verified booking details. Dates/times are IST.');
+  const consent=make('input');consent.type='checkbox';consent.setAttribute('aria-label','Confirm patient consent and details');
+  const consentLabel=make('label');consentLabel.append(consent,document.createTextNode(' I confirm this patient has agreed to receive WhatsApp updates, the recipient and booking details are correct, and this event is accurate.'));
+  const sendTemplate=button('Send template');sendTemplate.className='wa-send';
+  templateBox.append(templateTitle,templateSelect,templateFields,templateView,templateInfo,consentLabel,sendTemplate);
+  let templateInputs=[];
+  function resetTemplate(){templateSelect.value='';templateInputs=[];templateFields.replaceChildren();templateView.textContent='';consent.checked=false;}
+  function chosenParams(){return templateParams(templateSelect.value,templateInputs.map(i=>i.value));}
+  function drawTemplateFields(){
+    templateInputs=[];templateFields.replaceChildren();consent.checked=false;
+    if(!Object.hasOwn(TEMPLATES,templateSelect.value)){update();return;}
+    for(const key of TEMPLATES[templateSelect.value].fields){
+      const def=TEMPLATE_FIELDS[key],label=make('label',def.label);
+      const input=make(def.options?'select':'input');input.setAttribute('aria-label',def.label);
+      if(def.options){const opt=make('option','Choose…');opt.value='';input.append(opt);for(const value of def.options){const option=make('option',value);option.value=value;input.append(option);}}
+      else{input.type=def.type;if(def.max)input.maxLength=def.max;}
+      input.addEventListener('input',()=>{consent.checked=false;update();});
+      input.addEventListener('change',()=>{consent.checked=false;update();});
+      templateInputs.push(input);label.append(input);templateFields.append(label);
+    }
+    update();
+  }
+  templateSelect.addEventListener('change',drawTemplateFields);
+  consent.addEventListener('change',update);
+  chat.append(person,history,mediaBox,rule,quick,draft,send,attachBox,templateBox); grid.append(list,chat);
   dialog.append(head,notice,tools,alert,status,grid); document.body.append(dialog);
   let items=[], selected=null, busy=false, sending=false, epoch=0, chatEpoch=0;
   let timer=null, sessionUid=null, fresh=false, historyReady=false, messageKey='';
@@ -170,7 +260,7 @@
   const pickedFile=()=>file.files?.[0]||null;
   const fileAllowed=f=>!!f&&sendTypes.has(f.type)&&f.size>0&&f.size<=mediaLimit(f.type);
   function clearFile(){file.value='';caption.value='';attachStatus.textContent='Images up to 5 MB • PDFs up to 10 MB';}
-  const hasDraft=()=>!!(draft.value.trim()||pickedFile()||caption.value.trim());
+  const hasDraft=()=>!!(draft.value.trim()||pickedFile()||caption.value.trim()||templateSelect.value);
   const mediaErrors={
     MEDIA_NOT_FOUND:'Attachment not available. Old messages may not contain a media reference.',
     MEDIA_EXPIRED_OR_UNAVAILABLE:'Media is no longer available from WhatsApp. Ask the sender to resend it if needed.',
@@ -265,9 +355,16 @@
 
     quickSelect.disabled=draft.disabled||busy;
     quickInsert.disabled=quickSelect.disabled||quickSelect.value===''||!Object.hasOwn(quickReplies,quickSelect.value);
+    const templateDisabled=sending||busy||blocked||!fresh||!historyReady||!c||c.optedOut||!canOpen();
+    templateSelect.disabled=templateDisabled;
+    for(const input of templateInputs)input.disabled=templateDisabled;
+    const params=chosenParams();
+    templateView.textContent=params?templatePreview(templateSelect.value,params)+'\n'+TEMPLATE_URL:'';
+    consent.disabled=templateDisabled||!params;
+    sendTemplate.disabled=templateDisabled||!params||!consent.checked;
     refresh.disabled=busy||sending;filter.disabled=busy||sending;
     close.disabled=sending;
-    rule.textContent=blocked?'Previous send outcome needs verification. Do not resend blindly.':!c?'':!fresh||!historyReady?'Refresh and load messages before replying.':c.optedOut?'Contact opted out.':eligible(c)?'24-hour reply window open.':'24-hour reply window closed. Templates are not supported in this version.';
+    rule.textContent=blocked?'Previous send outcome needs verification. Do not resend blindly.':!c?'':!fresh||!historyReady?'Refresh and load messages before replying.':c.optedOut?'Contact opted out.':eligible(c)?'24-hour reply window open.':'24-hour reply window closed. Use an approved template if the patient has consented.';
   }
   async function api(path, options={}, uid=auth.currentUser?.uid){
     const user=auth.currentUser;
@@ -354,7 +451,7 @@
     for(const m of messages){
       const available=supportedMedia(m);
       const label=available?(m.media.mime==='application/pdf'?'PDF document':m.media.mime.startsWith('audio/')?(m.media.voice?'Voice note':'Audio'):m.media.mime.startsWith('video/')?'Video':'Image')+' · '+safeFileName(m.media.filename,m.media.mime):
-        m.type==='text'?(m.text||''):'['+(m.type||'unknown')+' — attachment not available or unsupported]';
+        ['text','template'].includes(m.type)?(m.text||''):'['+(m.type||'unknown')+' — attachment not available or unsupported]';
       const b=make('div',label,'wa-message'+(m.direction==='outgoing'?' wa-out':''));
       if(available){
         if(m.media.caption)b.append(make('div',m.media.caption,'wa-meta'));
@@ -366,7 +463,7 @@
     messageKey=key;history.scrollTop=forceBottom||nearBottom?history.scrollHeight:oldTop;
   }
   function valid(stamp,uid){return stamp===epoch&&dialog.open&&canOpen()&&auth.currentUser?.uid===uid;}
-  function clearChat(){clearMedia();clearFile();resetQuick();selected=null;selectedRecord=null;lastAck=null;historyReady=false;messageKey='';draft.value='';person.textContent='Select a conversation';history.replaceChildren();chatEpoch++;}
+  function clearChat(){clearMedia();clearFile();resetQuick();resetTemplate();selected=null;selectedRecord=null;lastAck=null;historyReady=false;messageKey='';draft.value='';person.textContent='Select a conversation';history.replaceChildren();chatEpoch++;}
   function deny(error){
     stopSound();incomingTotal=null;signalAvailable=false;stopBadge(true);reset();if(dialog.open)dialog.close();window.alert(errors[error]||'WhatsApp session is not authorized.');
   }
@@ -406,7 +503,7 @@
     if(sending||busy||!fresh||selected===phone&&historyReady)return;
     if(selected!==phone&&hasDraft()&&!window.confirm('Discard the unsent draft/attachment and switch conversation?'))return;
     const stamp=epoch,uid=auth.currentUser?.uid;
-    if(selected!==phone){clearMedia();clearFile();resetQuick();draft.value='';messageKey='';}
+    if(selected!==phone){clearMedia();clearFile();resetQuick();resetTemplate();draft.value='';messageKey='';}
     selectedRecord=items.find(c=>c.phone===phone)||selectedRecord;
     selected=phone;lastAck=null;historyReady=false;busy=true;
     person.textContent=(current()?.name||'WhatsApp contact')+' · +'+phone;
@@ -535,6 +632,28 @@
       status.textContent=errors[e.message]||mediaErrors[e.message]||(e.message==='MEDIA_UPLOAD_FAILED'?'Upload failed; no message was sent. Try again.':
         !submitted?'Unable to read selected file. Choose it again.':'Send outcome unknown or unavailable. Verify before sending again.');
       if(['WINDOW_CLOSED','NOT_CONTACTABLE'].includes(e.message))fresh=false;
+    }finally{if(valid(stamp,uid)){sending=false;renderList();update();}}
+  });
+  sendTemplate.addEventListener('click',async()=>{
+    const c=current(),name=templateSelect.value,params=chosenParams(),uid=auth.currentUser?.uid;
+    if(sendTemplate.disabled||sending||busy||!fresh||!historyReady||!c||c.optedOut||!params||!consent.checked||!canOpen()||uncertain.has(selected))return;
+    const values=templateInputs.map(i=>i.value),phone=c.phone,stamp=epoch;
+    if(!window.confirm('Send '+TEMPLATES[name].title+' to +'+phone+'? Verify the patient consent, booking and event. Meta template charges may apply.'))return;
+    sending=true;status.textContent='Sending approved template…';update();renderList();
+    try{
+      const data=await api('whatsappSendTemplate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone,template:name,values,consentConfirmed:true})},uid);
+      if(!valid(stamp,uid)||selected!==phone)return;
+      if(data.status!=='accepted')throw Error('SEND_OUTCOME_UNKNOWN');
+      resetTemplate();status.textContent=data.duplicate?'This exact template was already accepted. No new message sent.':'Template accepted by Meta. Delivery is not yet confirmed.';
+      await loadMessages(phone,true);
+    }catch(e){
+      const safe=['AUTH_REQUIRED','INVALID_TOKEN','ADMIN_REQUIRED','MEDIA_AUTH_UNAVAILABLE','NOT_CONTACTABLE','INVALID_TEMPLATE','CONSENT_REQUIRED','META_REJECTED','CONFIG_REQUIRED','TEMPLATE_UNAVAILABLE'];
+      if(!safe.includes(e.message))uncertain.set(phone,'template');
+      if(!valid(stamp,uid))return;
+      if(authErrors.includes(e.message)){deny(e.message);return;}
+      consent.checked=false;
+      status.textContent=errors[e.message]||mediaErrors[e.message]||({INVALID_TEMPLATE:'Check all template fields.',CONSENT_REQUIRED:'Confirm the patient consent.',TEMPLATE_UNAVAILABLE:'Template service unavailable. Check configuration.',TEMPLATE_OUTCOME_UNKNOWN:'An identical send is pending or uncertain. Verify delivery; do not resend.'}[e.message])||'Template send outcome unknown. Verify before trying again.';
+      if(e.message==='NOT_CONTACTABLE')fresh=false;
     }finally{if(valid(stamp,uid)){sending=false;renderList();update();}}
   });
   auth.onAuthStateChanged(user=>{
