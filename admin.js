@@ -2089,6 +2089,7 @@ async function updateOrderStatus(docId, newStatus) {
         });
     }
     showAdminToast(`Order marked ${newStatus}`, "success");
+    if (newStatus === "Confirmed" && order && order.status === "Pending") void waV7AAutoConfirm(docId);
 }
 
 async function markOrderPaid(docId) {
@@ -2952,6 +2953,7 @@ async function submitWalkinBooking() {
 
         closeAllModals();
         showAdminToast(`✅ Booking #${orderId} saved!`, "success");
+        if (initialStatus === "Confirmed") void waV7AAutoConfirm(orderId);
     } catch (err) {
         showMsg("Error saving booking: " + err.message, "Error");
     } finally {
@@ -6335,4 +6337,23 @@ function jumpToPatientSuperSearch(uid) {
     if (wrap) wrap.style.display = "none";
     openSuperSearchProfile("uid:" + uid);
     window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+// V7A: booking success is never rolled back by a WhatsApp error.
+async function waV7AAutoConfirm(orderId){
+    try{
+        const user=firebase.auth().currentUser;
+        if(!user||String(user.email||"").toLowerCase()!=="diagnosticsbhavya@gmail.com")return;
+        const token=await user.getIdToken();
+        const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),55000);
+        try{
+            const r=await fetch("https://asia-south1-bhavya-care.cloudfunctions.net/whatsappAutoConfirmBooking",{
+                method:"POST",cache:"no-store",credentials:"omit",signal:ctl.signal,
+                headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({orderId})});
+            const result=await r.json();
+            if(firebase.auth().currentUser?.uid!==user.uid)return;
+            if(r.ok&&result.status==="accepted")showAdminToast("WhatsApp booking confirmation accepted", "success");
+            else if(!r.ok)showAdminToast("Booking saved. WhatsApp outcome needs verification; do not resend blindly.", "error");
+        }finally{clearTimeout(timer);}
+    }catch{showAdminToast("Booking saved. WhatsApp outcome not verified. Check inbox before retrying.", "error");}
 }
