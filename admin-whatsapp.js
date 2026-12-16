@@ -1,6 +1,6 @@
-/* Bhavya Diagnostics — isolated WhatsApp inbox, phase 2.
- * Uses existing whatsappInbox / whatsappReply endpoints; no database changes.
- * New-chat markers are session-only, not persistent read receipts.
+/* Bhavya Diagnostics — isolated WhatsApp inbox, phase 3.
+ * Persistent shared conversation unread state comes only from authorized APIs.
+ * Opening a visible conversation acknowledges its server-provided readThrough.
  */
 (() => {
   'use strict';
@@ -19,8 +19,14 @@
   const open = button('WhatsApp Inbox');
   open.id = 'bh-wa-open'; open.className = 'btn-sm'; open.hidden = true;
   open.style.cssText = 'display:none;background:#087c5a;color:white';
+  const badge=make('span','…','bh-wa-badge');
+  badge.setAttribute('aria-hidden','true');open.append(badge);
+  open.setAttribute('aria-label','WhatsApp Inbox — unread count loading');
   nav.prepend(open);
   const style = make('style', `
+    #bh-wa-open .bh-wa-badge{display:inline-block;margin-left:7px;padding:2px 7px;border-radius:999px;background:#fff;color:#087c5a;font-size:12px;font-weight:800;min-width:18px;text-align:center}
+    #bh-wa-open .bh-wa-badge[data-active=true]{background:#b91c1c;color:#fff}
+    #bh-wa-dialog .wa-filter{border:1px solid #cbd5e1;border-radius:8px;padding:9px;font:inherit;background:white;color:#172b35}
     #bh-wa-dialog{box-sizing:border-box;width:min(1080px,96vw);max-height:90vh;max-height:90dvh;padding:18px;border:1px solid #cbd5e1;border-radius:16px;background:#fff;color:#172b35;font:14px system-ui,sans-serif;overflow:auto}
     #bh-wa-dialog::backdrop{background:rgba(15,23,42,.55)}
     #bh-wa-dialog button{cursor:pointer;border:1px solid #cbd5e1;border-radius:8px;padding:9px 12px;background:#fff;color:#172b35;text-align:left;font:inherit}
@@ -53,13 +59,16 @@
   const heading = make('h2','WhatsApp Inbox'); heading.id='bh-wa-title';
   const refresh = button('Refresh'); const close = button('Close');
   head.append(heading,refresh,close);
-  const notice = make('p','Text replies only • Last 50 conversations • Last 100 messages.');
+  const notice = make('p','Text replies only • Up to 50 conversations per view • Latest 100 messages. Opening a chat marks the conversation read (shared inbox).');
   const tools = make('div',undefined,'wa-tools');
   const search = make('input',undefined,'wa-search'); search.type='search'; search.placeholder='Search name or phone'; search.setAttribute('aria-label','Search conversations');
   const auto = make('input'); auto.type='checkbox'; auto.checked=true;
-  const autoLabel=make('label'); autoLabel.append(auto,document.createTextNode(' Auto refresh (15s)'));
+  const autoLabel=make('label'); autoLabel.append(auto,document.createTextNode(' Auto refresh chats (15s)'));
   const count=make('span','','wa-count');
-  tools.append(search,autoLabel,count);
+  const filter=make('select',undefined,'wa-filter');filter.setAttribute('aria-label','Conversation filter');
+  const all=make('option','All chats');all.value='all';
+  const unread=make('option','Unread chats');unread.value='unread';filter.append(all,unread);
+  tools.append(search,filter,autoLabel,count);
   const alert=make('p','','wa-alert'); alert.setAttribute('role','status');
   const status=make('p','','wa-status'); status.setAttribute('role','status');
   const grid=make('div',undefined,'wa-grid');
@@ -73,19 +82,22 @@
   chat.append(person,history,rule,draft,send); grid.append(list,chat);
   dialog.append(head,notice,tools,alert,status,grid); document.body.append(dialog);
   let items=[], selected=null, busy=false, sending=false, epoch=0, chatEpoch=0;
-  let timer=null, sessionUid=null, baseline=false, fresh=false, historyReady=false, messageKey='';
-  const seen=new Map(), pending=new Set(), uncertain=new Map();
+  let timer=null, sessionUid=null, fresh=false, historyReady=false, messageKey='';
+  let badgeTimer=null,badgeTicket=0,badgeBusy=false,globalUnread=null,mode='all',selectedRecord=null;
+  let lastAck=null;
+  const uncertain=new Map();
+  const isCount=n=>Number.isSafeInteger(n)&&n>=0;
   const canOpen=()=>auth.currentUser?.email?.trim().toLowerCase()===operator;
-  const current=()=>items.find(x=>x.phone===selected);
+  const current=()=>items.find(x=>x.phone===selected)||selectedRecord;
   const eligible=c=>!!c&&!c.optedOut&&Number.isFinite(c.lastIncomingAt)&&Date.now()<c.lastIncomingAt+86400000;
   const date=n=>Number.isFinite(n)?new Date(n).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}):'';
-  const errors={AUTH_REQUIRED:'Please sign in again.',INVALID_TOKEN:'Session expired. Sign in again.',ADMIN_REQUIRED:'This account is not authorized for WhatsApp.',INBOX_UNAVAILABLE:'Inbox unavailable. Check backend logs.',WINDOW_CLOSED:'24-hour reply window closed.',NOT_CONTACTABLE:'This contact cannot be messaged.',META_REJECTED:'Meta rejected the message. Check configuration before trying again.',SEND_OUTCOME_UNKNOWN:'Delivery outcome unknown. Verify before sending again.',REPLY_UNAVAILABLE:'Reply outcome could not be verified.'};
+  const errors={AUTH_REQUIRED:'Please sign in again.',INVALID_TOKEN:'Session expired. Sign in again.',ADMIN_REQUIRED:'This account is not authorized for WhatsApp.',INBOX_UNAVAILABLE:'Inbox unavailable. Check backend logs.',UNREAD_UNAVAILABLE:'Unread status unavailable. Please refresh.',INVALID_READ_THROUGH:'Unread state changed. Refresh the conversation.',WINDOW_CLOSED:'24-hour reply window closed.',NOT_CONTACTABLE:'This contact cannot be messaged.',META_REJECTED:'Meta rejected the message. Check configuration before trying again.',SEND_OUTCOME_UNKNOWN:'Delivery outcome unknown. Verify before sending again.',REPLY_UNAVAILABLE:'Reply outcome could not be verified.'};
   const authErrors=['AUTH_REQUIRED','INVALID_TOKEN','ADMIN_REQUIRED','HTTP_401','HTTP_403'];
   function update(){
     const c=current(), blocked=uncertain.has(selected);
     draft.disabled=sending||blocked||!fresh||!historyReady||!eligible(c);
     send.disabled=draft.disabled||busy||!draft.value.trim();
-    refresh.disabled=busy||sending;
+    refresh.disabled=busy||sending;filter.disabled=busy||sending;
     close.disabled=sending;
     rule.textContent=blocked?'Previous send outcome needs verification. Do not resend blindly.':!c?'':!fresh||!historyReady?'Refresh and load messages before replying.':c.optedOut?'Contact opted out.':eligible(c)?'24-hour reply window open.':'24-hour reply window closed. Templates are not supported in this version.';
   }
@@ -100,36 +112,62 @@
     if(auth.currentUser?.uid!==uid||!canOpen())throw new Error('AUTH_REQUIRED');
     return data;
   }
+  function paintBadge(){
+    badge.textContent=globalUnread===null?'?':String(globalUnread);
+    badge.dataset.active=String(globalUnread!==null&&globalUnread>0);
+    const label=globalUnread===null?'Unread count unavailable':globalUnread+' unread chats';
+    open.setAttribute('aria-label','WhatsApp Inbox — '+label);
+    open.title=label;
+    count.textContent=label+' (all conversations)';
+  }
+  function stopBadge(clear=false){
+    if(badgeTimer!==null){clearInterval(badgeTimer);badgeTimer=null;}
+    badgeTicket++;badgeBusy=false;
+    if(clear){globalUnread=null;paintBadge();}
+  }
+  async function refreshBadge(force=false){
+    if(!canOpen()||document.hidden||(!force&&badgeBusy))return;
+    const uid=auth.currentUser?.uid,ticket=++badgeTicket;
+    badgeBusy=true;
+    try{
+      const data=await api('whatsappUnread',{},uid);
+      if(ticket!==badgeTicket||auth.currentUser?.uid!==uid||!canOpen())return;
+      if(!isCount(data.unreadConversations))throw new Error('UNEXPECTED_RESPONSE');
+      globalUnread=data.unreadConversations;paintBadge();
+    }catch(e){
+      if(ticket!==badgeTicket||auth.currentUser?.uid!==uid)return;
+      globalUnread=null;paintBadge();
+      if(authErrors.includes(e.message)){
+        stopBadge(true);
+        if(dialog.open)deny(e.message);
+        else open.title=errors[e.message]||'WhatsApp access denied';
+      }
+    }finally{if(ticket===badgeTicket)badgeBusy=false;}
+  }
+  function startBadge(){
+    if(badgeTimer!==null||document.hidden||!canOpen())return;
+    refreshBadge();
+    badgeTimer=setInterval(()=>refreshBadge(),15000);
+  }
   function renderList(){
     const q=search.value.trim().toLowerCase(), digits=q.replace(/[^0-9]/g,'');
-    const shown=items.filter(c=>!q||String(c.name||'').toLowerCase().includes(q)||(digits&&/^[+\d\s()-]+$/.test(q)&&String(c.phone).includes(digits)));
+    // Keep the currently opened chat visible even if acknowledgement removes it
+    // from the unread query or it falls outside the paged list.
+    const candidates=selectedRecord&&!items.some(x=>x.phone===selected)
+      ? [selectedRecord,...items]:items;
+    const shown=candidates.filter(c=>(mode!=='unread'||c.unreadCount>0||c.phone===selected)).filter(c=>!q||String(c.name||'').toLowerCase().includes(q)||(digits&&/^[+\d\s()-]+$/.test(q)&&String(c.phone).includes(digits)));
     const scroll=list.scrollTop;
     list.replaceChildren();
     if(!shown.length)list.append(make('p',items.length?'No matching conversations.':'No conversations yet.'));
     for(const c of shown){
       const b=button((c.name||'WhatsApp contact')+' · +'+c.phone+(c.optedOut?' · Opted out':''));
-      if(pending.has(c.phone))b.append(make('span','New activity','wa-new'));
+      if(c.unreadCount>0)b.append(make('span',c.unreadCount+' unread message'+(c.unreadCount===1?'':'s'),'wa-new'));
+      else if(mode==='unread'&&c.phone===selected)b.append(make('span','Open chat · read','wa-new'));
       b.disabled=sending||busy;b.setAttribute('aria-pressed',String(c.phone===selected));
       b.addEventListener('click',()=>select(c.phone));list.append(b);
     }
     list.scrollTop=scroll;
-    count.textContent=pending.size+' new chats (session)';
-  }
-  function observe(next){
-    const active=new Set(next.map(c=>c.phone));
-    for(const p of pending)if(!active.has(p))pending.delete(p);
-    let changed=0;
-    for(const c of next){
-      const n=Number.isFinite(c.lastIncomingAt)?c.lastIncomingAt:0;
-      if(!baseline){seen.set(c.phone,n);continue;}
-      const previous=seen.get(c.phone);
-      if(n>0&&(previous===undefined||n>previous)){if(!pending.has(c.phone))changed++;pending.add(c.phone);}
-      seen.set(c.phone,Math.max(n,previous||0));
-    }
-    // Keep the map bounded to the current list; it holds no message text.
-    for(const p of seen.keys())if(!active.has(p))seen.delete(p);
-    baseline=true;
-    if(changed)alert.textContent='New activity in '+changed+' conversation(s).';
+    paintBadge();
   }
   function renderMessages(messages,forceBottom){
     const key=JSON.stringify(messages.map(m=>[m.id,m.direction,m.type,m.text,m.at,m.status]));
@@ -145,9 +183,9 @@
     messageKey=key;history.scrollTop=forceBottom||nearBottom?history.scrollHeight:oldTop;
   }
   function valid(stamp,uid){return stamp===epoch&&dialog.open&&canOpen()&&auth.currentUser?.uid===uid;}
-  function clearChat(){selected=null;historyReady=false;messageKey='';draft.value='';person.textContent='Select a conversation';history.replaceChildren();chatEpoch++;}
+  function clearChat(){selected=null;selectedRecord=null;lastAck=null;historyReady=false;messageKey='';draft.value='';person.textContent='Select a conversation';history.replaceChildren();chatEpoch++;}
   function deny(error){
-    reset();if(dialog.open)dialog.close();window.alert(errors[error]||'WhatsApp session is not authorized.');
+    stopBadge(true);reset();if(dialog.open)dialog.close();window.alert(errors[error]||'WhatsApp session is not authorized.');
   }
   async function loadMessages(phone,forceBottom=false){
     const stamp=epoch,req=++chatEpoch,uid=auth.currentUser?.uid;
@@ -156,8 +194,25 @@
       const data=await api('whatsappInbox?phone='+encodeURIComponent(phone),{},uid);
       if(!valid(stamp,uid)||req!==chatEpoch||selected!==phone)return;
       if(!Array.isArray(data.messages))throw new Error('UNEXPECTED_RESPONSE');
+      if(!isCount(data.readThrough))throw new Error('UNEXPECTED_RESPONSE');
       renderMessages(data.messages,forceBottom);historyReady=true;
-      if(!document.hidden){pending.delete(phone);if(!pending.size)alert.textContent='';}
+      if(!document.hidden&&(!lastAck||lastAck.phone!==phone||lastAck.through<data.readThrough||current()?.unreadCount>0)){
+        try{
+          const receipt=await api('whatsappUnread',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone,readThrough:data.readThrough})},uid);
+          if(!valid(stamp,uid)||req!==chatEpoch||selected!==phone)return;
+          if(!isCount(receipt.unreadCount)||!isCount(receipt.readThrough))throw new Error('UNEXPECTED_RESPONSE');
+          lastAck={phone,through:receipt.readThrough};
+          if(selectedRecord)selectedRecord={...selectedRecord,unreadCount:receipt.unreadCount};
+          items=items.map(c=>c.phone===phone?{...c,unreadCount:receipt.unreadCount}:c);
+          alert.textContent='';
+          // Refresh global count from server; never subtract locally.
+          refreshBadge(true);
+        }catch(e){
+          if(!valid(stamp,uid)||req!==chatEpoch)return;
+          if(authErrors.includes(e.message)){deny(e.message);return;}
+          alert.textContent='Unread status not saved. Refresh to retry.';
+        }
+      }
     }catch(e){
       if(!valid(stamp,uid)||req!==chatEpoch)return;
       if(authErrors.includes(e.message)){deny(e.message);return;}
@@ -169,7 +224,8 @@
     if(selected!==phone&&draft.value.trim()&&!window.confirm('Discard the unsent draft and switch conversation?'))return;
     const stamp=epoch,uid=auth.currentUser?.uid;
     if(selected!==phone){draft.value='';messageKey='';}
-    selected=phone;historyReady=false;busy=true;
+    selectedRecord=items.find(c=>c.phone===phone)||selectedRecord;
+    selected=phone;lastAck=null;historyReady=false;busy=true;
     person.textContent=(current()?.name||'WhatsApp contact')+' · +'+phone;
     renderList();update();
     try{await loadMessages(phone,true);}finally{if(valid(stamp,uid)){busy=false;renderList();update();}}
@@ -180,13 +236,24 @@
     if(!background)status.textContent='Loading conversations…';
     update();renderList();
     try{
-      const data=await api('whatsappInbox',{},uid);
+      const data=await api(mode==='unread'?'whatsappInbox?unread=1':'whatsappInbox',{},uid);
       if(!valid(stamp,uid))return;
-      if(!Array.isArray(data.conversations))throw new Error('UNEXPECTED_RESPONSE');
-      items=data.conversations;observe(items);fresh=true;
+      if(!Array.isArray(data.conversations)||!data.conversations.every(c=>isCount(c.unreadCount)))throw new Error('UNEXPECTED_RESPONSE');
+      items=data.conversations;fresh=true;
+      const latest=items.find(c=>c.phone===selected);
+      if(latest)selectedRecord=latest;
+      if(selected&&!latest&&mode==='unread'){
+        // Read chats may disappear from the unread result. Refresh contact
+        // metadata from the regular list if it is still among recent chats.
+        const allData=await api('whatsappInbox',{},uid);
+        if(!valid(stamp,uid))return;
+        const match=Array.isArray(allData.conversations)&&allData.conversations.find(c=>c.phone===selected);
+        if(match&&isCount(match.unreadCount))selectedRecord=match;
+      }
       if(!current())clearChat();
       else person.textContent=(current().name||'WhatsApp contact')+' · +'+selected;
-      status.textContent=items.length?'Updated '+date(Date.now()):'No conversations yet. Webhook storage has not been verified.';
+      status.textContent=items.length?'Updated '+date(Date.now()):mode==='unread'?'No unread conversations.':'No conversations yet.';
+      refreshBadge();
       if(selected)await loadMessages(selected);
     }catch(e){
       if(!valid(stamp,uid))return;
@@ -197,18 +264,28 @@
   function stop(){if(timer!==null){clearInterval(timer);timer=null;}}
   function start(){stop();if(dialog.open&&auto.checked&&!document.hidden&&canOpen())timer=setInterval(()=>load(true),15000);}
   function reset(){
-    stop();epoch++;chatEpoch++;items=[];busy=false;sending=false;fresh=false;baseline=false;seen.clear();pending.clear();clearChat();
-    search.value='';list.replaceChildren();status.textContent='';alert.textContent='';count.textContent='0 new chats (session)';update();
+    stop();epoch++;chatEpoch++;items=[];busy=false;sending=false;fresh=false;clearChat();
+    mode='all';filter.value='all';search.value='';list.replaceChildren();status.textContent='';alert.textContent='';paintBadge();update();
   }
   function shut(){if(sending)return;if(draft.value.trim()&&!window.confirm('Close inbox and discard unsent draft?'))return;reset();if(dialog.open)dialog.close();}
-  open.addEventListener('click',()=>{if(!canOpen()||dialog.open)return;reset();dialog.showModal();start();load();});
+  open.addEventListener('click',()=>{if(!canOpen()||dialog.open)return;reset();dialog.showModal();startBadge();start();load();});
   close.addEventListener('click',shut);
   dialog.addEventListener('cancel',e=>{e.preventDefault();shut();});
   dialog.addEventListener('close',()=>{if(!dialog.open)reset();});
-  refresh.addEventListener('click',()=>load());search.addEventListener('input',renderList);draft.addEventListener('input',update);
+  refresh.addEventListener('click',()=>{refreshBadge(true);load();});search.addEventListener('input',renderList);draft.addEventListener('input',update);
+  filter.addEventListener('change',()=>{
+    const next=filter.value;
+    if(busy||sending){filter.value=mode;return;}
+    if(draft.value.trim()&&!window.confirm('Discard the unsent draft and change chat filter?')){filter.value=mode;return;}
+    clearChat();items=[];fresh=false;mode=next==='unread'?'unread':'all';alert.textContent='';load();
+  });
   auto.addEventListener('change',()=>{start();if(auto.checked)load(true);});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else if(dialog.open){start();if(auto.checked)load(true);update();}});
-  window.addEventListener('pagehide',()=>{reset();if(dialog.open)dialog.close();});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){stop();stopBadge();}
+    else {startBadge();if(dialog.open){start();if(auto.checked)load(true);update();}}
+  });
+  window.addEventListener('pagehide',()=>{stopBadge(true);reset();if(dialog.open)dialog.close();});
+  window.addEventListener('pageshow',()=>{startBadge();});
   send.addEventListener('click',async()=>{
     const c=current(),text=draft.value.trim(),uid=auth.currentUser?.uid;
     if(sending||busy||!fresh||!historyReady||!eligible(c)||!text||text.length>4096||uncertain.has(selected)||!canOpen())return;
@@ -230,9 +307,10 @@
   });
   auth.onAuthStateChanged(user=>{
     const allowed=user?.email?.trim().toLowerCase()===operator;
-    if(!allowed||sessionUid!==user?.uid){reset();if(dialog.open)dialog.close();}
+    if(!allowed||sessionUid!==user?.uid){stopBadge(true);reset();if(dialog.open)dialog.close();}
     sessionUid=allowed?user.uid:null;
     open.hidden=!allowed;open.style.display=allowed?'':'none';
+    if(allowed)startBadge();
   });
-  update();
+  paintBadge();update();
 })();
