@@ -642,7 +642,8 @@ function initAuthAndDashboard() {
 
         if (!user) {
             clearAuthLocalStorage();
-            window.location.replace("../index.html");
+            const fromChrome = new URLSearchParams(window.location.search).get("browser") === "chrome";
+            window.location.replace("../index.html?from=patient-dashboard" + (fromChrome ? "&browser=chrome" : ""));
             return;
         }
 
