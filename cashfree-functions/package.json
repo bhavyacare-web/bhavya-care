@@ -1,0 +1,12 @@
+{
+  "name": "bhavya-cashfree-sandbox",
+  "private": true,
+  "version": "8.2.0",
+  "main": "index.js",
+  "engines": { "node": "22.x" },
+  "scripts": {
+    "test": "node --test test.js",
+    "start": "functions-framework --target=cashfreeSandbox"
+  },
+  "dependencies": { "@google-cloud/functions-framework": "4.0.0" }
+}
