@@ -1,13 +1,13 @@
-name: Cashfree V8C - Sandbox
+name: Cashfree V8D - Sandbox
 'on':
   workflow_dispatch:
     inputs:
       mode:
-        description: Run checks first. Update existing private sandbox source only.
+        description: Run checks first. Check first. Create webhook privately once.
         type: choice
         default: check
         required: true
-        options: [check, update-private]
+        options: [check, create-webhook-private, update-private]
 
 permissions:
   contents: read
@@ -30,7 +30,7 @@ jobs:
         working-directory: cashfree-functions
         run: |
           node --check index.js
-          node --test test.js
+          node --test test.js webhook.test.js
           node -e 'require("./package.json")'
   identity:
     needs: check
@@ -49,16 +49,22 @@ jobs:
           [[ "$GITHUB_REF" == "refs/heads/main" ]]
           [[ "$GITHUB_WORKFLOW_REF" == "bhavyacare-web/bhavya-care/.github/workflows/deploy-cashfree.yml@refs/heads/main" ]]
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        if: inputs.mode == 'update-private'
+        if: inputs.mode != 'check'
         with:
           persist-credentials: false
           sparse-checkout: cashfree-functions
       - name: Package backend sources only
-        if: inputs.mode == 'update-private'
+        if: inputs.mode != 'check'
         working-directory: cashfree-functions
         run: |
           test -f index.js && test ! -L index.js
           test -f package.json && test ! -L package.json
+          if [[ "${{ inputs.mode }}" == "create-webhook-private" ]]; then
+            test -f webhook.js && test ! -L webhook.js
+            cp webhook.js "$RUNNER_TEMP/index.js"
+            cp package.json "$RUNNER_TEMP/package.json"
+            cd "$RUNNER_TEMP"
+          fi
           zip -q "$RUNNER_TEMP/source.zip" index.js package.json
       - name: Request short-lived Cashfree Deployer token
         id: auth
@@ -70,16 +76,16 @@ jobs:
           create_credentials_file: false
           export_environment_variables: false
           token_format: access_token
-          access_token_lifetime: ${{ inputs.mode == 'update-private' && '1200s' || '300s' }}
-          access_token_scopes: ${{ inputs.mode == 'update-private' && 'https://www.googleapis.com/auth/cloud-platform' || 'https://www.googleapis.com/auth/userinfo.email' }}
+          access_token_lifetime: ${{ inputs.mode != 'check' && '1200s' || '300s' }}
+          access_token_scopes: ${{ inputs.mode != 'check' && 'https://www.googleapis.com/auth/cloud-platform' || 'https://www.googleapis.com/auth/userinfo.email' }}
       - name: Confirm token issuance without displaying credentials
         env:
           TOKEN_PRESENT: ${{ steps.auth.outputs.access_token != '' }}
         run: |
           test "$TOKEN_PRESENT" = true
           echo "Cashfree Deployer identity verified" >> "$GITHUB_STEP_SUMMARY"
-      - name: Update existing Gen2 sandbox source only
-        if: inputs.mode == 'update-private'
+      - name: Deploy selected sandbox function
+        if: inputs.mode != 'check'
         env:
           ACCESS: ${{ steps.auth.outputs.access_token }}
         shell: python
@@ -90,7 +96,8 @@ jobs:
               def redirect_request(self,*args):return None
           client=http.build_opener(NoRedirect)
           parent='projects/bhavya-care/locations/asia-south1'
-          fn='cashfreeSandbox'
+          create='${{ inputs.mode }}'=='create-webhook-private'
+          fn='cashfreeWebhookSandbox' if create else 'cashfreeSandbox'
           def api(path,body=None,method=None):
               req=http.Request('https://cloudfunctions.googleapis.com/v2/'+path,method=method,
                   data=None if body is None else json.dumps(body).encode(),
@@ -108,9 +115,23 @@ jobs:
                   data=(Path(os.environ['RUNNER_TEMP'])/'source.zip').read_bytes(),
                   headers={'Content-Type':'application/zip'}),timeout=60) as r:assert r.status==200
           except Exception:sys.exit('Source upload failed. Signed URL withheld.')
-          name=parent+'/functions/'+fn
-          config={'name':name,'buildConfig':{'source':{'storageSource':upload['storageSource']}}}
-          op=api(name+'?updateMask=buildConfig.source',config,'PATCH')
+          if create:
+              sa='@bhavya-care.iam.gserviceaccount.com'
+              secrets=[dict(key=k,secret=k,projectId='bhavya-care',version='1')
+                  for k in ('CASHFREE_TEST_APP_ID','CASHFREE_TEST_SECRET_KEY')]
+              config={'name':parent+'/functions/'+fn,'environment':'GEN_2',
+                  'buildConfig':{'runtime':'nodejs22','entryPoint':fn,'source':{'storageSource':upload['storageSource']},
+                    'dockerRepository':parent+'/repositories/bhavya-cashfree',
+                    'serviceAccount':'projects/bhavya-care/serviceAccounts/bhavya-cashfree-build'+sa},
+                  'serviceConfig':{'serviceAccountEmail':'bhavya-cashfree-runtime'+sa,
+                    'secretEnvironmentVariables':secrets,'maxInstanceCount':1,'timeoutSeconds':45,
+                    'availableMemory':'256M','ingressSettings':'ALLOW_ALL'}}
+              # HTTPS ingress for authenticated callers. No IAM policy changes or public grants.
+              op=api(parent+'/functions?functionId='+fn,config)
+          else:
+              name=parent+'/functions/'+fn
+              config={'name':name,'buildConfig':{'source':{'storageSource':upload['storageSource']}}}
+              op=api(name+'?updateMask=buildConfig.source',config,'PATCH')
           for _ in range(90):
               if op.get('done'):break
               time.sleep(10)
