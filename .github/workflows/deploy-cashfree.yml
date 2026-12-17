@@ -1,13 +1,13 @@
-name: Cashfree V8B - Sandbox
+name: Cashfree V8C - Sandbox
 'on':
   workflow_dispatch:
     inputs:
       mode:
-        description: Run checks first. Private creation is one-time only.
+        description: Run checks first. Update existing private sandbox source only.
         type: choice
         default: check
         required: true
-        options: [check, deploy-private]
+        options: [check, update-private]
 
 permissions:
   contents: read
@@ -23,6 +23,9 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: cashfree-functions
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
       - name: Test sandbox without credentials or external orders
         working-directory: cashfree-functions
         run: |
@@ -46,12 +49,12 @@ jobs:
           [[ "$GITHUB_REF" == "refs/heads/main" ]]
           [[ "$GITHUB_WORKFLOW_REF" == "bhavyacare-web/bhavya-care/.github/workflows/deploy-cashfree.yml@refs/heads/main" ]]
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        if: inputs.mode == 'deploy-private'
+        if: inputs.mode == 'update-private'
         with:
           persist-credentials: false
           sparse-checkout: cashfree-functions
       - name: Package backend sources only
-        if: inputs.mode == 'deploy-private'
+        if: inputs.mode == 'update-private'
         working-directory: cashfree-functions
         run: |
           test -f index.js && test ! -L index.js
@@ -67,16 +70,16 @@ jobs:
           create_credentials_file: false
           export_environment_variables: false
           token_format: access_token
-          access_token_lifetime: ${{ inputs.mode == 'deploy-private' && '1200s' || '300s' }}
-          access_token_scopes: ${{ inputs.mode == 'deploy-private' && 'https://www.googleapis.com/auth/cloud-platform' || 'https://www.googleapis.com/auth/userinfo.email' }}
+          access_token_lifetime: ${{ inputs.mode == 'update-private' && '1200s' || '300s' }}
+          access_token_scopes: ${{ inputs.mode == 'update-private' && 'https://www.googleapis.com/auth/cloud-platform' || 'https://www.googleapis.com/auth/userinfo.email' }}
       - name: Confirm token issuance without displaying credentials
         env:
           TOKEN_PRESENT: ${{ steps.auth.outputs.access_token != '' }}
         run: |
           test "$TOKEN_PRESENT" = true
           echo "Cashfree Deployer identity verified" >> "$GITHUB_STEP_SUMMARY"
-      - name: Create private Gen2 function once
-        if: inputs.mode == 'deploy-private'
+      - name: Update existing Gen2 sandbox source only
+        if: inputs.mode == 'update-private'
         env:
           ACCESS: ${{ steps.auth.outputs.access_token }}
         shell: python
@@ -88,8 +91,8 @@ jobs:
           client=http.build_opener(NoRedirect)
           parent='projects/bhavya-care/locations/asia-south1'
           fn='cashfreeSandbox'
-          def api(path,body=None):
-              req=http.Request('https://cloudfunctions.googleapis.com/v2/'+path,
+          def api(path,body=None,method=None):
+              req=http.Request('https://cloudfunctions.googleapis.com/v2/'+path,method=method,
                   data=None if body is None else json.dumps(body).encode(),
                   headers={'Authorization':'Bearer '+os.environ['ACCESS'],'Content-Type':'application/json'})
               try:
@@ -105,18 +108,9 @@ jobs:
                   data=(Path(os.environ['RUNNER_TEMP'])/'source.zip').read_bytes(),
                   headers={'Content-Type':'application/zip'}),timeout=60) as r:assert r.status==200
           except Exception:sys.exit('Source upload failed. Signed URL withheld.')
-          sa='@bhavya-care.iam.gserviceaccount.com'
-          secrets=[dict(key=k,secret=k,projectId='bhavya-care',version='1')
-              for k in ('CASHFREE_TEST_APP_ID','CASHFREE_TEST_SECRET_KEY')]
-          config={'name':parent+'/functions/'+fn,'environment':'GEN_2',
-              'buildConfig':{'runtime':'nodejs22','entryPoint':fn,'source':{'storageSource':upload['storageSource']},
-                'dockerRepository':parent+'/repositories/bhavya-cashfree',
-                'serviceAccount':'projects/bhavya-care/serviceAccounts/bhavya-cashfree-build'+sa},
-              'serviceConfig':{'serviceAccountEmail':'bhavya-cashfree-runtime'+sa,
-                'secretEnvironmentVariables':secrets,'maxInstanceCount':1,'timeoutSeconds':45,
-                'availableMemory':'256M','ingressSettings':'ALLOW_ALL'}}
-          # HTTPS ingress for authenticated callers. No IAM policy changes or public grants.
-          op=api(parent+'/functions?functionId='+fn,config)
+          name=parent+'/functions/'+fn
+          config={'name':name,'buildConfig':{'source':{'storageSource':upload['storageSource']}}}
+          op=api(name+'?updateMask=buildConfig.source',config,'PATCH')
           for _ in range(90):
               if op.get('done'):break
               time.sleep(10)
@@ -125,4 +119,4 @@ jobs:
           if 'error' in op:sys.exit(str(op['error'].get('message','Build failed')).split('https://')[0][:400])
           result=op['response']
           if result['state']!='ACTIVE':sys.exit('Check function state')
-          print('Created',result['name'],'Check Cloud Run IAM before testing.')
+          print('Updated',result['name'],'Check Cloud Run IAM before testing.')
