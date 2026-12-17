@@ -11,6 +11,16 @@ function matches(o,id) {
   return o?.order_id === id && money(o.order_amount) &&
     o.order_currency === 'INR' && o.customer_details?.customer_id === customer;
 }
+// Preserve integer payment identifiers beyond Number.MAX_SAFE_INTEGER (Node 22).
+function decode(raw) {
+  return JSON.parse(raw,(key,value,ctx)=>{
+    if (key==='cf_payment_id' && typeof value==='number') {
+      if (!ctx?.source || !/^\d+$/.test(ctx.source)) throw new Error('Invalid payment ID');
+      return ctx.source;
+    }
+    return value;
+  });
+}
 function signed(req,key) {
   const t = req.get('x-webhook-timestamp');
   const sig = req.get('x-webhook-signature');
@@ -31,7 +41,7 @@ exports.cashfreeSandbox = async (req,res) => {
   if (!Buffer.isBuffer(req.rawBody) || req.rawBody.length > 65536) return fail(400,'INVALID_BODY');
   if (webhook && !signed(req,key)) return fail(401,'BAD_SIGNATURE');
   let body;
-  try { body = JSON.parse(req.rawBody.toString('utf8')); } catch { return fail(400,'INVALID_JSON'); }
+  try { body = decode(req.rawBody.toString('utf8')); } catch { return fail(400,'INVALID_JSON'); }
   const id = webhook ? body?.data?.order?.order_id : body?.order_id;
   if (typeof id !== 'string' || !idPattern.test(id)) return fail(400,'INVALID_TEST_ORDER');
   if (!webhook && Object.keys(body).length !== 1) return fail(400,'ONLY_ORDER_ID_ALLOWED');
@@ -54,28 +64,37 @@ exports.cashfreeSandbox = async (req,res) => {
       e.http = response.status;
       throw e;
     }
-    return response.json();
+    return decode(await response.text());
   }
   try {
     const url = base + '/' + id;
     let order;
     if (req.path === '/create') {
-      // Same test reference => same order and deterministic UUID across cold starts.
-      const bytes = createHash('sha256').update('bhavya-test:'+id).digest();
-      bytes[6]=(bytes[6]&15)|64; bytes[8]=(bytes[8]&63)|128;
-      const uuid=bytes.subarray(0,16).toString('hex').match(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/).slice(1).join('-');
-      try {
-        order = await request(base,{order_id:id,order_amount:amount,order_currency:'INR',
-          customer_details:{customer_id:customer,customer_phone:'9999999999'}},uuid);
-      } catch (e) {
-        if (![409,422].includes(e.http)) throw e;
+      try { order = await request(url); }
+      catch (err) {
+        if (err.http !== 404) throw err;
+        // Same test reference => same order and deterministic UUID across cold starts.
+        const bytes = createHash('sha256').update('bhavya-test:'+id).digest();
+        bytes[6]=(bytes[6]&15)|64; bytes[8]=(bytes[8]&63)|128;
+        const uuid=bytes.subarray(0,16).toString('hex').match(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/).slice(1).join('-');
+        try {
+          await request(base,{order_id:id,order_amount:amount,order_currency:'INR',
+            customer_details:{customer_id:customer,customer_phone:'9999999999'}},uuid);
+        } catch (e) {
+          if (![409,422].includes(e.http)) throw e;
+        }
+        // Reconcile even after conflicts or a cached creation response.
         order = await request(url);
       }
-      if (order?.order_status === 'ACTIVE' && matches(order,id) && order.payment_session_id)
+      if (!matches(order,id)) return fail(409,'ORDER_MISMATCH');
+      if (order.order_status === 'ACTIVE') {
+        if (typeof order.payment_session_id !== 'string' || !order.payment_session_id.trim())
+          return fail(502,'SESSION_UNAVAILABLE');
         return res.json({sandbox:true,order_id:id,status:'ACTIVE',amount,payment_session_id:order.payment_session_id});
+      }
     }
     // Never accept a cached create response or a callback alone as proof of payment.
-    order = await request(url);
+    if (req.path !== '/create') order = await request(url);
     if (!matches(order,id)) return fail(409,'ORDER_MISMATCH');
     if (order.order_status !== 'PAID') {
       if (webhook) return fail(503,'AWAITING_CONFIRMATION');
@@ -89,6 +108,7 @@ exports.cashfreeSandbox = async (req,res) => {
         (webhook && String(p.cf_payment_id)!==paymentId)) return fail(409,'PAYMENT_MISMATCH');
     // Read-only result. Replayed callbacks can't credit a booking.
     return res.json({sandbox:true,order_id:id,amount,status:'PAID',verified:true,
+      ...(req.path === '/create' ? {code:'ALREADY_PAID'} : {}),
       cf_payment_id:String(p.cf_payment_id)});
   } catch(e) {
     return fail(502, Number.isInteger(e.http) ? 'CASHFREE_HTTP_'+e.http : 'CASHFREE_UNAVAILABLE');
