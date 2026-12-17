@@ -8,7 +8,7 @@ const order_id='BHV8B_demo01', order={order_id,order_status:'PAID',order_amount:
   order_currency:'INR',customer_details:{customer_id:'V8B_TEST_ONLY'}};
 const p={order_id,cf_payment_id:123,payment_amount:10,payment_currency:'INR',payment_status:'SUCCESS'};
 const event={type:'PAYMENT_SUCCESS_WEBHOOK',data:{order,payment:p}};
-async function call(path,body={order_id},rows=[p],o=order,good=true){
+async function call(path,body={order_id},rows=[p],o=order,good=true,steps=[]){
   const rawBody=Buffer.from(JSON.stringify(body));
   const t=String(Date.now());
   const sig=createHmac('sha256','mock-secret').update(t).update(rawBody).digest('base64');
@@ -18,19 +18,21 @@ async function call(path,body={order_id},rows=[p],o=order,good=true){
   global.fetch=async(url,options)=>{
     calls.push({url,options});
     if (o===null) return {ok:false,status:401};
-    return {ok:true,json:async()=>url.endsWith('/payments')?rows:o};
+    const value=steps.length?steps.shift():url.endsWith('/payments')?rows:o;
+    if(typeof value==='number') return {ok:false,status:value};
+    return {ok:true,text:async()=>typeof value==='string'?value:JSON.stringify(value)};
   };
   await cashfreeSandbox(req,res);
   for(const c of calls) assert.ok(c.url.startsWith('https://sandbox.cashfree.com/pg/orders'));
   return {...res,calls};
 }
 test('same reference reuses order and key', async()=>{
-  const create=()=>call('/create',{order_id},[],{...order,order_status:'ACTIVE',payment_session_id:'test'});
+  const create=()=>call('/create',{order_id},[],order,true,[404,order,{...order,order_status:'ACTIVE',payment_session_id:'test'}]);
   const a=await create(),b=await create();
   assert.equal(a.data.payment_session_id,'test');
-  assert.equal(JSON.parse(a.calls[0].options.body).order_amount,10);
-  const key=a.calls[0].options.headers['x-idempotency-key'];
-  assert.equal(key.length,36);assert.equal(key,b.calls[0].options.headers['x-idempotency-key']);
+  assert.equal(JSON.parse(a.calls[1].options.body).order_amount,10);
+  const key=a.calls[1].options.headers['x-idempotency-key'];
+  assert.equal(key.length,36);assert.equal(key,b.calls[1].options.headers['x-idempotency-key']);
 });
 test('reject client amount and patient references',async()=>{
   for(const body of [{order_id,amount:1},{order_id:'ORD-REAL'}])
@@ -52,3 +54,42 @@ test('signed replay only reads',async()=>{
 });
 test('signed ID mismatch',async()=>assert.equal((await call('/webhook',event,[{...p,cf_payment_id:999}])).code,409));
 test('gateway errors sanitized',async()=>assert.deepEqual((await call('/status',undefined,[],null)).data,{error:'CASHFREE_HTTP_401'}));
+const active={...order,order_status:'ACTIVE',payment_session_id:'fresh'};
+const createWith=(...steps)=>call('/create',undefined,[p],order,true,steps);
+test('paid retry uses GET only and withholds session',async()=>{
+  const a=await createWith({...order,payment_session_id:'old'});
+  assert.equal(a.data.code,'ALREADY_PAID');
+  assert.equal(a.data.verified,true);
+  assert.equal(a.calls.length,2);
+  assert.ok(a.calls.every(x=>x.options.method==='GET'));
+  assert.ok(!('payment_session_id' in a.data));
+});
+test('cached ACTIVE or conflict never overrides fresh PAID',async()=>{
+  for(const reply of [active,409,422]){
+    const a=await createWith(404,reply,order);
+    assert.equal(a.data.code,'ALREADY_PAID');
+    assert.equal(a.data.payment_session_id,undefined);
+  }
+});
+test('active retry reads current session without POST',async()=>{
+  const a=await createWith(active);
+  assert.equal(a.data.payment_session_id,'fresh');
+  assert.deepEqual(a.calls.map(x=>x.options.method),['GET']);
+});
+test('no checkout on errors, mismatch, expiry or missing session',async()=>{
+  for(const value of [503,{...active,order_amount:1},{...active,order_status:'EXPIRED'},
+    {...active,payment_session_id:''},{...active,order_status:'TERMINATED'}]){
+    const a=await createWith(value);
+    assert.equal(a.calls.length,1);
+    assert.equal(a.data.payment_session_id,undefined);
+  }
+});
+test('failed reconciliation never leaks cached session',async()=>{
+  const a=await createWith(404,active,503);
+  assert.equal(a.code,502);assert.equal(a.data.payment_session_id,undefined);
+});
+test('large payment identifiers stay exact',async()=>{
+  const raw=JSON.stringify([p]).replace('123','1487064574759415809');
+  const a=await call('/status',undefined,raw);
+  assert.equal(a.data.cf_payment_id,'1487064574759415809');
+});
