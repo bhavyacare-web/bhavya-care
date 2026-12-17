@@ -1,0 +1,39 @@
+name: Cashfree V8A - Identity Check
+'on':
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  identity-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify repository and workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY_ID" == "1186221569" ]]
+          [[ "$GITHUB_REPOSITORY_OWNER_ID" == "269451532" ]]
+          [[ "$GITHUB_REF" == "refs/heads/main" ]]
+          [[ "$GITHUB_WORKFLOW_REF" == "bhavyacare-web/bhavya-care/.github/workflows/deploy-cashfree.yml@refs/heads/main" ]]
+      - name: Request short-lived Cashfree Deployer token
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          project_id: bhavya-care
+          workload_identity_provider: projects/979254809111/locations/global/workloadIdentityPools/bhavya-cashfree-actions/providers/cashfree-github-actions
+          service_account: bhavya-cashfree-deployer@bhavya-care.iam.gserviceaccount.com
+          create_credentials_file: false
+          export_environment_variables: false
+          token_format: access_token
+          access_token_lifetime: 300s
+          access_token_scopes: https://www.googleapis.com/auth/userinfo.email
+      - name: Confirm token issuance without displaying credentials
+        env:
+          TOKEN_PRESENT: ${{ steps.auth.outputs.access_token != '' }}
+        run: |
+          test "$TOKEN_PRESENT" = true
+          echo "Cashfree Deployer identity verified" >> "$GITHUB_STEP_SUMMARY"
