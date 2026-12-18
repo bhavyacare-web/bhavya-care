@@ -1982,5 +1982,117 @@
       setTimeout(refreshCollectionDateVisualBar, 500);
     });
   </script>
+  <!-- BEGIN V8F SITE TEST -->
+<script>
+;(()=>{
+  if(new URLSearchParams(location.search).get('v8f')!=='sandbox')return;
+  const endpoint='https://asia-south1-bhavya-care.cloudfunctions.net/bhavyaSiteTest';
+  const button=document.getElementById('confirmBtn');
+  const note=document.createElement('div');
+  note.style.cssText='position:fixed;top:0;left:0;right:0;z-index:10001;background:#462c78;color:white;text-align:center;font:600 13px/1.4 system-ui;padding:6px';
+  document.body.append(note);
+  const text=document.createElement('span');
+  const back=document.createElement('a');
+  back.href=location.pathname;back.textContent='Normal booking / Pay Later';
+  back.style.cssText='margin-left:12px;color:#ffdc92;text-decoration:underline';
+  note.append(text,back);
+  const say=s=>text.textContent='SANDBOX • '+s;
+  say('No real booking • Checking login');
+  if(!button){say('Checkout missing. Stop.');return}
+  button.removeAttribute('onclick');
+  button.onclick=null;
+  button.type='button';
+  button.hidden=true;button.style.setProperty('display','none','important');
+  // Keep the actual production save path out of this test tab.
+  window.finalizeBooking=()=>say('Real booking blocked here');
+  let owner=null,busy=false,sdk=null,epoch=0;
+  const check=document.createElement('button');
+  check.type='button';check.textContent='Check payment';check.hidden=true;
+  check.style.cssText='margin-left:8px;border:0;background:white;color:#33215c;border-radius:5px;padding:4px 8px';
+  note.append(check);
+  const storage=u=>'v8f-test:'+u.uid;
+  const valid=u=>u&&firebase.auth().currentUser?.uid===u.uid;
+  async function api(user,path,body){
+    if(!valid(user))throw Error('LOGIN_REQUIRED');
+    const token=await user.getIdToken();
+    if(!valid(user))throw Error('LOGIN_REQUIRED');
+    const r=await fetch(endpoint+path,{method:'POST',redirect:'error',credentials:'omit',cache:'no-store',
+      headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+      body:JSON.stringify(body),signal:AbortSignal.timeout(55000)});
+    const d=await r.json();
+    if(!r.ok||d.sandbox!==true||!valid(user))throw Error(d.error||'CHECK_FAILED');
+    return d;
+  }
+  function load(){
+    if(!sdk)sdk=new Promise((ok,no)=>{
+      const s=document.createElement('script');
+      s.src='https://sdk.cashfree.com/js/v3/cashfree.js';
+      s.onload=()=>ok();s.onerror=()=>{sdk=null;no(Error('SDK_UNAVAILABLE'))};
+      document.head.append(s);
+    });
+    return sdk;
+  }
+  firebase.auth().onAuthStateChanged(async u=>{
+    const n=++epoch;
+    owner=null;check.hidden=true;
+    button.hidden=true;button.style.setProperty('display','none','important');
+    if(!u){say('Sign in with your existing phone account');return}
+    try{
+      await api(u,'/access',{});
+      if(n!==epoch||!valid(u))return;
+      owner=u;
+      say('Test only • No appointment or collection');
+      button.textContent='Pay online • TEST';
+      button.hidden=false;button.style.removeProperty('display');
+      check.hidden=!sessionStorage.getItem(storage(u));
+    }catch(e){if(n===epoch)say('Access blocked • '+e.message)}
+  });
+  async function status(user,id){
+    const d=await api(user,'/status',{id});
+    if(d.id!==id)throw Error('WRONG_ORDER');
+    say((d.state==='VERIFIED'?'TEST VERIFIED':d.state)+' • ₹'+d.amount+' • '+id.slice(-8)+' • No real booking');
+  }
+  async function run(recheck){
+    if(busy||!valid(owner))return;
+    const u=owner;busy=true;
+    try{
+      if(recheck)return await status(u,sessionStorage.getItem(storage(u)));
+      calculateFinalBill();
+      validateCheckout();
+      if(button.disabled){say('Finish all booking steps');return}
+      if(isCampBookingMode||isCurrentOrderVipEligible()||isMemberEligibleForVipRate(getSelectedSingleMember())||
+        finalBill.walletUsed||finalBill.actualRefDiscount||finalBill.promoCode||finalBill.isClubbedVisit||
+        cart.some(i=>isVipFreePackage(i.service_id)||isSurpriseItem(i)||i.is_camp_item)){
+        say('Use a regular Basic test without wallet, offers or shared collection');return;
+      }
+      const mode=selectedFulfillmentGlobal==='center'?'center':'home';
+      const expected=finalBill.totalPayable;
+      const ids=cart.map(i=>String(i.service_id).trim()).sort();
+      if(!Number.isSafeInteger(expected)||expected<=0||!ids.length)throw Error('CHECK_BILL');
+      const local=JSON.stringify([selectedCollectionDate,selectedCollectionTime,getSelectedSingleMember().id]);
+      if(!confirm('Cashfree SANDBOX ₹'+expected+'\nNo real charge, appointment, report or collection. Continue?'))return;
+      const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(local));
+      const slot=Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');
+      say('Checking prices…');
+      const d=await api(u,'/start',{ids,expected,mode,slot});
+      if(d.amount!==expected||!/^BHF8_[a-f0-9]{32}$/.test(d.id))throw Error('CHECK_BILL');
+      sessionStorage.setItem(storage(u),d.id);check.hidden=false;
+      if(d.state!=='ACTIVE')return await status(u,d.id);
+      await load();
+      if(!valid(u)||!d.session||expected!==finalBill.totalPayable||
+        local!==JSON.stringify([selectedCollectionDate,selectedCollectionTime,getSelectedSingleMember().id])||
+        mode!==(selectedFulfillmentGlobal==='center'?'center':'home')||
+        JSON.stringify(ids)!==JSON.stringify(cart.map(i=>String(i.service_id).trim()).sort()))throw Error('RECHECK_CART');
+      say('Sandbox checkout');
+      try{await window.Cashfree({mode:'sandbox'}).checkout({paymentSessionId:d.session,redirectTarget:'_modal'})}
+      finally{await status(u,d.id)}
+    }catch(e){say(/^[A-Z0-9_]+$/.test(e.message)?e.message:'Check payment status before retrying')}
+    finally{busy=false}
+  }
+  button.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();run(false)},true);
+  check.onclick=()=>run(true);
+})();
+</script>
+<!-- END V8F SITE TEST -->
 </body>
 </html>
