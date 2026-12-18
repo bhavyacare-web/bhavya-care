@@ -1,0 +1,175 @@
+name: V8K.2 - Booking and Wallet Emulator
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Check wallet and booking transactions with synthetic data
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$(mktemp -d "$RUNNER_TEMP/v8k.XXXXXXXX")"
+          echo '{"private":true}' > package.json
+          npm install --no-audit --no-fund --ignore-scripts @google-cloud/firestore@7.11.6
+          curl -fsSL --retry 3 https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.19.8.jar -o emulator.jar
+          echo '9d43599ed6151199e8d604dc87fac51218e49e5f3a48519b1ae560bbe5e3382d  emulator.jar' | sha256sum -c -
+          cat > wallet.cjs <<'JS'
+          'use strict';
+          // Emulator-only prototype. No HTTP handler, production keys or access to real users.
+          // Quotes and verified gateway events are trusted server fixtures, never browser claims.
+          const {Firestore}=require('@google-cloud/firestore');
+          const {createHash,randomUUID}=require('node:crypto');
+          const host='127.0.0.1:8787',projectId='demo-bhavya-v8k';
+          function requireOk(v,m){if(!v)throw Error(m)}
+          requireOk(process.env.FIRESTORE_EMULATOR_HOST===host&&process.env.GCLOUD_PROJECT===projectId,'EMULATOR_ONLY');
+          const db=new Firestore({host,projectId,ssl:false});
+          const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+          const money=x=>Number.isSafeInteger(x)&&x>=0;
+          const doc=(kind,id)=>db.doc('demo_'+kind+'/'+id);
+          const day=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
+          async function reserve(uid,request){
+           requireOk(uid&&request&&Object.keys(request).sort().join(',')==='method,quoteId'&&
+           ['ONLINE','LATER'].includes(request.method)&&/^[a-z0-9-]{1,50}$/.test(request.quoteId),'INPUT');
+           const orderId='ORD-'+randomUUID(),method=request.method;
+           return db.runTransaction(async t=>{
+            const quote=(await t.get(doc('quotes',request.quoteId))).data();
+            requireOk(quote&&quote.uid===uid,'OWNER');
+            const {member,slot,services,mode,total,wallet,cap,expires}=quote;
+            requireOk(member&&slot&&Array.isArray(services)&&services.length&&['home','center'].includes(mode)&&
+              [total,wallet,cap].every(money)&&total>wallet,'QUOTE');
+            const key=hash([uid,member,slot,services.slice().sort(),mode]),link=doc('links',key);
+            const fingerprint=hash([key,total,wallet,cap,method]);
+            const prev=(await t.get(link)).data();
+            if(prev){requireOk(prev.fingerprint===fingerprint,'RECHECK_EXISTING');return prev.id}
+            requireOk(expires>Date.now(),'EXPIRED');
+            const date=day(),user=doc('users',hash(uid)),daily=doc('daily',hash([uid,date]));
+            const [u,d]=await t.getAll(user,daily);
+            const bal=u.get('balance'),used=d.exists?d.get('used'):0;
+            requireOk(money(bal)&&bal>=wallet,'BALANCE');
+            requireOk(money(used)&&used+wallet<=cap,'DAILY_LIMIT');
+            t.create(link,{id:orderId,fingerprint});
+            t.create(doc('bookings',orderId),{uid,date,method,amount:total-wallet,wallet,orderId,
+              status:method==='ONLINE'?'AWAITING_PAYMENT':'PENDING',payment_status:'DUE'});
+            if(wallet){
+             t.update(user,{balance:bal-wallet});t.set(daily,{used:used+wallet});
+             t.create(doc('ledger',orderId),{amount:wallet,state:method==='ONLINE'?'HELD':'DEBIT'});
+            }
+            return orderId;
+           });
+          }
+          // Only call after independent order and payment verification. A failed attempt is not a closed order.
+          async function reconcile(id,event){
+           requireOk(/^ORD-[a-f0-9-]{36}$/.test(id)&&event?.orderId===id&&event.currency==='INR'&&event.verified===true,'PROOF');
+           return db.runTransaction(async t=>{
+            const ref=doc('bookings',id),b=(await t.get(ref)).data();
+            requireOk(b&&b.method==='ONLINE'&&event.amount===b.amount,'MISMATCH');
+            if(event.status==='SUCCESS'){
+             requireOk(/^[1-9][0-9]{0,39}$/.test(event.pid)&&typeof event.pid==='string','PID');
+             const receipt=doc('receipts',event.pid),p=await t.get(receipt);
+             if(p.exists||b.payment_status==='PAID'){
+              requireOk(p.exists&&p.get('orderId')===id&&b.pid===event.pid&&b.payment_status==='PAID','CONFLICT');
+              return 'DUPLICATE';
+             }
+             requireOk(b.status==='AWAITING_PAYMENT','MANUAL_REVIEW');
+             t.create(receipt,{orderId:id,amount:b.amount});
+             t.update(ref,{status:'PENDING',payment_status:'PAID',pid:event.pid});
+             if(b.wallet)t.update(doc('ledger',id),{state:'DEBIT'});
+             return 'PAID';
+            }
+            if(!['EXPIRED','TERMINATED'].includes(event.status)||event.noOpenOrSuccessfulAttempts!==true)return 'NO_CHANGE';
+            if(b.status!=='AWAITING_PAYMENT')return 'NO_CHANGE';
+            if(b.wallet){
+             const user=doc('users',hash(b.uid)),daily=doc('daily',hash([b.uid,b.date]));
+             const [u,d,l]=await t.getAll(user,daily,doc('ledger',id));
+             requireOk(l.get('state')==='HELD'&&l.get('amount')===b.wallet&&money(u.get('balance'))&&money(d.get('used'))&&d.get('used')>=b.wallet,'REVIEW');
+             t.update(user,{balance:u.get('balance')+b.wallet});
+             t.update(daily,{used:d.get('used')-b.wallet});t.update(l.ref,{state:'RELEASED'});
+            }
+            t.update(ref,{status:'CLOSED',payment_status:'CLOSED'});return 'CLOSED';
+           });
+          }
+          module.exports={db,doc,hash,reserve,reconcile};
+          JS
+          cat > tests.cjs <<'JS'
+          const test=require('node:test'),a=require('node:assert/strict');
+          const {db,doc,hash,reserve,reconcile}=require('./wallet.cjs');
+          test.after(()=>db.terminate());
+          async function make(uid,balance=100,cap=50){
+           const user=doc('users',hash(uid));await user.create({balance});
+           const q={uid,member:'fixture',slot:'slot1',mode:'center',services:['demo'],total:20000,wallet:5000,cap:cap*100,expires:Date.now()+600000};
+           await user.update({balance:balance*100});
+           const quoteId=uid+'-1';await doc('quotes',quoteId).create(q);
+           return {q,req:{quoteId,method:'ONLINE'},balance:async()=>(await user.get()).get('balance')};
+          }
+          const event=(id,extra={})=>({orderId:id,currency:'INR',verified:true,amount:15000,status:'SUCCESS',pid:'123',...extra});
+          test('duplicate checkout, repeated verified payment and late close',async()=>{
+           const {req,q,balance}=await make('a');
+           await doc('quotes','a-2').create(q);
+           const [id,twin]=await Promise.all([reserve('a',req),reserve('a',{...req,quoteId:'a-2'})]);
+           a.equal(id,twin);a.equal(await balance(),5000);
+           a.equal((await db.collection('demo_bookings').get()).size,1);
+           a.equal((await db.collection('demo_ledger').get()).size,1);
+           await a.rejects(reserve('a',{...req,method:'LATER'}),/RECHECK_EXISTING/);
+           a.equal(await reconcile(id,event(id,{status:'FAILED'})),'NO_CHANGE');
+           a.equal(await balance(),5000);
+           const r=await Promise.all([reconcile(id,event(id)),reconcile(id,event(id))]);
+           a.deepEqual(r.sort(),['DUPLICATE','PAID']);a.equal(await balance(),5000);
+           a.equal(await reconcile(id,event(id,{status:'EXPIRED',noOpenOrSuccessfulAttempts:true})),'NO_CHANGE');
+           a.equal((await doc('ledger',id).get()).get('state'),'DEBIT');
+          });
+          test('different bookings compete for daily allowance',async()=>{
+           const {req,q,balance}=await make('b');
+           await doc('quotes','b-2').create({...q,slot:'other'});
+           const r=await Promise.allSettled([reserve('b',req),reserve('b',{...req,quoteId:'b-2'})]);
+           a.equal(r.filter(x=>x.status==='fulfilled').length,1);
+           a.match(r.find(x=>x.status==='rejected').reason.message,/DAILY_LIMIT/);a.equal(await balance(),5000);
+          });
+          test('untrusted input, expired quote and low balance',async()=>{
+           const {req,q,balance}=await make('c',20);
+           await a.rejects(reserve('c',{...req,amount:1}),/INPUT/);
+           await a.rejects(reserve('other',req),/OWNER/);
+           await a.rejects(reserve('c',req),/BALANCE/);
+           await doc('quotes',req.quoteId).update({expires:0});
+           await a.rejects(reserve('c',req),/EXPIRED/);a.equal(await balance(),2000);
+          });
+          test('wrong amount, reused receipt, release only once and late success',async()=>{
+           const {req,balance}=await make('d'),id=await reserve('d',req);
+           await a.rejects(reconcile(id,event(id,{amount:1})),/MISMATCH/);
+           await a.rejects(reconcile(id,event(id,{verified:false})),/PROOF/);
+           await a.rejects(reconcile(id,event(id)),/CONFLICT/);
+           const closed=event(id,{status:'TERMINATED'});
+           a.equal(await reconcile(id,closed),'NO_CHANGE');a.equal(await balance(),5000);
+           closed.noOpenOrSuccessfulAttempts=true;
+           a.equal(await reconcile(id,closed),'CLOSED');a.equal(await reconcile(id,closed),'NO_CHANGE');
+           a.equal(await balance(),10000);
+           await a.rejects(reconcile(id,event(id,{pid:'909'})),/MANUAL_REVIEW/);
+          });
+          test('Pay Later stays due and debits once',async()=>{
+           const {req,balance}=await make('e');req.method='LATER';
+           const id=await reserve('e',req);a.equal(await reserve('e',req),id);
+           a.equal(await balance(),5000);
+           a.equal((await doc('bookings',id).get()).get('payment_status'),'DUE');
+           await a.rejects(reconcile(id,event(id)),/MISMATCH/);
+          });
+          JS
+          set -euo pipefail
+          unset GOOGLE_APPLICATION_CREDENTIALS FIREBASE_TOKEN FIREBASE_CONFIG
+          export FIRESTORE_EMULATOR_HOST=127.0.0.1:8787
+          export GCLOUD_PROJECT=demo-bhavya-v8k
+          echo 'rules_version = "2"; service cloud.firestore { match /databases/{db}/documents { match /{doc=**} { allow read, write: if false; } } }' > deny.rules
+          java -jar emulator.jar --host 127.0.0.1 --port 8787 --project_id demo-bhavya-v8k --rules deny.rules >emulator.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..45}; do
+            kill -0 "$pid" || { tail emulator.log; exit 1; }
+            if curl -fsS http://127.0.0.1:8787/ >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8787/ >/dev/null
+          node --test tests.cjs
