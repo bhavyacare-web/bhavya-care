@@ -1,0 +1,47 @@
+name: Cashfree V8F - Phone and Price Emulator
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: cashfree-functions
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Run payment tests against local demo Firestore only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v8e"
+          cp cashfree-functions/{index.js,webhook.js,test.js,webhook.test.js,v8e-ledger.cjs,v8e-ledger.test.cjs,payment-ledger.js,payment-ledger.test.cjs,v8f-booking.cjs,v8f-booking.test.cjs,v8f-auth.cjs,v8f-auth.test.cjs} "$RUNNER_TEMP/v8e/"
+          cd "$RUNNER_TEMP/v8e"
+          echo '{"private":true}' >package.json
+          npm install --no-fund --no-audit --ignore-scripts @google-cloud/firestore@7.11.6 google-auth-library@9.15.1 firebase-admin@13.4.0 firebase-tools@14.24.2
+          curl -fsSL --retry 3 https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.19.8.jar -o emulator.jar
+          echo '9d43599ed6151199e8d604dc87fac51218e49e5f3a48519b1ae560bbe5e3382d  emulator.jar' | sha256sum -c -
+          set -euo pipefail
+          unset GOOGLE_APPLICATION_CREDENTIALS FIREBASE_TOKEN FIREBASE_CONFIG
+          export FIRESTORE_EMULATOR_HOST=127.0.0.1:8787
+          export GCLOUD_PROJECT=demo-bhavya-v8e
+          echo 'rules_version = "2"; service cloud.firestore { match /databases/{db}/documents { match /{doc=**} { allow read, write: if false; } } }' > deny.rules
+          java -jar emulator.jar --host 127.0.0.1 --port 8787 --project_id demo-bhavya-v8e --rules deny.rules >emulator.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..45}; do
+            kill -0 "$pid" || { tail emulator.log; exit 1; }
+            if curl -fsS http://127.0.0.1:8787/ >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8787/ >/dev/null
+          node --test test.js webhook.test.js v8e-ledger.test.cjs
+          node --test payment-ledger.test.cjs
+          node --test v8f-booking.test.cjs
+          echo '{"emulators":{"auth":{"host":"127.0.0.1","port":9099},"ui":{"enabled":false}}}' >firebase.json
+          TMPDIR="$PWD" ./node_modules/.bin/firebase emulators:exec --only auth --project demo-bhavya-v8e "node --test v8f-auth.test.cjs"
