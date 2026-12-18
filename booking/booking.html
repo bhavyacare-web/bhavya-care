@@ -1997,7 +1997,7 @@
   back.href=location.pathname;back.textContent='Exit test';
   back.style.cssText='margin-left:12px;color:#ffdc92;text-decoration:underline';
   note.append(text,back);
-  const say=s=>text.textContent='V8G SANDBOX • '+s;
+  const say=s=>text.textContent='V8G.1 SANDBOX • '+s;
   say('No real booking • Checking login');
   if(!button){say('Checkout missing. Stop.');return}
   button.removeAttribute('onclick');
@@ -2074,6 +2074,20 @@
     if(d.id!==id)throw Error('WRONG_ORDER');
     report(d);
   }
+  function billedMode(){
+    // Same source used by calculateFinalBill. Never infer mode from the amount or header PIN.
+    if(!cart.length || cart.some(i=>!['home','center'].includes(i.fulfillment)))throw Error('RESELECT_STEP_3');
+    const mode=cart.some(i=>i.fulfillment==='home')?'home':'center';
+    const active=document.querySelector('#step3CollectionModeBox .toggle-btn.active');
+    const shown=active?(active.querySelector('.fa-home')?'home':active.querySelector('.fa-hospital')?'center':null):
+      (document.getElementById('centreVisitAddressCard')?.style.display==='block'?'center':null);
+    if(!shown||shown!==mode||cart.some(i=>i.fulfillment!==mode))throw Error('RESELECT_STEP_3');
+    return mode;
+  }
+  function summary(mode){
+    return (mode==='home'?'Home Collection':'Centre Visit')+' • Tests ₹'+finalBill.subtotal+
+      ' • Collection ₹'+finalBill.collectionCharge+' • Total ₹'+finalBill.totalPayable;
+  }
   async function run(recheck,payLater=false){
     if(busy||!valid(owner))return;
     const u=owner;busy=true;
@@ -2087,12 +2101,15 @@
         cart.some(i=>isVipFreePackage(i.service_id)||isSurpriseItem(i)||i.is_camp_item)){
         say('Use a regular Basic test without wallet, offers or shared collection');return;
       }
-      const mode=selectedFulfillmentGlobal==='center'?'center':'home';
+      const mode=billedMode();
+      line.textContent=summary(mode);
       const expected=finalBill.totalPayable;
       const ids=cart.map(i=>String(i.service_id).trim()).sort();
       if(!Number.isSafeInteger(expected)||expected<=0||!ids.length)throw Error('CHECK_BILL');
       const local=JSON.stringify([selectedCollectionDate,selectedCollectionTime,getSelectedSingleMember().id]);
-      if(!confirm((payLater?'Pay Later TEST ₹':'Cashfree SANDBOX ₹')+expected+'\nNo real charge, appointment, report or collection. Continue?'))return;
+      if(!Number.isFinite(finalBill.collectionCharge)||finalBill.collectionCharge<0||
+        (mode==='center'&&finalBill.collectionCharge!==0)||Math.round(finalBill.subtotal+finalBill.collectionCharge)!==expected)throw Error('CHECK_BILL');
+      if(!confirm(summary(mode)+'\n'+(payLater?'Pay Later TEST ₹':'Cashfree SANDBOX ₹')+expected+'\nNo real charge, appointment, report or collection. Continue?'))return;
       const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(local));
       const slot=Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');
       say('Checking prices…');
@@ -2103,12 +2120,21 @@
       await load();
       if(!valid(u)||!d.session||expected!==finalBill.totalPayable||
         local!==JSON.stringify([selectedCollectionDate,selectedCollectionTime,getSelectedSingleMember().id])||
-        mode!==(selectedFulfillmentGlobal==='center'?'center':'home')||
+        mode!==billedMode()||
         JSON.stringify(ids)!==JSON.stringify(cart.map(i=>String(i.service_id).trim()).sort()))throw Error('RECHECK_CART');
       say('Sandbox checkout');
       try{await window.Cashfree({mode:'sandbox'}).checkout({paymentSessionId:d.session,redirectTarget:'_modal'})}
       finally{await status(u,d.id)}
-    }catch(e){say(/^[A-Z0-9_]+$/.test(e.message)?e.message:'Check payment status before retrying')}
+    }catch(e){
+      if(e.message==='RESELECT_STEP_3'){
+        line.textContent='Step 3: select Centre Visit or Home Collection again. Then check your slot and total.';
+        say('Choose collection again in Step 3');return;
+      }
+      if(e.message==='BILL_MISMATCH'){
+        say('BILL_MISMATCH • No payment started');
+        line.textContent+=' • Rate check failed. Stop and check the bill.';return;
+      }
+      say(/^[A-Z0-9_]+$/.test(e.message)?e.message:'Check payment status before retrying')}
     finally{busy=false}
   }
   button.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();run(false)},true);
