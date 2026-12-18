@@ -1982,10 +1982,11 @@
       setTimeout(refreshCollectionDateVisualBar, 500);
     });
   </script>
-  <!-- BEGIN V8F SITE TEST -->
+  
+<!-- V8G sandbox -->
 <script>
 ;(()=>{
-  if(new URLSearchParams(location.search).get('v8f')!=='sandbox')return;
+  if(!['v8g','v8f'].some(k=>new URLSearchParams(location.search).get(k)==='sandbox'))return;
   const endpoint='https://asia-south1-bhavya-care.cloudfunctions.net/bhavyaSiteTest';
   const button=document.getElementById('confirmBtn');
   const note=document.createElement('div');
@@ -1993,10 +1994,10 @@
   document.body.append(note);
   const text=document.createElement('span');
   const back=document.createElement('a');
-  back.href=location.pathname;back.textContent='Normal booking / Pay Later';
+  back.href=location.pathname;back.textContent='Exit test';
   back.style.cssText='margin-left:12px;color:#ffdc92;text-decoration:underline';
   note.append(text,back);
-  const say=s=>text.textContent='SANDBOX • '+s;
+  const say=s=>text.textContent='V8G SANDBOX • '+s;
   say('No real booking • Checking login');
   if(!button){say('Checkout missing. Stop.');return}
   button.removeAttribute('onclick');
@@ -2006,11 +2007,25 @@
   // Keep the actual production save path out of this test tab.
   window.finalizeBooking=()=>say('Real booking blocked here');
   let owner=null,busy=false,sdk=null,epoch=0;
+  const bar=button.parentElement;
+  bar.style.flexWrap='wrap';
+  const later=document.createElement('button');
+  later.type='button';later.textContent='Pay Later • TEST';later.hidden=true;
+  later.style.cssText='padding:10px;border:1px solid #017458;border-radius:12px;background:white;color:#00644d;font-weight:700';
+  bar.append(later);
+  const wa=document.getElementById('waV7AConsent');
+  if(wa){wa.checked=false;wa.disabled=true;const row=wa.closest('label');if(row)(row.parentElement||row).style.display='none'}
+  const statusNote=document.getElementById('waV7AStatus');
+  if(statusNote)statusNote.textContent='Test only. No WhatsApp, appointment or wallet transaction.';
+  const line=document.createElement('div');
+  line.style.cssText='flex:1 0 100%;font:600 12px system-ui;color:#482280;line-height:1.5';
+  line.textContent='Basic rates only • TEST • No appointment or payment collection';
+  bar.append(line);
   const check=document.createElement('button');
   check.type='button';check.textContent='Check payment';check.hidden=true;
   check.style.cssText='margin-left:8px;border:0;background:white;color:#33215c;border-radius:5px;padding:4px 8px';
   note.append(check);
-  const storage=u=>'v8f-test:'+u.uid;
+  const storage=u=>'v8g-test:'+u.uid;
   const valid=u=>u&&firebase.auth().currentUser?.uid===u.uid;
   async function api(user,path,body){
     if(!valid(user))throw Error('LOGIN_REQUIRED');
@@ -2034,25 +2049,32 @@
   }
   firebase.auth().onAuthStateChanged(async u=>{
     const n=++epoch;
-    owner=null;check.hidden=true;
+    owner=null;check.hidden=true;later.hidden=true;line.textContent='Sandbox only';
     button.hidden=true;button.style.setProperty('display','none','important');
     if(!u){say('Sign in with your existing phone account');return}
     try{
-      await api(u,'/access',{});
+      const access=await api(u,'/access',{});if(access.version!=='V8G')throw Error('INSTALL V8G BACKEND');
       if(n!==epoch||!valid(u))return;
       owner=u;
       say('Test only • No appointment or collection');
-      button.textContent='Pay online • TEST';
+      button.textContent='Pay Online • TEST';button.style.padding='10px';button.style.fontSize='13px';
+      later.hidden=false;line.textContent='Use Basic rate. No wallet, promo, VIP or real appointment.';
       button.hidden=false;button.style.removeProperty('display');
       check.hidden=!sessionStorage.getItem(storage(u));
     }catch(e){if(n===epoch)say('Access blocked • '+e.message)}
   });
-  async function status(user,id){
-    const d=await api(user,'/status',{id});
-    if(d.id!==id)throw Error('WRONG_ORDER');
-    say((d.state==='VERIFIED'?'TEST VERIFIED':d.state)+' • ₹'+d.amount+' • '+id.slice(-8)+' • No real booking');
+  function report(d){
+    const state={PAID:'PAID',ACTIVE:'Checkout ready',PENDING:'Pending • retry Pay Online',CLOSED:'Closed • no payment',DUE:'DUE'}[d.state]||'Check status';
+    say(state+' • ₹'+d.amount+' • '+d.booking);
+    line.textContent='TEST • '+d.booking+' • '+state+' • ₹'+d.amount+' • Webhook '+(d.hook?'received':'not yet confirmed')+' • No real booking';
+    button.textContent=d.state==='PENDING'?'Retry • TEST':'Pay Online • TEST';
   }
-  async function run(recheck){
+  async function status(user,id){
+    const d=await api(user,'/v8g/status',{id});
+    if(d.id!==id)throw Error('WRONG_ORDER');
+    report(d);
+  }
+  async function run(recheck,payLater=false){
     if(busy||!valid(owner))return;
     const u=owner;busy=true;
     try{
@@ -2070,14 +2092,14 @@
       const ids=cart.map(i=>String(i.service_id).trim()).sort();
       if(!Number.isSafeInteger(expected)||expected<=0||!ids.length)throw Error('CHECK_BILL');
       const local=JSON.stringify([selectedCollectionDate,selectedCollectionTime,getSelectedSingleMember().id]);
-      if(!confirm('Cashfree SANDBOX ₹'+expected+'\nNo real charge, appointment, report or collection. Continue?'))return;
+      if(!confirm((payLater?'Pay Later TEST ₹':'Cashfree SANDBOX ₹')+expected+'\nNo real charge, appointment, report or collection. Continue?'))return;
       const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(local));
       const slot=Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');
       say('Checking prices…');
-      const d=await api(u,'/start',{ids,expected,mode,slot});
-      if(d.amount!==expected||!/^BHF8_[a-f0-9]{32}$/.test(d.id))throw Error('CHECK_BILL');
+      const d=await api(u,'/v8g/book',{cart:{ids,expected,mode,slot},method:payLater?'LATER':'ONLINE',preview:true});
+      if(d.amount!==expected||!/^BHG8_[a-f0-9]{32}$/.test(d.id))throw Error('CHECK_BILL');
       sessionStorage.setItem(storage(u),d.id);check.hidden=false;
-      if(d.state!=='ACTIVE')return await status(u,d.id);
+      report(d);if(payLater||d.state!=='ACTIVE')return;
       await load();
       if(!valid(u)||!d.session||expected!==finalBill.totalPayable||
         local!==JSON.stringify([selectedCollectionDate,selectedCollectionTime,getSelectedSingleMember().id])||
@@ -2090,9 +2112,10 @@
     finally{busy=false}
   }
   button.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();run(false)},true);
+  later.onclick=()=>run(false,true);
   check.onclick=()=>run(true);
 })();
+
 </script>
-<!-- END V8F SITE TEST -->
 </body>
 </html>
