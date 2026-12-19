@@ -4771,7 +4771,47 @@ function runWithTimeout(promise, ms = 3500) {
     ]);
 }
 
+// V8M.2E | No gateway calls. Review the current quote before submitting a request.
+let v8mSubmitting = false;
+function v8mVisit(camp,centre) {
+    return camp ? "Health Camp" : centre ? "Centre Visit" : "Home Collection";
+}
+function v8mReview(camp,centre) {
+    const mode = v8mVisit(camp,centre);
+    const fee = finalBill.collectionCharge;
+    const total = finalBill.totalPayable;
+    if (![fee,total].every(n=>Number.isFinite(n) && n>=0) || (centre && fee>0)) {
+        showMsg("Check the visit type in Step 3 and review the bill again.", "Check collection fee");
+        return false;
+    }
+    const due = total === 0 ? "No balance due." : camp ? "Pay at the camp." : centre ?
+        "Pay at the centre by cash or UPI." : "Pay the sample collector by cash or UPI.";
+    const details = [mode, "Collection fee · ₹"+fee, "Total after discounts · ₹"+total, due];
+    const box = document.getElementById("v8mVisitDialog");
+    if (!box || typeof box.showModal!=="function") return window.confirm(details.join("\n")+"\nSubmit booking request?");
+    ["Visit","Fee","Total","Due"].forEach((k,i)=>document.getElementById("v8m"+k).textContent=details[i]);
+    box.returnValue="";
+    return new Promise(resolve=>{
+        box.addEventListener("close",()=>{
+            if(box.returnValue==="edit") setActiveAccordionStep(3);
+            resolve(box.returnValue==="send");
+        },{once:true});
+        box.showModal();
+    });
+}
+function v8mQuoteKey() {
+    return JSON.stringify([selectedFulfillmentGlobal,selectedAddressId,selectedCollectionDate,selectedCollectionTime,
+        vipEcgCollectionDate,vipEcgCollectionTime,!!(isCampBookingMode && campConfig && campConfig.active),
+        getSelectedSingleMember()?.id,cart.map(i=>[i.service_id,i.fulfillment,i.quantity]),finalBill]);
+}
 async function finalizeBooking() {
+    if(v8mSubmitting)return;
+    v8mSubmitting=true;
+    try { await v8mSaveBooking(); }
+    finally { v8mSubmitting=false; }
+}
+
+async function v8mSaveBooking() {
     const authUser = await getAuthUser();
     if (!authUser) {
         showMsg("Please complete Step 1 (Mobile Login) to confirm your booking.", "Login Required");
@@ -4816,7 +4856,13 @@ async function finalizeBooking() {
     }
 
     calculateFinalBill();
-
+    const quoteKey = v8mQuoteKey();
+    if (!await v8mReview(campActive,isCentreMode)) return;
+    calculateFinalBill();
+    if (quoteKey !== v8mQuoteKey() || firebase.auth().currentUser?.uid !== authUser.uid) {
+        return showMsg("Your selection or login changed. Please review the booking again.", "Review required");
+    }
+    const visitFee = finalBill.collectionCharge;
     const btn = document.getElementById("confirmBtn");
     const overlay = document.getElementById("loadingOverlay");
     btn.innerText = "Processing Order...";
@@ -5076,7 +5122,7 @@ async function finalizeBooking() {
         const confirmationHtml = `
             <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
                 <div style="background:#0056b3;color:#ffffff;padding:18px 24px;">
-                    <h2 style="margin:0;font-size:20px;">Bhavya Diagnostics — Booking Confirmed</h2>
+                    <h2 style="margin:0;font-size:20px;">Bhavya Diagnostics — Booking Received</h2>
                     <p style="margin:4px 0 0;font-size:13px;opacity:0.9;">Order ID: <b>${escapeHtml(orderId)}</b>${isClubbedVisit ? ` • Clubbed with #${escapeHtml(clubbedOrderId)}` : ""}</p>
                 </div>
                 <div style="padding:20px 24px;color:#1e293b;">
@@ -5088,7 +5134,7 @@ async function finalizeBooking() {
                         <b>Mobile:</b> +91 ${escapeHtml(bookingData.mobile)}<br>
                         <b>Address:</b> ${escapeHtml(finalAddress)}<br>
                         <b>Date &amp; Time:</b> ${escapeHtml(slotEmailLine)}<br>
-                        <b>Payment Mode:</b> Cash / UPI on Collection Time / Centre
+                        <b>Payment:</b> ${finalNetPayable === 0 ? "No balance due" : campActive ? "Pay at camp" : isCentreMode ? "Cash / UPI at centre" : "Cash / UPI at home collection"}
                     </p>
                     <table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:12px;">
                         <thead><tr style="background:#f1f5f9;"><th style="padding:8px;text-align:left;">Test / Package</th><th style="padding:8px;text-align:right;">Amount</th></tr></thead>
@@ -5113,7 +5159,7 @@ async function finalizeBooking() {
             queuePushNotification({
                 uid: authUser.uid,
                 mobile: bookingData.mobile,
-                title: `Booking Confirmed (#${orderId})`,
+                title: `Booking Received (#${orderId})`,
                 body: `Hi ${singleMember.name}, your booking for ₹${finalNetPayable} is received.`,
                 url: "/patient_dashboard/patient_dashboard.html",
                 type: "booking"
@@ -5125,7 +5171,7 @@ async function finalizeBooking() {
                 sendAutoEmail({
                     type: "booking",
                     to: bookingData.email,
-                    subject: `Booking Confirmed (${orderId}) - Bhavya Diagnostics`,
+                    subject: `Booking Received (${orderId}) - Bhavya Diagnostics`,
                     html: confirmationHtml
                 })
             );
@@ -5137,12 +5183,15 @@ async function finalizeBooking() {
         updateCartUI();
 
         if (overlay) overlay.style.display = "none";
-        btn.innerText = "Confirm Booking";
+        btn.innerText = "Review Booking";
         btn.disabled = false;
 
         document.getElementById("bsOrderId").innerText = "#" + orderId;
         document.getElementById("bsTotalAmt").innerText = finalNetPayable;
 
+        const summary = document.getElementById("v8mReceipt");
+        if (summary) summary.textContent = v8mVisit(campActive,isCentreMode) + " · Collection ₹" + visitFee +
+            (finalNetPayable > 0 ? " · Payment due ₹"+finalNetPayable : " · No balance due");
         const campWarnBox = document.getElementById("bsCampWarningBox");
         if (campWarnBox) campWarnBox.style.display = campActive ? "block" : "none";
 
@@ -5156,7 +5205,7 @@ async function finalizeBooking() {
         console.error("Booking error:", err);
         if (overlay) overlay.style.display = "none";
         showMsg("Could not complete booking: " + err.message, "Booking Error");
-        btn.innerText = "Confirm Booking";
+        btn.innerText = "Review Booking";
         btn.disabled = false;
     }
 }
