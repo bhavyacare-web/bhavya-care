@@ -2662,6 +2662,33 @@ function getCleanPatientCollectorName(rawName) {
     return clean;
 }
 
+// V8M.2C | A bill total and an amount still due are distinct.
+function v8mBill(row) {
+    const status = String(row.payment_status || "").trim().toUpperCase();
+    const total = row.final_total ?? row.final_payable;
+    const gateway = !!(row.payment_gateway || row.cf_payment_id || row.cf_order_id ||
+        row.cashfree_method || row.payment_id || /cashfree|online/i.test(row.payment_mode || ""));
+    const paid = ["PAID","COMPLETE","COMPLETED","VERIFIED"].includes(status);
+    const method = String(row.cashfree_method || row.payment_method || "").trim();
+    const label = ["UPI","Cash","Card","Net Banking","Wallet"].includes(method) ? method : "";
+    if (!Number.isFinite(total) || total < 0 || row.refund_status || row.payment_lock ||
+        (gateway && (!paid || !row.cf_payment_id || !row.cf_order_id ||
+        row.payment_gateway !== "Cashfree" || row.cashfree_paid_inr !== total))) return "REVIEW";
+    if (paid) return "PAID" + (label ? " · " + label : "");
+    if (/cancel/i.test(row.status || "")) return "CANCELLED";
+    return status === "DUE" || status === "UNPAID" ? "DUE" : "REVIEW";
+}
+function v8mBalance(bill, total) {
+    const paid = bill.startsWith("PAID");
+    const due = bill === "DUE";
+    const color = paid ? "#04634d" : "#8a4808";
+    const amount = Number(total).toLocaleString("en-IN",{maximumFractionDigits:2});
+    const detail = paid ? "Paid ₹" + amount + bill.slice(4) : due ? "Payment due" :
+        bill === "CANCELLED" ? "Booking cancelled" : "Check payment with centre";
+    const right = paid ? "Balance ₹0" : due ? "Balance ₹" + amount : "Do not pay";
+    return `<div style="display:flex;gap:6px 12px;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:8px 10px;margin-top:7px;border-radius:8px;font-size:12px;line-height:1.5;font-weight:700;background:${paid ? '#e7f7f1' : '#fff5e2'};color:${color}"><span>${detail}</span><strong>${right}</strong></div>`;
+}
+
 function normalizeBookingDoc(docId, d) {
     const items = Array.isArray(d.cart_items) ? d.cart_items : [];
     const labNames = [...new Set(items.map(i => i.selected_lab_name || i.lab_name).filter(Boolean))];
@@ -2754,7 +2781,8 @@ function normalizeBookingDoc(docId, d) {
         vip_ecg_pft_time: d.vip_ecg_pft_time || "",
         status: String(d.status || "Pending").toLowerCase(),
         cancel_reason: d.cancel_reason || "",
-        payment_status: String(d.payment_status || "DUE").toLowerCase(),
+        payment_status: String(d.payment_status || "").toLowerCase(),
+        billLabel: v8mBill(d),
         sample_collected_by: getCleanPatientCollectorName(d.sample_collected_by),
         reverted_to_basic: !!d.reverted_to_basic,
         report_pdf: d.report_pdf || d.report_urls || d.report_url || "",
@@ -3179,10 +3207,7 @@ function renderBookingCards(bookings) {
         let modeDisplay = bk.booking_source === "camp"
             ? `Health Camp${bk.camp_area ? " (" + bk.camp_area + ")" : ""}`
             : (bk.fulfillment.includes("home") ? "Home Collection" : "Centre Visit");
-        let payStatus = (bk.payment_status.includes("complete") || bk.payment_status.includes("paid") || bk.payment_status.includes("verified")) ? "PAID" : "DUE";
-        let payColor = payStatus === "PAID" ? "#059669" : "#dc2626";
-        let payBg = payStatus === "PAID" ? "var(--success-light)" : "var(--danger-light)";
-        let paymentBadge = `<span style="font-size:10px; padding:3px 8px; border-radius:6px; margin-left:8px; font-weight:800; background:${payBg}; color:${payColor};">${payStatus}</span>`;
+        let payStatus = bk.billLabel;
 
         const ageText = bk.patient_age_display || (bk.patient_age ? `${bk.patient_age} Yrs` : "");
         const patientDisplay = (bk.selected_members && bk.selected_members.length > 1)
@@ -3305,8 +3330,9 @@ function renderBookingCards(bookings) {
             <div style="background:#f8fafc; border:1px dashed var(--border); border-radius:10px; padding:11px 12px; font-size:12px;">
                 ${billDiscountLinesHtml}
                 <div style="display:flex; justify-content:space-between; font-weight:800; font-size:14.5px; color:var(--text-main); align-items:center; ${billDiscountLinesHtml ? "border-top:1px solid #e2e8f0; padding-top:6px; margin-top:4px;" : ""}">
-                    <span>Total Payable:</span> <span>₹${bk.final_payable}${paymentBadge}</span>
+                    <span>Total bill</span> <span>₹${bk.final_payable}</span>
                 </div>
+                ${v8mBalance(payStatus, bk.final_payable)}
             </div>
             ${utilityRowHtml}${rescheduleBtnHtml}${reportSectionHtml}${cancelBtnHtml}${rateBtnHtml}
         </div>`;
@@ -3324,8 +3350,8 @@ function openBillPreview(orderId) {
         return;
     }
 
-    const payStatus = (bk.payment_status.includes("complete") || bk.payment_status.includes("paid") || bk.payment_status.includes("verified")) ? "PAID" : "PAYMENT DUE";
-    const payColor = payStatus === "PAID" ? "#059669" : "#dc2626";
+    const payStatus = bk.billLabel;
+    const payColor = payStatus.startsWith("PAID") ? "#059669" : "#dc2626";
     const ageLabel = bk.patient_age_display || (bk.patient_age ? `${bk.patient_age} Yrs` : "");
     const ageGenderTxt = (bk.selected_members && bk.selected_members.length > 1)
         ? `${bk.selected_members.length} Family Members`
@@ -3410,9 +3436,10 @@ function openBillPreview(orderId) {
                 ${bk.promo_discount > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669; font-weight:700;"><span>Promo Code Discount${bk.promo_code ? " (" + escapeHtml(bk.promo_code) + ")" : ""}:</span><strong>-₹${bk.promo_discount}</strong></div>` : ""}
                 ${totalExtraDiscounts > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669; font-weight:800; background:#ecfdf5; padding:4px 8px; border-radius:6px; margin:4px 0;"><span>Total Extra Discounts Applied:</span><span>-₹${totalExtraDiscounts}</span></div>` : ""}
                 <div style="display:flex; justify-content:space-between; font-size:15px; font-weight:900; color:#0056b3; border-top:1px solid #cbd5e1; margin-top:6px; padding-top:8px;">
-                    <span>Net Payable (${payStatus}):</span>
+                    <span>Total bill</span>
                     <span>₹${bk.final_payable}</span>
                 </div>
+                ${v8mBalance(payStatus, bk.final_payable)}
             </div>
 
             <div style="margin-top:14px; padding-top:10px; border-top:1px solid #e2e8f0; font-size:10px; color:#64748b; text-align:center; line-height:1.5;">
@@ -3909,10 +3936,6 @@ function updateRecentActivity() {
             ? `Health Camp${bk.camp_area ? " (" + bk.camp_area + ")" : ""}`
             : (String(bk.fulfillment || "").includes("home") ? "Home Collection" : "Centre Visit");
 
-        const isPaid = bk.payment_status.includes("complete") || bk.payment_status.includes("paid") || bk.payment_status.includes("verified");
-        const payLabel = isPaid ? "PAID" : "DUE";
-        const payColor = isPaid ? "#059669" : "#dc2626";
-
         const hasReport = parseReportUrls(bk.report_pdf).length > 0;
         const targetTab = hasReport ? "reports" : "bookings";
 
@@ -3941,8 +3964,9 @@ function updateRecentActivity() {
                     <div><i class="far fa-calendar-check" style="color:#059669; width:15px;"></i> <strong>Collection:</strong> ${escapeHtml(collectionSlot)} <span style="background:#eff6ff; color:var(--primary); padding:1px 6px; border-radius:5px; font-size:10px; font-weight:800; margin-left:4px;">${escapeHtml(modeLabel)}</span></div>
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
                         <span><i class="fas fa-user" style="color:#64748b; width:15px;"></i> <strong>Patient(s):</strong> ${escapeHtml(bk.patient_name)}</span>
-                        <span style="font-weight:800; color:var(--text-main);">₹${bk.final_payable} <span style="color:${payColor}; font-size:10.5px;">(${payLabel})</span></span>
+                        <span style="font-weight:800;">Total bill ₹${bk.final_payable}</span>
                     </div>
+                    ${v8mBalance(bk.billLabel, bk.final_payable)}
                 </div>
             </div>`
         });
