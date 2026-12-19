@@ -1966,6 +1966,18 @@ async function submitOrderReport() {
 // =======================================================
 // SAMPLE COLLECTED (STRICTLY REQUIRES BOOKING CONFIRMED FIRST)
 // =======================================================
+// V8M.1 Preserve existing payments during sample collection
+function v8mSampleState(row) {
+    const status = String(row.payment_status || "").trim().toUpperCase();
+    if (status === "PAID") return "LOCKED";
+    if (status !== "DUE" || row.payment_lock || row.cf_order_id || row.cf_payment_id ||
+        row.cashfree_method || row.payment_gateway || /cashfree|online/i.test(row.payment_mode || "") ||
+        row.refund_status) return "REVIEW";
+    return "DUE";
+}
+function v8mSampleMethod(row) {
+    return String(row.cashfree_method || row.payment_method || row.payment_mode || "Prepaid");
+}
 function openSampleCollectModal(docId) {
     if (!canManageSampleCollection()) return showMsg("You do not have permission for sample collection.", "Access Denied");
     const b = allBookings.find(x => x.docId === docId);
@@ -1980,7 +1992,20 @@ function openSampleCollectModal(docId) {
     document.getElementById("scModalOrderId").innerText = "#" + (b.order_id || docId);
     document.getElementById("scModalPatientName").innerText = b.patient_name || "Patient";
     document.getElementById("scModalAmount").innerText = Number(b.final_total || 0);
-    document.getElementById("scPaymentSelect").value = String(b.payment_status || "").toUpperCase().includes("PAID") ? "PAID_CASH" : "PAID_UPI";
+    const select = document.getElementById("scPaymentSelect");
+    select.querySelector('option[value="V8M_PAID"]')?.remove();
+    const state = v8mSampleState(b);
+    if (state === "REVIEW") return showMsg("Verify payment before collection.", "Payment review");
+    select.disabled = state === "LOCKED";
+    if (select.disabled) {
+        const option = document.createElement("option");
+        option.value = "V8M_PAID";
+        option.textContent = "PAID · " + v8mSampleMethod(b) + " · ₹0 to collect";
+        select.appendChild(option);
+        select.value = option.value;
+    } else {
+        select.value = "DUE";
+    }
 
     const colInp = document.getElementById("scCollectorNameInput");
     if (colInp) {
@@ -2013,18 +2038,30 @@ async function submitSampleCollected() {
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
 
     try {
-        const payStatus = payVal === "DUE" ? "DUE" : "PAID";
-        const payMethod = payVal === "PAID_CASH" ? "Cash" : (payVal === "PAID_UPI" ? "UPI" : "Pending");
-
-        await db.collection("bookings").doc(docId).update({
-            status: "Sample Collected",
-            payment_status: payStatus,
-            payment_method: payMethod,
-            sample_collected_by: safeCollectorName,
-            sample_marked_by: currentStaff.email,
-            sample_note: note,
-            sample_collected_at: firebase.firestore.FieldValue.serverTimestamp(),
-            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        const ref = db.collection("bookings").doc(docId);
+        const {payStatus, payMethod} = await db.runTransaction(async tx => {
+            const snap = await tx.get(ref);
+            const live = snap.exists && snap.data();
+            const prepaid = payVal === "V8M_PAID";
+            if (!live || String(live.status).trim().toLowerCase() !== "confirmed" ||
+                live.order_id !== order.order_id || live.final_total !== order.final_total ||
+                v8mSampleState(live) !== (prepaid ? "LOCKED" : "DUE") ||
+                (!prepaid && !["DUE", "PAID_CASH", "PAID_UPI"].includes(payVal))) {
+                throw new Error("Booking or payment changed. Refresh and verify before continuing.");
+            }
+            const payStatus = payVal === "DUE" ? "DUE" : "PAID";
+            const payMethod = prepaid ? v8mSampleMethod(live) :
+                payVal === "PAID_CASH" ? "Cash" : payVal === "PAID_UPI" ? "UPI" : "Pending";
+            tx.update(ref, {
+                status: "Sample Collected",
+                ...(prepaid ? {} : {payment_status: payStatus, payment_method: payMethod}),
+                sample_collected_by: safeCollectorName,
+                sample_marked_by: currentStaff.email,
+                sample_note: note,
+                sample_collected_at: firebase.firestore.FieldValue.serverTimestamp(),
+                updated_at: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            return {payStatus, payMethod};
         });
 
         const orderNum = order.order_id || docId;
