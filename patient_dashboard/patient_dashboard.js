@@ -2678,12 +2678,12 @@ function v8mBill(row) {
     if (/cancel/i.test(row.status || "")) return "CANCELLED";
     return status === "DUE" || status === "UNPAID" ? "DUE" : "REVIEW";
 }
-function v8mBalance(bill, total) {
+function v8mBalance(bill, total, locked=false) {
     const paid = bill.startsWith("PAID");
     const due = bill === "DUE";
     const color = paid ? "#04634d" : "#8a4808";
     const amount = Number(total).toLocaleString("en-IN",{maximumFractionDigits:2});
-    const detail = paid ? "Paid ₹" + amount + bill.slice(4) : due ? "Payment due" :
+    const detail = locked ? "Payment verification" : paid ? "Paid ₹" + amount + bill.slice(4) : due ? "Payment due" :
         bill === "CANCELLED" ? "Booking cancelled" : "Check payment with centre";
     const right = paid ? "Balance ₹0" : due ? "Balance ₹" + amount : "Do not pay";
     return `<div style="display:flex;gap:6px 12px;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:8px 10px;margin-top:7px;border-radius:8px;font-size:12px;line-height:1.5;font-weight:700;background:${paid ? '#e7f7f1' : '#fff5e2'};color:${color}"><span>${detail}</span><strong>${right}</strong></div>`;
@@ -3333,7 +3333,7 @@ function renderBookingCards(bookings) {
                 <div style="display:flex; justify-content:space-between; font-weight:800; font-size:14.5px; color:var(--text-main); align-items:center; ${billDiscountLinesHtml ? "border-top:1px solid #e2e8f0; padding-top:6px; margin-top:4px;" : ""}">
                     <span>Total bill</span> <span>₹${bk.final_payable}</span>
                 </div>
-                ${v8mBalance(payStatus, bk.final_payable)}
+                ${v8mBalance(payStatus, bk.final_payable, bk.m5Lock)}
             </div>
             ${m5Panel(bk)}
             ${utilityRowHtml}${bk.m5Lock ? "" : rescheduleBtnHtml}${reportSectionHtml}${bk.m5Lock ? "" : cancelBtnHtml}${rateBtnHtml}
@@ -3441,7 +3441,7 @@ function openBillPreview(orderId) {
                     <span>Total bill</span>
                     <span>₹${bk.final_payable}</span>
                 </div>
-                ${v8mBalance(payStatus, bk.final_payable)}
+                ${v8mBalance(payStatus, bk.final_payable, bk.m5Lock)}
                 ${m5Reference(bk)}
             </div>
 
@@ -3969,7 +3969,7 @@ function updateRecentActivity() {
                         <span><i class="fas fa-user" style="color:#64748b; width:15px;"></i> <strong>Patient(s):</strong> ${escapeHtml(bk.patient_name)}</span>
                         <span style="font-weight:800;">Total bill ₹${bk.final_payable}</span>
                     </div>
-                    ${v8mBalance(bk.billLabel, bk.final_payable)}
+                    ${v8mBalance(bk.billLabel, bk.final_payable, bk.m5Lock)}
                     ${m5Panel(bk)}
                 </div>
             </div>`
@@ -4492,7 +4492,7 @@ function m5Panel(b) {
     }
     function draw(id,s){
         const b=row(id);
-        if(!b || b.m5Owner!==s.uid)return;
+        if(store.get(id)!==s||!b || b.m5Owner!==s.uid)return;
         document.querySelectorAll('[data-m5="'+id+'"]').forEach(box=>{
             box.replaceChildren();
             const msg=document.createElement('div');
@@ -4548,7 +4548,11 @@ function m5Panel(b) {
                 s.ready=true;s.text='Pay now or at collection. Pay only once.';
             }else if(action==='review')s.text='';
             else if(d.state==='REFUND_REVIEW')s.text='Refund review · Contact the centre. Do not pay again.';
-            else if(['PENDING','WAITING'].includes(d.state))s.text='Payment pending · Do not pay again.';
+            else if(d.state==='WAITING')s.text='Checkout is still open. No payment attempt is showing yet. Do not pay again. Check after the checkout expires.';
+            else if(d.state==='PENDING')s.text='Bank confirmation pending. Do not pay again or pay at collection.';
+            else if(d.state==='ATTEMPT_ENDED')s.text='Payment attempt ended. Please check with the centre before paying again.';
+            else if(d.state==='CLOSED_REVIEW')s.text='Checkout closed. Payment needs review. Do not pay again.';
+            else if(d.state==='WAIT')s.text='Refreshing booking. Check the updated balance before paying.';
             else s.text='Please confirm with the centre. Do not pay again.';
         }catch{
             s.text=s.started||b.m5Lock?'Payment not confirmed yet. Do not pay again. Check status or contact the centre.':action==='review'?'':'Checkout unavailable. Refresh to try again.';
@@ -4566,8 +4570,11 @@ function m5Panel(b) {
         }
         if(b.m5Lock){
             s.started=true;s.ready=false;
-            if(!s.text||!s.busy&&!s.done)s.text='Payment under review · Do not pay again.';
+            s.seenLock=true;if(!s.text||s.text.startsWith("Pay now"))s.text='Payment under review · Do not pay again.';
             draw(id,s);return;
+        }
+        if(s.seenLock && b.m5Eligible && !b.m5Lock){
+            s={uid:b.m5Owner,amount:b.final_payable,text:'',started:false};store.set(id,s);
         }
         if(!s.started&&!s.done&&!s.busy&&(!s.checked||Date.now()-s.checked>120000)){
             s.checked=Date.now();update(id,s,'review');
