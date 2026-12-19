@@ -1433,7 +1433,7 @@
                 <span class="acc-num" id="accNum5">5</span>
                 <h2 class="acc-title"><i class="fas fa-wallet"></i> Payment Option</h2>
               </div>
-              <span class="acc-summary-pill" id="accSum5">Cash on Collection</span>
+              <span class="acc-summary-pill" id="accSum5">Pay in person</span>
             </div>
 
             <div class="acc-body" id="accBody5">
@@ -1573,7 +1573,7 @@
             <span style="font-size: 11px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Total Payable</span><br>
             <strong style="font-size: 21px; color: var(--text-main); font-weight: 900;">₹<span id="totalAmt">0</span></strong>
           </div>
-          <button class="proceed-btn" id="confirmBtn" disabled onclick="finalizeBooking()">Confirm Booking</button>
+          <button class="proceed-btn" id="confirmBtn" disabled onclick="finalizeBooking()">Review Booking</button>
         </div>
       </div>
     </div>
@@ -1625,16 +1625,44 @@
   </div>
 
   <!-- FINAL BOOKING CONFIRMATION MODAL (WITH "BOOKING FOR OTHER MEMBER") -->
+  <style>
+    #v8mVisitDialog{width:min(92vw,405px);max-height:90vh;box-sizing:border-box;padding:22px;border:0;border-radius:20px;color:#142b43;background:white;box-shadow:0 22px 72px #0b223842;text-align:left}
+    #v8mVisitDialog::backdrop{background:#1022359c}
+    #v8mVisitDialog button{font:inherit;font-weight:750;border:0;cursor:pointer;border-radius:11px;min-height:45px;padding:9px;width:100%;background:#eef4fa;color:#11538b}
+    #v8mVisitDialog button[value=send]{background:#006854;color:white}
+    #v8mVisitDialog button[value=cancel]{width:40px;position:absolute;top:12px;right:12px;font-size:21px;min-height:36px;background:transparent}
+    #v8mVisitDialog button:focus-visible{outline:3px solid #308ae2;outline-offset:2px}
+    #bookingSuccessModal .modal-content{max-height:90vh;overflow-y:auto}
+  </style>
+  <dialog id="v8mVisitDialog" aria-labelledby="v8mHeading" aria-describedby="v8mDue">
+    <form method="dialog" style="margin:0">
+      <button type="submit" value="cancel" aria-label="Close review">×</button>
+      <div style="font-size:11px;letter-spacing:1.2px;font-weight:800;color:#007361">BHAVYA DIAGNOSTICS</div>
+      <h2 id="v8mHeading" style="font-size:21px;margin:7px 0 14px">Review your booking</h2>
+      <div style="background:#f1f6fb;border-radius:14px;padding:15px;line-height:1.65">
+        <strong id="v8mVisit"></strong>
+        <div id="v8mFee" style="font-size:14px"></div>
+        <div id="v8mTotal" style="padding-top:9px;border-top:1px solid #d2dfea;margin-top:9px;font-weight:800;color:#064e78"></div>
+      </div>
+      <p id="v8mDue" style="font-size:14px;line-height:1.5"></p>
+      <div style="display:grid;gap:9px">
+        <button type="submit" value="send">Submit booking request</button>
+        <button type="submit" value="edit">Review visit details</button>
+      </div>
+    </form>
+  </dialog>
   <div id="bookingSuccessModal" class="modal-overlay">
     <div class="modal-content" style="padding: 24px 20px; text-align: center;">
       <div style="width: 64px; height: 64px; border-radius: 50%; background: #dcfce7; color: #16a34a; display: flex; align-items: center; justify-content: center; font-size: 30px; margin: 0 auto 12px;">
         <i class="fas fa-check-circle"></i>
       </div>
-      <h3 style="margin: 0 0 6px; font-size: 20px; font-weight: 800; color: #0f172a;">Booking Confirmed!</h3>
+      <h3 style="margin: 0 0 6px; font-size: 20px; font-weight: 800; color: #0f172a;">Booking Received</h3>
+      <p style="color:#86530a;font-size:13px;font-weight:700;margin:6px 0 12px">Awaiting confirmation from the centre</p>
       <p style="margin: 0 0 12px; font-size: 13.5px; color: #475569; font-weight: 600;">
-        Order ID: <strong id="bsOrderId" style="color: var(--primary);">#---</strong> &bull; Payable: <strong style="color: #059669;">₹<span id="bsTotalAmt">0</span></strong>
+        Order ID: <strong id="bsOrderId" style="color: var(--primary);">#---</strong> &bull; Total bill: <strong style="color: #059669;">₹<span id="bsTotalAmt">0</span></strong>
       </p>
 
+      <div id="v8mReceipt" role="status" style="font-size:13px;line-height:1.6;color:#154c71;background:#eef6fc;padding:10px;border-radius:10px;margin-bottom:12px"></div>
       <div id="bsCampWarningBox" class="notranslate" style="display: none; background: #fffbeb; border: 1.5px solid #f59e0b; color: #92400e; padding: 11px 13px; border-radius: 12px; font-size: 12.5px; font-weight: 700; line-height: 1.5; margin-bottom: 14px; text-align: left;">
         <i class="fas fa-exclamation-triangle" style="color: #d97706;"></i>
         Payment must be made at the camp only. Home collection will not be available. VIP membership will be activated only after visiting the camp.
@@ -1726,7 +1754,7 @@
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
   <script src="../custom-alert.js"></script>
   <script src="../bhavya-utils.js"></script>
-  <script src="booking.js?v=7a"></script>
+  <script src="booking.js?v=8m2e1"></script>
 
   <!-- DOB / DIRECT AGE (YRS & MOS, <1M IN DAYS), COLLECTION DATE & TOP-SEARCH HELPERS -->
   <script>
