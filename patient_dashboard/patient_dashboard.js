@@ -2377,6 +2377,7 @@ function mergeAndRenderAllBookings() {
     });
     renderFilteredReports(globalCompletedReports);
     updateRecentActivity();
+    if (typeof renderV8m8PaymentHistory === "function") renderV8m8PaymentHistory();
 }
 
 // =======================================================
@@ -2683,7 +2684,7 @@ function v8mBalance(bill, total, locked=false) {
     const due = bill === "DUE";
     const color = paid ? "#04634d" : "#8a4808";
     const amount = Number(total).toLocaleString("en-IN",{maximumFractionDigits:2});
-    const detail = locked ? "Payment verification" : paid ? "Paid ₹" + amount + bill.slice(4) : due ? "Payment due" :
+    const detail = locked ? "Payment verification · भुगतान जाँच में" : paid ? "✓ Paid ₹" + amount + bill.slice(4) : due ? "Payment due · भुगतान शेष" :
         bill === "CANCELLED" ? "Booking cancelled" : "Check payment with centre";
     const right = paid ? "Balance ₹0" : due ? "Balance ₹" + amount : "Do not pay";
     return `<div style="display:flex;gap:6px 12px;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:8px 10px;margin-top:7px;border-radius:8px;font-size:12px;line-height:1.5;font-weight:700;background:${paid ? '#e7f7f1' : '#fff5e2'};color:${color}"><span>${detail}</span><strong>${right}</strong></div>`;
@@ -4447,31 +4448,108 @@ function downloadVipCard() {
 }
 
 ;
-// V8M.5 | Confirmed booking payments. Only the authenticated backend decides collectability.
+// V8M.8D | Confirmed booking payments, verified receipt card, payment history & confirmation dialog.
 function m5Fields(id,d) {
     const valid = typeof id === 'string' && /^ORD-\d{6}$/.test(id) && id === d.order_id;
     const pending = Object.prototype.hasOwnProperty.call(d,'payment_lock');
     const refund = !!(d.refund_status || d.refund_amount || d.refund_id);
+    const bill = v8mBill(d);
     const eligible = valid && !refund && d.status === 'Confirmed' && d.payment_status === 'DUE' &&
         d.booking_source === 'online' && d.pricing_tier === 'basic' && d.member_count === 1 &&
         !d.is_clubbed_visit && !d.booked_for_other && !d.is_vip_pending_booking &&
         !(d.wallet_used || d.wallet_discount || d.promo_discount || d.vip_discount || d.referral_discount || d.manual_discount) &&
         Number.isSafeInteger(d.final_total) && d.final_total > 0 && d.final_total <= 100000;
     const receipt = valid && !pending && !refund && d.payment_gateway === 'Cashfree' &&
-        v8mBill(d).startsWith('PAID') && typeof d.cf_payment_id === 'string' && /^[1-9]\d{0,39}$/.test(d.cf_payment_id) ? d.cf_payment_id : '';
-    return {m5Owner:valid ? d.uid : '', m5Lock:pending, m5Refund:refund, m5Receipt:receipt,
-        m5Eligible:eligible && !pending && v8mBill(d)==='DUE'};
+        bill.startsWith('PAID') && typeof d.cf_payment_id === 'string' && /^[1-9]\d{0,39}$/.test(d.cf_payment_id) ? d.cf_payment_id : '';
+    const cfOrderId = receipt && typeof d.cf_order_id === 'string' && /^BHL_[a-f0-9]{28}$/.test(d.cf_order_id) ? d.cf_order_id : '';
+    const methodRaw = String(d.cashfree_method || d.payment_method || '').trim();
+    const method = ['UPI','Cash','Card','Net Banking','Wallet'].includes(methodRaw) ? methodRaw : '';
+    const paidAt = bill.startsWith('PAID') ? formatFirestoreDate(d.cashfree_verified_at || d.paid_at || d.updated_at || d.created_at) : '';
+    return {
+        m5Owner: valid ? d.uid : '',
+        m5Lock: pending,
+        m5Refund: refund,
+        m5Receipt: receipt,
+        m5OrderId: cfOrderId,
+        m5Method: method,
+        m5PaidAt: paidAt,
+        m5Eligible: eligible && !pending && bill === 'DUE'
+    };
 }
 function m5Reference(b) {
-    return b.m5Receipt && b.m5Owner === firebase.auth().currentUser?.uid ?
-        '<div class="notranslate" style="font:600 11px/1.5 system-ui;color:#065f46;overflow-wrap:anywhere;margin-top:5px">Cashfree Payment ID · '+b.m5Receipt+'</div>' : '';
+    if (!b || !b.m5Receipt || b.m5Owner !== firebase.auth().currentUser?.uid) return '';
+    const pid = escapeHtml(b.m5Receipt);
+    const oid = b.m5OrderId ? escapeHtml(b.m5OrderId) : '';
+    const meth = b.m5Method ? escapeHtml(b.m5Method) : 'Online';
+    const paidAt = b.m5PaidAt && b.m5PaidAt !== 'N/A' ? escapeHtml(b.m5PaidAt) : '';
+    return '<div class="notranslate" style="margin-top:8px;padding:10px 11px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font:600 11.5px/1.55 system-ui;overflow-wrap:anywhere">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">' +
+            '<span style="font-weight:800;font-size:12px">✓ Verified Online Receipt (Cashfree)</span>' +
+            '<span style="background:#d1fae5;color:#047857;padding:2px 7px;border-radius:6px;font-size:10.5px;font-weight:800">' + meth + ' · Balance ₹0</span>' +
+        '</div>' +
+        '<div><strong>Payment ID:</strong> ' + pid + '</div>' +
+        (oid ? '<div><strong>Gateway Ref:</strong> ' + oid + '</div>' : '') +
+        (paidAt ? '<div><strong>Verified On:</strong> ' + paidAt + '</div>' : '') +
+    '</div>';
 }
 function m5Panel(b) {
     if (!b.m5Owner || b.m5Owner !== firebase.auth().currentUser?.uid || !/^ORD-\d{6}$/.test(b.order_id)) return '';
-    if (b.m5Refund) return '<p role="status">Refund review · Please contact the centre. Do not pay again.</p>';
+    if (b.m5Refund) return '<div role="status" style="margin-top:8px;padding:9px 11px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font:700 12px/1.5 system-ui">Refund review · रिफंड समीक्षा में है। दोबारा भुगतान न करें — कृपया सेंटर (89501 12467) पर संपर्क करें।</div>';
     if (b.m5Receipt) return m5Reference(b);
     if (!b.m5Lock && !b.m5Eligible) return '';
-    return '<div data-m5="'+b.order_id+'" style="font:600 13px/1.55 system-ui"></div>';
+    return '<div data-m5="' + escapeHtml(b.order_id) + '" style="font:600 13px/1.55 system-ui"></div>';
+}
+function renderV8m8PaymentHistory() {
+    const walletList = document.getElementById('walletHistoryContainer');
+    const walletTab = document.getElementById('wallet');
+    if (!walletList || !walletTab) return;
+    let box = document.getElementById('v8m8PaymentHistoryBox');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'v8m8PaymentHistoryBox';
+        box.className = 'data-box';
+        const targetCard = walletList.closest('.data-box');
+        if (targetCard && targetCard.parentNode) targetCard.parentNode.insertBefore(box, targetCard);
+        else walletTab.appendChild(box);
+    }
+    const uid = firebase.auth().currentUser?.uid || '';
+    const rows = (globalBookingsData || []).filter(b =>
+        (!b.m5Owner || !uid || b.m5Owner === uid) &&
+        (b.m5Receipt || b.m5Lock || b.m5Refund || String(b.billLabel || '').startsWith('PAID'))
+    );
+    const totalPaid = rows.filter(b => String(b.billLabel || '').startsWith('PAID')).reduce((s, b) => s + (Number(b.final_payable) || 0), 0);
+    const headHtml = '<div class="section-title" style="margin-bottom:10px;">' +
+        '<span><i class="fas fa-receipt" style="color:var(--primary);margin-right:6px;"></i> Payment &amp; Receipt History (भुगतान रसीद)</span>' +
+        (totalPaid > 0 ? '<span style="font-size:11px;background:#ecfdf5;color:#059669;padding:3px 9px;border-radius:999px;font-weight:800;">Paid: ₹' + totalPaid.toLocaleString('en-IN') + '</span>' : '') +
+    '</div>';
+    if (rows.length === 0) {
+        box.innerHTML = headHtml + '<div style="text-align:center;padding:20px 12px;color:#94a3b8;font-size:12.5px;font-weight:600;background:#f8fafc;border-radius:12px;border:1px dashed #cbd5e1;">अभी कोई भुगतान या ऑनलाइन रसीद दर्ज नहीं है। (No diagnostic payments recorded yet.)</div>';
+        return;
+    }
+    const listHtml = rows.slice(0, 25).map(b => {
+        const oidEsc = escapeHtml(b.order_id);
+        const isPaid = String(b.billLabel || '').startsWith('PAID');
+        const badgeBg = b.m5Refund ? '#fee2e2' : (b.m5Lock ? '#fef3c7' : (isPaid ? '#d1fae5' : '#f1f5f9'));
+        const badgeFg = b.m5Refund ? '#991b1b' : (b.m5Lock ? '#92400e' : (isPaid ? '#065f46' : '#475569'));
+        const statusTxt = b.m5Refund ? 'REFUND REVIEW' : (b.m5Lock ? 'VERIFYING' : escapeHtml(b.billLabel));
+        const amtTxt = '₹' + (Number(b.final_payable) || 0).toLocaleString('en-IN');
+        const whenTxt = escapeHtml((b.m5PaidAt && b.m5PaidAt !== 'N/A') ? b.m5PaidAt : (b.date || ''));
+        return '<div class="list-item" style="align-items:flex-start;flex-wrap:wrap;gap:8px;">' +
+            '<div class="list-info" style="flex:1;min-width:190px;">' +
+                '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">' +
+                    '<strong class="notranslate" style="font-size:13px;color:var(--text-main);">#' + oidEsc + '</strong>' +
+                    '<span style="background:' + badgeBg + ';color:' + badgeFg + ';padding:2px 7px;border-radius:6px;font-size:10px;font-weight:800;">' + statusTxt + '</span>' +
+                '</div>' +
+                '<p style="margin:0;font-size:11.5px;color:var(--text-light);"><i class="far fa-clock"></i> ' + whenTxt + (b.m5Method ? ' · ' + escapeHtml(b.m5Method) : '') + '</p>' +
+                (b.m5Receipt ? '<div class="notranslate" style="font-size:11px;color:#047857;font-weight:700;margin-top:2px;overflow-wrap:anywhere;">Cashfree ID: ' + escapeHtml(b.m5Receipt) + '</div>' : '') +
+            '</div>' +
+            '<div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:5px;">' +
+                '<div style="font-weight:900;font-size:14px;color:' + (isPaid ? '#059669' : '#b45309') + ';">' + amtTxt + (isPaid ? ' <span style="font-size:10px;color:#047857;">(₹0 due)</span>' : '') + '</div>' +
+                '<button type="button" onclick="openBillPreview(\'' + oidEsc + '\')" style="background:#eff6ff;color:var(--primary);border:1px solid #bfdbfe;padding:5px 10px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;"><i class="fas fa-file-invoice"></i> Receipt / रसीद</button>' +
+            '</div>' +
+        '</div>';
+    }).join('');
+    box.innerHTML = headHtml + listHtml;
 }
 (function(){
     const api='https://bhavya-v8m-edge-979254809111.asia-south1.run.app';
@@ -4490,6 +4568,71 @@ function m5Panel(b) {
         const uid=firebase.auth().currentUser?.uid;
         return uid && globalBookingsData.find(b=>b.order_id===id && b.m5Owner===uid);
     }
+    function confirmCheckout(b, amount){
+        return new Promise(resolve=>{
+            const prev=document.getElementById('v8m8PayConfirmOverlay');
+            if(prev)prev.remove();
+            const overlay=document.createElement('div');
+            overlay.id='v8m8PayConfirmOverlay';
+            overlay.style.cssText='position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.65);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px;';
+            const card=document.createElement('div');
+            card.style.cssText='background:#ffffff;width:100%;max-width:410px;border-radius:18px;padding:20px;box-shadow:0 20px 50px rgba(15,23,42,0.3);font-family:Inter,system-ui,sans-serif;color:#0f172a;';
+            const modeTxt=b.fulfillment==='home'?'Home Collection (घर से सैंपल)':'Centre Visit (सेंटर विज़िट)';
+            const slotTxt=typeof formatCleanCollectionSlot==='function'?formatCleanCollectionSlot(b):(b.slot||'');
+            const fee=Number(b.collection_charge||0);
+            const testAmt=Math.max(0, amount-fee);
+
+            const title=document.createElement('h3');
+            title.style.cssText='margin:0 0 4px;font-size:17px;font-weight:800;color:#0056b3;';
+            title.textContent='ऑनलाइन भुगतान की पुष्टि (Confirm Online Payment)';
+            const sub=document.createElement('div');
+            sub.style.cssText='font-size:12px;color:#475569;font-weight:700;margin-bottom:12px;';
+            sub.textContent='Order #'+b.order_id+' · '+modeTxt+(slotTxt?' · '+slotTxt:'');
+
+            const box=document.createElement('div');
+            box.style.cssText='background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:12px;font-size:13px;line-height:1.7;margin-bottom:12px;';
+            function addRow(l,r,bold){
+                const d=document.createElement('div');
+                d.style.cssText='display:flex;justify-content:space-between;gap:8px;'+(bold?'border-top:1px dashed #cbd5e1;margin-top:6px;padding-top:7px;font-size:15px;font-weight:900;color:#04634d;':'font-weight:600;color:#334155;');
+                const s1=document.createElement('span');s1.textContent=l;
+                const s2=document.createElement('span');s2.textContent=r;
+                d.append(s1,s2);box.appendChild(d);
+            }
+            addRow('टेस्ट शुल्क (Tests):','₹'+testAmt.toLocaleString('en-IN'),false);
+            addRow('कलेक्शन शुल्क (Collection):',fee>0?'₹'+fee.toLocaleString('en-IN'):'FREE (₹0)',false);
+            addRow('कुल ऑनलाइन भुगतान (Pay Online):','₹'+amount.toLocaleString('en-IN'),true);
+
+            const note=document.createElement('div');
+            note.style.cssText='background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:9px 11px;font-size:11.5px;line-height:1.5;font-weight:600;margin-bottom:14px;';
+            note.textContent='कृपया भुगतान केवल एक बार करें। सफल भुगतान के बाद बैलेंस अपने आप ₹0 हो जाएगा। यदि पुष्टि लंबित दिखे तो दोबारा पेमेंट न करें।';
+
+            const actions=document.createElement('div');
+            actions.style.cssText='display:grid;grid-template-columns:1fr 1.35fr;gap:10px;';
+            const cancelBtn=document.createElement('button');
+            cancelBtn.type='button';
+            cancelBtn.textContent='रद्द करें (Cancel)';
+            cancelBtn.style.cssText='padding:11px;border-radius:10px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-weight:800;font-size:13px;cursor:pointer;';
+            const okBtn=document.createElement('button');
+            okBtn.type='button';
+            okBtn.textContent='Pay ₹'+amount.toLocaleString('en-IN')+' Online';
+            okBtn.style.cssText='padding:11px;border-radius:10px;border:0;background:#00715f;color:#ffffff;font-weight:800;font-size:13.5px;cursor:pointer;';
+
+            let settled=false;
+            function done(val){
+                if(settled)return;
+                settled=true;
+                overlay.remove();
+                resolve(val);
+            }
+            cancelBtn.onclick=e=>{e.stopPropagation();done(false);};
+            okBtn.onclick=e=>{e.stopPropagation();if(e.isTrusted)done(true);};
+            overlay.onclick=e=>{if(e.target===overlay)done(false);};
+            actions.append(cancelBtn,okBtn);
+            card.append(title,sub,box,note,actions);
+            overlay.appendChild(card);
+            document.body.appendChild(overlay);
+        });
+    }
     function draw(id,s){
         const b=row(id);
         if(store.get(id)!==s||!b || b.m5Owner!==s.uid)return;
@@ -4497,12 +4640,12 @@ function m5Panel(b) {
             box.replaceChildren();
             const msg=document.createElement('div');
             msg.setAttribute('role','status');msg.textContent=s.text;
-            msg.style.cssText='color:#184963;margin-top:7px;white-space:pre-line';
+            msg.style.cssText='color:#184963;margin-top:7px;font-size:12.5px;line-height:1.5;white-space:pre-line';
             if(s.text)box.appendChild(msg);
             const pay=s.ready && !s.started && b.m5Eligible && !b.m5Lock && s.amount===b.final_payable;
             if(s.busy||s.done||(!pay&&!s.started&&!b.m5Lock))return;
             const btn=document.createElement('button');
-            btn.type='button';btn.textContent=pay?'Pay Online ₹'+s.amount:'Check payment status';
+            btn.type='button';btn.textContent=pay?'Pay Online ₹'+s.amount.toLocaleString('en-IN'):'Check payment status (स्टेटस जाँचें)';
             btn.style.cssText='font:700 14px system-ui;width:100%;padding:12px;margin-top:8px;cursor:pointer;border:0;border-radius:10px;color:white;background:'+(pay?'#00715f':'#135786');
             btn.onclick=e=>{e.stopPropagation();if(e.isTrusted)update(id,s,pay?'start':'status')};
             box.appendChild(btn);
@@ -4510,13 +4653,14 @@ function m5Panel(b) {
     }
     async function call(id,s,action){
         const user=firebase.auth().currentUser;
-        if(!user||user.uid!==s.uid)throw Error();
+        if(!user||user.uid!==s.uid)throw Error('AUTH');
         const token=await user.getIdToken();
-        if(!row(id)||row(id).m5Owner!==s.uid)throw Error();
+        if(!row(id)||row(id).m5Owner!==s.uid)throw Error('OWNER');
         const r=await fetch(api+'/'+action,{method:'POST',cache:'no-store',redirect:'error',credentials:'omit',
             headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
             body:JSON.stringify(action==='start'?{booking:id,expected:s.amount}:{booking:id}),signal:AbortSignal.timeout(58000)});
-        if(!r.ok||firebase.auth().currentUser?.uid!==s.uid)throw Error();
+        if(r.status===423)throw Object.assign(Error('LOCKED'),{status:423});
+        if(!r.ok||firebase.auth().currentUser?.uid!==s.uid)throw Error('HTTP_'+r.status);
         return r.json();
     }
     async function update(id,s,action){
@@ -4524,17 +4668,20 @@ function m5Panel(b) {
         if(!b||s.uid!==b.m5Owner||s.busy||s.done||store.get(id)!==s)return;
         if(action==='start'){
             if(paying||!s.ready||s.started||!b.m5Eligible||b.m5Lock||b.final_payable!==s.amount)return;
-            if(!window.confirm('Order '+id+' · '+(b.fulfillment==='home'?'Home collection':'Centre visit')+'\nTests ₹'+(s.amount-b.collection_charge)+' + Collection ₹'+b.collection_charge+'\nPay ₹'+s.amount+' online?'))return;
+            const okPay=await confirmCheckout(b, s.amount);
+            if(!okPay)return;
+            const latest=row(id);
+            if(!latest||!latest.m5Eligible||latest.m5Lock||latest.final_payable!==s.amount)return;
             paying=true;
         }
         s.busy=true;s.ready=false;
-        s.text=action==='review'?'':action==='start'?'Opening secure checkout…':'Checking payment…';
+        s.text=action==='review'?'':action==='start'?'सुरक्षित Cashfree चेकआउट खुल रहा है… (Opening secure checkout…)':'भुगतान स्थिति जाँची जा रही है… (Checking payment status…)';
         draw(id,s);
         try{
             if(action==='start'){
                 await sdk();
                 const cf=window.Cashfree({mode:'production'});
-                if(!row(id)?.m5Eligible||row(id).final_payable!==s.amount)throw Error();
+                if(!row(id)?.m5Eligible||row(id).final_payable!==s.amount)throw Error('CHANGED');
                 s.started=true;
                 const d=await call(id,s,'start');
                 if(d.state==='ACTIVE'&&d.amount===s.amount&&d.currency==='INR'&&typeof d.session==='string'&&d.session.length>10){
@@ -4543,19 +4690,31 @@ function m5Panel(b) {
             }
             const d=await call(id,s,action==='review'?'review':'status');
             if(d.state==='PAID'){
-                s.done=true;s.text='Payment verified · Balance ₹0';
+                s.done=true;s.text='✓ भुगतान सत्यापित हो गया · बकाया ₹0 (Payment verified · Balance ₹0)';
             }else if(action==='review' && d.state==='READY' && d.amount===s.amount && d.currency==='INR' && !row(id)?.m5Lock){
-                s.ready=true;s.text='Pay now or at collection. Pay only once.';
+                s.ready=true;s.text='ऑनलाइन या सैंपल कलेक्शन पर भुगतान करें — केवल एक बार पेमेंट करें।';
             }else if(action==='review')s.text='';
-            else if(d.state==='REFUND_REVIEW')s.text='Refund review · Contact the centre. Do not pay again.';
-            else if(d.state==='WAITING')s.text='Checkout is still open. No payment attempt is showing yet. Do not pay again. Check after the checkout expires.';
-            else if(d.state==='PENDING')s.text='Bank confirmation pending. Do not pay again or pay at collection.';
-            else if(d.state==='ATTEMPT_ENDED')s.text='Payment attempt ended. Please check with the centre before paying again.';
-            else if(d.state==='CLOSED_REVIEW')s.text='Checkout closed. Payment needs review. Do not pay again.';
-            else if(d.state==='WAIT')s.text='Refreshing booking. Check the updated balance before paying.';
-            else s.text='Please confirm with the centre. Do not pay again.';
-        }catch{
-            s.text=s.started||b.m5Lock?'Payment not confirmed yet. Do not pay again. Check status or contact the centre.':action==='review'?'':'Checkout unavailable. Refresh to try again.';
+            else if(d.state==='REFUND_REVIEW')s.text='रिफंड समीक्षा (Refund review) · दोबारा भुगतान न करें। कृपया सेंटर (89501 12467) पर संपर्क करें।';
+            else if(d.state==='WAITING')s.text='चेकआउट अभी खुला है और कोई पेमेंट प्रयास नहीं दिखा। दोबारा पेमेंट न करें — 20 मिनट बाद Status जाँचें।';
+            else if(d.state==='PENDING')s.text='बैंक पुष्टि लंबित है (Bank confirmation pending)। दोबारा ऑनलाइन या कैश पेमेंट न करें — कुछ मिनट बाद Status जाँचें।';
+            else if(d.state==='ATTEMPT_ENDED')s.text='पेमेंट प्रयास अधूरा रहा (Attempt ended)। दोबारा पेमेंट न करें — सत्र एक्सपायर होने के 3 मिनट बाद Status जाँचें या सेंटर से पुष्टि करें।';
+            else if(d.state==='CLOSED_REVIEW')s.text='चेकआउट बंद हो गया है और पेमेंट समीक्षा में है। दोबारा पेमेंट न करें — सेंटर (89501 12467) से संपर्क करें।';
+            else if(d.state==='WAIT'){
+                s.text='पिछला अधूरा सत्र सुरक्षित रूप से हट गया है। बुकिंग रिफ्रेश हो रही है… (Refreshing booking…)';
+                setTimeout(()=>{
+                    const cur=row(id);
+                    if(cur && cur.m5Eligible && !cur.m5Lock && store.get(id)===s){
+                        const fresh={uid:cur.m5Owner,amount:cur.final_payable,text:'',started:false,checked:Date.now()};
+                        store.set(id,fresh);update(id,fresh,'review');
+                    }
+                },1500);
+            }else s.text='कृपया सेंटर (89501 12467) से पुष्टि करें। दोबारा भुगतान न करें।';
+        }catch(err){
+            if(err && err.status===423){
+                s.text=action==='review'?'':'ऑनलाइन भुगतान अभी अस्थायी रूप से बंद है। कृपया कलेक्शन पर कैश/UPI से भुगतान करें।';
+            }else{
+                s.text=s.started||b.m5Lock?'भुगतान की पुष्टि अभी नहीं हुई है। दोबारा पेमेंट न करें — Status जाँचें या सेंटर से संपर्क करें।':action==='review'?'':'चेकआउट अभी उपलब्ध नहीं है। पेज रिफ्रेश करके पुनः प्रयास करें।';
+            }
         }finally{
             if(action==='start')paying=false;
             s.busy=false;draw(id,s);
@@ -4570,7 +4729,7 @@ function m5Panel(b) {
         }
         if(b.m5Lock){
             s.started=true;s.ready=false;
-            s.seenLock=true;if(!s.text||s.text.startsWith("Pay now"))s.text='Payment under review · Do not pay again.';
+            s.seenLock=true;if(!s.text||s.text.startsWith('ऑनलाइन या')||s.text.startsWith('Pay now'))s.text='भुगतान जाँच में है · दोबारा भुगतान न करें। (Payment verification in progress · Do not pay again.)';
             draw(id,s);return;
         }
         if(s.seenLock && b.m5Eligible && !b.m5Lock){
