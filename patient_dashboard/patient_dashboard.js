@@ -2671,7 +2671,7 @@ function v8mBill(row) {
     const paid = ["PAID","COMPLETE","COMPLETED","VERIFIED"].includes(status);
     const method = String(row.cashfree_method || row.payment_method || "").trim();
     const label = ["UPI","Cash","Card","Net Banking","Wallet"].includes(method) ? method : "";
-    if (!Number.isFinite(total) || total < 0 || row.refund_status || row.payment_lock ||
+    if (!Number.isFinite(total) || total < 0 || row.refund_status || row.refund_id || row.refund_amount || Object.prototype.hasOwnProperty.call(row,"payment_lock") ||
         (gateway && (!paid || !row.cf_payment_id || !row.cf_order_id ||
         row.payment_gateway !== "Cashfree" || row.cashfree_paid_inr !== total))) return "REVIEW";
     if (paid) return "PAID" + (label ? " · " + label : "");
@@ -2783,6 +2783,7 @@ function normalizeBookingDoc(docId, d) {
         cancel_reason: d.cancel_reason || "",
         payment_status: String(d.payment_status || "").toLowerCase(),
         billLabel: v8mBill(d),
+        ...m5Fields(docId,d),
         sample_collected_by: getCleanPatientCollectorName(d.sample_collected_by),
         reverted_to_basic: !!d.reverted_to_basic,
         report_pdf: d.report_pdf || d.report_urls || d.report_url || "",
@@ -3334,7 +3335,8 @@ function renderBookingCards(bookings) {
                 </div>
                 ${v8mBalance(payStatus, bk.final_payable)}
             </div>
-            ${utilityRowHtml}${rescheduleBtnHtml}${reportSectionHtml}${cancelBtnHtml}${rateBtnHtml}
+            ${m5Panel(bk)}
+            ${utilityRowHtml}${bk.m5Lock ? "" : rescheduleBtnHtml}${reportSectionHtml}${bk.m5Lock ? "" : cancelBtnHtml}${rateBtnHtml}
         </div>`;
     });
     container.innerHTML = cardsHtml;
@@ -3440,6 +3442,7 @@ function openBillPreview(orderId) {
                     <span>₹${bk.final_payable}</span>
                 </div>
                 ${v8mBalance(payStatus, bk.final_payable)}
+                ${m5Reference(bk)}
             </div>
 
             <div style="margin-top:14px; padding-top:10px; border-top:1px solid #e2e8f0; font-size:10px; color:#64748b; text-align:center; line-height:1.5;">
@@ -3967,6 +3970,7 @@ function updateRecentActivity() {
                         <span style="font-weight:800;">Total bill ₹${bk.final_payable}</span>
                     </div>
                     ${v8mBalance(bk.billLabel, bk.final_payable)}
+                    ${m5Panel(bk)}
                 </div>
             </div>`
         });
@@ -4441,3 +4445,144 @@ function downloadVipCard() {
         btn.disabled = false;
     });
 }
+
+;
+// V8M.5 | Confirmed booking payments. Only the authenticated backend decides collectability.
+function m5Fields(id,d) {
+    const valid = typeof id === 'string' && /^ORD-\d{6}$/.test(id) && id === d.order_id;
+    const pending = Object.prototype.hasOwnProperty.call(d,'payment_lock');
+    const refund = !!(d.refund_status || d.refund_amount || d.refund_id);
+    const eligible = valid && !refund && d.status === 'Confirmed' && d.payment_status === 'DUE' &&
+        d.booking_source === 'online' && d.pricing_tier === 'basic' && d.member_count === 1 &&
+        !d.is_clubbed_visit && !d.booked_for_other && !d.is_vip_pending_booking &&
+        !(d.wallet_used || d.wallet_discount || d.promo_discount || d.vip_discount || d.referral_discount || d.manual_discount) &&
+        Number.isSafeInteger(d.final_total) && d.final_total > 0 && d.final_total <= 100000;
+    const receipt = valid && !pending && !refund && d.payment_gateway === 'Cashfree' &&
+        v8mBill(d).startsWith('PAID') && typeof d.cf_payment_id === 'string' && /^[1-9]\d{0,39}$/.test(d.cf_payment_id) ? d.cf_payment_id : '';
+    return {m5Owner:valid ? d.uid : '', m5Lock:pending, m5Refund:refund, m5Receipt:receipt,
+        m5Eligible:eligible && !pending && v8mBill(d)==='DUE'};
+}
+function m5Reference(b) {
+    return b.m5Receipt && b.m5Owner === firebase.auth().currentUser?.uid ?
+        '<div class="notranslate" style="font:600 11px/1.5 system-ui;color:#065f46;overflow-wrap:anywhere;margin-top:5px">Cashfree Payment ID · '+b.m5Receipt+'</div>' : '';
+}
+function m5Panel(b) {
+    if (!b.m5Owner || b.m5Owner !== firebase.auth().currentUser?.uid || !/^ORD-\d{6}$/.test(b.order_id)) return '';
+    if (b.m5Refund) return '<p role="status">Refund review · Please contact the centre. Do not pay again.</p>';
+    if (b.m5Receipt) return m5Reference(b);
+    if (!b.m5Lock && !b.m5Eligible) return '';
+    return '<div data-m5="'+b.order_id+'" style="font:600 13px/1.55 system-ui"></div>';
+}
+(function(){
+    const api='https://bhavya-v8m-edge-979254809111.asia-south1.run.app';
+    const root='[data-m5]', store=new Map();
+    let sdkPromise, paying=false;
+    function sdk(){
+        if(!sdkPromise) sdkPromise=new Promise((ok,no)=>{
+            if(window.Cashfree) return ok();
+            const tag=document.createElement('script');
+            tag.src='https://sdk.cashfree.com/js/v3/cashfree.js';
+            tag.onload=ok;tag.onerror=no;document.head.appendChild(tag);
+        }).catch(err=>{sdkPromise=null;throw err});
+        return sdkPromise;
+    }
+    function row(id){
+        const uid=firebase.auth().currentUser?.uid;
+        return uid && globalBookingsData.find(b=>b.order_id===id && b.m5Owner===uid);
+    }
+    function draw(id,s){
+        const b=row(id);
+        if(!b || b.m5Owner!==s.uid)return;
+        document.querySelectorAll('[data-m5="'+id+'"]').forEach(box=>{
+            box.replaceChildren();
+            const msg=document.createElement('div');
+            msg.setAttribute('role','status');msg.textContent=s.text;
+            msg.style.cssText='color:#184963;margin-top:7px;white-space:pre-line';
+            if(s.text)box.appendChild(msg);
+            const pay=s.ready && !s.started && b.m5Eligible && !b.m5Lock && s.amount===b.final_payable;
+            if(s.busy||s.done||(!pay&&!s.started&&!b.m5Lock))return;
+            const btn=document.createElement('button');
+            btn.type='button';btn.textContent=pay?'Pay Online ₹'+s.amount:'Check payment status';
+            btn.style.cssText='font:700 14px system-ui;width:100%;padding:12px;margin-top:8px;cursor:pointer;border:0;border-radius:10px;color:white;background:'+(pay?'#00715f':'#135786');
+            btn.onclick=e=>{e.stopPropagation();if(e.isTrusted)update(id,s,pay?'start':'status')};
+            box.appendChild(btn);
+        });
+    }
+    async function call(id,s,action){
+        const user=firebase.auth().currentUser;
+        if(!user||user.uid!==s.uid)throw Error();
+        const token=await user.getIdToken();
+        if(!row(id)||row(id).m5Owner!==s.uid)throw Error();
+        const r=await fetch(api+'/'+action,{method:'POST',cache:'no-store',redirect:'error',credentials:'omit',
+            headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+            body:JSON.stringify(action==='start'?{booking:id,expected:s.amount}:{booking:id}),signal:AbortSignal.timeout(58000)});
+        if(!r.ok||firebase.auth().currentUser?.uid!==s.uid)throw Error();
+        return r.json();
+    }
+    async function update(id,s,action){
+        const b=row(id);
+        if(!b||s.uid!==b.m5Owner||s.busy||s.done||store.get(id)!==s)return;
+        if(action==='start'){
+            if(paying||!s.ready||s.started||!b.m5Eligible||b.m5Lock||b.final_payable!==s.amount)return;
+            if(!window.confirm('Order '+id+' · '+(b.fulfillment==='home'?'Home collection':'Centre visit')+'\nTests ₹'+(s.amount-b.collection_charge)+' + Collection ₹'+b.collection_charge+'\nPay ₹'+s.amount+' online?'))return;
+            paying=true;
+        }
+        s.busy=true;s.ready=false;
+        s.text=action==='review'?'':action==='start'?'Opening secure checkout…':'Checking payment…';
+        draw(id,s);
+        try{
+            if(action==='start'){
+                await sdk();
+                const cf=window.Cashfree({mode:'production'});
+                if(!row(id)?.m5Eligible||row(id).final_payable!==s.amount)throw Error();
+                s.started=true;
+                const d=await call(id,s,'start');
+                if(d.state==='ACTIVE'&&d.amount===s.amount&&d.currency==='INR'&&typeof d.session==='string'&&d.session.length>10){
+                    await cf.checkout({paymentSessionId:d.session,redirectTarget:'_modal'});
+                }
+            }
+            const d=await call(id,s,action==='review'?'review':'status');
+            if(d.state==='PAID'){
+                s.done=true;s.text='Payment verified · Balance ₹0';
+            }else if(action==='review' && d.state==='READY' && d.amount===s.amount && d.currency==='INR' && !row(id)?.m5Lock){
+                s.ready=true;s.text='Pay now or at collection. Pay only once.';
+            }else if(action==='review')s.text='';
+            else if(d.state==='REFUND_REVIEW')s.text='Refund review · Contact the centre. Do not pay again.';
+            else if(['PENDING','WAITING'].includes(d.state))s.text='Payment pending · Do not pay again.';
+            else s.text='Please confirm with the centre. Do not pay again.';
+        }catch{
+            s.text=s.started||b.m5Lock?'Payment not confirmed yet. Do not pay again. Check status or contact the centre.':action==='review'?'':'Checkout unavailable. Refresh to try again.';
+        }finally{
+            if(action==='start')paying=false;
+            s.busy=false;draw(id,s);
+        }
+    }
+    function mount(box){
+        const id=box.dataset.m5,b=row(id);
+        if(!b||!/^ORD-\d{6}$/.test(id)||(!b.m5Eligible&&!b.m5Lock))return;
+        let s=store.get(id);
+        if(!s||s.uid!==b.m5Owner||s.amount!==b.final_payable){
+            s={uid:b.m5Owner,amount:b.final_payable,text:'',started:false};store.set(id,s);
+        }
+        if(b.m5Lock){
+            s.started=true;s.ready=false;
+            if(!s.text||!s.busy&&!s.done)s.text='Payment under review · Do not pay again.';
+            draw(id,s);return;
+        }
+        if(!s.started&&!s.done&&!s.busy&&(!s.checked||Date.now()-s.checked>120000)){
+            s.checked=Date.now();update(id,s,'review');
+        }else draw(id,s);
+    }
+    const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(items=>{
+        for(const item of items)if(item.isIntersecting){observer.unobserve(item.target);mount(item.target)}
+    }):null;
+    function scan(el){
+        if(el.nodeType!==1)return;
+        const boxes=el.matches(root)?[el]:el.querySelectorAll(root);
+        for(const box of boxes)observer?observer.observe(box):mount(box);
+    }
+    new MutationObserver(changes=>{
+        for(const c of changes)for(const el of c.addedNodes)scan(el);
+    }).observe(document.documentElement,{childList:true,subtree:true});
+    scan(document.documentElement);
+})();
