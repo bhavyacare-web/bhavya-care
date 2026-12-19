@@ -1284,8 +1284,8 @@ function buildBookingRowHtml(b, isCampView = false) {
         ? ` <span class="badge b-confirmed">WALK-IN</span>`
         : (b.booking_source === "camp" ? ` <span class="badge b-sample">CAMP${b.camp_area ? " • " + escapeHtml(b.camp_area) : ""}</span>` : bookedByAdminTag);
 
-    const paySt = String(b.payment_status || "DUE").toUpperCase();
-    const payColor = paySt.includes("PAID") ? "var(--success)" : "var(--danger)";
+    const paySt = v8mBill(b);
+    const payColor = paySt.startsWith("PAID") ? "var(--success)" : "var(--danger)";
     const orderNum = b.order_id || b.docId;
     const pNameSafe = b.patient_name || "Patient";
     const modeTxt = b.booking_source === "camp"
@@ -1301,14 +1301,14 @@ function buildBookingRowHtml(b, isCampView = false) {
         ? `<a href="https://wa.me/91${cleanMobile}?text=${encodeURIComponent(waReportMsg)}" target="_blank" rel="noopener noreferrer" class="btn-act btn-wa"><i class="fab fa-whatsapp"></i> WA Report${reportUrls.length > 1 ? "s (" + reportUrls.length + ")" : ""}</a>`
         : "";
 
-    const waConfirmMsg = `Namaste ${pNameSafe}, your booking #${orderNum} at Bhavya Diagnostics Bahadurgarh is CONFIRMED.\n\nMode: ${modeTxt}\nSlot: ${slotTxt}\nTotal Payable: ₹${Number(b.final_total || 0)} (${paySt})\n\nPlease follow fasting instructions if applicable. Helpline: 89501 12467`;
+    const waConfirmMsg = `Namaste ${pNameSafe}, your booking #${orderNum} at Bhavya Diagnostics Bahadurgarh is CONFIRMED.\n\nMode: ${modeTxt}\nSlot: ${slotTxt}\nTotal bill: ₹${Number(b.final_total || 0)} (${paySt})\n\nPlease follow fasting instructions if applicable. Helpline: 89501 12467`;
     const waConfirmBtn = (canCollectSample && isConfirmed && cleanMobile.length === 10)
         ? `<a href="https://wa.me/91${cleanMobile}?text=${encodeURIComponent(waConfirmMsg)}" target="_blank" rel="noopener noreferrer" class="btn-act btn-wa-soft"><i class="fab fa-whatsapp"></i> WA Slot</a>`
         : "";
 
     const safeCollectorForWa = getSafeCollectorDisplayName(b.sample_collected_by);
     const collectorWaSegment = safeCollectorForWa ? ` by ${safeCollectorForWa}` : "";
-    const waSampleMsg = `Namaste ${pNameSafe}, your diagnostic sample for Order #${orderNum} has been safely collected${collectorWaSegment} for Bhavya Diagnostics.\n\nAmount: ₹${Number(b.final_total || 0)}\nPayment Status: ${paySt}${b.payment_method ? " (" + b.payment_method + ")" : ""}\n\nYour digital report will be shared soon on WhatsApp & Dashboard. Helpline: 89501 12467`;
+    const waSampleMsg = `Namaste ${pNameSafe}, your diagnostic sample for Order #${orderNum} has been safely collected${collectorWaSegment} for Bhavya Diagnostics.\n\nAmount: ₹${Number(b.final_total || 0)}\nPayment Status: ${paySt}\n\nYour digital report will be shared soon on WhatsApp & Dashboard. Helpline: 89501 12467`;
     const waSampleBtn = (canCollectSample && isSampleCollected && cleanMobile.length === 10)
         ? `<a href="https://wa.me/91${cleanMobile}?text=${encodeURIComponent(waSampleMsg)}" target="_blank" rel="noopener noreferrer" class="btn-act btn-wa-soft"><i class="fab fa-whatsapp"></i> WA Sample</a>`
         : "";
@@ -1397,7 +1397,7 @@ function buildBookingRowHtml(b, isCampView = false) {
     if (canUploadReport && (isSampleCollected || isCompleted)) {
         actionBtns.push(`<button class="btn-act btn-green" onclick="openReportUploadModal('${escapeHtml(b.docId)}')"><i class="fas fa-upload"></i> ${reportUrls.length > 0 ? "Manage Reports" : "3. Upload Report"}</button>`);
     }
-    if (canCollectSample && !paySt.includes("PAID") && !isCancelled && !isPending) {
+    if (canCollectSample && v8mCanCollect(b) && !isCancelled && !isPending) {
         actionBtns.push(`<button class="btn-act btn-amber" onclick="markOrderPaid('${escapeHtml(b.docId)}')"><i class="fas fa-rupee-sign"></i> Mark Paid</button>`);
     }
     if (canCancel && !isCompleted && !isCancelled) {
@@ -1428,6 +1428,7 @@ function buildBookingRowHtml(b, isCampView = false) {
         <td data-label="Billing, Wallet & B2B Cost">
             <strong>Bill: ₹${Number(b.final_total || 0)}</strong>
             <span style="font-size:10.5px; font-weight:800; color:${payColor}; margin-left:4px;">(${escapeHtml(paySt)})</span>
+            ${paySt.startsWith("PAID") ? '<div style="color:#047857;font-size:11px;font-weight:700">₹0 to collect</div>' : paySt === "REVIEW" ? '<div style="color:#92400e">Do not collect</div>' : ""}
             ${discountsHtml}${b2bLineHtml}${refPendingBadge}${otherPatientTag}${revertedTag}${vipWarnHtml}
         </td>
         <td data-label="Status & Report">
@@ -1601,8 +1602,8 @@ function openAdminBillPreview(docId) {
     if (!b) return;
 
     const orderNum = b.order_id || b.docId;
-    const paySt = String(b.payment_status || "DUE").toUpperCase().includes("PAID") ? "PAID" : "PAYMENT DUE";
-    const payColor = paySt === "PAID" ? "#059669" : "#dc2626";
+    const paySt = v8mBill(b);
+    const payColor = paySt.startsWith("PAID") ? "#059669" : "#dc2626";
     const ageLabel = formatAdminBookingAge(b);
     const ageGenderTxt = [b.patient_dob ? `DOB: ${formatShortDob(b.patient_dob)}` : "", ageLabel, b.patient_gender || ""].filter(Boolean).join(" / ") || "N/A";
     const modeTxt = b.booking_source === "camp"
@@ -1710,9 +1711,10 @@ function openAdminBillPreview(docId) {
                 ${manualDisc > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669; font-weight:700;"><span>Manual / Camp Discount:</span><strong>-₹${manualDisc}</strong></div>` : ""}
                 ${totalExtraDiscounts > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669; font-weight:800; background:#ecfdf5; padding:4px 8px; border-radius:6px; margin:4px 0;"><span>Total Extra Discounts Applied:</span><span>-₹${totalExtraDiscounts}</span></div>` : ""}
                 <div style="display:flex; justify-content:space-between; font-size:15px; font-weight:900; color:#0056b3; border-top:1px solid #cbd5e1; margin-top:6px; padding-top:8px;">
-                    <span>Net Payable (${paySt}):</span>
+                    <span>Total bill</span>
                     <span>₹${finalTotal}</span>
                 </div>
+                ${v8mBalance(paySt, finalTotal)}
             </div>
 
             <div style="margin-top:14px; padding-top:10px; border-top:1px solid #e2e8f0; font-size:10px; color:#64748b; text-align:center; line-height:1.5;">
@@ -1967,16 +1969,43 @@ async function submitOrderReport() {
 // SAMPLE COLLECTED (STRICTLY REQUIRES BOOKING CONFIRMED FIRST)
 // =======================================================
 // V8M.1 Preserve existing payments during sample collection
-function v8mSampleState(row) {
+// V8M.2C | A bill total and an amount still due are distinct.
+function v8mBill(row) {
     const status = String(row.payment_status || "").trim().toUpperCase();
-    if (status === "PAID") return "LOCKED";
-    if (status !== "DUE" || row.payment_lock || row.cf_order_id || row.cf_payment_id ||
-        row.cashfree_method || row.payment_gateway || /cashfree|online/i.test(row.payment_mode || "") ||
-        row.refund_status) return "REVIEW";
-    return "DUE";
+    const total = row.final_total ?? row.final_payable;
+    const gateway = !!(row.payment_gateway || row.cf_payment_id || row.cf_order_id ||
+        row.cashfree_method || row.payment_id || /cashfree|online/i.test(row.payment_mode || ""));
+    const paid = ["PAID","COMPLETE","COMPLETED","VERIFIED"].includes(status);
+    const method = String(row.cashfree_method || row.payment_method || "").trim();
+    const label = ["UPI","Cash","Card","Net Banking","Wallet"].includes(method) ? method : "";
+    if (!Number.isFinite(total) || total < 0 || row.refund_status || row.payment_lock ||
+        (gateway && (!paid || !row.cf_payment_id || !row.cf_order_id ||
+        row.payment_gateway !== "Cashfree" || row.cashfree_paid_inr !== total))) return "REVIEW";
+    if (paid) return "PAID" + (label ? " · " + label : "");
+    if (/cancel/i.test(row.status || "")) return "CANCELLED";
+    return status === "DUE" || status === "UNPAID" ? "DUE" : "REVIEW";
+}
+function v8mBalance(bill, total) {
+    const paid = bill.startsWith("PAID");
+    const due = bill === "DUE";
+    const color = paid ? "#04634d" : "#8a4808";
+    const amount = Number(total).toLocaleString("en-IN",{maximumFractionDigits:2});
+    const detail = paid ? "Paid ₹" + amount + bill.slice(4) : due ? "Payment due" :
+        bill === "CANCELLED" ? "Booking cancelled" : "Check payment with centre";
+    const right = paid ? "Balance ₹0" : due ? "Balance ₹" + amount : "Do not pay";
+    return `<div style="display:flex;gap:6px 12px;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:8px 10px;margin-top:7px;border-radius:8px;font-size:12px;line-height:1.5;font-weight:700;background:${paid ? '#e7f7f1' : '#fff5e2'};color:${color}"><span>${detail}</span><strong>${right}</strong></div>`;
+}
+
+function v8mSampleState(row) {
+    const bill = v8mBill(row);
+    return bill.startsWith("PAID") ? "LOCKED" : bill === "DUE" && String(row.payment_status).trim().toUpperCase() === "DUE" ? "DUE" : "REVIEW";
 }
 function v8mSampleMethod(row) {
-    return String(row.cashfree_method || row.payment_method || row.payment_mode || "Prepaid");
+    return v8mBill(row).slice(7) || "Prepaid";
+}
+function v8mCanCollect(row) {
+    return v8mSampleState(row) === "DUE" && row.final_total > 0 &&
+        ["confirmed","sample collected","completed"].includes(String(row.status || "").trim().toLowerCase());
 }
 function openSampleCollectModal(docId) {
     if (!canManageSampleCollection()) return showMsg("You do not have permission for sample collection.", "Access Denied");
@@ -1991,7 +2020,18 @@ function openSampleCollectModal(docId) {
     document.getElementById("scModalDocId").value = docId;
     document.getElementById("scModalOrderId").innerText = "#" + (b.order_id || docId);
     document.getElementById("scModalPatientName").innerText = b.patient_name || "Patient";
-    document.getElementById("scModalAmount").innerText = Number(b.final_total || 0);
+    const amount = document.getElementById("scModalAmount");
+    amount.innerText = Number(b.final_total || 0).toLocaleString("en-IN");
+    const caption = amount.parentElement?.previousSibling;
+    if (caption?.nodeType === 3) caption.textContent = "Total bill · ";
+    const box = amount.closest("p");
+    document.getElementById("scBalanceV8M")?.remove();
+    if (box) {
+        const panel = document.createElement("div");
+        panel.id = "scBalanceV8M";
+        panel.innerHTML = v8mBalance(v8mBill(b), b.final_total);
+        box.after(panel);
+    }
     const select = document.getElementById("scPaymentSelect");
     select.querySelector('option[value="V8M_PAID"]')?.remove();
     const state = v8mSampleState(b);
@@ -2044,7 +2084,7 @@ async function submitSampleCollected() {
             const live = snap.exists && snap.data();
             const prepaid = payVal === "V8M_PAID";
             if (!live || String(live.status).trim().toLowerCase() !== "confirmed" ||
-                live.order_id !== order.order_id || live.final_total !== order.final_total ||
+                live.order_id !== order.order_id || live.uid !== order.uid || live.mobile !== order.mobile || live.final_total !== order.final_total ||
                 v8mSampleState(live) !== (prepaid ? "LOCKED" : "DUE") ||
                 (!prepaid && !["DUE", "PAID_CASH", "PAID_UPI"].includes(payVal))) {
                 throw new Error("Booking or payment changed. Refresh and verify before continuing.");
@@ -2131,12 +2171,26 @@ async function updateOrderStatus(docId, newStatus) {
 
 async function markOrderPaid(docId) {
     if (!canManageSampleCollection()) return;
-    await db.collection("bookings").doc(docId).update({
-        payment_status: "PAID",
-        paid_marked_by: currentStaff.name,
-        updated_at: firebase.firestore.FieldValue.serverTimestamp()
-    });
-    showAdminToast("Payment marked PAID", "success");
+    const b = allBookings.find(x => x.docId === docId);
+    if (!b || !v8mCanCollect(b)) return showMsg("Refresh and check payment. Do not collect again.", "Payment review");
+    const answer = window.prompt(`Order #${b.order_id || docId} · ₹${b.final_total}\nOnly for money already received at the centre or visit.\nEnter CASH or UPI. For Cashfree or an uncertain payment, cancel.`);
+    if (answer == null) return;
+    const method = {CASH:"Cash",UPI:"UPI"}[answer.trim().toUpperCase()];
+    if (!method) return showMsg("Enter CASH or UPI. No change made.", "Payment method");
+    try {
+        const ref = db.collection("bookings").doc(docId);
+        await db.runTransaction(async tx => {
+            const snap = await tx.get(ref);
+            const live = snap.exists && snap.data();
+            if (!live || !v8mCanCollect(live) || live.status !== b.status || live.order_id !== b.order_id ||
+                live.final_total !== b.final_total || live.uid !== b.uid || live.mobile !== b.mobile) throw Error();
+            tx.update(ref,{payment_status:"PAID",payment_method:method,paid_marked_by:currentStaff.name || currentStaff.email,
+                updated_at:firebase.firestore.FieldValue.serverTimestamp()});
+        });
+        showAdminToast("Payment recorded · " + method, "success");
+    } catch {
+        showMsg("Refresh the booking and check the payment before retrying.", "Payment not confirmed");
+    }
 }
 // =======================================================
 // BHAVYA DIAGNOSTICS - ADMIN & OPERATIONS PANEL ENGINE
@@ -5136,7 +5190,7 @@ function getPnlComputedSnapshot() {
         if (!isDateInPnlRange(b.isoDate)) return;
 
         const isCompleted = st.includes("complete");
-        const isPaid = String(b.payment_status || "").toUpperCase().includes("PAID");
+        const isPaid = v8mBill(b).startsWith("PAID");
 
         if (isCompleted || isPaid) bookingRev += Number(b.final_total || 0);
         if (isCompleted && !isVipBloodBooking(b)) {
@@ -5830,8 +5884,8 @@ function buildSuperSearchDirectory() {
             bookingsCount: relBookings.length,
             dueAmount: relBookings.reduce((s, b) => {
                 const st = String(b.status || "").toLowerCase();
-                const ps = String(b.payment_status || "DUE").toUpperCase();
-                return (!st.includes("cancel") && !ps.includes("PAID")) ? (s + Number(b.final_total || 0)) : s;
+                const ps = v8mBill(b);
+                return (!st.includes("cancel") && ps === "DUE") ? (s + Number(b.final_total || 0)) : s;
             }, 0),
             patientObj: p,
             searchBlob: `${p.name || ""} ${p.patient_name || ""} ${mob10} ${p.mobile || ""} ${p.user_id || ""} ${p.referral_code || ""} ${p.email || ""} ${memberNames} ${addrBlob} ${orderIdsBlob}`.toLowerCase()
@@ -5875,8 +5929,8 @@ function buildSuperSearchDirectory() {
             bookingsCount: g.bookings.length,
             dueAmount: g.bookings.reduce((s, b) => {
                 const st = String(b.status || "").toLowerCase();
-                const ps = String(b.payment_status || "DUE").toUpperCase();
-                return (!st.includes("cancel") && !ps.includes("PAID")) ? (s + Number(b.final_total || 0)) : s;
+                const ps = v8mBill(b);
+                return (!st.includes("cancel") && ps === "DUE") ? (s + Number(b.final_total || 0)) : s;
             }, 0),
             patientObj: null,
             walkinBookings: g.bookings,
@@ -6007,9 +6061,9 @@ async function openSuperSearchProfile(key, keepFilter = false) {
         const st = String(b.status || "").toLowerCase();
         if (st.includes("cancel")) return;
         const amt = Number(b.final_total || 0);
-        const isPaid = String(b.payment_status || "DUE").toUpperCase().includes("PAID");
+        const isPaid = v8mBill(b).startsWith("PAID");
         if (isPaid) totalPaid += amt;
-        else totalDue += amt;
+        else if (v8mBill(b) === "DUE") totalDue += amt;
         totalWalletDiscountUsed += Number(b.wallet_used ?? b.wallet_discount ?? 0);
     });
     if (vipReq && (String(vipReq.status || "").toLowerCase() === "active" || String(vipReq.status || "").toLowerCase() === "expired")) {
@@ -6098,8 +6152,8 @@ async function openSuperSearchProfile(key, keepFilter = false) {
 
     const filteredBookings = bookings.filter(b => {
         const st = String(b.status || "pending").toLowerCase();
-        const ps = String(b.payment_status || "DUE").toUpperCase();
-        if (superSearchBookingFilter === "due") return !st.includes("cancel") && !ps.includes("PAID");
+        const ps = v8mBill(b);
+        if (superSearchBookingFilter === "due") return !st.includes("cancel") && ps === "DUE";
         if (superSearchBookingFilter === "completed") return st.includes("complete");
         if (superSearchBookingFilter === "pending") return !st.includes("complete") && !st.includes("cancel");
         if (superSearchBookingFilter === "camp") return String(b.booking_source || "").toLowerCase() === "camp";
@@ -6110,8 +6164,8 @@ async function openSuperSearchProfile(key, keepFilter = false) {
         ? filteredBookings.map(b => {
             const st = String(b.status || "Pending").toLowerCase();
             const bCls = st.includes("complete") ? "b-completed" : (st.includes("cancel") ? "b-cancelled" : (st.includes("sample") ? "b-sample" : (st.includes("confirm") ? "b-confirmed" : "b-pending")));
-            const ps = String(b.payment_status || "DUE").toUpperCase();
-            const isPaid = ps.includes("PAID");
+            const ps = v8mBill(b);
+            const isPaid = ps.startsWith("PAID");
             const items = Array.isArray(b.cart_items) ? b.cart_items : [];
             const testsTxt = items.map(i => `${i.service_name || "Test"} (₹${Number(i.price || 0)})`).join(", ") || "Diagnostic Order";
             const repUrls = getOrderReportUrls(b);
@@ -6136,7 +6190,7 @@ async function openSuperSearchProfile(key, keepFilter = false) {
                 <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
                     <button type="button" class="btn-act btn-bill" onclick="openAdminBillPreview('${escapeHtml(b.docId)}')"><i class="fas fa-file-invoice"></i> View Bill</button>
                     ${repUrls.map((u, i) => `<a href="${escapeHtml(u)}" target="_blank" class="btn-act btn-green"><i class="fas fa-file-pdf"></i> Report ${repUrls.length > 1 ? i + 1 : "PDF"}</a>`).join("")}
-                    ${(!isPaid && !st.includes("cancel") && canBook) ? `<button type="button" class="btn-act btn-amber" onclick="markOrderPaid('${escapeHtml(b.docId)}'); setTimeout(() => openSuperSearchProfile('${escapeHtml(key).replace(/'/g, "\\'")}', true), 450);"><i class="fas fa-rupee-sign"></i> Mark Paid</button>` : ""}
+                    ${(v8mCanCollect(b) && canBook && canManageSampleCollection()) ? `<button type="button" class="btn-act btn-amber" onclick="markOrderPaid('${escapeHtml(b.docId)}'); setTimeout(() => openSuperSearchProfile('${escapeHtml(key).replace(/'/g, "\\'")}', true), 450);"><i class="fas fa-rupee-sign"></i> Mark Paid</button>` : ""}
                 </div>
             </div>`;
         }).join("")
