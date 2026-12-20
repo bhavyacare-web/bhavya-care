@@ -1401,6 +1401,8 @@ function buildBookingRowHtml(b, isCampView = false) {
     if (canCollectSample && v8mCanCollect(b) && !isCancelled && !isPending) {
         actionBtns.push(`<button class="btn-act btn-amber" onclick="markOrderPaid('${escapeHtml(b.docId)}')"><i class="fas fa-rupee-sign"></i> Mark Paid</button>`);
     }
+    const staffPayBtn = v8m12StaffPayActionHtml(b);
+    if (staffPayBtn) actionBtns.push(staffPayBtn);
     if (canCancel && !isCompleted && !isCancelled) {
         actionBtns.push(`<button class="btn-act btn-red" onclick="openAdminCancelModal('${escapeHtml(b.docId)}')"><i class="fas fa-ban"></i> Cancel</button>`);
     }
@@ -2036,7 +2038,7 @@ function openSampleCollectModal(docId) {
     if (box) {
         const panel = document.createElement("div");
         panel.id = "scBalanceV8M";
-        panel.innerHTML = v8mBalance(v8mBill(b), b.final_total);
+        panel.innerHTML = v8mBalance(v8mBill(b), b.final_total) + v8m12ModalOnlinePayHtml(b);
         box.after(panel);
     }
     const select = document.getElementById("scPaymentSelect");
@@ -6198,6 +6200,7 @@ async function openSuperSearchProfile(key, keepFilter = false) {
                 <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
                     <button type="button" class="btn-act btn-bill" onclick="openAdminBillPreview('${escapeHtml(b.docId)}')"><i class="fas fa-file-invoice"></i> View Bill</button>
                     ${v8m11RefundActionHtml("lab", b.docId, b)}
+                    ${v8m12StaffPayActionHtml(b)}
                     ${repUrls.map((u, i) => `<a href="${escapeHtml(u)}" target="_blank" class="btn-act btn-green"><i class="fas fa-file-pdf"></i> Report ${repUrls.length > 1 ? i + 1 : "PDF"}</a>`).join("")}
                     ${(v8mCanCollect(b) && canBook && canManageSampleCollection()) ? `<button type="button" class="btn-act btn-amber" onclick="markOrderPaid('${escapeHtml(b.docId)}'); setTimeout(() => openSuperSearchProfile('${escapeHtml(key).replace(/'/g, "\\'")}', true), 450);"><i class="fas fa-rupee-sign"></i> Mark Paid</button>` : ""}
                 </div>
@@ -6612,5 +6615,206 @@ window.v8m11CheckRefundStatus = async function (kind, targetId) {
         showAdminToast("Status check failed: " + (e.state || e.message), "error");
     } finally {
         v8m11RefundBusy = false;
+    }
+};
+
+// =======================================================
+// V8M.12 COLLECTION BOY / CENTRE STAFF DIRECT ONLINE PAYMENT (CASHFREE QR / UPI)
+// =======================================================
+let v8m12StaffPayBusy = false;
+
+function v8m12CleanIndianMobile(raw) {
+    const s = String(raw || "").trim().replace(/^(?:\+?91)?([6-9]\d{9})$/, "$1");
+    return /^[6-9]\d{9}$/.test(s) ? s : "";
+}
+
+function v8m12CanStaffPay(row) {
+    if (!row || !canManageSampleCollection()) return false;
+    const src = String(row.booking_source || "online").toLowerCase().trim();
+    if (src === "camp" || !["online", "walkin"].includes(src)) return false;
+    const oid = String(row.order_id || row.docId || "").trim();
+    if (!/^(?:ORD|WLK)-\d{6}$/.test(oid)) return false;
+    if (row.refund_status || row.payment_lock) return false;
+    if (!v8mCanCollect(row)) return false;
+    if (!v8m12CleanIndianMobile(row.mobile)) return false;
+    return true;
+}
+
+function v8m12HasPendingOnlineLock(row) {
+    if (!row || !canManageSampleCollection()) return false;
+    const oid = String(row.order_id || row.docId || "").trim();
+    if (!/^(?:ORD|WLK)-\d{6}$/.test(oid)) return false;
+    return !!(row.payment_lock && String(row.payment_status || "").trim().toUpperCase() === "DUE" && !row.refund_status);
+}
+
+function v8m12StaffPayActionHtml(row) {
+    if (!row || !canManageSampleCollection()) return "";
+    const targetId = String(row.order_id || row.docId || "").trim();
+    if (!targetId) return "";
+    if (v8m12HasPendingOnlineLock(row)) {
+        return '<button type="button" class="btn-act btn-blue" style="background:#e0f2fe;color:#0369a1;border:1.5px solid #7dd3fc;" onclick="v8m12CheckStaffPayStatus(\'' + escapeHtml(targetId) + '\')"><i class="fas fa-sync-alt"></i> Check Online Pay</button>';
+    }
+    if (!v8m12CanStaffPay(row)) return "";
+    const amt = Number(row.final_total || 0);
+    return '<button type="button" class="btn-act btn-green" style="background:#0f766e;color:#fff;" onclick="v8m12StartStaffPay(\'' + escapeHtml(targetId) + '\')"><i class="fas fa-qrcode"></i> Online Pay ₹' + amt.toLocaleString("en-IN") + '</button>';
+}
+
+function v8m12ModalOnlinePayHtml(row) {
+    if (!row || !canManageSampleCollection()) return "";
+    const targetId = String(row.order_id || row.docId || "").trim();
+    if (v8m12HasPendingOnlineLock(row)) {
+        return '<div style="margin-top:8px;"><button type="button" class="btn-act btn-blue" style="width:100%;padding:9px;font-size:12.5px;" onclick="closeAllModals(); v8m12CheckStaffPayStatus(\'' + escapeHtml(targetId) + '\')"><i class="fas fa-sync-alt"></i> Check Pending Cashfree Online Payment</button></div>';
+    }
+    if (!v8m12CanStaffPay(row)) return "";
+    const amt = Number(row.final_total || 0);
+    return '<div style="margin-top:8px;"><button type="button" class="btn-act btn-green" style="width:100%;padding:10px;background:#0f766e;color:#fff;font-size:13px;" onclick="closeAllModals(); v8m12StartStaffPay(\'' + escapeHtml(targetId) + '\')"><i class="fas fa-qrcode"></i> Take Direct Online Payment Now (₹' + amt.toLocaleString("en-IN") + ' QR/UPI)</button></div>';
+}
+
+async function v8m12EnsureCashfreeSdk() {
+    if (typeof window.Cashfree === "function") return window.Cashfree;
+    await new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
+        s.async = true;
+        s.onload = () => (typeof window.Cashfree === "function" ? resolve() : reject(new Error("SDK_LOAD_FAIL")));
+        s.onerror = () => reject(new Error("SDK_LOAD_FAIL"));
+        document.head.appendChild(s);
+    });
+    return window.Cashfree;
+}
+
+async function v8m12StaffApi(route, payload) {
+    const user = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
+    if (!user) throw new Error("LOGIN");
+    const token = await user.getIdToken(true);
+    const res = await fetch(V8M11_EDGE + route, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify(payload),
+        cache: "no-store",
+        credentials: "omit"
+    });
+    let data = {};
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok) {
+        const err = new Error(data.state || ("HTTP_" + res.status));
+        err.state = data.state || "HOLD";
+        throw err;
+    }
+    return data;
+}
+
+function v8m12FriendlyError(code) {
+    return {
+        MOBILE_REQUIRED: "Valid 10-digit patient mobile number is required for Cashfree online payment.",
+        CAMP_DESK_ONLY: "Health Camp bookings accept desk payment only.",
+        STATUS_NOT_ELIGIBLE: "Please Confirm the booking first before taking online payment.",
+        ALREADY_PAID: "This booking is already marked PAID.",
+        PAYMENT_LOCKED: "An online payment session is already open for this booking. Click Check Online Pay instead.",
+        AMOUNT_MISMATCH: "Booking amount changed. Please refresh and try again.",
+        FORBIDDEN: "Only Super Admin, Booking Admin, and Collection Technician can collect online payment.",
+        LOCKED: "Online payment is temporarily paused by Admin."
+    }[code] || ("Could not start online payment (" + code + "). Check booking details or collect manually.");
+}
+
+window.v8m12StartStaffPay = async function (orderId) {
+    if (v8m12StaffPayBusy) return;
+    if (!canManageSampleCollection()) {
+        return showMsg("You do not have permission to collect online payments.", "Access Denied");
+    }
+    const liveBk = allBookings.find(x => x.order_id === orderId || x.docId === orderId);
+    if (!liveBk) return showMsg("Booking not found. Please refresh.", "Not Found");
+
+    v8m12StaffPayBusy = true;
+    showAdminToast("Verifying order #" + orderId + " with server...", "info");
+    try {
+        const rev = await v8m12StaffApi("/staff-pay-review", { booking: orderId });
+        if (rev.state === "PAID") {
+            showAdminToast("Order #" + orderId + " is already PAID!", "success");
+            return;
+        }
+        if (rev.state !== "READY" || !rev.amount) {
+            throw Object.assign(new Error(rev.state || "HOLD"), { state: rev.state || "HOLD" });
+        }
+
+        const okProceed = confirm(
+            "DIRECT ONLINE PAYMENT (CASHFREE QR / UPI)\n\n" +
+            "Order: #" + orderId + "\n" +
+            "Patient: " + (liveBk.patient_name || "Patient") + "\n" +
+            "Verified Payable Amount: ₹" + Number(rev.amount).toLocaleString("en-IN") + "\n\n" +
+            "Cashfree payment popup (UPI QR / Card) will open on this screen for the patient to pay. Once received, the booking will automatically turn PAID. Continue?"
+        );
+        if (!okProceed) return;
+
+        const CashfreeFn = await v8m12EnsureCashfreeSdk();
+        const started = await v8m12StaffApi("/staff-pay-start", { booking: orderId, expected: Number(rev.amount) });
+        if (started.state === "PAID") {
+            showAdminToast("Order #" + orderId + " is already PAID!", "success");
+            return;
+        }
+        if (started.state !== "ACTIVE" || !started.session) {
+            throw Object.assign(new Error(started.state || "HOLD"), { state: started.state || "HOLD" });
+        }
+
+        const cf = CashfreeFn({ mode: "production" });
+        await cf.checkout({ paymentSessionId: started.session, redirectTarget: "_modal" });
+
+        // Poll server status after checkout modal closes
+        showAdminToast("Checking live payment confirmation for #" + orderId + "...", "info");
+        let lastState = "WAITING";
+        for (let i = 0; i < 6; i++) {
+            const st = await v8m12StaffApi("/staff-pay-status", { booking: orderId });
+            lastState = st.state || "HOLD";
+            if (lastState === "PAID") {
+                showAdminToast("✅ Online Payment ₹" + Number(rev.amount).toLocaleString("en-IN") + " Verified & Marked PAID!", "success");
+                await showMsg(
+                    "Online Payment Confirmed!\n\nOrder: #" + orderId + "\nAmount Paid: ₹" + Number(rev.amount).toLocaleString("en-IN") + "\nStatus: PAID (Cashfree Verified)",
+                    "Payment Successful"
+                );
+                return;
+            }
+            if (["WAIT", "REFUND_REVIEW", "CLOSED_REVIEW"].includes(lastState)) break;
+            await new Promise(r => setTimeout(r, 2200));
+        }
+
+        if (lastState === "PENDING") {
+            await showMsg("Payment is pending confirmation from bank/UPI. Do NOT collect cash again — click Check Online Pay after 1 minute.", "Payment Pending");
+        } else if (lastState === "WAITING" || lastState === "ATTEMPT_ENDED") {
+            await showMsg("Payment not completed yet. If money was deducted from patient's UPI app, click Check Online Pay before retrying or taking cash.", "Payment Not Confirmed");
+        } else if (lastState === "REFUND_REVIEW" || lastState === "CLOSED_REVIEW") {
+            await showMsg("Payment requires centre/admin review (" + lastState + "). Do not collect cash again.", "Payment Review");
+        }
+    } catch (e) {
+        const code = e.state || e.message || "HOLD";
+        showAdminToast("Online pay blocked/failed: " + code, "error");
+        await showMsg(v8m12FriendlyError(code), "Online Payment");
+    } finally {
+        v8m12StaffPayBusy = false;
+    }
+};
+
+window.v8m12CheckStaffPayStatus = async function (orderId) {
+    if (v8m12StaffPayBusy) return;
+    if (!canManageSampleCollection()) return;
+    v8m12StaffPayBusy = true;
+    showAdminToast("Checking Cashfree payment status for #" + orderId + "...", "info");
+    try {
+        const st = await v8m12StaffApi("/staff-pay-status", { booking: orderId });
+        const s = st.state || "HOLD";
+        if (s === "PAID") {
+            showAdminToast("✅ Payment confirmed PAID for #" + orderId + "!", "success");
+            await showMsg("Payment for #" + orderId + " is verified PAID via Cashfree. Balance ₹0.", "Payment Confirmed");
+        } else if (s === "WAIT") {
+            showAdminToast("Previous attempt closed/expired. You can retry Online Pay or collect manually.", "info");
+            await showMsg("No payment was received on the expired session. Payment lock is cleared — you can start Online Pay again or collect Cash/UPI.", "Ready to Collect");
+        } else if (s === "PENDING" || s === "WAITING" || s === "ATTEMPT_ENDED") {
+            await showMsg("Online payment status: " + s + ". Wait for patient UPI confirmation or session expiry (~20 mins) before collecting again.", "Payment In Progress");
+        } else {
+            await showMsg("Status: " + s + ". Please verify with Super Admin / Cashfree dashboard before collecting.", "Payment Review");
+        }
+    } catch (e) {
+        showAdminToast("Status check failed: " + (e.state || e.message), "error");
+    } finally {
+        v8m12StaffPayBusy = false;
     }
 };
