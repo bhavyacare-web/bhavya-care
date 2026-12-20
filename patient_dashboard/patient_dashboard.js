@@ -4502,9 +4502,9 @@ function m5Fields(id,d) {
     const refund = !!(d.refund_status || d.refund_amount || d.refund_id);
     const bill = v8mBill(d);
     const eligible = valid && !refund && d.status === 'Confirmed' && d.payment_status === 'DUE' &&
-        d.booking_source === 'online' && d.pricing_tier === 'basic' && d.member_count === 1 &&
-        !d.is_clubbed_visit && !d.booked_for_other && !d.is_vip_pending_booking &&
-        !(d.wallet_used || d.wallet_discount || d.promo_discount || d.vip_discount || d.referral_discount || d.manual_discount) &&
+        d.booking_source === 'online' && ['basic','vip'].includes(String(d.pricing_tier || '').toLowerCase()) &&
+        Number.isSafeInteger(d.member_count) && d.member_count >= 1 && d.member_count <= 10 &&
+        !d.is_vip_pending_booking && !d.manual_discount &&
         Number.isSafeInteger(d.final_total) && d.final_total > 0 && d.final_total <= 100000;
     const receipt = valid && !pending && !refund && d.payment_gateway === 'Cashfree' &&
         bill.startsWith('PAID') && typeof d.cf_payment_id === 'string' && /^[1-9]\d{0,39}$/.test(d.cf_payment_id) ? d.cf_payment_id : '';
@@ -4627,7 +4627,8 @@ function renderV8m8PaymentHistory() {
             const modeTxt=b.fulfillment==='home'?'Home Collection (घर से सैंपल)':'Centre Visit (सेंटर विज़िट)';
             const slotTxt=typeof formatCleanCollectionSlot==='function'?formatCleanCollectionSlot(b):(b.slot||'');
             const fee=Number(b.collection_charge||0);
-            const testAmt=Math.max(0, amount-fee);
+            const wDisc=Number(b.wallet_used||0), pDisc=Number(b.promo_discount||0), rDisc=Number(b.referral_discount||0);
+            const testAmt=Number(b.subtotal||0)>0?Number(b.subtotal):Math.max(0, amount-fee+wDisc+pDisc+rDisc);
 
             const title=document.createElement('h3');
             title.style.cssText='margin:0 0 4px;font-size:17px;font-weight:800;color:#0056b3;';
@@ -4646,7 +4647,10 @@ function renderV8m8PaymentHistory() {
                 d.append(s1,s2);box.appendChild(d);
             }
             addRow('टेस्ट शुल्क (Tests):','₹'+testAmt.toLocaleString('en-IN'),false);
-            addRow('कलेक्शन शुल्क (Collection):',fee>0?'₹'+fee.toLocaleString('en-IN'):'FREE (₹0)',false);
+            addRow('कलेक्शन शुल्क (Collection):',fee>0?'₹'+fee.toLocaleString('en-IN'):(b.is_clubbed_visit?'FREE (Clubbed)':'FREE (₹0)'),false);
+            if(wDisc>0)addRow('वॉलेट छूट (Wallet):','-₹'+wDisc.toLocaleString('en-IN'),false);
+            if(pDisc>0)addRow('प्रोमो छूट (Promo):','-₹'+pDisc.toLocaleString('en-IN'),false);
+            if(rDisc>0)addRow('रेफ़रल छूट (Referral):','-₹'+rDisc.toLocaleString('en-IN'),false);
             addRow('कुल ऑनलाइन भुगतान (Pay Online):','₹'+amount.toLocaleString('en-IN'),true);
 
             const note=document.createElement('div');
