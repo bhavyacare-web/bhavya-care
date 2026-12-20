@@ -1386,7 +1386,8 @@ function buildBookingRowHtml(b, isCampView = false) {
     // Step 2 (Confirmed): ONLY Sample Collected (+ Bill / Mark Paid / Cancel / WA Slot)
     // Step 3 (Sample Collected / Completed): ONLY Upload / Manage Report (+ Bill / Mark Paid / WA Sample or Report)
     let actionBtns = [];
-    actionBtns.push(`<button class="btn-act btn-bill" onclick="openAdminBillPreview('${escapeHtml(b.docId)}')"><i class="fas fa-file-invoice"></i> Bill</button>`);
+    actionBtns.push(`<button class="btn-act btn-bill" onclick="openAdminBillPreview('${escapeHtml(b.docId)}')"><i class="fas fa-file-invoice"></i> Bill</button>
+                    ${v8m11RefundActionHtml("lab", b.docId, b)}`);
 
     if (canCollectSample && isPending) {
         actionBtns.push(`<button class="btn-act btn-blue" onclick="updateOrderStatus('${escapeHtml(b.docId)}', 'Confirmed')"><i class="fas fa-check"></i> ${isCampView ? "Confirm Camp" : "1. Confirm Booking"}</button>`);
@@ -1978,7 +1979,11 @@ function v8mBill(row) {
     const paid = ["PAID","COMPLETE","COMPLETED","VERIFIED"].includes(status);
     const method = String(row.cashfree_method || row.payment_method || "").trim();
     const label = ["UPI","Cash","Card","Net Banking","Wallet"].includes(method) ? method : "";
-    if (!Number.isFinite(total) || total < 0 || row.refund_status || row.payment_lock ||
+    if (row.refund_status) {
+        const rs = String(row.refund_status).trim().toUpperCase();
+        return rs === "SUCCESS" ? "REFUNDED" : ("REFUND " + rs);
+    }
+    if (!Number.isFinite(total) || total < 0 || row.payment_lock ||
         (gateway && (!paid || !row.cf_payment_id || !row.cf_order_id ||
         row.payment_gateway !== "Cashfree" || row.cashfree_paid_inr !== total))) return "REVIEW";
     if (paid) return "PAID" + (label ? " · " + label : "");
@@ -1990,9 +1995,11 @@ function v8mBalance(bill, total) {
     const due = bill === "DUE";
     const color = paid ? "#04634d" : "#8a4808";
     const amount = Number(total).toLocaleString("en-IN",{maximumFractionDigits:2});
+    const refunded = bill.startsWith("REFUND");
     const detail = paid ? "Paid ₹" + amount + bill.slice(4) : due ? "Payment due" :
+        refunded ? (bill === "REFUNDED" ? "Refunded ₹" + amount : "Refund " + bill.slice(7) + " · ₹" + amount) :
         bill === "CANCELLED" ? "Booking cancelled" : "Check payment with centre";
-    const right = paid ? "Balance ₹0" : due ? "Balance ₹" + amount : "Do not pay";
+    const right = paid ? "Balance ₹0" : due ? "Balance ₹" + amount : refunded ? bill : "Do not pay";
     return `<div style="display:flex;gap:6px 12px;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:8px 10px;margin-top:7px;border-radius:8px;font-size:12px;line-height:1.5;font-weight:700;background:${paid ? '#e7f7f1' : '#fff5e2'};color:${color}"><span>${detail}</span><strong>${right}</strong></div>`;
 }
 
@@ -3334,7 +3341,7 @@ function renderVipTable() {
             ? `<span class="badge b-completed">Active (6M)</span>`
             : (st === "expired"
                 ? `<span class="badge b-cancelled" style="background:#f1f5f9; color:#475569;">Expired (6M)</span>`
-                : (st === "rejected" ? `<span class="badge b-cancelled">Rejected</span>` : `<span class="badge b-pending">Pending</span>`));
+                : (st === "refunded" ? `<span class="badge b-cancelled">Refunded</span>` : (st === "rejected" ? `<span class="badge b-cancelled">Rejected</span>` : `<span class="badge b-pending">Pending</span>`)));
 
         const members = Array.isArray(v.members) ? v.members.join(", ") : (v.patient_name || "-");
         const mCount = Number(v.member_count || (Array.isArray(v.members) ? v.members.length : 1));
@@ -3360,8 +3367,9 @@ function renderVipTable() {
         } else if (st === "expired") {
             actBtn = `<small style="color:#64748b;">Auto-converted to Basic</small><br><button class="btn-act btn-gold" style="margin-top:4px;" onclick="openDirectVipModal('${escapeHtml(v.uid)}')"><i class="fas fa-redo"></i> Renew VIP (6M)</button>`;
         } else {
-            actBtn = `<small style="color:#64748b;">${escapeHtml(v.admin_remarks || "Rejected")}</small><br><button class="btn-act btn-gold" style="margin-top:4px;" onclick="openDirectVipModal('${escapeHtml(v.uid)}')">Grant VIP</button>`;
+            actBtn = `<small style="color:#64748b;">${escapeHtml(v.admin_remarks || (st === "refunded" ? "Refunded" : "Rejected"))}</small><br><button class="btn-act btn-gold" style="margin-top:4px;" onclick="openDirectVipModal('${escapeHtml(v.uid)}')">Grant VIP</button>`;
         }
+        actBtn += v8m11RefundActionHtml("vip_new", v.uid, v);
 
         const codeInfo = v.promo_code_used
             ? `Promo: <b>${escapeHtml(v.promo_code_used)}</b>`
@@ -3434,8 +3442,8 @@ function renderVipEditRequestsTable() {
     tbody.innerHTML = filtered.map(r => {
         const isAddNew = String(r.request_type || "").toLowerCase() === "add_vip_member";
         const st = String(r.status || "pending").toLowerCase();
-        const badgeCls = st === "approved" ? "b-completed" : (st === "rejected" ? "b-cancelled" : "b-pending");
-        const stLabel = st === "approved" ? (isAddNew ? "Approved & Added ✓" : "Accepted & Applied") : (st === "rejected" ? "Rejected" : "Pending");
+        const badgeCls = st === "approved" ? "b-completed" : ((st === "rejected" || st === "refunded") ? "b-cancelled" : "b-pending");
+        const stLabel = st === "approved" ? (isAddNew ? "Approved & Added ✓" : "Accepted & Applied") : (st === "refunded" ? "Refunded" : (st === "rejected" ? "Rejected" : "Pending"));
 
         const cleanMob = String(r.mobile || "").replace(/\D/g, "").slice(-10);
         const callBtn = cleanMob.length === 10
@@ -3464,9 +3472,9 @@ function renderVipEditRequestsTable() {
                     <small>${escapeHtml(oldMeta)}</small>
                </div>`;
 
-        const actionHtml = st === "pending"
+        const actionHtml = (st === "pending"
             ? `<button class="btn-act btn-green btn-full" onclick="openVipEditReviewModal('${escapeHtml(r.docId)}')"><i class="fas fa-check-double"></i> ${isAddNew ? "Review & Add Member" : "Review / Accept & Apply"}</button>`
-            : `<small style="color:#64748b;">${escapeHtml(r.admin_remarks || (st === "approved" ? "Applied" : "Rejected"))}</small>${r.handled_by ? `<br><small style="color:#94a3b8;">By: ${escapeHtml(r.handled_by)}</small>` : ""}`;
+            : `<small style="color:#64748b;">${escapeHtml(r.admin_remarks || (st === "approved" ? "Applied" : (st === "refunded" ? "Refunded" : "Rejected")))}</small>${r.handled_by ? `<br><small style="color:#94a3b8;">By: ${escapeHtml(r.handled_by)}</small>` : ""}`) + (isAddNew ? v8m11RefundActionHtml("vip_add", r.docId, r) : "");
 
         return `
         <tr>
@@ -6189,6 +6197,7 @@ async function openSuperSearchProfile(key, keepFilter = false) {
                 ${b.rating ? `<div style="margin-top:4px; font-size:11.5px; color:#b45309; font-weight:700;">⭐ Rated ${b.rating}/5 ${b.feedback ? `— "${escapeHtml(b.feedback)}"` : ""}</div>` : ""}
                 <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
                     <button type="button" class="btn-act btn-bill" onclick="openAdminBillPreview('${escapeHtml(b.docId)}')"><i class="fas fa-file-invoice"></i> View Bill</button>
+                    ${v8m11RefundActionHtml("lab", b.docId, b)}
                     ${repUrls.map((u, i) => `<a href="${escapeHtml(u)}" target="_blank" class="btn-act btn-green"><i class="fas fa-file-pdf"></i> Report ${repUrls.length > 1 ? i + 1 : "PDF"}</a>`).join("")}
                     ${(v8mCanCollect(b) && canBook && canManageSampleCollection()) ? `<button type="button" class="btn-act btn-amber" onclick="markOrderPaid('${escapeHtml(b.docId)}'); setTimeout(() => openSuperSearchProfile('${escapeHtml(key).replace(/'/g, "\\'")}', true), 450);"><i class="fas fa-rupee-sign"></i> Mark Paid</button>` : ""}
                 </div>
@@ -6448,3 +6457,160 @@ async function waV7AAutoConfirm(orderId){
         }finally{clearTimeout(timer);}
     }catch{showAdminToast("Booking saved. WhatsApp outcome not verified. Check inbox before retrying.", "error");}
 }
+
+// =======================================================
+// V8M.11 SUPER ADMIN DIRECT REFUND (CASHFREE | BLOCKED ON COMPLETED ORDERS)
+// =======================================================
+const V8M11_EDGE = "https://bhavya-v8m-edge-979254809111.asia-south1.run.app";
+let v8m11RefundBusy = false;
+
+function v8m11HasUploadedReport(row) {
+    if (!row) return false;
+    if (String(row.report_url || "").trim()) return true;
+    if (Array.isArray(row.report_pdf) && row.report_pdf.length > 0) return true;
+    if (Array.isArray(row.report_urls) && row.report_urls.length > 0) return true;
+    return false;
+}
+
+function v8m11RefundActionHtml(kind, targetId, row) {
+    if (!row || currentStaff.role !== "super_admin") return "";
+    const safeKind = escapeHtml(kind);
+    const safeTarget = escapeHtml(targetId);
+
+    if (row.refund_status) {
+        const rs = String(row.refund_status).trim().toUpperCase();
+        const rAmt = Number(row.refund_amount || row.cashfree_paid_inr || 0);
+        if (rs === "SUCCESS") {
+            const arnTip = row.refund_arn ? (" | ARN: " + escapeHtml(row.refund_arn)) : "";
+            return '<span class="badge b-completed" style="background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;" title="Cashfree Refund ID: ' + escapeHtml(row.refund_id || "") + arnTip + '"><i class="fas fa-undo"></i> Refunded ₹' + rAmt.toLocaleString("en-IN") + '</span>';
+        }
+        return '<button type="button" class="btn-act btn-amber" onclick="v8m11CheckRefundStatus(\'' + safeKind + '\', \'' + safeTarget + '\')"><i class="fas fa-sync-alt"></i> Refund ' + escapeHtml(rs) + ' (Check)</button>';
+    }
+
+    if (row.payment_gateway !== "Cashfree") return "";
+    if (String(row.payment_status || "").trim().toUpperCase() !== "PAID") return "";
+    const cfOrderId = String(row.cf_order_id || "");
+    const cfPayId = String(row.cf_payment_id || "");
+    const paidInr = Number(row.cashfree_paid_inr || 0);
+    if (!cfOrderId || !cfPayId || !Number.isSafeInteger(paidInr) || paidInr <= 0 || row.payment_lock) return "";
+
+    if (kind === "lab") {
+        const st = String(row.status || "").toLowerCase();
+        if (st.includes("complete") || v8m11HasUploadedReport(row)) return "";
+    } else if (kind === "vip_new") {
+        const st = String(row.status || "").toLowerCase();
+        if (st === "expired" || st === "refunded") return "";
+    } else if (kind === "vip_add") {
+        if (String(row.status || "").toLowerCase() === "refunded") return "";
+    }
+
+    return '<button type="button" class="btn-act btn-red" style="background:#fff1f2;color:#be123c;border:1.5px solid #fda4af;" onclick="v8m11InitiateRefund(\'' + safeKind + '\', \'' + safeTarget + '\', ' + paidInr + ')"><i class="fas fa-undo-alt"></i> Refund ₹' + paidInr.toLocaleString("en-IN") + '</button>';
+}
+
+async function v8m11AdminApi(route, payload) {
+    const user = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
+    if (!user) throw new Error("LOGIN");
+    const token = await user.getIdToken(true);
+    const res = await fetch(V8M11_EDGE + route, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify(payload),
+        cache: "no-store",
+        credentials: "omit"
+    });
+    let data = {};
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok) {
+        const err = new Error(data.state || ("HTTP_" + res.status));
+        err.state = data.state || "HOLD";
+        throw err;
+    }
+    return data;
+}
+
+window.v8m11InitiateRefund = async function (kind, targetId, paidInr) {
+    if (v8m11RefundBusy) return;
+    if (currentStaff.role !== "super_admin") {
+        return showMsg("Only Super Admin can initiate Cashfree refunds.", "Access Denied");
+    }
+
+    if (kind === "lab") {
+        const liveBk = allBookings.find(b => b.docId === targetId || b.order_id === targetId);
+        if (liveBk && (String(liveBk.status || "").toLowerCase().includes("complete") || v8m11HasUploadedReport(liveBk))) {
+            return showMsg("Completed orders (or orders with uploaded reports) cannot be refunded.", "Completed Order Locked");
+        }
+    }
+
+    const rawReason = prompt("Enter Refund Reason for #" + targetId + " (₹" + Number(paidInr).toLocaleString("en-IN") + "):", "Slot unavailable / Patient requested cancellation");
+    if (rawReason === null) return;
+    const reason = String(rawReason || "").trim();
+    if (reason.length < 3 || reason.length > 120) {
+        return showMsg("Please enter a valid refund reason (3 to 120 characters).", "Invalid Reason");
+    }
+
+    const label = kind === "lab" ? ("Lab Order #" + targetId) : (kind === "vip_new" ? "VIP Membership (" + targetId + ")" : "VIP Add-Member (" + targetId + ")");
+    const okConfirm = confirm(
+        "CONFIRM CASHFREE REFUND (SUPER ADMIN)\n\n" +
+        "Target: " + label + "\n" +
+        "Refund Amount: ₹" + Number(paidInr).toLocaleString("en-IN") + "\n" +
+        "Reason: " + reason + "\n\n" +
+        "This will trigger a real Cashfree refund to the patient's original payment source and cancel the order/VIP benefit. Continue?"
+    );
+    if (!okConfirm) return;
+
+    v8m11RefundBusy = true;
+    showAdminToast("Initiating Cashfree refund for " + label + "...", "info");
+    try {
+        const out = await v8m11AdminApi("/admin-refund", {
+            kind: kind,
+            target: targetId,
+            expected: Number(paidInr),
+            reason: reason
+        });
+        const arnTxt = out.refund_arn ? ("\nBank ARN: " + out.refund_arn) : "";
+        showAdminToast("Cashfree Refund " + (out.refund_status || "PENDING") + " (₹" + Number(out.refund_amount || paidInr).toLocaleString("en-IN") + ")", "success");
+        await showMsg(
+            "Cashfree Refund Initiated!\n\n" +
+            "Status: " + (out.refund_status || out.state) + "\n" +
+            "Amount: ₹" + Number(out.refund_amount || paidInr).toLocaleString("en-IN") + "\n" +
+            "Refund ID: " + (out.refund_id || "-") + arnTxt,
+            "Refund Submitted"
+        );
+    } catch (e) {
+        const code = e.state || e.message || "HOLD";
+        const friendly = {
+            COMPLETED_ORDER_LOCKED: "Order is already Completed (or report uploaded). Refund is strictly blocked.",
+            VIP_BENEFIT_USED: "Complimentary VIP package has already been claimed by a member. Refund blocked.",
+            ALREADY_REFUNDED: "A refund already exists for this payment.",
+            NOT_CASHFREE_PAID: "Only verified Cashfree online payments can be refunded here.",
+            FORBIDDEN: "Only Super Admin is authorized for direct refunds."
+        }[code] || ("Could not complete refund (" + code + "). Check Cashfree dashboard or retry.");
+        showAdminToast("Refund blocked/failed: " + code, "error");
+        await showMsg(friendly, "Refund Not Processed");
+    } finally {
+        v8m11RefundBusy = false;
+    }
+};
+
+window.v8m11CheckRefundStatus = async function (kind, targetId) {
+    if (v8m11RefundBusy) return;
+    if (currentStaff.role !== "super_admin") return;
+    v8m11RefundBusy = true;
+    showAdminToast("Checking live Cashfree refund status...", "info");
+    try {
+        const out = await v8m11AdminApi("/admin-refund-status", { kind: kind, target: targetId });
+        const arnTxt = out.refund_arn ? ("\nBank ARN: " + out.refund_arn) : "";
+        showAdminToast("Refund Status: " + (out.refund_status || out.state), out.state === "REFUNDED" ? "success" : "info");
+        await showMsg(
+            "Live Cashfree Refund Status\n\n" +
+            "Status: " + (out.refund_status || out.state) + "\n" +
+            "Amount: ₹" + Number(out.refund_amount || 0).toLocaleString("en-IN") + "\n" +
+            "Refund ID: " + (out.refund_id || "-") + arnTxt,
+            "Refund Status"
+        );
+    } catch (e) {
+        showAdminToast("Status check failed: " + (e.state || e.message), "error");
+    } finally {
+        v8m11RefundBusy = false;
+    }
+};
