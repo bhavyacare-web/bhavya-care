@@ -2690,6 +2690,20 @@ function v8mBalance(bill, total, locked=false) {
     return `<div style="display:flex;gap:6px 12px;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:8px 10px;margin-top:7px;border-radius:8px;font-size:12px;line-height:1.5;font-weight:700;background:${paid ? '#e7f7f1' : '#fff5e2'};color:${color}"><span>${detail}</span><strong>${right}</strong></div>`;
 }
 
+// V8M.8F | Block direct patient self-cancel on PAID, locked, refund or gateway bookings.
+function isV8m8CancelBlocked(row) {
+    if (!row || typeof row !== "object") return true;
+    const isNormalized = Object.prototype.hasOwnProperty.call(row, "billLabel");
+    const bill = isNormalized ? String(row.billLabel || "") : v8mBill(row);
+    const paySt = String(row.payment_status || "").trim().toLowerCase();
+    const hasLock = !!(row.m5Lock || Object.prototype.hasOwnProperty.call(row, "payment_lock"));
+    const hasRefund = !!(row.m5Refund || row.refund_status || row.refund_id || row.refund_amount);
+    const hasGateway = !!(row.m5Receipt || row.payment_gateway || row.cf_payment_id || row.cf_order_id || row.cashfree_method || row.payment_id || /cashfree|online/i.test(String(row.payment_mode || "")));
+    const isPaid = bill.startsWith("PAID") || ["paid", "complete", "completed", "verified"].includes(paySt);
+    const isReview = bill === "REVIEW";
+    return hasLock || hasRefund || hasGateway || isPaid || isReview;
+}
+
 function normalizeBookingDoc(docId, d) {
     const items = Array.isArray(d.cart_items) ? d.cart_items : [];
     const labNames = [...new Set(items.map(i => i.selected_lab_name || i.lab_name).filter(Boolean))];
@@ -3283,9 +3297,36 @@ function renderBookingCards(bookings) {
             }
         }
 
-        let cancelBtnHtml = (!isComplete && !safeStatus.includes("cancel") && !safeStatus.includes("sample"))
-            ? `<button onclick="openCancelModal('${safeOrderIdEsc}')" style="background:var(--danger-light); color:var(--danger); border:1px solid var(--danger); padding:10px; border-radius:10px; font-size:12px; font-weight:bold; cursor:pointer; margin-top:9px; width:100%;">Cancel This Booking</button>`
-            : "";
+        let manageBookingHtml = "";
+        if (!isComplete && !safeStatus.includes("cancel") && !safeStatus.includes("sample") && !bk.m5Lock) {
+            const cancelBlocked = isV8m8CancelBlocked(bk);
+            const waCancelText = encodeURIComponent(`Hello Bhavya Diagnostics, I need help with cancellation/refund for Order #${bk.order_id}.`);
+            const cancelInnerHtml = cancelBlocked
+                ? `<div style="margin-top:${rescheduleBtnHtml ? "10px" : "0"}; padding:10px 11px; background:#fffbeb; border:1px solid #fde68a; border-radius:9px; font-size:11.5px; color:#92400e; line-height:1.5;">
+                        <div style="font-weight:800; margin-bottom:4px;"><i class="fas fa-shield-alt"></i> भुगतान हो चुका है / समीक्षा में है (Direct Cancel Closed)</div>
+                        <div>ऑनलाइन या सत्यापित भुगतान वाली बुकिंग सीधे रद्द नहीं की जा सकती। कैंसल या रिफंड के लिए सेंटर से संपर्क करें:</div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+                            <a href="tel:8950112467" style="flex:1; min-width:120px; text-align:center; background:#ffffff; color:#0056b3; border:1px solid #93c5fd; padding:7px 10px; border-radius:8px; font-weight:800; font-size:11.5px; text-decoration:none;"><i class="fas fa-phone-alt"></i> Call 89501 12467</a>
+                            <a href="https://wa.me/918950112467?text=${waCancelText}" target="_blank" rel="noopener noreferrer" style="flex:1; min-width:120px; text-align:center; background:#ecfdf5; color:#059669; border:1px solid #86efac; padding:7px 10px; border-radius:8px; font-weight:800; font-size:11.5px; text-decoration:none;"><i class="fab fa-whatsapp"></i> WhatsApp Support</a>
+                        </div>
+                   </div>`
+                : `<div style="${rescheduleBtnHtml ? "margin-top:10px; padding-top:10px; border-top:1px dashed #e2e8f0;" : ""}">
+                        <button type="button" onclick="openCancelModal('${safeOrderIdEsc}')" style="background:#ffffff; color:#dc2626; border:1px solid #fecaca; padding:8px 12px; border-radius:8px; font-size:11.5px; font-weight:700; cursor:pointer; width:100%;">
+                            <i class="fas fa-ban"></i> Cancel Booking (बुकिंग रद्द करें)
+                        </button>
+                   </div>`;
+            manageBookingHtml = `
+                <details style="margin-top:10px; border:1px solid #e2e8f0; border-radius:10px; background:#f8fafc; overflow:hidden;">
+                    <summary style="cursor:pointer; padding:9px 12px; font-size:12px; font-weight:700; color:#475569; display:flex; align-items:center; justify-content:space-between; list-style:none;">
+                        <span><i class="fas fa-sliders-h" style="color:#64748b; margin-right:6px;"></i> Manage Booking (तारीख बदलें / रद्द करें)</span>
+                        <span style="font-size:10.5px; color:#64748b;">▼</span>
+                    </summary>
+                    <div style="padding:10px 12px 12px; border-top:1px solid #e2e8f0; background:#ffffff;">
+                        ${rescheduleBtnHtml}
+                        ${cancelInnerHtml}
+                    </div>
+                </details>`;
+        }
 
         let rateBtnHtml = "";
         if (isComplete) {
@@ -3337,7 +3378,7 @@ function renderBookingCards(bookings) {
                 ${v8mBalance(payStatus, bk.final_payable, bk.m5Lock)}
             </div>
             ${m5Panel(bk)}
-            ${utilityRowHtml}${bk.m5Lock ? "" : rescheduleBtnHtml}${reportSectionHtml}${bk.m5Lock ? "" : cancelBtnHtml}${rateBtnHtml}
+            ${utilityRowHtml}${manageBookingHtml}${reportSectionHtml}${rateBtnHtml}
         </div>`;
     });
     container.innerHTML = cardsHtml;
@@ -3707,6 +3748,11 @@ async function submitRetestRequest() {
 }
 
 function openCancelModal(orderId) {
+    const bk = globalBookingsData.find(b => normalizeOrderId(b.order_id) === normalizeOrderId(orderId));
+    if (bk && isV8m8CancelBlocked(bk)) {
+        showToast("भुगतान हो चुकी या समीक्षाधीन बुकिंग सीधे रद्द नहीं की जा सकती। कृपया 89501 12467 पर संपर्क करें।", "error");
+        return;
+    }
     document.getElementById("cancelOrderIdHidden").value = orderId;
     document.getElementById("cancelReasonInput").value = "";
     document.getElementById("cancel-order-modal").style.display = "block";
@@ -3732,6 +3778,7 @@ async function submitCancelOrder() {
         const st = String(oData.status || "").toLowerCase();
         if (st.includes("complete")) throw new Error("Completed orders cannot be cancelled.");
         if (st.includes("cancel")) throw new Error("Order is already cancelled.");
+        if (isV8m8CancelBlocked(oData)) throw new Error("Paid or payment-locked bookings cannot be cancelled directly. Please call 89501 12467 for cancellation/refund.");
 
         await orderRef.update({
             status: "Cancelled",
