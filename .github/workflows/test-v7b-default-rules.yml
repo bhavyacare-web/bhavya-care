@@ -486,7 +486,7 @@ jobs:
               }
             }
           }
-RULES
+          RULES
           cat > test.cjs <<'TEST'
           const fs = require('node:fs');
           const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
