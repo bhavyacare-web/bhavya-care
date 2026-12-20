@@ -1,0 +1,579 @@
+name: V7B Revised Default Rules - Emulator Test Only
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rules-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Test isolated demo database (no deployment)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v7b-rules-test"
+          cd "$RUNNER_TEMP/v7b-rules-test"
+          unset GOOGLE_APPLICATION_CREDENTIALS FIREBASE_TOKEN FIREBASE_CONFIG
+          cat > firebase.json <<'JSON'
+          {"firestore":{"rules":"firestore.rules"},"emulators":{"firestore":{"host":"127.0.0.1","port":8080},"ui":{"enabled":false},"singleProjectMode":true}}
+          JSON
+          cat > firestore.rules <<'RULES'
+          rules_version = '2';
+          service cloud.firestore {
+            match /databases/{database}/documents {
+          
+              function isSuperAdmin() {
+                return request.auth != null && request.auth.token.email != null && (
+                  request.auth.token.email.lower() in [
+                    'admin@bhavyadiagnostics.com',
+                    'contact@bhavyadiagnostics.com',
+                    'diagnosticsbhavya@gmail.com'
+                  ] || (
+                    exists(/databases/$(database)/documents/admin_roles/$(request.auth.token.email.lower())) &&
+                    get(/databases/$(database)/documents/admin_roles/$(request.auth.token.email.lower())).data.get('status', 'active') != 'inactive' &&
+                    get(/databases/$(database)/documents/admin_roles/$(request.auth.token.email.lower())).data.get('role', '') == 'super_admin'
+                  )
+                );
+              }
+          
+              function isAdminOrStaff() {
+                return isSuperAdmin() || (
+                  request.auth != null && request.auth.token.email != null &&
+                  exists(/databases/$(database)/documents/admin_roles/$(request.auth.token.email.lower())) &&
+                  get(/databases/$(database)/documents/admin_roles/$(request.auth.token.email.lower())).data.get('status', 'active') != 'inactive'
+                );
+              }
+          
+              function staffRole() {
+                return isSuperAdmin() ? 'super_admin' : (
+                  request.auth != null && request.auth.token.email != null &&
+                  exists(/databases/$(database)/documents/admin_roles/$(request.auth.token.email.lower())) &&
+                  get(/databases/$(database)/documents/admin_roles/$(request.auth.token.email.lower())).data.get('status', 'active') != 'inactive'
+                    ? get(/databases/$(database)/documents/admin_roles/$(request.auth.token.email.lower())).data.get('role', '')
+                    : ''
+                );
+              }
+          
+              function isBookingAdmin() {
+                return staffRole() in ['super_admin', 'booking_staff'];
+              }
+          
+              function isCollectionStaff() {
+                return staffRole() in ['super_admin', 'booking_staff', 'phlebo_staff'];
+              }
+          
+              function isOwnIndianMobile(docMobile) {
+                return request.auth != null
+                  && request.auth.token.phone_number != null
+                  && request.auth.token.phone_number.size() == 13
+                  && docMobile in [
+                    request.auth.token.phone_number,
+                    request.auth.token.phone_number[1:13],
+                    request.auth.token.phone_number[3:13]
+                  ];
+              }
+          
+              // Strict DPDP + Anti-Self-VIP Lock + Active VIP & Wallet Guard (Supports 6-Month Auto-Expiry to Basic)
+              match /patients/{uid} {
+                function activeVipProtected() {
+                  let stayingVip = resource.data.get('current_plan_status', 'basic') == 'vip' &&
+                    request.resource.data.get('current_plan_status', 'basic') == 'vip';
+                  let changed = request.resource.data.diff(resource.data).affectedKeys();
+                  let maxQuota = resource.data.get('vip_member_count', 0);
+                  return !stayingVip || (
+                    !changed.hasAny(['vipMembers', 'vip_member_count', 'vip_entitlements', 'vip_details', 'vip_b2b_cost']) &&
+                    request.resource.data.get('vip_blood_pkg_remaining', 0) >= 0 &&
+                    request.resource.data.get('vip_blood_pkg_remaining', 0) <= maxQuota &&
+                    request.resource.data.get('vip_ecg_pft_pkg_remaining', 0) >= 0 &&
+                    request.resource.data.get('vip_ecg_pft_pkg_remaining', 0) <= maxQuota
+                  );
+                }
+          
+                // V8M.10B.2H temporary financial review.
+                function walletUpdateSafe() {
+                  return !request.resource.data.diff(resource.data).affectedKeys()
+                    .hasAny(['current_wallet_balance','wallet_balance','welcome_bonus_credited']);
+                }
+                // Preserve the existing registration workflow. Initial wallet credits
+                // are held for review and are not usable while this rule is active.
+                function walletInitSafe() {
+                  let a = request.resource.data.get('current_wallet_balance', 0);
+                  let b = request.resource.data.get('wallet_balance', 0);
+                  return a == b && a in [0,100];
+                }
+          
+                allow read: if request.auth != null && (request.auth.uid == uid || isAdminOrStaff());
+          
+                allow create: if walletInitSafe() && (isAdminOrStaff() || (
+                  request.auth != null &&
+                  request.auth.uid == uid &&
+                  request.resource.data.get('current_plan_status', 'basic') != 'vip' &&
+                  request.resource.data.get('plan', 'basic') != 'vip' &&
+                  request.resource.data.get('isVip', false) != true &&
+                  request.resource.data.get('withdraw', 'inactive') != 'active' &&
+                  request.resource.data.get('current_wallet_balance', 0) >= 0 &&
+                  request.resource.data.get('current_wallet_balance', 0) <= 100 &&
+                  request.resource.data.get('wallet_balance', 0) >= 0 &&
+                  request.resource.data.get('wallet_balance', 0) <= 100
+                ));
+          
+                allow update: if walletUpdateSafe() && (isAdminOrStaff() || (
+                  request.auth != null &&
+                  request.auth.uid == uid &&
+                  (request.resource.data.get('current_plan_status', 'basic') != 'vip' || resource.data.get('current_plan_status', 'basic') == 'vip') &&
+                  (request.resource.data.get('plan', 'basic') != 'vip' || resource.data.get('plan', 'basic') == 'vip') &&
+                  (request.resource.data.get('isVip', false) != true || resource.data.get('isVip', false) == true) &&
+                  (request.resource.data.get('withdraw', 'inactive') != 'active' || resource.data.get('withdraw', 'inactive') == 'active') &&
+                  (resource.data.get('status', 'active') != 'blocked' || request.resource.data.get('status', 'active') == 'blocked') &&
+                  activeVipProtected()
+                ));
+          
+                allow delete: if false; // Preserve patient balances for review.
+          
+                // Saved Family Members Subcollection
+                match /members/{memberId} {
+                  allow read, create, update, delete: if request.auth != null && (request.auth.uid == uid || isAdminOrStaff());
+                }
+          
+                // Saved Collection Addresses Subcollection
+                match /addresses/{addrId} {
+                  allow read, create, update, delete: if request.auth != null && (request.auth.uid == uid || isAdminOrStaff());
+                }
+              }
+          
+              // DPDP-Safe Referral Lookup: Anti-Hijack Update Lock
+              match /referral_codes/{codeId} {
+                allow get: if true;
+                allow list: if isAdminOrStaff();
+                allow create: if request.auth != null && (
+                  request.resource.data.uid == request.auth.uid || isAdminOrStaff()
+                );
+                allow update: if isAdminOrStaff() || (
+                  request.auth != null &&
+                  resource.data.uid == request.auth.uid &&
+                  request.resource.data.uid == request.auth.uid
+                );
+                allow delete: if isSuperAdmin();
+              }
+          
+              // Bookings: Normal + Admin Registered Booking + 30-Min Reschedule + Cancel + Rating + Mobile Auto-Link
+              match /bookings/{orderId} {
+                // V8M.2C. Only the server writes gateway references and refund state.
+                function walletFree(row) {
+                  return row.get('wallet_used', 0) == 0 &&
+                    row.get('wallet_discount', 0) == 0 &&
+                    row.get('wallet_deducted', 0) == 0 &&
+                    row.get('wallet_amount', 0) == 0;
+                }
+                function serverFields() {
+                  return ['payment_gateway','cf_payment_id','cf_order_id','payment_id','cashfree_method',
+                          'cashfree_paid_inr','cashfree_verified_at','payment_lock','refund_status',
+                          'refund_id','refund_amount','payment_session_id','payment_verified_at'];
+                }
+                function paymentUnchanged() {
+                  let changed = request.resource.data.diff(resource.data).affectedKeys();
+                  return !changed.hasAny(serverFields()) &&
+                    (!resource.data.keys().hasAny(serverFields()) ||
+                     !changed.hasAny(['payment_status','payment_method','payment_mode','paid_marked_by',
+                      'order_id','uid','mobile','final_total','subtotal','total_basic','collection_charge',
+                      'pricing_tier','wallet_used','wallet_discount','promo_discount','referral_discount',
+                      'vip_discount','manual_discount','total_discount','cart_items','fulfillment']));
+                }
+                function isPhleboBookingUpdate() {
+                  let ch = request.resource.data.diff(resource.data).affectedKeys();
+                  let nextSt = request.resource.data.get('status', '');
+                  let stOk = !ch.hasAny(['status']) || (
+                    (resource.data.get('status', '') == 'Pending' && nextSt == 'Confirmed') ||
+                    (resource.data.get('status', '') == 'Confirmed' && nextSt == 'Sample Collected')
+                  );
+                  let payOk = !ch.hasAny(['payment_status']) || (
+                    resource.data.get('payment_status', '') == 'DUE' &&
+                    request.resource.data.get('payment_status', '') == 'PAID'
+                  );
+                  return staffRole() == 'phlebo_staff' &&
+                    ch.hasOnly(['status','updated_by','updated_at','confirmed_by','confirmed_at',
+                                'payment_status','payment_method','paid_marked_by',
+                                'sample_collected_by','sample_marked_by','sample_note','sample_collected_at',
+                                'wa_payment_at','wa_payment_amount','wa_payment_mode']) &&
+                    stOk && payOk;
+                }
+          
+                function isReportBookingUpdate() {
+                  let ch = request.resource.data.diff(resource.data).affectedKeys();
+                  let stOk = !ch.hasAny(['status']) || (
+                    resource.data.get('status', '') in ['Sample Collected', 'Completed'] &&
+                    request.resource.data.get('status', '') == 'Completed'
+                  );
+                  return staffRole() == 'report_staff' &&
+                    ch.hasOnly(['status','lab_cost','report_url','report_pdf','report_urls','hand_reports',
+                                'report_uploaded_by','completed_at','updated_at','wa_report_at',
+                                'referral_bonus_credited','referral_credited_at','retest_status','retest_report_url','retest_completed_at']) &&
+                    stOk;
+                }
+          
+                allow create: if walletFree(request.resource.data) && !request.resource.data.keys().hasAny(serverFields()) &&
+                  (isCollectionStaff() || (
+                  !request.resource.data.keys().hasAny(['payment_method','wa_payment_at','wa_payment_amount',
+                    'wa_payment_mode','wa_sample_at','wa_report_at']) &&
+                  request.auth != null &&
+                  request.resource.data.uid == request.auth.uid &&
+                  request.resource.data.order_id == orderId &&
+                  request.resource.data.status == 'Pending' &&
+                  request.resource.data.payment_status == 'DUE' &&
+                  request.resource.data.get('report_url', '') == '' &&
+                  request.resource.data.get('report_pdf', '') == '' &&
+                  request.resource.data.get('report_urls', []) == [] &&
+                  !request.resource.data.keys().hasAny(['confirmed_at','confirmed_by','booked_by_admin','booked_by_staff','paid_marked_by']) &&
+                  request.resource.data.created_at == request.time
+                ));
+          
+                allow read: if isAdminOrStaff() || (
+                  request.auth != null && (
+                    resource.data.uid == request.auth.uid ||
+                    isOwnIndianMobile(resource.data.mobile)
+                  )
+                );
+          
+                function isVipRevertBookingUpdate() {
+                  let ch = request.resource.data.diff(resource.data).affectedKeys();
+                  let st = resource.data.get('status', '');
+                  let tier = resource.data.get('pricing_tier', '');
+                  return staffRole() == 'vip_staff' &&
+                    !(st in ['Completed', 'Cancelled']) &&
+                    resource.data.get('reverted_to_basic', false) != true &&
+                    (tier in ['pending', 'vip', 'Pending', 'VIP'] || resource.data.get('is_vip_pending_booking', false) == true) &&
+                    ch.hasOnly(['cart_items','subtotal','collection_charge','final_total',
+                                'pricing_tier','is_vip_pending_booking','reverted_to_basic','reverted_at']) &&
+                    request.resource.data.get('pricing_tier', '') == 'basic' &&
+                    request.resource.data.get('is_vip_pending_booking', false) == false &&
+                    request.resource.data.get('reverted_to_basic', false) == true;
+                }
+          
+                allow update: if walletFree(resource.data) && walletFree(request.resource.data) && !resource.data.keys().hasAny(['payment_lock']) && paymentUnchanged() && (isBookingAdmin() || isPhleboBookingUpdate() || isReportBookingUpdate() || isVipRevertBookingUpdate() || (
+                  !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+                    'payment_method','payment_mode','collection_charge','total_basic','pricing_tier',
+                    'vip_discount','total_discount','manual_discount','cart_items','fulfillment',
+                    'wa_payment_at','wa_payment_amount','wa_payment_mode','wa_sample_at','wa_report_at'
+                  ]) &&
+                  request.auth != null && (
+                    resource.data.uid == request.auth.uid ||
+                    isOwnIndianMobile(resource.data.mobile)
+                  ) &&
+                  !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+                    'payment_status', 'final_total', 'subtotal', 'lab_cost',
+                    'wallet_used', 'wallet_discount', 'referral_discount', 'promo_discount',
+                    'report_url', 'report_pdf', 'referral_bonus_credited', 'reverted_to_basic',
+                    'report_urls', 'mobile', 'order_id', 'patient_name', 'created_at',
+                    'confirmed_at', 'confirmed_by', 'booked_by_admin', 'booked_by_staff', 'paid_marked_by'
+                  ]) &&
+                  (
+                    !request.resource.data.diff(resource.data).affectedKeys().hasAny(['uid']) ||
+                    (resource.data.get('uid','') in ['', null] && isOwnIndianMobile(resource.data.mobile) &&
+                     request.resource.data.uid == request.auth.uid)
+                  ) &&
+                  (
+                    !request.resource.data.diff(resource.data).affectedKeys().hasAny(['whatsapp_updates_requested']) ||
+                    request.resource.data.whatsapp_updates_requested == false
+                  ) &&
+                  (
+                    !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status']) ||
+                    request.resource.data.status == 'Cancelled'
+                  )
+                ));
+          
+                allow delete: if walletFree(resource.data) && isSuperAdmin() && !resource.data.keys().hasAny(serverFields());
+              }
+          
+              match /v8m_receipts/{receipt} {
+                allow read, write: if false;
+              }
+          
+              // VIP Applications: V8M.10 Server Payment Lock + Safe Renewal After 6-Month Expiry
+              match /vip_requests/{uid} {
+                function vipServerFields() {
+                  return ['payment_gateway','cf_payment_id','cf_order_id','cashfree_method',
+                          'cashfree_paid_inr','cashfree_verified_at','payment_lock','refund_status',
+                          'refund_id','refund_amount','payment_session_id','payment_verified_at',
+                          'paid_marked_by','payment_method'];
+                }
+                function vipPatientCanRenewOrResubmit() {
+                  let st = resource.data.get('status', 'pending');
+                  let expMs = resource.data.get('end_timestamp_ms', 0);
+                  return st in ['rejected', 'expired'] ||
+                    (st == 'pending' && resource.data.get('payment_status', 'DUE') != 'PAID' && !resource.data.keys().hasAny(vipServerFields())) ||
+                    (st == 'active' && expMs > 0 && request.time.toMillis() > expMs);
+                }
+          
+                allow read: if request.auth != null && (request.auth.uid == uid || isAdminOrStaff());
+          
+                allow create: if !request.resource.data.keys().hasAny(vipServerFields()) && (
+                  isAdminOrStaff() || (
+                    request.auth != null &&
+                    request.auth.uid == uid &&
+                    request.resource.data.get('uid', uid) == uid &&
+                    request.resource.data.get('status', 'pending') == 'pending' &&
+                    request.resource.data.get('payment_status', 'DUE') == 'DUE' &&
+                    request.resource.data.get('vip_referral_credited', false) == false &&
+                    !request.resource.data.keys().hasAny(['approved_by', 'approved_at'])
+                  )
+                );
+          
+                allow update: if !resource.data.keys().hasAny(['payment_lock']) && (
+                  (
+                    isAdminOrStaff() &&
+                    !request.resource.data.diff(resource.data).affectedKeys().hasAny(vipServerFields())
+                  ) || (
+                    request.auth != null &&
+                    request.auth.uid == uid &&
+                    !resource.data.keys().hasAny(['refund_status', 'refund_id', 'refund_amount']) &&
+                    vipPatientCanRenewOrResubmit() &&
+                    !request.resource.data.keys().hasAny(vipServerFields()) &&
+                    request.resource.data.get('uid', uid) == uid &&
+                    request.resource.data.get('status', 'pending') == 'pending' &&
+                    request.resource.data.get('payment_status', 'DUE') == 'DUE' &&
+                    request.resource.data.get('vip_referral_credited', false) == false &&
+                    !request.resource.data.keys().hasAny(['approved_by', 'approved_at'])
+                  )
+                );
+          
+                allow delete: if isSuperAdmin() && !resource.data.keys().hasAny(vipServerFields());
+              }
+          
+              // VIP Member Edit Requests + Add New VIP Member Requests (₹1,800) — V8M.10 Payment Lock
+              match /vip_edit_requests/{reqId} {
+                function vipEditServerFields() {
+                  return ['payment_gateway','cf_payment_id','cf_order_id','cashfree_method',
+                          'cashfree_paid_inr','cashfree_verified_at','payment_lock','refund_status',
+                          'refund_id','refund_amount','payment_session_id','payment_verified_at',
+                          'paid_marked_by','payment_method'];
+                }
+                allow create: if !request.resource.data.keys().hasAny(vipEditServerFields()) && (
+                  isAdminOrStaff() || (
+                    request.auth != null &&
+                    request.resource.data.uid == request.auth.uid &&
+                    request.resource.data.get('status', 'pending') == 'pending' &&
+                    request.resource.data.get('payment_status', 'DUE') == 'DUE' &&
+                    !request.resource.data.keys().hasAny(['handled_by', 'handled_at'])
+                  )
+                );
+                allow read: if isAdminOrStaff() || (request.auth != null && resource.data.uid == request.auth.uid);
+                allow update: if isAdminOrStaff() &&
+                  !resource.data.keys().hasAny(['payment_lock']) &&
+                  !request.resource.data.diff(resource.data).affectedKeys().hasAny(vipEditServerFields());
+                allow delete: if isSuperAdmin() && !resource.data.keys().hasAny(vipEditServerFields());
+              }
+          
+              match /wallet_transactions/{txnId} {
+                allow read: if request.auth != null && (resource.data.uid == request.auth.uid || isAdminOrStaff());
+                allow create, update, delete: if false;
+              }
+          
+              // Backend-only accounting, not exposed before the new API is ready.
+              match /wallet_accounts/{id} { allow read, write: if false; }
+              match /wallet_events/{id} { allow read, write: if false; }
+              match /wallet_days/{id} { allow read, write: if false; }
+          
+              // Partner KYC: Patient cannot self-approve
+              match /withdrawal_profiles/{docId} {
+                allow read: if isSuperAdmin() || (request.auth != null && docId == request.auth.uid);
+                allow create, update: if isSuperAdmin() || (
+                  request.auth != null &&
+                  docId == request.auth.uid &&
+                  request.resource.data.get('status', 'Pending') != 'Approved'
+                );
+                allow delete: if isSuperAdmin();
+              }
+          
+              match /payout_requests/{docId} {
+                allow read: if isSuperAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+                allow create, update, delete: if false;
+              }
+          
+              match /prescriptions/{docId} {
+                allow create: if true;
+                allow read: if isAdminOrStaff() || (
+                  request.auth != null && (
+                    resource.data.uid == request.auth.uid ||
+                    isOwnIndianMobile(resource.data.mobile)
+                  )
+                );
+                allow update: if isAdminOrStaff();
+                allow delete: if isSuperAdmin();
+              }
+          
+              match /support_queries/{docId} {
+                allow create: if true;
+                allow read: if isAdminOrStaff() || (
+                  request.auth != null && (
+                    resource.data.uid == request.auth.uid ||
+                    isOwnIndianMobile(resource.data.mobile)
+                  )
+                );
+                allow update: if isAdminOrStaff();
+                allow delete: if isSuperAdmin();
+              }
+          
+              match /retest_requests/{docId} {
+                allow create: if request.auth != null && (request.resource.data.uid == request.auth.uid || isAdminOrStaff());
+                allow read: if isAdminOrStaff() || (request.auth != null && resource.data.uid == request.auth.uid);
+                allow update: if isAdminOrStaff();
+                allow delete: if isSuperAdmin();
+              }
+          
+              match /expenses/{docId} {
+                allow read, write: if isSuperAdmin();
+              }
+          
+              match /admin_roles/{email} {
+                allow read: if isSuperAdmin() || (
+                  request.auth != null &&
+                  request.auth.token.email != null &&
+                  request.auth.token.email.lower() == email
+                );
+                allow write: if isSuperAdmin();
+              }
+          
+              match /promo_codes/{codeId} {
+                allow read: if true;
+                allow update: if isSuperAdmin() || (
+                  request.auth != null &&
+                  request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used_count']) &&
+                  request.resource.data.used_count == resource.data.get('used_count', 0) + 1
+                );
+                allow create, delete: if isSuperAdmin();
+              }
+          
+              match /settings/{docId} {
+                allow read: if true;
+                allow write: if isAdminOrStaff();
+              }
+          
+              // Patient FCM Push Notification Device Tokens
+              match /fcm_tokens/{tokenId} {
+                allow read: if isAdminOrStaff() || (request.auth != null && tokenId == request.auth.uid);
+                allow create, update: if true;
+                allow delete: if isSuperAdmin();
+              }
+          
+              // Admin & Staff FCM Push Notification Device Tokens (Role-Based Alerts)
+              match /admin_fcm_tokens/{tokenId} {
+                allow read, create, update, delete: if isAdminOrStaff();
+              }
+          
+              // Push Notification Queue: Patients can only queue alerts for themselves; Broadcast is Admin-only
+              match /push_notifications/{notifId} {
+                allow create: if isAdminOrStaff() || (
+                  request.auth != null &&
+                  request.resource.data.get('target', 'user') == 'user' &&
+                  request.resource.data.uid == request.auth.uid
+                );
+                allow read: if isAdminOrStaff() || (request.auth != null && resource.data.uid == request.auth.uid);
+                allow update, delete: if isAdminOrStaff();
+              }
+          
+              match /mail/{mailId} {
+                allow create: if request.resource.data.keys().hasAll(['to', 'message']);
+                allow read, delete: if isSuperAdmin();
+                allow update: if false;
+              }
+            }
+          }
+RULES
+          cat > test.cjs <<'TEST'
+          const fs = require('node:fs');
+          const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
+          const { doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp } = require('firebase/firestore');
+          const projectId = 'demo-bhavya-v7b-rules';
+          if (process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8080') throw Error('Refusing: isolated emulator required');
+          (async () => {
+            const env = await initializeTestEnvironment({ projectId, firestore: { host: '127.0.0.1', port: 8080, rules: fs.readFileSync('firestore.rules', 'utf8') } });
+            const own = 'test-patient', phone = '+919000000001', ownMobile = '9000000001';
+            const patient = env.authenticatedContext(own, { phone_number: phone }).firestore();
+            const admin = env.authenticatedContext('test-admin', { email: 'diagnosticsbhavya@gmail.com', email_verified: true }).firestore();
+            const bookingStaff = env.authenticatedContext('test-bk', { email: 'bk@example.test', email_verified: true }).firestore();
+            const phlebo = env.authenticatedContext('test-ph', { email: 'ph@example.test', email_verified: true }).firestore();
+            const reporter = env.authenticatedContext('test-rp', { email: 'rp@example.test', email_verified: true }).firestore();
+            const vipStaff = env.authenticatedContext('test-vp', { email: 'vp@example.test', email_verified: true }).firestore();
+            const inactive = env.authenticatedContext('test-in', { email: 'in@example.test', email_verified: true }).firestore();
+            const stranger = env.authenticatedContext('test-stranger', { phone_number: '+919000000002' }).firestore();
+            const guest = env.unauthenticatedContext().firestore();
+            const ref = (db, id) => doc(db, 'bookings', id);
+            const booking = (id, extra = {}) => ({
+              order_id: id, uid: own, mobile: ownMobile, patient_name: 'Dummy Patient', status: 'Pending',
+              payment_status: 'DUE', report_url: '', final_total: 300, created_at: serverTimestamp(),
+              whatsapp_updates_requested: true, collection_date: '2026-12-22', collection_time: '08:00 AM', ...extra
+            });
+            let count = 0;
+            const allow = async (l, p) => { await assertSucceeds(p); console.log('PASS allow:', l); count++; };
+            const deny = async (l, p) => { await assertFails(p); console.log('PASS deny:', l); count++; };
+            try {
+              await env.withSecurityRulesDisabled(async ctx => {
+                const db = ctx.firestore();
+                await setDoc(doc(db, 'admin_roles', 'bk@example.test'), { status: 'active', role: 'booking_staff' });
+                await setDoc(doc(db, 'admin_roles', 'ph@example.test'), { status: 'active', role: 'phlebo_staff' });
+                await setDoc(doc(db, 'admin_roles', 'rp@example.test'), { status: 'active', role: 'report_staff' });
+                await setDoc(doc(db, 'admin_roles', 'vp@example.test'), { status: 'active', role: 'vip_staff' });
+                await setDoc(doc(db, 'admin_roles', 'in@example.test'), { status: 'inactive', role: 'phlebo_staff' });
+                await setDoc(ref(db, 'ORD-LINK'), { ...booking('ORD-LINK'), uid: '' });
+                await setDoc(ref(db, 'ORD-REP1'), { ...booking('ORD-REP1'), status: 'Sample Collected' });
+                await setDoc(ref(db, 'ORD-RETEST'), { ...booking('ORD-RETEST'), status: 'Completed', report_url: 'https://example.test/r.pdf' });
+                await setDoc(ref(db, 'ORD-VIPR'), { ...booking('ORD-VIPR'), status: 'Confirmed', pricing_tier: 'vip', is_vip_pending_booking: true, final_total: 250 });
+                await setDoc(ref(db, 'ORD-LOCK'), { ...booking('ORD-LOCK'), status: 'Confirmed', payment_lock: 'BHL_' + 'a'.repeat(28) });
+                await setDoc(ref(db, 'ORD-CF'), { ...booking('ORD-CF'), status: 'Confirmed', payment_status: 'PAID', cf_order_id: 'BHL_' + 'b'.repeat(28), cf_payment_id: '12345', payment_gateway: 'Cashfree' });
+                await setDoc(doc(db, 'patients', own), { current_wallet_balance: 50, wallet_balance: 50, current_plan_status: 'basic' });
+              });
+              // Patient & V7A baseline
+              await allow('patient creates Pending DUE booking', setDoc(ref(patient, 'ORD-TEST'), booking('ORD-TEST')));
+              await deny('patient cannot create Confirmed', setDoc(ref(patient, 'ORD-B1'), booking('ORD-B1', { status: 'Confirmed' })));
+              await deny('patient cannot forge wa_payment_at', setDoc(ref(patient, 'ORD-B2'), booking('ORD-B2', { wa_payment_at: serverTimestamp() })));
+              await deny('patient cannot self mark paid', updateDoc(ref(patient, 'ORD-TEST'), { payment_status: 'PAID' }));
+              await deny('patient cannot change mobile', updateDoc(ref(patient, 'ORD-TEST'), { mobile: '9000000002' }));
+              await deny('patient cannot mutate wallet balance', updateDoc(doc(patient, 'patients', own), { current_wallet_balance: 999, wallet_balance: 999 }));
+              await allow('patient reschedules', updateDoc(ref(patient, 'ORD-TEST'), { collection_date: '2026-12-23', collection_time: '09:00 AM', updated_at: serverTimestamp() }));
+              await allow('patient turns WA off', updateDoc(ref(patient, 'ORD-TEST'), { whatsapp_updates_requested: false }));
+              await deny('patient cannot turn WA back on', updateDoc(ref(patient, 'ORD-TEST'), { whatsapp_updates_requested: true }));
+              await allow('mobile auto-link', updateDoc(ref(patient, 'ORD-LINK'), { uid: own, user_id: 'TEST' }));
+              // Staff RBAC checks (V7B Revised)
+              await allow('booking_staff creates booking', setDoc(ref(bookingStaff, 'ORD-BK1'), booking('ORD-BK1', { status: 'Confirmed', booked_by_admin: true })));
+              await allow('booking_staff updates mobile & cancels', updateDoc(ref(bookingStaff, 'ORD-BK1'), { mobile: '9000000003', status: 'Cancelled' }));
+              await allow('phlebo creates walkin booking', setDoc(ref(phlebo, 'WLK-100001'), booking('WLK-100001', { uid: '', status: 'Sample Collected', booked_by_admin: true })));
+              await allow('phlebo confirms Pending booking', updateDoc(ref(phlebo, 'ORD-TEST'), { status: 'Confirmed', confirmed_by: 'Rohan', confirmed_at: serverTimestamp(), updated_at: serverTimestamp() }));
+              await allow('phlebo collects sample + marks PAID + wa_payment_at', updateDoc(ref(phlebo, 'ORD-TEST'), { status: 'Sample Collected', payment_status: 'PAID', payment_method: 'Cash', sample_collected_by: 'Rohan', sample_collected_at: serverTimestamp(), wa_payment_at: serverTimestamp(), wa_payment_amount: 300, wa_payment_mode: 'Cash', updated_at: serverTimestamp() }));
+              await deny('phlebo cannot revert PAID back to DUE', updateDoc(ref(phlebo, 'ORD-TEST'), { payment_status: 'DUE' }));
+              await deny('phlebo cannot cancel booking', updateDoc(ref(phlebo, 'ORD-TEST'), { status: 'Cancelled' }));
+              await deny('phlebo cannot upload report', updateDoc(ref(phlebo, 'ORD-TEST'), { report_url: 'https://example.test/r.pdf', status: 'Completed' }));
+              await deny('phlebo cannot edit mobile', updateDoc(ref(phlebo, 'ORD-TEST'), { mobile: '9000000009' }));
+              await allow('report_staff uploads digital report + Completed + wa_report_at', updateDoc(ref(reporter, 'ORD-REP1'), { status: 'Completed', report_url: 'https://example.test/r.pdf', report_pdf: ['https://example.test/r.pdf'], report_uploaded_by: 'Lab', completed_at: serverTimestamp(), wa_report_at: serverTimestamp(), updated_at: serverTimestamp() }));
+              await deny('report_staff cannot mark PAID', updateDoc(ref(reporter, 'ORD-REP1'), { payment_status: 'PAID' }));
+              await deny('report_staff cannot edit mobile', updateDoc(ref(reporter, 'ORD-REP1'), { mobile: '9000000009' }));
+              await deny('report_staff cannot cancel booking', updateDoc(ref(reporter, 'ORD-REP1'), { status: 'Cancelled' }));
+              await deny('report_staff cannot create booking', setDoc(ref(reporter, 'WLK-100002'), booking('WLK-100002')));
+              await deny('vip_staff cannot update booking', updateDoc(ref(vipStaff, 'ORD-REP1'), { status: 'Cancelled' }));
+              await allow('report_staff updates retest_status', updateDoc(ref(reporter, 'ORD-RETEST'), { retest_status: 'Approved' }));
+              await allow('report_staff submits retest report', updateDoc(ref(reporter, 'ORD-RETEST'), { retest_status: 'Completed', retest_report_url: 'https://example.test/retest.pdf', retest_completed_at: serverTimestamp() }));
+              await allow('vip_staff reverts pending VIP booking to basic', updateDoc(ref(vipStaff, 'ORD-VIPR'), { cart_items: [], subtotal: 300, collection_charge: 0, final_total: 300, pricing_tier: 'basic', is_vip_pending_booking: false, reverted_to_basic: true, reverted_at: serverTimestamp() }));
+              await deny('vip_staff cannot revert already-basic or Completed booking', updateDoc(ref(vipStaff, 'ORD-RETEST'), { pricing_tier: 'basic', is_vip_pending_booking: false, reverted_to_basic: true, reverted_at: serverTimestamp() }));
+              await deny('inactive phlebo cannot update booking', updateDoc(ref(inactive, 'ORD-REP1'), { payment_status: 'PAID' }));
+              // V8M Payment Lock & Cashfree guards preserved
+              await deny('admin cannot edit locked booking', updateDoc(ref(admin, 'ORD-LOCK'), { status: 'Cancelled' }));
+              await deny('admin cannot alter Cashfree payment_status', updateDoc(ref(admin, 'ORD-CF'), { payment_status: 'DUE' }));
+              await deny('admin cannot write v8m_receipts', setDoc(doc(admin, 'v8m_receipts', 'order_BHL_' + 'c'.repeat(28)), { state: 'PAID' }));
+              await deny('admin cannot delete patient', deleteDoc(doc(admin, 'patients', own)));
+              await deny('stranger cannot read booking', getDoc(ref(stranger, 'ORD-REP1')));
+              await deny('guest cannot read booking', getDoc(ref(guest, 'ORD-REP1')));
+              await allow('super_admin can mark booking paid', updateDoc(ref(admin, 'ORD-REP1'), { payment_status: 'PAID', payment_method: 'UPI', wa_payment_at: serverTimestamp(), wa_payment_amount: 300, wa_payment_mode: 'UPI', updated_at: serverTimestamp() }));
+              console.log('ALL ' + count + ' V7B+V8M RULE CHECKS PASSED');
+            } finally { await env.cleanup(); }
+          })().catch(e => { console.error(e); process.exitCode = 1; });
+          TEST
+          npm init -y
+          npm install --no-audit --no-fund firebase-tools@14.24.2 @firebase/rules-unit-testing@4.0.1 firebase@11.10.0
+          ./node_modules/.bin/firebase emulators:exec --project demo-bhavya-v7b-rules --only firestore "node test.cjs"
