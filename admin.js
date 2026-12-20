@@ -1862,6 +1862,8 @@ async function submitOrderReport() {
             finalUrls.push(extraLink);
         }
 
+        const hadDigitalReport = !!(String(order.report_url || "").trim() || (Array.isArray(order.report_pdf) && order.report_pdf.some(u => String(u || "").trim())));
+        const shouldNotifyReportReady = !hadDigitalReport && finalUrls.length > 0;
         const updateData = {
             status: "Completed",
             lab_cost: labCost,
@@ -1873,6 +1875,7 @@ async function submitOrderReport() {
         };
 
         if (handNote) updateData.hand_reports = [handNote];
+        if (shouldNotifyReportReady) updateData.wa_report_at = firebase.firestore.FieldValue.serverTimestamp();
 
         let refCreditedNow = false;
         const refBonusAmt = Number(order.referral_bonus_amount || sheetRules.referral_bonus || 50);
@@ -1960,6 +1963,7 @@ async function submitOrderReport() {
 
         closeAllModals();
         showAdminToast(`✅ ${finalUrls.length} report PDF(s) saved!${refCreditedNow ? ` (₹${refBonusAmt} referral credited)` : ""}`, "success");
+        if (shouldNotifyReportReady && /^ORD-[A-Z0-9-]{1,35}$/.test(String(order.order_id || docId)) && order.uid) void waV7BAutoUpdate(order.order_id || docId, "report_ready");
     } catch (err) {
         showMsg("Report Upload Error: " + err.message, "Upload Failed");
     } finally {
@@ -2103,7 +2107,7 @@ async function submitSampleCollected() {
                 payVal === "PAID_CASH" ? "Cash" : payVal === "PAID_UPI" ? "UPI" : "Pending";
             tx.update(ref, {
                 status: "Sample Collected",
-                ...(prepaid ? {} : {payment_status: payStatus, payment_method: payMethod}),
+                ...(prepaid ? {} : (payStatus === "PAID" ? {payment_status: payStatus, payment_method: payMethod, wa_payment_at: firebase.firestore.FieldValue.serverTimestamp(), wa_payment_amount: live.final_total, wa_payment_mode: payMethod} : {payment_status: payStatus, payment_method: payMethod})),
                 sample_collected_by: safeCollectorName,
                 sample_marked_by: currentStaff.email,
                 sample_note: note,
@@ -2140,6 +2144,10 @@ async function submitSampleCollected() {
 
         closeAllModals();
         showAdminToast("✅ Sample marked as collected! Report upload is now unlocked.", "success");
+        if (/^ORD-[A-Z0-9-]{1,35}$/.test(String(order.order_id || docId)) && order.uid) {
+            void waV7BAutoUpdate(order.order_id || docId, "sample_collected");
+            if (payVal !== "V8M_PAID" && payStatus === "PAID") void waV7BAutoUpdate(order.order_id || docId, "payment_confirmed");
+        }
     } catch (err) {
         showMsg("Error updating sample status: " + err.message, "Error");
     } finally {
@@ -2194,9 +2202,11 @@ async function markOrderPaid(docId) {
             if (!live || !v8mCanCollect(live) || live.status !== b.status || live.order_id !== b.order_id ||
                 live.final_total !== b.final_total || live.uid !== b.uid || live.mobile !== b.mobile) throw Error();
             tx.update(ref,{payment_status:"PAID",payment_method:method,paid_marked_by:currentStaff.name || currentStaff.email,
+                wa_payment_at:firebase.firestore.FieldValue.serverTimestamp(),wa_payment_amount:live.final_total,wa_payment_mode:method,
                 updated_at:firebase.firestore.FieldValue.serverTimestamp()});
         });
         showAdminToast("Payment recorded · " + method, "success");
+        if (/^ORD-[A-Z0-9-]{1,35}$/.test(String(b.order_id || docId)) && b.uid) void waV7BAutoUpdate(b.order_id || docId, "payment_confirmed");
     } catch {
         showMsg("Refresh the booking and check the payment before retrying.", "Payment not confirmed");
     }
@@ -6445,8 +6455,10 @@ function jumpToPatientSuperSearch(uid) {
 // V7A: booking success is never rolled back by a WhatsApp error.
 async function waV7AAutoConfirm(orderId){
     try{
+        const oid = String(orderId || "").trim();
+        if(!/^ORD-[A-Z0-9-]{1,35}$/.test(oid))return;
         const user=firebase.auth().currentUser;
-        if(!user||String(user.email||"").toLowerCase()!=="diagnosticsbhavya@gmail.com")return;
+        if(!user||!canManageSampleCollection())return;
         const token=await user.getIdToken();
         const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),55000);
         try{
@@ -6459,6 +6471,31 @@ async function waV7AAutoConfirm(orderId){
             else if(!r.ok)showAdminToast("Booking saved. WhatsApp outcome needs verification; do not resend blindly.", "error");
         }finally{clearTimeout(timer);}
     }catch{showAdminToast("Booking saved. WhatsApp outcome not verified. Check inbox before retrying.", "error");}
+}
+
+
+// V7B Revised: non-blocking automatic updates for ORD- logged-in patient bookings only.
+async function waV7BAutoUpdate(orderId, eventType){
+    try{
+        const oid = String(orderId || "").trim();
+        if(!/^ORD-[A-Z0-9-]{1,35}$/.test(oid))return;
+        if(!["payment_confirmed","sample_collected","report_ready"].includes(eventType))return;
+        const user=firebase.auth().currentUser;
+        if(!user)return;
+        if(eventType==="report_ready"?!canManageBookingReports():!canManageSampleCollection())return;
+        const token=await user.getIdToken();
+        const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),55000);
+        try{
+            const r=await fetch("https://asia-south1-bhavya-care.cloudfunctions.net/whatsappAutoBookingUpdate",{
+                method:"POST",cache:"no-store",credentials:"omit",signal:ctl.signal,
+                headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+                body:JSON.stringify({orderId:oid,eventType})});
+            const result=await r.json();
+            if(firebase.auth().currentUser?.uid!==user.uid)return;
+            if(r.ok&&result.status==="accepted")showAdminToast("WhatsApp " + eventType.replace("_"," ") + " accepted", "success");
+            else if(!r.ok)showAdminToast("Saved. WhatsApp outcome needs verification; do not resend blindly.", "error");
+        }finally{clearTimeout(timer);}
+    }catch{showAdminToast("Saved. WhatsApp outcome not verified. Check inbox before retrying.", "error");}
 }
 
 // =======================================================
