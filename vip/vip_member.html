@@ -556,6 +556,7 @@
             <h2 id="vsTitle" style="margin:0 0 8px; font-size:20px; font-weight:900;">Checking VIP Status...</h2>
             <p id="vsMessage" style="margin:0 0 16px; font-size:13.5px; color:var(--text-muted); line-height:1.6;"></p>
             <div id="vsDetailsBox" style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:14px; text-align:left; font-size:13px; line-height:1.7; margin-bottom:14px;"></div>
+            <div id="vipPendingOnlinePayBox" style="display:none; background:#eff6ff; border:1.5px solid #93c5fd; border-radius:14px; padding:14px; margin-bottom:14px; text-align:left;"></div>
 
             <!-- ADD NEW MEMBER TO EXISTING ACTIVE VIP PLAN (₹1,800) -->
             <div id="addMemberToActiveVipBox" class="add-active-vip-box">
@@ -607,23 +608,18 @@
                     </select>
 
                     <label class="form-label" style="margin-top:14px;">Payment Method (₹<span id="addVipPayFeeSpan">1,800</span>) *</label>
-                    <label class="pay-option selected" id="addPayOptUpi" onclick="selectAddMemberPayMode('online_upi')">
-                        <input type="radio" name="addVipPayMode" value="online_upi" id="radAddPayUpi" checked>
+                    <label class="pay-option selected" id="addPayOptUpi" onclick="selectAddMemberPayMode('online_cashfree')">
+                        <input type="radio" name="addVipPayMode" value="online_cashfree" id="radAddPayUpi" checked>
                         <div>
-                            <span class="pay-title"><i class="fas fa-qrcode" style="color:var(--primary);"></i> Pay ₹1,800 via UPI (PhonePe / GPay / Paytm)</span>
-                            <span class="pay-desc">Transfer to <strong>89501 12467</strong> and enter UTR or upload screenshot for fast approval.</span>
+                            <span class="pay-title"><i class="fas fa-bolt" style="color:var(--primary);"></i> Pay ₹<span id="addVipUpiAmtSpan">1,800</span> Online Now (Instant Add)</span>
+                            <span class="pay-desc">Secure Cashfree Checkout (UPI / PhonePe / GPay / Paytm / Card / Net Banking). Member is added to your VIP ID Card immediately after payment.</span>
                         </div>
                     </label>
 
                     <div id="addMemUpiBox" style="display:block;">
-                        <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:10px 12px; font-size:12px; color:#1e40af; margin-bottom:8px;">
-                            <strong>UPI Mobile:</strong> <span class="notranslate" style="font-size:14px; font-weight:900;">89501 12467</span> • <strong>Amount:</strong> ₹<span id="addVipUpiAmtSpan">1,800</span>
+                        <div style="background:#ecfdf5; border:1px solid #6ee7b7; border-radius:10px; padding:10px 12px; font-size:12px; color:#065f46; line-height:1.5;">
+                            <i class="fas fa-shield-alt"></i> <strong>100% Secure Instant Activation:</strong> No screenshot or UTR needed. Click the button below to pay securely via Cashfree.
                         </div>
-                        <label class="form-label" style="margin-top:4px;">UPI Transaction ID / UTR Number *</label>
-                        <input type="text" id="addVipUtrInput" class="form-input notranslate" placeholder="Enter 12-digit UTR / Transaction ID">
-
-                        <label class="form-label">Upload Payment Screenshot (Recommended)</label>
-                        <input type="file" id="addVipSsFile" accept="image/*" class="form-input" style="padding:9px;">
                     </div>
 
                     <label class="pay-option" id="addPayOptCenter" onclick="selectAddMemberPayMode('center_cash')">
@@ -832,24 +828,18 @@
                 </label>
 
                 <!-- NORMAL MODE PAYMENT OPTIONS (HIDDEN COMPLETELY IN CAMP VIP MODE) -->
-                <label class="pay-option selected" id="payOptOnline" onclick="selectPayMode('online_upi')">
-                    <input type="radio" name="vipPayMode" value="online_upi" id="radioOnlineUpi" checked>
+                <label class="pay-option selected" id="payOptOnline" onclick="selectPayMode('online_cashfree')">
+                    <input type="radio" name="vipPayMode" value="online_cashfree" id="radioOnlineUpi" checked>
                     <div>
-                        <span class="pay-title"><i class="fas fa-qrcode" style="color:var(--primary);"></i> Pay Now via UPI (PhonePe / GPay / Paytm)</span>
-                        <span class="pay-desc">Transfer to Bhavya Diagnostics (<strong>89501 12467</strong>) and upload payment screenshot or UTR for quick activation.</span>
+                        <span class="pay-title"><i class="fas fa-bolt" style="color:var(--primary);"></i> Pay Online Now (Instant VIP Activation)</span>
+                        <span class="pay-desc">Pay securely via UPI (PhonePe / GPay / Paytm), Card, or Net Banking. Your 6-Month VIP Membership &amp; ID Card unlock automatically!</span>
                     </div>
                 </label>
 
                 <div id="onlineUpiBox" style="display:block;">
-                    <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:10px 12px; font-size:12.5px; color:#1e40af; margin-bottom:10px; line-height:1.5;">
-                        <strong>Pay via UPI / PhonePe / GPay / Paytm:</strong> <span class="notranslate" style="font-size:14px; font-weight:900;">89501 12467</span><br>
-                        <small>Bhavya Diagnostics • Main Jhajjar Road, Bahadurgarh</small>
+                    <div style="background:#ecfdf5; border:1px solid #6ee7b7; border-radius:10px; padding:10px 12px; font-size:12px; color:#065f46; line-height:1.5;">
+                        <i class="fas fa-shield-alt"></i> <strong>100% Secure Cashfree Checkout:</strong> No UTR or screenshot upload needed. Payment verifies automatically in seconds.
                     </div>
-                    <label class="form-label" style="margin-top:4px;">UPI Transaction ID / UTR Number *</label>
-                    <input type="text" id="vipUtrInput" class="form-input notranslate" placeholder="Enter 12-digit UTR / Transaction ID">
-
-                    <label class="form-label">Upload Payment Screenshot (Recommended)</label>
-                    <input type="file" id="vipSsFile" accept="image/*" class="form-input" style="padding:9px;">
                 </div>
 
                 <label class="pay-option" id="payOptCenter" onclick="selectPayMode('center_cash')">
@@ -910,6 +900,6 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="../custom-alert.js"></script>
     <script src="../bhavya-utils.js"></script>
-    <script src="vip_member.js?v=20261207_3"></script>
+    <script src="vip_member.js?v=10"></script>
 </body>
 </html>
