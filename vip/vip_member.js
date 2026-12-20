@@ -47,7 +47,7 @@ let selectedBasePlan = 1; // 1 or 2
 let extraMemberCount = 0; // 0, 1, 2... (3rd member onwards)
 let vipMembersDraft = [{ name: "", dob: "", gender: "" }];
 
-let selectedPayMode = "online_upi";
+let selectedPayMode = "online_cashfree";
 let isPincodeVerified = false;
 let isPincodeHomeEligible = true;
 let vipCenterVisitConfirmed = false;
@@ -58,7 +58,7 @@ let appliedReferral = null; // { code, referrer_uid, referrer_user_id }
 let uploadedScreenshotBase64 = "";
 
 // Add New Member to Active VIP State
-let addMemberPayMode = "online_upi";
+let addMemberPayMode = "online_cashfree";
 let addMemberScreenshotBase64 = "";
 let unsubAddMemberReqs = null;
 
@@ -462,6 +462,8 @@ function showExistingVipStatus(plan, patient) {
             ${centerOnlyNote}
         `;
 
+        const pendPayBox = document.getElementById("vipPendingOnlinePayBox");
+        if (pendPayBox) pendPayBox.style.display = "none";
         if (addBox) {
             addBox.style.display = "block";
             syncAddActiveMemberRateLabels();
@@ -486,6 +488,7 @@ function showExistingVipStatus(plan, patient) {
             <div style="margin-top:6px; font-size:12px; color:#92400e;">Need instant activation? Call/WhatsApp <strong>89501 12467</strong>.</div>
         `;
         if (addBox) addBox.style.display = "none";
+        refreshPendingVipOnlinePayBox(patient);
     }
 }
 
@@ -604,11 +607,13 @@ window.selectAddMemberPayMode = function (mode) {
     const radCenter = document.getElementById("radAddPayCenter");
     const upiBox = document.getElementById("addMemUpiBox");
 
-    if (optUpi) optUpi.classList.toggle("selected", mode === "online_upi");
-    if (optCenter) optCenter.classList.toggle("selected", mode === "center_cash");
-    if (radUpi) radUpi.checked = (mode === "online_upi");
-    if (radCenter) radCenter.checked = (mode === "center_cash");
-    if (upiBox) upiBox.style.display = mode === "online_upi" ? "block" : "none";
+    const isOnline = (mode === "online_cashfree" || mode === "online_upi");
+    addMemberPayMode = isOnline ? "online_cashfree" : "center_cash";
+    if (optUpi) optUpi.classList.toggle("selected", isOnline);
+    if (optCenter) optCenter.classList.toggle("selected", !isOnline);
+    if (radUpi) radUpi.checked = isOnline;
+    if (radCenter) radCenter.checked = !isOnline;
+    if (upiBox) upiBox.style.display = isOnline ? "block" : "none";
 };
 
 function renderPendingAddMemberRequests(list) {
@@ -633,6 +638,12 @@ function renderPendingAddMemberRequests(list) {
                     Fee: ₹${Number(r.amount_paid || 1800).toLocaleString("en-IN")} • Mode: ${escapeHtml(r.payment_mode_label || r.payment_mode || "-")}
                     ${r.admin_remarks ? `<br><strong>Admin Note:</strong> ${escapeHtml(r.admin_remarks)}` : ""}
                 </div>
+                ${(st === "pending" && String(r.payment_status || "").toUpperCase() !== "PAID" && !r.refund_status) ? `
+                <div style="margin-top:7px;">
+                    <button type="button" class="btn-inline" style="padding:7px 12px; font-size:12px; background:linear-gradient(135deg,#0056b3,#2563eb);" onclick="startVipCashfreeFlow('vip_add', '${escapeHtml(r.id)}', ${Number(r.amount_paid || 1800)})">
+                        <i class="fas fa-bolt"></i> ${r.payment_lock ? "Check Online Payment Status" : ("Pay ₹" + Number(r.amount_paid || 1800).toLocaleString("en-IN") + " Online Now")}
+                    </button>
+                </div>` : ""}
             </div>`;
     }).join("");
 }
@@ -663,9 +674,7 @@ window.submitAddMemberToActiveVip = async function () {
         return showMsg(`${name} is already covered in your Active VIP Plan.`, "Already Covered");
     }
 
-    if (addMemberPayMode === "online_upi" && !utr && !addMemberScreenshotBase64) {
-        return showMsg("Please enter the UPI Transaction ID / UTR or upload your payment screenshot.", "Payment Proof Required");
-    }
+    const isAddCashfree = (addMemberPayMode === "online_cashfree" || addMemberPayMode === "online_upi");
 
     const btn = document.getElementById("btnSubmitAddActiveMember");
     if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting...'; }
@@ -676,9 +685,9 @@ window.submitAddMemberToActiveVip = async function () {
         const pMobile = currentPatient.mobile || currentPatient.mobile_number || currentUser.phoneNumber || "";
         const pEmail = currentPatient.email || "";
         const pUserId = currentPatient.user_id || localStorage.getItem("bhavya_user_id") || currentUser.uid;
-        const payLabel = addMemberPayMode === "online_upi" ? "Online UPI Transfer" : "Pay at Center / Collection";
+        const payLabel = isAddCashfree ? "Online Payment (Cashfree)" : "Pay at Center / Collection";
 
-        await db.collection("vip_edit_requests").add({
+        const addedDocRef = await db.collection("vip_edit_requests").add({
             request_type: "add_vip_member",
             uid: currentUser.uid,
             user_id: pUserId,
@@ -691,10 +700,11 @@ window.submitAddMemberToActiveVip = async function () {
             new_age: age,
             new_gender: gender,
             amount_paid: fee,
-            payment_mode: addMemberPayMode,
+            payment_mode: isAddCashfree ? "online_cashfree" : "center_cash",
             payment_mode_label: payLabel,
-            payment_utr: addMemberPayMode === "online_upi" ? (utr || "Screenshot Attached") : payLabel,
-            payment_screenshot: addMemberPayMode === "online_upi" ? addMemberScreenshotBase64 : "",
+            payment_status: "DUE",
+            payment_utr: isAddCashfree ? "CASHFREE_PENDING" : payLabel,
+            payment_screenshot: "",
             existing_end_date: (currentPatient.vip_details && currentPatient.vip_details.end_date) || "",
             reason: `Add new family member (${name}) to active 6-month VIP plan at ₹${fee}`,
             status: "pending",
@@ -702,6 +712,16 @@ window.submitAddMemberToActiveVip = async function () {
             created_at: firebase.firestore.FieldValue.serverTimestamp(),
             updated_at: firebase.firestore.FieldValue.serverTimestamp()
         });
+
+        if (isAddCashfree) {
+            document.getElementById("addVipMemName").value = "";
+            document.getElementById("addVipMemDob").value = "";
+            onAddVipDobChange();
+            document.getElementById("addVipMemGender").value = "";
+            toggleAddActiveMemberForm(false);
+            await startVipCashfreeFlow("vip_add", addedDocRef.id, fee, { name, email: pEmail, mobile: pMobile, pName, pUserId });
+            return;
+        }
 
         await sendAutoEmail({
             to: "contact@bhavyadiagnostics.com",
@@ -731,7 +751,7 @@ window.submitAddMemberToActiveVip = async function () {
         document.getElementById("addVipMemDob").value = "";
         onAddVipDobChange();
         document.getElementById("addVipMemGender").value = "";
-        document.getElementById("addVipUtrInput").value = "";
+        const addUtrEl = document.getElementById("addVipUtrInput"); if (addUtrEl) addUtrEl.value = "";
         const ssEl = document.getElementById("addVipSsFile");
         if (ssEl) ssEl.value = "";
         addMemberScreenshotBase64 = "";
@@ -1136,13 +1156,13 @@ function applyCampVipPricingUI() {
         if (payOptOnline) payOptOnline.style.display = "flex";
         if (payOptCenter) payOptCenter.style.display = "flex";
         if (selectedPayMode === "camp_desk") {
-            selectPayMode("online_upi");
+            selectPayMode("online_cashfree");
         } else {
             selectPayMode(selectedPayMode);
         }
 
         if (policyNote) {
-            policyNote.innerHTML = `<strong>Important:</strong> After submitting, your account status becomes <b>VIP Pending</b> until payment is verified by Admin. VIP Membership is valid for <b>6 Months</b> from activation and automatically converts to <b>Basic</b> upon expiry.`;
+            policyNote.innerHTML = `<strong>Important:</strong> Online payment activates your <b>6-Month VIP Membership &amp; ID Card instantly</b>. If you choose Pay at Center, your status stays <b>VIP Pending</b> until verified at the center. After 6 months, account automatically converts to <b>Basic</b>.`;
         }
     }
 
@@ -1256,12 +1276,14 @@ function changeExtraVipMembers(delta) {
 function selectPayMode(mode) {
     if (isCampVipActiveNow()) {
         mode = "camp_desk";
+    } else if (mode === "online_upi") {
+        mode = "online_cashfree";
     }
     selectedPayMode = mode;
 
     const map = {
         camp_desk: { el: "payOptCamp", radio: "radioCampDesk" },
-        online_upi: { el: "payOptOnline", radio: "radioOnlineUpi" },
+        online_cashfree: { el: "payOptOnline", radio: "radioOnlineUpi" },
         center_cash: { el: "payOptCenter", radio: "radioCenterCash" }
     };
 
@@ -1274,7 +1296,13 @@ function selectPayMode(mode) {
 
     const upiBox = document.getElementById("onlineUpiBox");
     if (upiBox) {
-        upiBox.style.display = (!isCampVipActiveNow() && mode === "online_upi") ? "block" : "none";
+        upiBox.style.display = (!isCampVipActiveNow() && mode === "online_cashfree") ? "block" : "none";
+    }
+    const subBtn = document.getElementById("btnSubmitVipApp");
+    if (subBtn && !subBtn.disabled) {
+        if (mode === "online_cashfree") subBtn.innerHTML = '<i class="fas fa-bolt"></i> Pay Online &amp; Activate VIP Instantly';
+        else if (mode === "camp_desk") subBtn.innerHTML = '<i class="fas fa-campground"></i> Submit Camp VIP Application';
+        else subBtn.innerHTML = '<i class="fas fa-crown"></i> Submit VIP Application (Pay at Center)';
     }
 }
 
@@ -1659,7 +1687,7 @@ async function submitVipApplication() {
     const district = document.getElementById("vipDistrict").value.trim();
     const state = document.getElementById("vipState").value.trim();
     const pincode = document.getElementById("vipPincode").value.trim().replace(/\D/g, "");
-    const utr = document.getElementById("vipUtrInput").value.trim();
+    const utr = String(document.getElementById("vipUtrInput")?.value || "").trim();
 
     if (!area) return showMsg("Please enter your Sector / Colony / Local Area.", "Area Required");
     if (!addressLine) return showMsg("Please enter your House No, Street & Landmark.", "Address Required");
@@ -1673,9 +1701,7 @@ async function submitVipApplication() {
     const bill = getComputedVipBill();
     const effectivePayMode = bill.isCampRateApplied ? "camp_desk" : selectedPayMode;
 
-    if (effectivePayMode === "online_upi" && !utr && !uploadedScreenshotBase64) {
-        return showMsg("Please enter the UPI Transaction ID / UTR or upload your payment screenshot.", "Payment Proof Required");
-    }
+    const isOnlineCashfree = (!bill.isCampRateApplied && (effectivePayMode === "online_cashfree" || effectivePayMode === "online_upi"));
 
     const btn = document.getElementById("btnSubmitVipApp");
     btn.disabled = true;
@@ -1694,7 +1720,8 @@ async function submitVipApplication() {
 
         const payModeLabels = {
             camp_desk: `Pay at Health Camp (${campConfig.area_name || "Camp Desk"})`,
-            online_upi: "Online UPI Transfer",
+            online_cashfree: "Online Payment (Cashfree)",
+            online_upi: "Online Payment (Cashfree)",
             center_cash: "Pay at Center / Collection"
         };
 
@@ -1797,10 +1824,11 @@ async function submitVipApplication() {
             vip_ref_self_bonus: (!bill.isCampRateApplied && appliedReferral) ? VIP_REFERRAL_SELF_REWARD : 0,
             vip_ref_referrer_bonus: (!bill.isCampRateApplied && appliedReferral) ? VIP_REFERRAL_REFERRER_REWARD : 0,
             vip_referral_credited: false,
-            payment_mode: effectivePayMode,
+            payment_mode: isOnlineCashfree ? "online_cashfree" : effectivePayMode,
             payment_mode_label: payModeLabels[effectivePayMode] || effectivePayMode,
-            payment_id: effectivePayMode === "online_upi" ? (utr || "Screenshot Attached") : payModeLabels[effectivePayMode],
-            payment_screenshot: effectivePayMode === "online_upi" ? uploadedScreenshotBase64 : "",
+            payment_status: "DUE",
+            payment_id: isOnlineCashfree ? "CASHFREE_PENDING" : payModeLabels[effectivePayMode],
+            payment_screenshot: "",
             status: "pending",
             admin_remarks: "",
             created_at: firebase.firestore.FieldValue.serverTimestamp()
@@ -1910,6 +1938,15 @@ async function submitVipApplication() {
                 </div>
             </div>`;
 
+        if (isOnlineCashfree && bill.finalPayable > 0) {
+            localStorage.setItem("bhavya_plan_cache", "pending");
+            try { sessionStorage.removeItem("bhavya_vip_camp_mode"); } catch (e) {}
+            await startVipCashfreeFlow("vip_new", null, bill.finalPayable, {
+                name: primaryMember.name, userId, email, mobile, totalMembers, summaryHtml
+            });
+            return;
+        }
+
         await sendAutoEmail({
             to: "contact@bhavyadiagnostics.com",
             subject: `👑 New 6-Month VIP Application: ${primaryMember.name} (${totalMembers}M — ₹${bill.finalPayable})${bill.isCampRateApplied ? " [CAMP]" : ""}`,
@@ -1950,5 +1987,217 @@ async function submitVipApplication() {
     } finally {
         btn.disabled = false;
         btn.innerHTML = '<i class="fas fa-crown"></i> Submit VIP Membership Application';
+    }
+}
+
+// =======================================================
+// 10. V8M.10 CASHFREE ONLINE PAYMENT (VIP NEW & ADD MEMBER)
+// =======================================================
+const V8M10_EDGE = "https://bhavya-v8m-edge-979254809111.asia-south1.run.app";
+let v8m10Busy = false;
+
+function loadCashfreeSdkV3() {
+    if (typeof window.Cashfree === "function") return Promise.resolve(window.Cashfree({ mode: "production" }));
+    return new Promise((resolve, reject) => {
+        const sc = document.createElement("script");
+        sc.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
+        sc.onload = () => {
+            if (typeof window.Cashfree === "function") resolve(window.Cashfree({ mode: "production" }));
+            else reject(new Error("Cashfree SDK unavailable"));
+        };
+        sc.onerror = () => reject(new Error("Could not load Cashfree checkout"));
+        document.head.appendChild(sc);
+    });
+}
+
+async function v8m10Call(route, payload) {
+    if (!currentUser) throw new Error("LOGIN_REQUIRED");
+    const token = await currentUser.getIdToken();
+    const res = await fetch(V8M10_EDGE + route, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify(payload),
+        cache: "no-store",
+        credentials: "omit"
+    });
+    let data = {};
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok) {
+        const err = new Error(data.state || ("HTTP_" + res.status));
+        err.state = data.state || "HOLD";
+        err.http = res.status;
+        throw err;
+    }
+    return data;
+}
+
+async function refreshPendingVipOnlinePayBox(patient) {
+    const box = document.getElementById("vipPendingOnlinePayBox");
+    if (!box || !db || !currentUser) return;
+    try {
+        const snap = await db.collection("vip_requests").doc(currentUser.uid).get();
+        if (!snap.exists) { box.style.display = "none"; return; }
+        const r = snap.data();
+        const isEligibleOnline = r.status === "pending" && !r.camp_mode_applied &&
+            String(r.booking_source || "online").toLowerCase() === "online" &&
+            String(r.payment_status || "DUE").toUpperCase() !== "PAID" &&
+            !r.refund_status && Number(r.amount_paid || 0) > 0;
+
+        if (!isEligibleOnline) { box.style.display = "none"; return; }
+        const amt = Number(r.amount_paid || 0);
+        const hasLock = !!r.payment_lock;
+        box.style.display = "block";
+        box.innerHTML = `
+            <div style="font-size:13.5px; font-weight:800; color:#1e3a8a; margin-bottom:6px;">
+                <i class="fas fa-bolt" style="color:#f59e0b;"></i> ${hasLock ? "Online Payment In Progress" : "Activate Your VIP Instantly via Online Payment"}
+            </div>
+            <div style="font-size:12px; color:#334155; margin-bottom:10px; line-height:1.5;">
+                ${hasLock
+                    ? "Your previous online payment session is open or verifying. Click below to check payment status immediately."
+                    : ("Pay <strong>₹" + amt.toLocaleString("en-IN") + "</strong> via UPI / Card / Net Banking to unlock your 6-Month VIP ID Card immediately.")}
+            </div>
+            <button type="button" id="btnPendingVipPayOnline" class="btn-submit-vip" style="margin-top:0; padding:12px 16px; font-size:14px; background:linear-gradient(135deg,#0056b3,#2563eb); box-shadow:none;" onclick="startVipCashfreeFlow('vip_new', null, ${amt})">
+                <i class="fas fa-bolt"></i> ${hasLock ? "Check Online Payment Status" : ("Pay ₹" + amt.toLocaleString("en-IN") + " Online Now")}
+            </button>
+            <div id="vipPendingPayStatusNote" style="font-size:11.5px; font-weight:700; color:#475569; margin-top:7px;"></div>
+        `;
+    } catch (e) {
+        box.style.display = "none";
+    }
+}
+
+window.startVipCashfreeFlow = async function (kind, reqId, expectedHint, meta) {
+    if (v8m10Busy) return;
+    if (!currentUser) return showMsg("Please login again to pay online.", "Login Required");
+    v8m10Busy = true;
+    const statusNote = document.getElementById("vipPendingPayStatusNote");
+    const setNote = (txt) => { if (statusNote) statusNote.innerText = txt; };
+
+    try {
+        const basePayload = kind === "vip_add" ? { kind: "vip_add", req_id: reqId } : { kind: "vip_new" };
+        setNote("Checking payment eligibility...");
+
+        let rev;
+        try {
+            rev = await v8m10Call("/vip-review", basePayload);
+        } catch (err) {
+            // If locked or already paid, check status / reconcile first
+            const st = await v8m10Call("/vip-status", basePayload);
+            if (st.state === "PAID") {
+                await handleVipOnlineSuccess(kind, expectedHint, meta);
+                return;
+            }
+            if (st.state === "WAIT") {
+                rev = await v8m10Call("/vip-review", basePayload);
+            } else if (st.state === "WAITING" || st.state === "PENDING" || st.state === "ATTEMPT_ENDED") {
+                setNote("Previous payment attempt is still verifying. Please wait 1-2 minutes and tap Check Status again.");
+                await showMsg("Your previous payment session is still active or verifying with the bank. If you already paid, wait 1 minute and click Check Status. If not paid, you can retry once the session expires (~20 min).", "Payment Verification In Progress");
+                return;
+            } else if (st.state === "REFUND_REVIEW") {
+                await showMsg("This payment is under review. Please call/WhatsApp Bhavya Diagnostics at 89501 12467.", "Review Required");
+                return;
+            } else {
+                throw err;
+            }
+        }
+
+        if (rev.state === "PAID") {
+            await handleVipOnlineSuccess(kind, expectedHint, meta);
+            return;
+        }
+        if (rev.state !== "READY" || !rev.amount) {
+            throw new Error("NOT_READY");
+        }
+
+        const verifiedAmount = Number(rev.amount);
+        setNote("Opening secure Cashfree checkout for ₹" + verifiedAmount.toLocaleString("en-IN") + "...");
+        const startPayload = { ...basePayload, expected: verifiedAmount };
+        const started = await v8m10Call("/vip-start", startPayload);
+        if (started.state !== "ACTIVE" || !started.session) {
+            throw new Error(started.state || "START_FAILED");
+        }
+
+        const cf = await loadCashfreeSdkV3();
+        await cf.checkout({ paymentSessionId: started.session, redirectTarget: "_modal" });
+
+        // Poll /vip-status to confirm instant auto-activation
+        setNote("Verifying payment with Cashfree...");
+        let finalState = "WAITING";
+        for (let attempt = 0; attempt < 4; attempt++) {
+            const st = await v8m10Call("/vip-status", basePayload);
+            finalState = st.state;
+            if (finalState === "PAID" || finalState === "REFUND_REVIEW" || finalState === "WAIT") break;
+            await new Promise(r => setTimeout(r, 2500));
+        }
+
+        if (finalState === "PAID") {
+            await handleVipOnlineSuccess(kind, verifiedAmount, meta);
+        } else if (finalState === "REFUND_REVIEW") {
+            await showMsg("Payment received and flagged for review. Our team will contact you shortly or call 89501 12467.", "Payment Under Review");
+        } else {
+            setNote("Payment not confirmed yet. Tap Check Status after completing UPI/Card payment.");
+            await showMsg("Payment is not confirmed yet. If amount was deducted, wait 1 minute and tap 'Check Online Payment Status' — your VIP will activate automatically without paying again.", "Payment Pending");
+            if (kind === "vip_new" && currentPatient) refreshPendingVipOnlinePayBox(currentPatient);
+        }
+    } catch (e) {
+        console.error("V8M.10 VIP payment error:", e);
+        setNote("Could not start online payment right now.");
+        await showMsg("Online payment could not be completed right now (" + (e.state || e.message || "Error") + "). You can retry from the button below or call 89501 12467.", "Online Payment");
+        if (kind === "vip_new" && currentPatient) refreshPendingVipOnlinePayBox(currentPatient);
+    } finally {
+        v8m10Busy = false;
+    }
+};
+
+async function handleVipOnlineSuccess(kind, amount, meta) {
+    localStorage.setItem("bhavya_plan_cache", "vip");
+    try {
+        if (kind === "vip_new" && meta) {
+            await sendAutoEmail({
+                to: "contact@bhavyadiagnostics.com",
+                subject: `👑 VIP AUTO-ACTIVATED (Cashfree ₹${amount}): ${meta.name} (${meta.totalMembers}M)`,
+                html: meta.summaryHtml || `<p>6-Month VIP auto-activated via Cashfree for <b>${escapeHtml(meta.name)}</b> (₹${amount}).</p>`
+            });
+            if (meta.email && meta.email.includes("@")) {
+                await sendAutoEmail({
+                    to: meta.email,
+                    subject: "👑 Your 6-Month Bhavya VIP Membership is ACTIVE! - Bhavya Diagnostics",
+                    html: `<p>Dear <b>${escapeHtml(meta.name)}</b>,</p><p>Your payment of <b>₹${amount}</b> has been verified via Cashfree and your <b>6-Month Bhavya VIP Membership</b> is now <b>ACTIVE</b>! Open your Patient Dashboard to view your VIP ID Card and book tests at up to 50% OFF.</p>`
+                });
+            }
+            queuePushNotification({
+                uid: currentUser.uid,
+                mobile: meta.mobile || "",
+                title: "👑 Bhavya VIP Membership ACTIVE!",
+                body: `Payment of ₹${amount} verified! Your 6-Month VIP ID Card & benefits are now live.`,
+                url: "/patient_dashboard/patient_dashboard.html",
+                type: "vip"
+            });
+        } else if (kind === "vip_add" && meta) {
+            await sendAutoEmail({
+                to: "contact@bhavyadiagnostics.com",
+                subject: `👑 VIP Member Auto-Added (Cashfree ₹${amount}): ${meta.name} — ${meta.pName}`,
+                html: `<p><b>${escapeHtml(meta.name)}</b> was auto-added to <b>${escapeHtml(meta.pName)}</b>'s Active VIP Plan via Cashfree (₹${amount}).</p>`
+            });
+            queuePushNotification({
+                uid: currentUser.uid,
+                mobile: meta.mobile || "",
+                title: `👑 ${meta.name} Added to Your VIP Plan!`,
+                body: `Payment of ₹${amount} verified! ${meta.name} is now live on your VIP ID Card.`,
+                url: "/patient_dashboard/patient_dashboard.html",
+                type: "vip"
+            });
+        }
+    } catch (e) {}
+
+    if (kind === "vip_new") {
+        await showMsg(`Payment of ₹${Number(amount || 0).toLocaleString("en-IN")} verified!
+
+Your 6-Month Bhavya VIP Membership & Official VIP ID Card are now ACTIVE!`, "🎉 VIP Activated!");
+        window.location.href = "../patient_dashboard/patient_dashboard.html";
+    } else {
+        await showMsg(`Payment of ₹${Number(amount || 0).toLocaleString("en-IN")} verified!
+
+The new family member has been added to your Active VIP Plan and ID Card!`, "🎉 VIP Member Added!");
     }
 }
