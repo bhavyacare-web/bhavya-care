@@ -171,6 +171,8 @@ let allStaffList = [];
 let currentCampSettings = { active: false, area_name: "", camp_date: "", vip_1_price: 0, vip_2_price: 0 };
 
 let liveUnsubscribers = [];
+let allClinicalNotes = {};
+let clinicalNotesListenerStarted = false;
 let initialBookingsLoaded = false;
 let currentModalReportUrls = [];
 let walkinSelectedItems = [];
@@ -441,6 +443,8 @@ function clearAllRealtimeListeners() {
         try { if (typeof unsub === "function") unsub(); } catch (e) {}
     });
     liveUnsubscribers = [];
+    allClinicalNotes = {};
+    clinicalNotesListenerStarted = false;
 }
 
 function getVipEntitlements(obj) {
@@ -724,6 +728,7 @@ firebase.auth().onAuthStateChanged(async (user) => {
 
     await loadSheetRulesAndCatalog();
     startRealtimeAdminListeners();
+    initClinicalNotesListenerIfAllowed();
     initAdminPushSyncOnLogin();
 });
 
@@ -1224,7 +1229,8 @@ function buildBookingRowHtml(b, isCampView = false) {
     const items = Array.isArray(b.cart_items) ? b.cart_items : [];
     const itemsHtml = items.map(i => {
         const labTag = i.selected_lab_name ? ` <small style="color:#0056b3;">[${escapeHtml(i.selected_lab_name)}]</small>` : "";
-        return `<div>• <b>${escapeHtml(i.service_name)}</b>${Number(i.qty || 1) > 1 ? ` (x${i.qty})` : ""}${labTag}</div>`;
+        const dupTag = i.is_duplicate_covered ? ` <span style="font-size:10px;background:#dcfce7;color:#166534;padding:1px 5px;border-radius:4px;font-weight:800;">₹0 in ${escapeHtml(i.included_in_package || "Package")}</span>` : "";
+        return `<div>• <b>${escapeHtml(i.service_name)}</b>${Number(i.qty || 1) > 1 ? ` (x${i.qty})` : ""}${labTag}${dupTag}</div>`;
     }).join("") || "Diagnostic Order";
 
     let slotTxt = b.slot || "As scheduled";
@@ -1324,8 +1330,20 @@ function buildBookingRowHtml(b, isCampView = false) {
         : "";
 
     const safeDisplayCollector = getSafeCollectorDisplayName(b.sample_collected_by);
-    const collectedNote = safeDisplayCollector
-        ? `<div style="font-size:11.5px; color:#0369a1; font-weight:700; margin-top:4px;"><i class="fas fa-vial"></i> Collector: ${escapeHtml(safeDisplayCollector)}</div>`
+    const markedLoginLabel = (b.sample_marked_by_name && b.sample_marked_by)
+        ? `${b.sample_marked_by_name} (${b.sample_marked_by})`
+        : (b.sample_marked_by_name || b.sample_marked_by || "");
+    const collectedParts = [];
+    if (safeDisplayCollector) collectedParts.push(`<div><i class="fas fa-vial"></i> Collector: ${escapeHtml(safeDisplayCollector)}</div>`);
+    if (markedLoginLabel && (isSampleCollected || isCompleted)) collectedParts.push(`<div style="color:#475569;font-size:10.5px;"><i class="fas fa-user-shield"></i> Login ID: ${escapeHtml(markedLoginLabel)}</div>`);
+    const chRec = canCollectSample ? allClinicalNotes[b.docId] : null;
+    if (chRec) {
+        const chParts = [chRec.symptoms, chRec.medicines, Array.isArray(chRec.conditions) ? chRec.conditions.join(", ") : ""].filter(Boolean).join(" • ");
+        const chShort = chParts.length > 55 ? chParts.slice(0, 55) + "…" : (chParts || "Notes saved");
+        collectedParts.push(`<div style="margin-top:3px;font-size:10.5px;color:#5b21b6;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:5px;padding:2px 6px;"><i class="fas fa-lock"></i> <b>History:</b> ${escapeHtml(chShort)}</div>`);
+    }
+    const collectedNote = collectedParts.length
+        ? `<div style="font-size:11.5px; color:#0369a1; font-weight:700; margin-top:4px;">${collectedParts.join("")}</div>`
         : "";
 
     const cancelReasonHtml = (isCancelled && b.cancel_reason)
@@ -1394,6 +1412,10 @@ function buildBookingRowHtml(b, isCampView = false) {
     }
     if (canCollectSample && isConfirmed) {
         actionBtns.push(`<button class="btn-act btn-sky" onclick="openSampleCollectModal('${escapeHtml(b.docId)}')"><i class="fas fa-vial"></i> 2. Sample Collected</button>`);
+    }
+    if (canCollectSample && !isCancelled) {
+        const hasCh = !!allClinicalNotes[b.docId];
+        actionBtns.push(`<button class="btn-act" style="background:${hasCh ? "#5b21b6" : "#f5f3ff"};color:${hasCh ? "#fff" : "#5b21b6"};border:1px solid #c4b5fd;" onclick="openClinicalHistoryModal('${escapeHtml(b.docId)}')"><i class="fas fa-notes-medical"></i> ${hasCh ? "History ✓" : "History"}</button>`);
     }
     if (canUploadReport && (isSampleCollected || isCompleted)) {
         actionBtns.push(`<button class="btn-act btn-green" onclick="openReportUploadModal('${escapeHtml(b.docId)}')"><i class="fas fa-upload"></i> ${reportUrls.length > 0 ? "Manage Reports" : "3. Upload Report"}</button>`);
@@ -2060,6 +2082,11 @@ function openSampleCollectModal(docId) {
         select.value = "DUE";
     }
 
+    const staffLbl = document.getElementById("scLoggedStaffLabel");
+    if (staffLbl) {
+        staffLbl.innerText = `${currentStaff.name || "Staff"} (${currentStaff.email || "-"})`;
+    }
+
     const colInp = document.getElementById("scCollectorNameInput");
     if (colInp) {
         const prefill = (currentStaff.role === "phlebo_staff") ? getSafeCollectorDisplayName(currentStaff.name) : "";
@@ -2110,6 +2137,7 @@ async function submitSampleCollected() {
                 ...(prepaid ? {} : (payStatus === "PAID" ? {payment_status: payStatus, payment_method: payMethod, wa_payment_at: firebase.firestore.FieldValue.serverTimestamp(), wa_payment_amount: live.final_total, wa_payment_mode: payMethod} : {payment_status: payStatus, payment_method: payMethod})),
                 sample_collected_by: safeCollectorName,
                 sample_marked_by: currentStaff.email,
+                sample_marked_by_name: String(currentStaff.name || currentStaff.email || "").trim(),
                 sample_note: note,
                 sample_collected_at: firebase.firestore.FieldValue.serverTimestamp(),
                 updated_at: firebase.firestore.FieldValue.serverTimestamp()
@@ -6869,5 +6897,128 @@ window.v8m12CheckStaffPayStatus = async function (orderId) {
         showAdminToast("Status check failed: " + (e.state || e.message), "error");
     } finally {
         v8m12StaffPayBusy = false;
+    }
+};
+
+
+// =======================================================
+// PRIVATE CLINICAL HISTORY / MEDICINES / SYMPTOMS (ADMIN & COLLECTOR ONLY)
+// =======================================================
+function initClinicalNotesListenerIfAllowed() {
+    if (clinicalNotesListenerStarted || !db || !canManageSampleCollection()) return;
+    clinicalNotesListenerStarted = true;
+    const unsub = db.collection("booking_clinical_notes").onSnapshot(snap => {
+        const map = {};
+        snap.forEach(doc => { map[doc.id] = doc.data(); });
+        allClinicalNotes = map;
+        if (typeof renderBookingsTable === "function") renderBookingsTable();
+        if (typeof renderCampBookingsTable === "function") renderCampBookingsTable();
+    }, err => {
+        console.warn("Clinical notes listener skipped:", err?.message || err);
+    });
+    liveUnsubscribers.push(unsub);
+}
+
+window.closeClinicalHistoryModal = function () {
+    const m = document.getElementById("clinicalHistoryModal");
+    if (m) m.classList.remove("active");
+};
+
+window.openClinicalHistoryModal = async function (docId) {
+    if (!canManageSampleCollection()) {
+        return showMsg("Only Admin and Collection Staff can access patient clinical history.", "Access Denied");
+    }
+    const order = allBookings.find(x => x.docId === docId);
+    if (!order) return showMsg("Booking not found.", "Not Found");
+
+    document.getElementById("chModalDocId").value = docId;
+    document.getElementById("chModalOrderId").innerText = "#" + (order.order_id || docId);
+    document.getElementById("chModalPatientName").innerText = order.patient_name || "Patient";
+
+    let data = allClinicalNotes[docId] || null;
+    if (!data && db) {
+        try {
+            const snap = await db.collection("booking_clinical_notes").doc(docId).get();
+            if (snap.exists) data = snap.data();
+        } catch (e) {}
+    }
+
+    document.getElementById("chSymptoms").value = data?.symptoms || "";
+    document.getElementById("chMedicines").value = data?.medicines || "";
+    const condSet = new Set(Array.isArray(data?.conditions) ? data.conditions : []);
+    document.querySelectorAll("#chConditionsWrap .ch-cond-cb").forEach(cb => {
+        cb.checked = condSet.has(cb.value);
+    });
+    document.getElementById("chHistoryDetails").value = data?.history_details || "";
+    document.getElementById("chAllergies").value = data?.allergies || "";
+    document.getElementById("chFastingStatus").value = data?.fasting_status || "Not Required";
+    document.getElementById("chFastingHours").value = data?.fasting_hours || "";
+    document.getElementById("chBp").value = data?.vitals?.bp || "";
+    document.getElementById("chSugar").value = data?.vitals?.sugar || "";
+    document.getElementById("chSpo2").value = data?.vitals?.spo2 || "";
+    document.getElementById("chPulse").value = data?.vitals?.pulse || "";
+    document.getElementById("chWeight").value = data?.vitals?.weight || "";
+    document.getElementById("chHeight").value = data?.vitals?.height || "";
+    document.getElementById("chPregnancyLmp").value = data?.pregnancy_lmp || "";
+    document.getElementById("chRemarks").value = data?.remarks || "";
+
+    const meta = document.getElementById("chMetaFooter");
+    if (meta) {
+        meta.innerText = data?.updated_by_name || data?.updated_by_email
+            ? `Last updated by: ${data.updated_by_name || ""} (${data.updated_by_email || ""})`
+            : "Not filled yet.";
+    }
+    document.getElementById("clinicalHistoryModal").classList.add("active");
+};
+
+window.saveClinicalHistory = async function () {
+    if (!canManageSampleCollection()) return;
+    const docId = document.getElementById("chModalDocId").value;
+    const order = allBookings.find(x => x.docId === docId);
+    if (!order || !db) return;
+
+    const btn = document.getElementById("btnSaveClinicalHistory");
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+    try {
+        const conditions = [];
+        document.querySelectorAll("#chConditionsWrap .ch-cond-cb:checked").forEach(cb => conditions.push(cb.value));
+        const payload = {
+            order_id: order.order_id || docId,
+            uid: order.uid || "",
+            patient_name: order.patient_name || "",
+            symptoms: document.getElementById("chSymptoms").value.trim(),
+            medicines: document.getElementById("chMedicines").value.trim(),
+            conditions,
+            history_details: document.getElementById("chHistoryDetails").value.trim(),
+            allergies: document.getElementById("chAllergies").value.trim(),
+            fasting_status: document.getElementById("chFastingStatus").value,
+            fasting_hours: document.getElementById("chFastingHours").value.trim(),
+            vitals: {
+                bp: document.getElementById("chBp").value.trim(),
+                sugar: document.getElementById("chSugar").value.trim(),
+                spo2: document.getElementById("chSpo2").value.trim(),
+                pulse: document.getElementById("chPulse").value.trim(),
+                weight: document.getElementById("chWeight").value.trim(),
+                height: document.getElementById("chHeight").value.trim()
+            },
+            pregnancy_lmp: document.getElementById("chPregnancyLmp").value.trim(),
+            remarks: document.getElementById("chRemarks").value.trim(),
+            updated_by_email: currentStaff.email || "",
+            updated_by_name: String(currentStaff.name || currentStaff.email || "").trim(),
+            updated_by_role: currentStaff.role || "",
+            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        };
+        await db.collection("booking_clinical_notes").doc(docId).set(payload, { merge: true });
+        allClinicalNotes[docId] = { ...payload };
+        closeClinicalHistoryModal();
+        showAdminToast("Private patient history saved (Admin & Collector only).", "success");
+        if (typeof renderBookingsTable === "function") renderBookingsTable();
+        if (typeof renderCampBookingsTable === "function") renderCampBookingsTable();
+    } catch (err) {
+        showMsg("Error saving clinical history: " + err.message, "Error");
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-save"></i> Save Private Clinical History';
     }
 };
