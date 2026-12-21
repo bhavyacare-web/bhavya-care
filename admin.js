@@ -6689,7 +6689,8 @@ function v8m12StaffPayActionHtml(row) {
     const targetId = String(row.order_id || row.docId || "").trim();
     if (!targetId) return "";
     if (v8m12HasPendingOnlineLock(row)) {
-        return '<button type="button" class="btn-act btn-blue" style="background:#e0f2fe;color:#0369a1;border:1.5px solid #7dd3fc;" onclick="v8m12CheckStaffPayStatus(\'' + escapeHtml(targetId) + '\')"><i class="fas fa-sync-alt"></i> Check Online Pay</button>';
+        return '<button type="button" class="btn-act btn-green" style="background:#0f766e;color:#fff;" onclick="v8m12StartStaffPay(\'' + escapeHtml(targetId) + '\')"><i class="fas fa-qrcode"></i> Resume Pay</button> ' +
+            '<button type="button" class="btn-act btn-blue" style="background:#e0f2fe;color:#0369a1;border:1.5px solid #7dd3fc;" onclick="v8m12CheckStaffPayStatus(\'' + escapeHtml(targetId) + '\')"><i class="fas fa-sync-alt"></i> Check Pay</button>';
     }
     if (!v8m12CanStaffPay(row)) return "";
     const amt = Number(row.final_total || 0);
@@ -6700,7 +6701,7 @@ function v8m12ModalOnlinePayHtml(row) {
     if (!row || !canManageSampleCollection()) return "";
     const targetId = String(row.order_id || row.docId || "").trim();
     if (v8m12HasPendingOnlineLock(row)) {
-        return '<div style="margin-top:8px;"><button type="button" class="btn-act btn-blue" style="width:100%;padding:9px;font-size:12.5px;" onclick="closeAllModals(); v8m12CheckStaffPayStatus(\'' + escapeHtml(targetId) + '\')"><i class="fas fa-sync-alt"></i> Check Pending Cashfree Online Payment</button></div>';
+        return '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn-act btn-green" style="flex:1;padding:9px;background:#0f766e;color:#fff;font-size:12.5px;" onclick="closeAllModals(); v8m12StartStaffPay(\'' + escapeHtml(targetId) + '\')"><i class="fas fa-qrcode"></i> Resume Online Pay (QR/UPI)</button><button type="button" class="btn-act btn-blue" style="flex:1;padding:9px;font-size:12.5px;" onclick="closeAllModals(); v8m12CheckStaffPayStatus(\'' + escapeHtml(targetId) + '\')"><i class="fas fa-sync-alt"></i> Check Pay Status</button></div>';
     }
     if (!v8m12CanStaffPay(row)) return "";
     const amt = Number(row.final_total || 0);
@@ -6765,9 +6766,24 @@ window.v8m12StartStaffPay = async function (orderId) {
     v8m12StaffPayBusy = true;
     showAdminToast("Verifying order #" + orderId + " with server...", "info");
     try {
-        const rev = await v8m12StaffApi("/staff-pay-review", { booking: orderId });
+        let rev = await v8m12StaffApi("/staff-pay-review", { booking: orderId });
+        if (rev.state === "WAIT") {
+            rev = await v8m12StaffApi("/staff-pay-review", { booking: orderId });
+        }
         if (rev.state === "PAID") {
             showAdminToast("Order #" + orderId + " is already PAID!", "success");
+            return;
+        }
+        if (rev.state === "PENDING") {
+            await showMsg("Payment is pending confirmation from bank/UPI. Do NOT collect cash or retry — click Check Pay after 1 minute.", "Payment Pending");
+            return;
+        }
+        if (rev.state === "WAITING" || rev.state === "ATTEMPT_ENDED") {
+            await showMsg("Previous payment session is nearly expired. Wait 2 minutes and click Check Pay to clear lock.", "Session Expiring");
+            return;
+        }
+        if (rev.state === "REFUND_REVIEW" || rev.state === "CLOSED_REVIEW") {
+            await showMsg("Payment requires centre/admin review (" + rev.state + "). Do not collect cash again.", "Payment Review");
             return;
         }
         if (rev.state !== "READY" || !rev.amount) {
