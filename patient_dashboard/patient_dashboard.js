@@ -2684,7 +2684,7 @@ function v8mBalance(bill, total, locked=false) {
     const due = bill === "DUE";
     const color = paid ? "#04634d" : "#8a4808";
     const amount = Number(total).toLocaleString("en-IN",{maximumFractionDigits:2});
-    const detail = locked ? "Payment verification · भुगतान जाँच में" : paid ? "✓ Paid ₹" + amount + bill.slice(4) : due ? "Payment due · भुगतान शेष" :
+    const detail = locked ? "Payment verification in progress" : paid ? "✓ Paid ₹" + amount + bill.slice(4) : due ? "Payment pending (Due)" :
         bill === "CANCELLED" ? "Booking cancelled" : "Check payment with centre";
     const right = paid ? "Balance ₹0" : due ? "Balance ₹" + amount : "Do not pay";
     return `<div style="display:flex;gap:6px 12px;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:8px 10px;margin-top:7px;border-radius:8px;font-size:12px;line-height:1.5;font-weight:700;background:${paid ? '#e7f7f1' : '#fff5e2'};color:${color}"><span>${detail}</span><strong>${right}</strong></div>`;
@@ -3193,7 +3193,11 @@ function renderBookingCards(bookings) {
     if (!container) return;
 
     if (bookings.length === 0) {
-        container.innerHTML = `<div style="text-align: center; padding: 36px; color: #94a3b8; font-weight:600; background:white; border-radius:15px; border:1px solid #e2e8f0;"><i class="fas fa-microscope" style="font-size: 28px; margin-bottom: 10px;"></i><p>No lab bookings found.</p><button onclick="window.location.href='../booking/booking.html'" style="background:var(--primary);color:white;border:none;padding:10px 18px;border-radius:10px;font-weight:700;cursor:pointer;margin-top:6px;">Book Your First Test</button></div>`;
+        container.innerHTML = `<div class="bk-empty-state">
+            <i class="fas fa-microscope"></i>
+            <p>No lab bookings found yet.</p>
+            <button type="button" onclick="window.location.href='../booking/booking.html'">Book Your First Test</button>
+        </div>`;
         return;
     }
 
@@ -3201,58 +3205,91 @@ function renderBookingCards(bookings) {
     bookings.forEach(bk => {
         const items = Array.isArray(bk.cart_items) ? bk.cart_items : [];
         let testsListHtml = items.length > 0
-            ? `<ul style="margin: 8px 0; padding-left: 20px; font-size: 13px; color: var(--text-main); font-weight:500;">` +
+            ? `<div class="bk-test-list">` +
               items.map(item => {
-                  let tName = (typeof item === "object" && item !== null) ? (item.service_name || item.test_name || "Test") : String(item);
-                  let qtyStr = (item && item.qty > 1) ? ` x${item.qty}` : "";
-                  let tPrice = (item && item.price !== undefined) ? ` <span style="color:var(--text-light); font-size:11px; font-weight:bold;">(₹${Number(item.price) * Number(item.qty || 1)})</span>` : "";
-                  return `<li style="margin-bottom:4px;"><strong>${escapeHtml(tName)}${qtyStr}</strong>${tPrice}</li>`;
-              }).join("") + `</ul>`
-            : `<p style="margin: 8px 0; font-size: 12px; color:var(--text-light);">No test details found.</p>`;
+                  const isObj = (typeof item === "object" && item !== null);
+                  const tName = isObj ? (item.service_name || item.test_name || "Lab Test") : String(item);
+                  const qtyNum = isObj ? Number(item.qty || 1) : 1;
+                  const qtyStr = qtyNum > 1 ? ` <span class="bk-qty-tag">x${qtyNum}</span>` : "";
+                  const sidUp = isObj ? String(item.service_id || "").toUpperCase() : "";
+                  const isDupCovered = isObj && !!item.is_duplicate_covered;
+                  const isVipFree = sidUp && isVipFreeServiceId(sidUp);
+                  let priceHtml = "";
+                  let tagHtml = "";
+                  if (isDupCovered) {
+                      const pkgLabel = item.included_in_package ? `Included in ${escapeHtml(item.included_in_package)}` : "Included in Package";
+                      tagHtml = `<div class="bk-included-note"><i class="fas fa-check-circle"></i> ${pkgLabel}</div>`;
+                      priceHtml = `<span class="bk-test-price free">₹0</span>`;
+                  } else if (isVipFree) {
+                      tagHtml = `<div class="bk-included-note"><i class="fas fa-crown"></i> Complimentary VIP Package</div>`;
+                      priceHtml = `<span class="bk-test-price free">₹0</span>`;
+                  } else if (isObj && item.price !== undefined) {
+                      priceHtml = `<span class="bk-test-price">₹${(Number(item.price) * qtyNum).toLocaleString("en-IN")}</span>`;
+                  }
+                  return `<div class="bk-test-row">
+                            <div class="bk-test-name-wrap"><strong>${escapeHtml(tName)}${qtyStr}</strong>${tagHtml}</div>
+                            ${priceHtml}
+                          </div>`;
+              }).join("") + `</div>`
+            : `<p class="bk-muted-line">No test details available.</p>`;
 
-        let safeStatus = bk.status;
+        const safeStatus = String(bk.status || "pending").toLowerCase();
         let badgeClass = "status-warning";
         let statusText = "Pending";
+        let statusKey = "pending";
         let isComplete = false;
 
-        if (safeStatus.includes("sample")) { badgeClass = "status-info"; statusText = "Sample Collected"; }
-        else if (safeStatus.includes("confirm")) { badgeClass = "status-primary"; statusText = "Confirmed"; }
-        else if (safeStatus.includes("complete")) { badgeClass = "status-success"; statusText = "Completed"; isComplete = true; }
-        else if (safeStatus.includes("cancel")) { badgeClass = "status-danger"; statusText = "Cancelled"; }
+        if (safeStatus.includes("sample")) { badgeClass = "status-info"; statusText = "Sample Collected"; statusKey = "sample"; }
+        else if (safeStatus.includes("confirm")) { badgeClass = "status-primary"; statusText = "Confirmed"; statusKey = "confirmed"; }
+        else if (safeStatus.includes("complete")) { badgeClass = "status-success"; statusText = "Completed"; statusKey = "completed"; isComplete = true; }
+        else if (safeStatus.includes("cancel")) { badgeClass = "status-danger"; statusText = "Cancelled"; statusKey = "cancelled"; }
 
-        let modeDisplay = bk.booking_source === "camp"
+        const modeDisplay = bk.booking_source === "camp"
             ? `Health Camp${bk.camp_area ? " (" + bk.camp_area + ")" : ""}`
-            : (bk.fulfillment.includes("home") ? "Home Collection" : "Centre Visit");
-        let payStatus = bk.billLabel;
+            : (String(bk.fulfillment || "").includes("home") ? "Home Collection" : "Centre Visit");
+        const sourceTagHtml = bk.booking_source === "camp"
+            ? `<span class="bk-source-pill camp">Camp</span>`
+            : (bk.booking_source === "walkin" ? `<span class="bk-source-pill walkin">Walk-in</span>` : "");
 
+        const payStatus = bk.billLabel;
         const ageText = bk.patient_age_display || (bk.patient_age ? `${bk.patient_age} Yrs` : "");
         const patientDisplay = (bk.selected_members && bk.selected_members.length > 1)
             ? bk.selected_members.map(m => `${m.name} (${m.age_display || (m.age ? m.age + "Y" : "")}/${m.gender || ""})`).join(", ")
             : `${bk.patient_name}${(ageText || bk.patient_gender) ? ` (${[ageText, bk.patient_gender].filter(Boolean).join(" / ")})` : ""}`;
 
-        const vipEcgLine = (bk.vip_ecg_pft_date && bk.vip_ecg_pft_time)
-            ? `<br><strong style="color:#b45309;">VIP ECG/PFT Centre Slot:</strong> ${escapeHtml(bk.vip_ecg_pft_date)} at ${escapeHtml(bk.vip_ecg_pft_time)}`
+        const vipEcgCell = (bk.vip_ecg_pft_date && bk.vip_ecg_pft_time)
+            ? `<div class="bk-info-cell">
+                 <span class="bk-cell-label">VIP ECG / PFT Slot</span>
+                 <span class="bk-cell-value accent-amber">${escapeHtml(bk.vip_ecg_pft_date)} · ${escapeHtml(bk.vip_ecg_pft_time)}</span>
+               </div>`
             : "";
 
-        const clubbedBadge = bk.is_clubbed_visit && bk.clubbed_with_order_id
-            ? `<div style="background:#ecfdf5; border:1px solid #86efac; color:#065f46; padding:6px 10px; border-radius:8px; font-size:11px; font-weight:800; margin-bottom:9px;"><i class="fas fa-truck"></i> Same-Visit Clubbed Collection with Order #${escapeHtml(bk.clubbed_with_order_id)} (FREE)</div>`
+        const collectorCell = bk.sample_collected_by
+            ? `<div class="bk-info-cell">
+                 <span class="bk-cell-label">Sample Collected By</span>
+                 <span class="bk-cell-value accent-blue">${escapeHtml(bk.sample_collected_by)}</span>
+               </div>`
             : "";
 
-        let cancelReasonNote = (safeStatus.includes("cancel") && bk.cancel_reason)
-            ? `<div style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:8px 10px; border-radius:8px; font-size:11.5px; font-weight:700; margin-bottom:10px;"><i class="fas fa-ban"></i> Cancellation Reason: ${escapeHtml(bk.cancel_reason)}</div>`
+        const clubbedBadge = (bk.is_clubbed_visit && bk.clubbed_with_order_id)
+            ? `<div class="bk-banner ok"><i class="fas fa-truck"></i> Clubbed Same-Visit Collection with Order #${escapeHtml(bk.clubbed_with_order_id)} (FREE)</div>`
             : "";
 
-        let revertedNote = bk.reverted_to_basic
-            ? `<div style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:8px 10px; border-radius:8px; font-size:11.5px; font-weight:700; margin-bottom:10px;"><i class="fas fa-info-circle"></i> Prices were converted to Standard Basic rates because VIP Membership was not approved.</div>`
+        const cancelReasonNote = (safeStatus.includes("cancel") && bk.cancel_reason)
+            ? `<div class="bk-banner danger"><i class="fas fa-ban"></i> Cancellation Reason: ${escapeHtml(bk.cancel_reason)}</div>`
+            : "";
+
+        const revertedNote = bk.reverted_to_basic
+            ? `<div class="bk-banner danger"><i class="fas fa-info-circle"></i> Prices were converted to Standard Basic rates because VIP Membership was not approved.</div>`
             : "";
 
         const hasRepeatableItems = items.some(it => {
-            const sid = String(it.service_id || "").toUpperCase();
+            const sid = String((it && it.service_id) || "").toUpperCase();
             return sid && !isVipFreeServiceId(sid) && !sid.startsWith("SURP-");
         });
 
         const safeOrderIdEsc = escapeHtml(bk.order_id);
-        let utilityRowHtml = `
+        const utilityRowHtml = `
             <div class="booking-action-row" style="${hasRepeatableItems ? "" : "grid-template-columns:1fr;"}">
                 <button type="button" class="btn-bill-print" onclick="openBillPreview('${safeOrderIdEsc}')">
                     <i class="fas fa-file-invoice"></i> Bill / Receipt
@@ -3260,39 +3297,39 @@ function renderBookingCards(bookings) {
                 ${hasRepeatableItems ? `<button type="button" class="btn-book-again" onclick="bookAgainOrder('${safeOrderIdEsc}')"><i class="fas fa-redo-alt"></i> Book Again</button>` : ""}
             </div>`;
 
-        // Wallet, Referral & Promo Discount Breakdown inside Booking Card
         let billDiscountLinesHtml = "";
-        if (bk.wallet_used > 0 || bk.promo_discount > 0 || bk.referral_discount > 0 || bk.collection_charge > 0) {
-            billDiscountLinesHtml += `<div style="display:flex; justify-content:space-between; font-weight:600; color:#475569; margin-bottom:4px;"><span>Test Subtotal:</span><span>₹${bk.subtotal}</span></div>`;
+        if (bk.wallet_used > 0 || bk.promo_discount > 0 || bk.referral_discount > 0 || bk.collection_charge > 0 || bk.is_clubbed_visit) {
+            billDiscountLinesHtml += `<div class="bk-bill-row"><span>Tests Subtotal</span><strong>₹${Number(bk.subtotal || 0).toLocaleString("en-IN")}</strong></div>`;
         }
         if (bk.collection_charge > 0) {
-            billDiscountLinesHtml += `<div style="display:flex; justify-content:space-between; font-weight:600; color:#475569; margin-bottom:4px;"><span>Collection Charge:</span><span>+₹${bk.collection_charge}</span></div>`;
+            billDiscountLinesHtml += `<div class="bk-bill-row"><span>Home Collection Charge</span><strong>+₹${Number(bk.collection_charge).toLocaleString("en-IN")}</strong></div>`;
+        } else if (bk.is_clubbed_visit) {
+            billDiscountLinesHtml += `<div class="bk-bill-row disc"><span>Home Collection (Clubbed)</span><strong>FREE</strong></div>`;
         }
         if (bk.wallet_used > 0) {
-            billDiscountLinesHtml += `<div style="display:flex; justify-content:space-between; font-weight:700; color:#059669; margin-bottom:4px;"><span><i class="fas fa-wallet"></i> Wallet Discount:</span><span>-₹${bk.wallet_used}</span></div>`;
+            billDiscountLinesHtml += `<div class="bk-bill-row disc"><span><i class="fas fa-wallet"></i> Wallet Discount</span><strong>-₹${Number(bk.wallet_used).toLocaleString("en-IN")}</strong></div>`;
         }
         if (bk.referral_discount > 0) {
-            billDiscountLinesHtml += `<div style="display:flex; justify-content:space-between; font-weight:700; color:#6d28d9; margin-bottom:4px;"><span><i class="fas fa-gift"></i> Referral Discount${bk.referral_code ? " (" + escapeHtml(bk.referral_code) + ")" : ""}:</span><span>-₹${bk.referral_discount}</span></div>`;
+            billDiscountLinesHtml += `<div class="bk-bill-row purple"><span><i class="fas fa-gift"></i> Referral Discount${bk.referral_code ? " (" + escapeHtml(bk.referral_code) + ")" : ""}</span><strong>-₹${Number(bk.referral_discount).toLocaleString("en-IN")}</strong></div>`;
         } else if (bk.referral_code) {
-            billDiscountLinesHtml += `<div style="display:flex; justify-content:space-between; font-weight:700; color:#6d28d9; margin-bottom:4px;"><span><i class="fas fa-gift"></i> Referral Code Applied:</span><span>${escapeHtml(bk.referral_code)}</span></div>`;
+            billDiscountLinesHtml += `<div class="bk-bill-row purple"><span><i class="fas fa-gift"></i> Referral Code Applied</span><strong>${escapeHtml(bk.referral_code)}</strong></div>`;
         }
         if (bk.promo_discount > 0) {
-            billDiscountLinesHtml += `<div style="display:flex; justify-content:space-between; font-weight:700; color:#6d28d9; margin-bottom:4px;"><span><i class="fas fa-tag"></i> Promo${bk.promo_code ? " (" + escapeHtml(bk.promo_code) + ")" : ""}:</span><span>-₹${bk.promo_discount}</span></div>`;
+            billDiscountLinesHtml += `<div class="bk-bill-row purple"><span><i class="fas fa-tag"></i> Promo Discount${bk.promo_code ? " (" + escapeHtml(bk.promo_code) + ")" : ""}</span><strong>-₹${Number(bk.promo_discount).toLocaleString("en-IN")}</strong></div>`;
         }
 
-        // 30-Minute Reschedule Button / Closed Notice
         let rescheduleBtnHtml = "";
         if (!isComplete && !safeStatus.includes("cancel") && !safeStatus.includes("sample") && bk.booking_source !== "camp") {
             const rCheck = canRescheduleBooking(bk);
             if (rCheck.allowed) {
                 rescheduleBtnHtml = `
                     <button type="button" class="btn-reschedule-slot" onclick="openRescheduleModal('${safeOrderIdEsc}')">
-                        <i class="far fa-clock"></i> Change Collection Date &amp; Time (Up to 30m Before)
+                        <i class="far fa-clock"></i> Reschedule Date &amp; Time (Up to 30m Before)
                     </button>`;
             } else if (rCheck.lockedBy30Min) {
                 rescheduleBtnHtml = `
-                    <div style="margin-top:8px; font-size:11px; color:#92400e; background:#fffbeb; border:1px dashed #fcd34d; padding:7px 10px; border-radius:9px; text-align:center; font-weight:700;">
-                        <i class="fas fa-lock"></i> Time change closed (less than 30 mins to collection). Call 89501 12467 for help.
+                    <div class="bk-resched-locked">
+                        <i class="fas fa-lock"></i> Time change closed (less than 30 mins before collection). Call 89501 12467 for assistance.
                     </div>`;
             }
         }
@@ -3302,26 +3339,26 @@ function renderBookingCards(bookings) {
             const cancelBlocked = isV8m8CancelBlocked(bk);
             const waCancelText = encodeURIComponent(`Hello Bhavya Diagnostics, I need help with cancellation/refund for Order #${bk.order_id}.`);
             const cancelInnerHtml = cancelBlocked
-                ? `<div style="margin-top:${rescheduleBtnHtml ? "10px" : "0"}; padding:10px 11px; background:#fffbeb; border:1px solid #fde68a; border-radius:9px; font-size:11.5px; color:#92400e; line-height:1.5;">
-                        <div style="font-weight:800; margin-bottom:4px;"><i class="fas fa-shield-alt"></i> भुगतान हो चुका है / समीक्षा में है (Direct Cancel Closed)</div>
-                        <div>ऑनलाइन या सत्यापित भुगतान वाली बुकिंग सीधे रद्द नहीं की जा सकती। कैंसल या रिफंड के लिए सेंटर से संपर्क करें:</div>
-                        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
-                            <a href="tel:8950112467" style="flex:1; min-width:120px; text-align:center; background:#ffffff; color:#0056b3; border:1px solid #93c5fd; padding:7px 10px; border-radius:8px; font-weight:800; font-size:11.5px; text-decoration:none;"><i class="fas fa-phone-alt"></i> Call 89501 12467</a>
-                            <a href="https://wa.me/918950112467?text=${waCancelText}" target="_blank" rel="noopener noreferrer" style="flex:1; min-width:120px; text-align:center; background:#ecfdf5; color:#059669; border:1px solid #86efac; padding:7px 10px; border-radius:8px; font-weight:800; font-size:11.5px; text-decoration:none;"><i class="fab fa-whatsapp"></i> WhatsApp Support</a>
+                ? `<div class="bk-cancel-blocked" style="margin-top:${rescheduleBtnHtml ? "10px" : "0"};">
+                        <div class="bk-cb-title"><i class="fas fa-shield-alt"></i> Direct Cancel Closed (Paid / Under Review)</div>
+                        <div>Bookings with online or verified payments cannot be cancelled directly. Please contact our centre for cancellation or refund support:</div>
+                        <div class="bk-cb-actions">
+                            <a href="tel:8950112467" class="bk-cb-call"><i class="fas fa-phone-alt"></i> Call 89501 12467</a>
+                            <a href="https://wa.me/918950112467?text=${waCancelText}" target="_blank" rel="noopener noreferrer" class="bk-cb-wa"><i class="fab fa-whatsapp"></i> WhatsApp Support</a>
                         </div>
                    </div>`
                 : `<div style="${rescheduleBtnHtml ? "margin-top:10px; padding-top:10px; border-top:1px dashed #e2e8f0;" : ""}">
-                        <button type="button" onclick="openCancelModal('${safeOrderIdEsc}')" style="background:#ffffff; color:#dc2626; border:1px solid #fecaca; padding:8px 12px; border-radius:8px; font-size:11.5px; font-weight:700; cursor:pointer; width:100%;">
-                            <i class="fas fa-ban"></i> Cancel Booking (बुकिंग रद्द करें)
+                        <button type="button" class="bk-cancel-btn" onclick="openCancelModal('${safeOrderIdEsc}')">
+                            <i class="fas fa-ban"></i> Cancel Booking
                         </button>
                    </div>`;
             manageBookingHtml = `
-                <details style="margin-top:10px; border:1px solid #e2e8f0; border-radius:10px; background:#f8fafc; overflow:hidden;">
-                    <summary style="cursor:pointer; padding:9px 12px; font-size:12px; font-weight:700; color:#475569; display:flex; align-items:center; justify-content:space-between; list-style:none;">
-                        <span><i class="fas fa-sliders-h" style="color:#64748b; margin-right:6px;"></i> Manage Booking (तारीख बदलें / रद्द करें)</span>
-                        <span style="font-size:10.5px; color:#64748b;">▼</span>
+                <details class="bk-manage-details">
+                    <summary>
+                        <span><i class="fas fa-sliders-h"></i> Manage Booking (Reschedule / Cancel)</span>
+                        <span class="bk-caret">▼</span>
                     </summary>
-                    <div style="padding:10px 12px 12px; border-top:1px solid #e2e8f0; background:#ffffff;">
+                    <div class="bk-manage-body">
                         ${rescheduleBtnHtml}
                         ${cancelInnerHtml}
                     </div>
@@ -3331,55 +3368,85 @@ function renderBookingCards(bookings) {
         let rateBtnHtml = "";
         if (isComplete) {
             rateBtnHtml = (bk.rating && bk.rating !== "")
-                ? `<button disabled style="background:#f1f5f9; color:#94a3b8; border:1px solid #cbd5e1; padding:10px; border-radius:10px; font-size:12px; font-weight:bold; margin-top:10px; width:100%;"><i class="fas fa-check-circle" style="color:#10b981;"></i> Feedback Submitted (${escapeHtml(bk.rating)}★)</button>`
-                : `<button onclick="openFeedbackModal('${safeOrderIdEsc}')" style="background:var(--warning-light); color:#b45309; border:1px solid var(--warning); padding:10px; border-radius:10px; font-size:12px; font-weight:bold; cursor:pointer; margin-top:10px; width:100%;"><i class="fas fa-star"></i> Rate Lab Experience</button>`;
+                ? `<button disabled class="bk-rate-done"><i class="fas fa-check-circle"></i> Feedback Submitted (${escapeHtml(bk.rating)}★)</button>`
+                : `<button type="button" class="bk-rate-btn" onclick="openFeedbackModal('${safeOrderIdEsc}')"><i class="fas fa-star"></i> Rate Lab Experience</button>`;
         }
 
-        let onlinePdfArr = parseReportUrls(bk.report_pdf);
-        let handReportsArr = parseReportUrls(bk.hand_reports);
+        const onlinePdfArr = parseReportUrls(bk.report_pdf);
+        const handReportsArr = parseReportUrls(bk.hand_reports);
         let reportSectionHtml = "";
 
         if ((isComplete || onlinePdfArr.length > 0) && (onlinePdfArr.length > 0 || handReportsArr.length > 0)) {
-            reportSectionHtml = `<div style="margin-top:12px; padding:12px; background:var(--success-light); border:1px solid #a7f3d0; border-radius:10px;"><div style="font-size:12px; color:#065f46; font-weight:800; margin-bottom:5px;"><i class="fas fa-check-circle"></i> Report Ready</div>`;
+            reportSectionHtml = `<div class="bk-report-box"><div class="bk-report-head"><i class="fas fa-check-circle"></i> Report Ready</div>`;
             onlinePdfArr.forEach((url, i) => {
-                reportSectionHtml += `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="display:block; text-align:center; margin-top:6px; padding:10px; background:var(--success); color:white; border-radius:8px; text-decoration:none; font-weight:bold; font-size:12px;"><i class="fas fa-download"></i> Download Report ${onlinePdfArr.length > 1 ? i + 1 : "PDF"}</a>`;
+                reportSectionHtml += `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="bk-report-dl"><i class="fas fa-download"></i> Download Report ${onlinePdfArr.length > 1 ? i + 1 : "PDF"}</a>`;
             });
             if (handReportsArr.length > 0) {
-                reportSectionHtml += `<div style="font-size:11px; color:#b45309; margin-top:8px; font-weight:bold; text-transform:uppercase;">Collect Physically (In-Hand):</div><ul style="margin:4px 0; padding-left:20px; font-size:12px; color:#b45309; font-weight:600;">${handReportsArr.map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ul>`;
+                reportSectionHtml += `<div class="bk-hand-title">Collect Physically (In-Hand):</div><ul class="bk-hand-list">${handReportsArr.map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ul>`;
             }
             reportSectionHtml += buildRetestStatusOrBtnHtml(bk) + `</div>`;
         }
 
         cardsHtml += `
-        <div style="background:#ffffff; border:1px solid var(--border); border-radius:16px; padding:16px; margin-bottom:14px; box-shadow: 0 4px 14px rgba(0,0,0,0.02);">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; border-bottom:1px solid #f1f5f9; padding-bottom:10px; gap:8px;">
-                <div>
-                    <div style="font-size:10px; color:var(--text-light); font-weight:700; text-transform:uppercase;">Order ID</div>
-                    <strong class="notranslate" style="color:var(--text-main); font-size:14px; font-weight:800;">#${safeOrderIdEsc}</strong>
-                    <div style="margin-top:4px;"><strong style="font-size:12px; color:var(--primary);"><i class="fas fa-flask"></i> ${escapeHtml(bk.lab_id)}</strong></div>
+        <article class="bk-card bk-status-${statusKey}">
+            <div class="bk-card-header">
+                <div class="bk-id-block">
+                    <span class="bk-order-label">Order ID ${sourceTagHtml}</span>
+                    <strong class="bk-order-num notranslate">#${safeOrderIdEsc}</strong>
+                    <div class="bk-lab-chip"><i class="fas fa-flask"></i> ${escapeHtml(bk.lab_id || "Bhavya Diagnostics")}</div>
                 </div>
-                <div style="text-align:right;">
-                    <span class="status-badge ${badgeClass}">${statusText}</span><br>
-                    <span style="font-size:11px; color:var(--text-light); font-weight:700;"><i class="far fa-calendar-alt"></i> ${escapeHtml(formatCleanCollectionSlot(bk))}</span>
+                <div class="bk-status-block">
+                    <span class="status-badge ${badgeClass}">${statusText}</span>
+                    <span class="bk-slot-mini"><i class="far fa-calendar-alt"></i> ${escapeHtml(formatCleanCollectionSlot(bk))}</span>
                 </div>
             </div>
+
             ${clubbedBadge}${cancelReasonNote}${revertedNote}
-            <div style="margin-bottom:10px;"><h5 style="margin:0; color:var(--text-light); font-size:11px; font-weight:700; text-transform:uppercase;">Booked Tests</h5>${testsListHtml}</div>
-            <div style="background:#f8fafc; padding:10px 12px; border-radius:10px; font-size:12px; color:var(--text-main); line-height:1.55; border:1px solid var(--border); margin-bottom:10px;">
-                <strong>Patient(s):</strong> ${escapeHtml(patientDisplay)} • <strong>Mode:</strong> ${escapeHtml(modeDisplay)}<br>
-                <strong>Address:</strong> ${escapeHtml(bk.address)}${vipEcgLine}
-                ${bk.sample_collected_by ? `<br><strong style="color:#0369a1;">Sample Collected By:</strong> ${escapeHtml(bk.sample_collected_by)}` : ""}
+
+            <div class="bk-section">
+                <div class="bk-section-label"><i class="fas fa-vials"></i> Booked Tests &amp; Packages (${items.length})</div>
+                ${testsListHtml}
             </div>
-            <div style="background:#f8fafc; border:1px dashed var(--border); border-radius:10px; padding:11px 12px; font-size:12px;">
+
+            <div class="bk-section">
+                <div class="bk-section-label"><i class="fas fa-user-clock"></i> Patient &amp; Collection Details</div>
+                <div class="bk-info-grid">
+                    <div class="bk-info-cell">
+                        <span class="bk-cell-label">Patient</span>
+                        <span class="bk-cell-value">${escapeHtml(patientDisplay)}</span>
+                    </div>
+                    <div class="bk-info-cell">
+                        <span class="bk-cell-label">Collection Mode</span>
+                        <span class="bk-cell-value">${escapeHtml(modeDisplay)}</span>
+                    </div>
+                    <div class="bk-info-cell">
+                        <span class="bk-cell-label">Scheduled Slot</span>
+                        <span class="bk-cell-value">${escapeHtml(formatCleanCollectionSlot(bk))}</span>
+                    </div>
+                    ${vipEcgCell}
+                    ${collectorCell}
+                    <div class="bk-info-cell full">
+                        <span class="bk-cell-label">Address</span>
+                        <span class="bk-cell-value">${escapeHtml(bk.address || "Centre Visit")}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bk-bill-box">
+                <div class="bk-section-label" style="margin-bottom:6px;"><i class="fas fa-receipt"></i> Billing &amp; Payment Summary</div>
                 ${billDiscountLinesHtml}
-                <div style="display:flex; justify-content:space-between; font-weight:800; font-size:14.5px; color:var(--text-main); align-items:center; ${billDiscountLinesHtml ? "border-top:1px solid #e2e8f0; padding-top:6px; margin-top:4px;" : ""}">
-                    <span>Total bill</span> <span>₹${bk.final_payable}</span>
+                <div class="bk-bill-total ${billDiscountLinesHtml ? "with-divider" : ""}">
+                    <span>Total Bill</span>
+                    <span>₹${Number(bk.final_payable || 0).toLocaleString("en-IN")}</span>
                 </div>
                 ${v8mBalance(payStatus, bk.final_payable, bk.m5Lock)}
+                ${m5Panel(bk)}
             </div>
-            ${m5Panel(bk)}
-            ${utilityRowHtml}${manageBookingHtml}${reportSectionHtml}${rateBtnHtml}
-        </div>`;
+
+            <div class="bk-actions-area">
+                ${utilityRowHtml}${manageBookingHtml}${reportSectionHtml}${rateBtnHtml}
+            </div>
+        </article>`;
     });
     container.innerHTML = cardsHtml;
 }
@@ -3750,7 +3817,7 @@ async function submitRetestRequest() {
 function openCancelModal(orderId) {
     const bk = globalBookingsData.find(b => normalizeOrderId(b.order_id) === normalizeOrderId(orderId));
     if (bk && isV8m8CancelBlocked(bk)) {
-        showToast("भुगतान हो चुकी या समीक्षाधीन बुकिंग सीधे रद्द नहीं की जा सकती। कृपया 89501 12467 पर संपर्क करें।", "error");
+        showToast("Paid or under-review bookings cannot be cancelled directly. Please contact 89501 12467.", "error");
         return;
     }
     document.getElementById("cancelOrderIdHidden").value = orderId;
@@ -4015,7 +4082,7 @@ function updateRecentActivity() {
                     <div><i class="far fa-calendar-check" style="color:#059669; width:15px;"></i> <strong>Collection:</strong> ${escapeHtml(collectionSlot)} <span style="background:#eff6ff; color:var(--primary); padding:1px 6px; border-radius:5px; font-size:10px; font-weight:800; margin-left:4px;">${escapeHtml(modeLabel)}</span></div>
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
                         <span><i class="fas fa-user" style="color:#64748b; width:15px;"></i> <strong>Patient(s):</strong> ${escapeHtml(bk.patient_name)}</span>
-                        <span style="font-weight:800;">Total bill ₹${bk.final_payable}</span>
+                        <span style="font-weight:800;">Total Bill: ₹${bk.final_payable}</span>
                     </div>
                     ${v8mBalance(bk.billLabel, bk.final_payable, bk.m5Lock)}
                     ${m5Panel(bk)}
@@ -4541,7 +4608,7 @@ function m5Reference(b) {
 }
 function m5Panel(b) {
     if (!b.m5Owner || b.m5Owner !== firebase.auth().currentUser?.uid || !/^ORD-\d{6}$/.test(b.order_id)) return '';
-    if (b.m5Refund) return '<div role="status" style="margin-top:8px;padding:9px 11px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font:700 12px/1.5 system-ui">Refund review · रिफंड समीक्षा में है। दोबारा भुगतान न करें — कृपया सेंटर (89501 12467) पर संपर्क करें।</div>';
+    if (b.m5Refund) return '<div role="status" style="margin-top:8px;padding:9px 11px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font:700 12px/1.5 system-ui">Refund under review. Do not pay again — please contact our centre (89501 12467).</div>';
     if (b.m5Receipt) return m5Reference(b);
     if (!b.m5Lock && !b.m5Eligible) return '';
     return '<div data-m5="' + escapeHtml(b.order_id) + '" style="font:600 13px/1.55 system-ui"></div>';
@@ -4566,11 +4633,11 @@ function renderV8m8PaymentHistory() {
     );
     const totalPaid = rows.filter(b => String(b.billLabel || '').startsWith('PAID')).reduce((s, b) => s + (Number(b.final_payable) || 0), 0);
     const headHtml = '<div class="section-title" style="margin-bottom:10px;">' +
-        '<span><i class="fas fa-receipt" style="color:var(--primary);margin-right:6px;"></i> Payment &amp; Receipt History (भुगतान रसीद)</span>' +
+        '<span><i class="fas fa-receipt" style="color:var(--primary);margin-right:6px;"></i> Payment &amp; Receipt History</span>' +
         (totalPaid > 0 ? '<span style="font-size:11px;background:#ecfdf5;color:#059669;padding:3px 9px;border-radius:999px;font-weight:800;">Paid: ₹' + totalPaid.toLocaleString('en-IN') + '</span>' : '') +
     '</div>';
     if (rows.length === 0) {
-        box.innerHTML = headHtml + '<div style="text-align:center;padding:20px 12px;color:#94a3b8;font-size:12.5px;font-weight:600;background:#f8fafc;border-radius:12px;border:1px dashed #cbd5e1;">अभी कोई भुगतान या ऑनलाइन रसीद दर्ज नहीं है। (No diagnostic payments recorded yet.)</div>';
+        box.innerHTML = headHtml + '<div style="text-align:center;padding:20px 12px;color:#94a3b8;font-size:12.5px;font-weight:600;background:#f8fafc;border-radius:12px;border:1px dashed #cbd5e1;">No diagnostic payments or online receipts recorded yet.</div>';
         return;
     }
     const listHtml = rows.slice(0, 25).map(b => {
@@ -4592,7 +4659,7 @@ function renderV8m8PaymentHistory() {
             '</div>' +
             '<div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:5px;">' +
                 '<div style="font-weight:900;font-size:14px;color:' + (isPaid ? '#059669' : '#b45309') + ';">' + amtTxt + (isPaid ? ' <span style="font-size:10px;color:#047857;">(₹0 due)</span>' : '') + '</div>' +
-                '<button type="button" onclick="openBillPreview(\'' + oidEsc + '\')" style="background:#eff6ff;color:var(--primary);border:1px solid #bfdbfe;padding:5px 10px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;"><i class="fas fa-file-invoice"></i> Receipt / रसीद</button>' +
+                '<button type="button" onclick="openBillPreview(\'' + oidEsc + '\')" style="background:#eff6ff;color:var(--primary);border:1px solid #bfdbfe;padding:5px 10px;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;"><i class="fas fa-file-invoice"></i> Receipt</button>' +
             '</div>' +
         '</div>';
     }).join('');
@@ -4624,7 +4691,7 @@ function renderV8m8PaymentHistory() {
             overlay.style.cssText='position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,0.65);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px;';
             const card=document.createElement('div');
             card.style.cssText='background:#ffffff;width:100%;max-width:410px;border-radius:18px;padding:20px;box-shadow:0 20px 50px rgba(15,23,42,0.3);font-family:Inter,system-ui,sans-serif;color:#0f172a;';
-            const modeTxt=b.fulfillment==='home'?'Home Collection (घर से सैंपल)':'Centre Visit (सेंटर विज़िट)';
+            const modeTxt=b.fulfillment==='home'?'Home Collection':'Centre Visit';
             const slotTxt=typeof formatCleanCollectionSlot==='function'?formatCleanCollectionSlot(b):(b.slot||'');
             const fee=Number(b.collection_charge||0);
             const wDisc=Number(b.wallet_used||0), pDisc=Number(b.promo_discount||0), rDisc=Number(b.referral_discount||0);
@@ -4632,7 +4699,7 @@ function renderV8m8PaymentHistory() {
 
             const title=document.createElement('h3');
             title.style.cssText='margin:0 0 4px;font-size:17px;font-weight:800;color:#0056b3;';
-            title.textContent='ऑनलाइन भुगतान की पुष्टि (Confirm Online Payment)';
+            title.textContent='Confirm Online Payment';
             const sub=document.createElement('div');
             sub.style.cssText='font-size:12px;color:#475569;font-weight:700;margin-bottom:12px;';
             sub.textContent='Order #'+b.order_id+' · '+modeTxt+(slotTxt?' · '+slotTxt:'');
@@ -4646,22 +4713,22 @@ function renderV8m8PaymentHistory() {
                 const s2=document.createElement('span');s2.textContent=r;
                 d.append(s1,s2);box.appendChild(d);
             }
-            addRow('टेस्ट शुल्क (Tests):','₹'+testAmt.toLocaleString('en-IN'),false);
-            addRow('कलेक्शन शुल्क (Collection):',fee>0?'₹'+fee.toLocaleString('en-IN'):(b.is_clubbed_visit?'FREE (Clubbed)':'FREE (₹0)'),false);
-            if(wDisc>0)addRow('वॉलेट छूट (Wallet):','-₹'+wDisc.toLocaleString('en-IN'),false);
-            if(pDisc>0)addRow('प्रोमो छूट (Promo):','-₹'+pDisc.toLocaleString('en-IN'),false);
-            if(rDisc>0)addRow('रेफ़रल छूट (Referral):','-₹'+rDisc.toLocaleString('en-IN'),false);
-            addRow('कुल ऑनलाइन भुगतान (Pay Online):','₹'+amount.toLocaleString('en-IN'),true);
+            addRow('Tests Fee:','₹'+testAmt.toLocaleString('en-IN'),false);
+            addRow('Collection Charge:',fee>0?'₹'+fee.toLocaleString('en-IN'):(b.is_clubbed_visit?'FREE (Clubbed)':'FREE (₹0)'),false);
+            if(wDisc>0)addRow('Wallet Discount:','-₹'+wDisc.toLocaleString('en-IN'),false);
+            if(pDisc>0)addRow('Promo Discount:','-₹'+pDisc.toLocaleString('en-IN'),false);
+            if(rDisc>0)addRow('Referral Discount:','-₹'+rDisc.toLocaleString('en-IN'),false);
+            addRow('Total Online Payment:','₹'+amount.toLocaleString('en-IN'),true);
 
             const note=document.createElement('div');
             note.style.cssText='background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:9px 11px;font-size:11.5px;line-height:1.5;font-weight:600;margin-bottom:14px;';
-            note.textContent='कृपया भुगतान केवल एक बार करें। सफल भुगतान के बाद बैलेंस अपने आप ₹0 हो जाएगा। यदि पुष्टि लंबित दिखे तो दोबारा पेमेंट न करें।';
+            note.textContent='Please pay only once. Once confirmed, your balance automatically updates to ₹0. If bank confirmation is pending, do not pay again.';
 
             const actions=document.createElement('div');
             actions.style.cssText='display:grid;grid-template-columns:1fr 1.35fr;gap:10px;';
             const cancelBtn=document.createElement('button');
             cancelBtn.type='button';
-            cancelBtn.textContent='रद्द करें (Cancel)';
+            cancelBtn.textContent='Cancel';
             cancelBtn.style.cssText='padding:11px;border-radius:10px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-weight:800;font-size:13px;cursor:pointer;';
             const okBtn=document.createElement('button');
             okBtn.type='button';
@@ -4698,13 +4765,13 @@ function renderV8m8PaymentHistory() {
             if(s.busy||s.done||(!pay&&!s.started&&!b.m5Lock))return;
             if(canResume){
                 const rBtn=document.createElement('button');
-                rBtn.type='button';rBtn.textContent='Resume Online Payment ₹'+s.amount.toLocaleString('en-IN')+' (भुगतान जारी रखें)';
+                rBtn.type='button';rBtn.textContent='Resume Online Payment ₹'+s.amount.toLocaleString('en-IN');
                 rBtn.style.cssText='font:700 14px system-ui;width:100%;padding:12px;margin-top:8px;cursor:pointer;border:0;border-radius:10px;color:white;background:#00715f';
                 rBtn.onclick=e=>{e.stopPropagation();if(e.isTrusted)update(id,s,'resume')};
                 box.appendChild(rBtn);
             }
             const btn=document.createElement('button');
-            btn.type='button';btn.textContent=pay?'Pay Online ₹'+s.amount.toLocaleString('en-IN'):'Check payment status (स्टेटस जाँचें)';
+            btn.type='button';btn.textContent=pay?'Pay Online ₹'+s.amount.toLocaleString('en-IN'):'Check Payment Status';
             btn.style.cssText='font:700 14px system-ui;width:100%;padding:12px;margin-top:8px;cursor:pointer;border:0;border-radius:10px;color:white;background:'+(pay?'#00715f':'#135786');
             btn.onclick=e=>{e.stopPropagation();if(e.isTrusted)update(id,s,pay?'start':'status')};
             box.appendChild(btn);
@@ -4737,7 +4804,7 @@ function renderV8m8PaymentHistory() {
             paying=true;
         }
         s.busy=true;s.ready=false;
-        s.text=action==='review'?'':(action==='start'||action==='resume')?'सुरक्षित Cashfree चेकआउट खुल रहा है… (Opening secure checkout…)':'भुगतान स्थिति जाँची जा रही है… (Checking payment status…)';
+        s.text=action==='review'?'':(action==='start'||action==='resume')?'Opening secure Cashfree checkout…':'Checking payment status…';
         draw(id,s);
         try{
             if(action==='start'){
@@ -4764,17 +4831,17 @@ function renderV8m8PaymentHistory() {
             }
             const d=await call(id,s,action==='review'?'review':'status');
             if(d.state==='PAID'){
-                s.done=true;s.text='✓ भुगतान सत्यापित हो गया · बकाया ₹0 (Payment verified · Balance ₹0)';
+                s.done=true;s.text='✓ Payment verified · Balance ₹0';
             }else if(action==='review' && d.state==='READY' && d.amount===s.amount && d.currency==='INR' && !row(id)?.m5Lock){
-                s.ready=true;s.text='ऑनलाइन या सैंपल कलेक्शन पर भुगतान करें — केवल एक बार पेमेंट करें।';
+                s.ready=true;s.text='Pay online or at sample collection — please pay only once.';
             }else if(action==='review')s.text='';
-            else if(d.state==='REFUND_REVIEW'){s.noResume=true;s.text='रिफंड समीक्षा (Refund review) · दोबारा भुगतान न करें। कृपया सेंटर (89501 12467) पर संपर्क करें।';}
-            else if(d.state==='WAITING'){s.noResume=false;s.text='चेकआउट अभी खुला है। आप ऊपर "Resume Online Payment" से भुगतान जारी रख सकते हैं या Status जाँच सकते हैं।';}
-            else if(d.state==='PENDING'){s.noResume=true;s.text='बैंक पुष्टि लंबित है (Bank confirmation pending)। दोबारा ऑनलाइन या कैश पेमेंट न करें — कुछ मिनट बाद Status जाँचें।';}
-            else if(d.state==='ATTEMPT_ENDED'){s.noResume=false;s.text='पिछला पेमेंट प्रयास अधूरा रहा। यदि पैसे नहीं कटे हैं तो "Resume Online Payment" से तुरंत दोबारा प्रयास करें, या Status जाँचें।';}
-            else if(d.state==='CLOSED_REVIEW'){s.noResume=true;s.text='चेकआउट बंद हो गया है और पेमेंट समीक्षा में है। दोबारा पेमेंट न करें — सेंटर (89501 12467) से संपर्क करें।';}
+            else if(d.state==='REFUND_REVIEW'){s.noResume=true;s.text='Refund under review · Do not pay again. Please contact our centre (89501 12467).';}
+            else if(d.state==='WAITING'){s.noResume=false;s.text='Checkout session is still open. Use "Resume Online Payment" above to continue, or click Check Payment Status.';}
+            else if(d.state==='PENDING'){s.noResume=true;s.text='Bank confirmation is pending. Do not pay online or in cash again — check status in a few minutes.';}
+            else if(d.state==='ATTEMPT_ENDED'){s.noResume=false;s.text='Previous payment attempt did not complete. If no money was deducted, tap "Resume Online Payment" to retry, or check status.';}
+            else if(d.state==='CLOSED_REVIEW'){s.noResume=true;s.text='Checkout session closed and payment is under review. Do not pay again — please contact our centre (89501 12467).';}
             else if(d.state==='WAIT'){
-                s.text='पिछला अधूरा सत्र सुरक्षित रूप से हट गया है। बुकिंग रिफ्रेश हो रही है… (Refreshing booking…)';
+                s.text='Previous incomplete session cleared safely. Refreshing booking…';
                 setTimeout(()=>{
                     const cur=row(id);
                     if(cur && cur.m5Eligible && !cur.m5Lock && store.get(id)===s){
@@ -4782,12 +4849,12 @@ function renderV8m8PaymentHistory() {
                         store.set(id,fresh);update(id,fresh,'review');
                     }
                 },1500);
-            }else s.text='कृपया सेंटर (89501 12467) से पुष्टि करें। दोबारा भुगतान न करें।';
+            }else s.text='Please confirm payment status with our centre (89501 12467). Do not pay again.';
         }catch(err){
             if(err && err.status===423){
-                s.text=action==='review'?'':'ऑनलाइन भुगतान अभी अस्थायी रूप से बंद है। कृपया कलेक्शन पर कैश/UPI से भुगतान करें।';
+                s.text=action==='review'?'':'Online payment is temporarily unavailable. Please pay by Cash/UPI at sample collection.';
             }else{
-                s.text=s.started||b.m5Lock?'भुगतान की पुष्टि अभी नहीं हुई है। दोबारा पेमेंट न करें — Status जाँचें या सेंटर से संपर्क करें।':action==='review'?'':'चेकआउट अभी उपलब्ध नहीं है। पेज रिफ्रेश करके पुनः प्रयास करें।';
+                s.text=s.started||b.m5Lock?'Payment is not confirmed yet. Do not pay again — check status or contact our centre (89501 12467).':action==='review'?'':'Checkout is currently unavailable. Please refresh the page and try again.';
             }
         }finally{
             if(action==='start'||action==='resume')paying=false;
@@ -4803,7 +4870,7 @@ function renderV8m8PaymentHistory() {
         }
         if(b.m5Lock){
             s.started=true;s.ready=false;
-            s.seenLock=true;if(!s.text||s.text.startsWith('ऑनलाइन या')||s.text.startsWith('Pay now'))s.text='भुगतान जाँच में है · दोबारा भुगतान न करें। (Payment verification in progress · Do not pay again.)';
+            s.seenLock=true;if(!s.text||s.text.startsWith('Pay online')||s.text.startsWith('Pay now'))s.text='Payment verification in progress · Do not pay again.';
             draw(id,s);return;
         }
         if(s.seenLock && b.m5Eligible && !b.m5Lock){
