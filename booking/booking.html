@@ -903,6 +903,99 @@
       .services-container { display: grid; grid-template-columns: repeat(2, 1fr); }
     }
   </style>
+<style id="bd-presentation-v1" media="screen">
+
+:root{
+ --bd-ink:#152f49; --bd-copy:#415a71; --bd-rule:#d7e3ed;
+ --bd-paper:#f4f8fb; --bd-shadow:0 3px 12px rgba(15,52,80,.055);
+ --primary:#0759b8; --primary-hover:#074995; --primary-dark:#083f83;
+ --primary-light:#e9f3ff; --primary-soft:#f1f7ff; --teal:#007267;
+ --text-main:var(--bd-ink); --text-muted:var(--bd-copy);
+ --border:var(--bd-rule); --success-dark:#087457;
+}
+body{background-color:var(--bd-paper);-webkit-font-smoothing:antialiased}
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{
+ outline:3px solid #1667bb!important;outline-offset:3px;box-shadow:0 0 0 3px white
+}
+:where(button,a,input,select,textarea){scroll-margin-block:110px}
+button:disabled{cursor:not-allowed}
+:is(.form-input,.input-box,.full-input,.input-ctrl,.filter-input,.auth-input-wrap input){
+ border-color:#b5c9da;border-radius:10px;min-height:44px;font-size:15px;line-height:1.4
+}
+:is(.form-input,.input-box,.full-input,.input-ctrl,.filter-input):focus{
+ border-color:var(--primary);box-shadow:0 0 0 3px #e0effe
+}
+:is(.input-label,.form-label,.field-label){font-size:14px;line-height:1.45;color:#29445e}
+:is(.navbar,.top-header,.mobile-header,.desktop-header){box-shadow:0 2px 9px #133e620a;border-bottom:1px solid var(--bd-rule)}
+:is(.card,.form-card,.section-card,.data-box,.table-card,.section-packages,.section-triple,.section-hiw,.section-reviews,.section-about,.section-trust,.section-diagnostics,.acc-card,.sel-item-card,.c-card,.photo-upload-card,.saved-entity-card){
+ border-radius:16px;box-shadow:var(--bd-shadow);border-color:var(--bd-rule)
+}
+:is(.btn-primary,.btn-submit,.submit-btn,.btn-main,.action-btn,.btn-submit-vip,.btn-gate-submit,.btn-success,.btn-orange,.btn-vip,.proceed-btn,.cta-btn,.dash-btn,.btn-more-services){
+ min-height:46px;font-size:15px;line-height:1.35;font-weight:700;border-radius:11px;box-shadow:0 3px 8px #163f6414
+}
+:is(.btn-back,.back-btn,.btn-inline,.gps-btn,.btn-outline-add,.btn-outline-add-dash,.btn-get-app-cta,.btn-dash-get-app){
+ min-height:40px;align-content:center;border-radius:10px
+}
+:is(.section-title,.card-heading,.section-heading h2){letter-spacing:-.015em;line-height:1.32}
+:is(.bill-row,.bill-total,.price-box,.pkg-price-area,.cc-value,.kpi-val,.txn-table,.plan-price,.cart-summary,.wallet-card){font-variant-numeric:tabular-nums}
+:is(.dob-easy-card,.inline-subform,.dash-inline-form){border-radius:12px;box-shadow:none}
+:is(.btn-get-app-cta,.btn-dash-get-app,.btn-success):enabled{background:#08745b;color:white}
+@media(max-width:768px){
+ :is(.form-input,.input-box,.full-input,.auth-input-wrap input,.input-ctrl,.filter-input){font-size:16px;min-width:0}
+ :is(.grid-2-col,.two-col-grid,.three-col-grid,.grid-2,.direct-age-grid,.dob-quick-selects)>*{min-width:0}
+ :is(.btn-main,.btn-orange,.btn-submit,.submit-btn,.btn-submit-vip,.action-btn){white-space:normal;overflow-wrap:anywhere}
+ :is(.card,.section-card,.form-card,.data-box){border-radius:14px}
+}
+@media(max-width:420px){
+ :is(.two-col-grid,.grid-2,.grid-2-col,.three-col-grid){grid-template-columns:minmax(0,1fr)}
+}
+
+.header-pincode-strip{background:#eef6fd;border-color:#d1e3f2}
+.btn-header-cart,.nav-btn,.b-chip-btn,.sub-cat-btn,.q-date-chip{min-height:38px;box-shadow:none}
+.b-chip-btn,.sub-cat-btn,.cat-name{font-size:13px}
+.search-container{border-radius:14px;box-shadow:var(--bd-shadow)}
+.search-container input{font-size:16px;min-width:0}
+.suggest-row{padding-block:13px}
+.suggest-add-btn,.suggest-added-btn{min-height:38px}
+.profile-item,.service-item{border-radius:16px;border-width:1px;box-shadow:var(--bd-shadow)}
+.service-info h3,.service-info-normal h3,.sel-item-title{font-size:16px;line-height:1.4;color:#16395b}
+.desc-preview,.sel-lab-row,.acc-summary-pill{line-height:1.45}
+.action-container{height:42px}
+.add-to-cart-btn,.added-in-cart-btn{border-radius:10px;font-size:14px}
+.add-to-cart-btn:not(:disabled){background:#0759b8;color:white;border-color:#0759b8}
+.add-to-cart-btn:not(:disabled):hover{background:#074995;color:white}
+.final-price{color:#006c5b}
+.bottom-cart-bar{background:#103c58;box-shadow:0 -4px 14px #102d4917}
+.acc-header{min-height:56px;gap:8px}
+.acc-card.active{border-color:#8db7df;box-shadow:0 4px 14px #0759b810}
+.acc-card.active .acc-header{background:#0759b8}
+.acc-card.done:not(.active) .acc-header{background:#effaf6}
+.acc-card.active.done .acc-num{color:#086449;background:white}
+.acc-num{flex-shrink:0}.acc-title{line-height:1.38}
+.acc-body .btn-orange:not(:disabled){background:#0759b8;color:white}
+.acc-body .btn-orange:not(:disabled):hover{background:#06438e}
+.saved-item-card,.centre-address-card,.sel-item-card{border-radius:13px}
+.saved-item-card.selected,.slot-btn.selected,.q-date-chip.selected{border-color:#007465}
+.slot-grid{grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+.slot-btn,.q-date-chip,.toggle-btn{min-height:44px;line-height:1.35;font-size:13px}
+.slot-btn.selected{background:#007267;color:white;box-shadow:0 0 0 2px #c7ede5}
+.rate-summary-card{background:#fff;border:1px solid #bcd7eb;border-top:4px solid #007267;box-shadow:var(--bd-shadow)}
+.rate-summary-head{font-size:17px;color:var(--bd-ink)}
+.rate-summary-card .bill-row{gap:12px;font-size:14px;line-height:1.5}
+.rate-summary-card .bill-row>span:last-child{flex-shrink:0;text-align:right}
+.checkout-bottom-bar{box-shadow:0 -4px 20px #0c385310;flex-wrap:wrap;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+#confirmBtn{max-width:100%;white-space:normal}
+#bookingSuccessModal .modal-content{max-height:88vh;max-height:88dvh;overflow-y:auto;border-radius:20px}
+#bookingSuccessModal h3{font-size:22px!important}
+#bookingSuccessModal h3+p{background:#fff6de;padding:10px;border-radius:10px;font-size:14px!important;line-height:1.45}
+#v8mReceipt{font-size:15px!important}
+@media(max-width:480px){.acc-title{font-size:15px}.acc-left{min-width:0}.rate-summary-card{padding:14px}.checkout-bottom-bar{padding-inline:12px;gap:8px}}
+
+#confirmBtn:enabled{background:#007267;color:white}
+#confirmBtn:disabled{color:#40546a}
+.desc-preview ul{font-size:13px;line-height:1.55}
+@media(max-width:400px){#confirmBtn{padding:12px 13px;font-size:14px}.checkout-container{padding-bottom:150px}}
+</style>
 </head>
 <body>
 
