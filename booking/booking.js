@@ -703,6 +703,119 @@ function getEffectiveItemPrice(serviceObj, forCart = false) {
     return useVipRate ? vipP : basicP;
 }
 
+// === BHAVYA STRICT PACKAGE-DUPLICATE COVERAGE MATCHER (v1) ===
+const BHV_PKG_TYPES = new Set(['profile', 'package', 'discount_profile']);
+function isPackageCatalogItem(s) {
+    if (!s) return false;
+    const idUp = String(s.service_id || '').trim().toUpperCase();
+    if (idUp === 'VIP-FREE-001' || idUp === 'VIP-FREE-002') return true;
+    return BHV_PKG_TYPES.has(String(s.service_type || '').toLowerCase().trim());
+}
+function normBhvTestName(s) {
+    return String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+const BHV_PKG_LINE_RULES = [
+    [/^(?:complete blood count\s*\(cbc\)|cbc\s*-\s*complete blood count|cbc)$/i, ['BD5052']],
+    [/^(?:erythrocyte sedimentation rate\s*\(esr\)|esr)$/i, ['BD2080']],
+    [/^blood sugar fasting$/i, ['BD6429']],
+    [/^blood sugar$/i, ['BD6429', 'BD3298']],
+    [/^hba1c\b/i, ['BD4235']],
+    [/^urine sugar\s*\(fasting\)$/i, ['BD0113']],
+    [/^liver function test\s*\(lft\)$/i, ['BD6700','BD3822','BD2811','BD2662','BD7967','BD1959','BD9459','BD7346','BD8291','BD2081','BD2969']],
+    [/^kidney function test\s*\(kft\)$/i, ['BD9525','BD3300','BD3032','BD5593','BD7292']],
+    [/^lipid profile$/i, ['BD3631','BD8146','BD6394','BD5344','BD8721','BD2176']],
+    [/^thyroid profile\b/i, ['BD9168','BD3613','BD3849','BD2786']],
+    [/^thyroid stimulating hormone\s*\(tsh\)$/i, ['BD2786']],
+    [/^iron profile$/i, ['BD8914','BD6279','BD6774','BD7700']],
+    [/^ferritin$/i, ['BD0448']],
+    [/^vitamin d3$/i, ['BD9928']],
+    [/^vitamin b12$/i, ['BD9339']],
+    [/^folic acid$/i, ['BD0807']],
+    [/^sgot\s*\/\s*ast$/i, ['BD3822']],
+    [/^creatinine$/i, ['BD3300']],
+    [/^total protein$/i, ['BD2081']],
+    [/^calcium$/i, ['BD1127']],
+    [/^urine examination$/i, ['BD9505']],
+    [/^blood group$/i, ['BD1716']],
+    [/^hiv 1\s*&\s*2 antibody$/i, ['BD8347','BD8749','BD1000']],
+    [/^hepatitis b surface antigen\s*\(hbsag\)$/i, ['BD0557','BD5406']],
+    [/^hepatitis c antibody\s*\(hcv\)$/i, ['BD3882','BD8193']],
+    [/^vdrl$/i, ['BD5361']],
+    [/^total ige$/i, ['BD3192']],
+    [/^malaria parasite$/i, ['BD4551']],
+    [/^widal test\s*\(typhoid\)$/i, ['BD1753','BD4506']],
+    [/^c-reactive protein\s*\(crp\)$/i, ['BD1890']],
+    [/^typhidot igm\s*&\s*igg$/i, ['BD3582','BD1739']],
+    [/^dengue ns1 antigen$/i, ['BD6567','BD9548']],
+    [/^hemoglobin electrophoresis\s*\(hplc\)$/i, ['BD7442']],
+    [/^peripheral blood smear examination\s*\(ps\)$/i, ['BD6475']],
+    [/^luteinizing hormone\s*\(lh\)$/i, ['BD8050']],
+    [/^follicle stimulating hormone\s*\(fsh\)$/i, ['BD6830']],
+    [/^prolactin$/i, ['BD5213']],
+    [/^estradiol\s*\(e2\)$/i, ['BD0604']],
+    [/^total testosterone$/i, ['BD9967']],
+    [/^insulin\s*\(fasting\)$/i, ['BD8329']],
+    [/^anti-mullerian hormone\s*\(amh\)$/i, ['BD4403']],
+    [/^progesterone$/i, ['BD1408']],
+    [/^ecg$/i, ['ECG2']],
+    [/^pft$/i, ['PFT1']]
+];
+function getBhvPackageCoverage(pkgSvc) {
+    const ids = new Set();
+    const exactLines = new Set();
+    const lines = String(pkgSvc?.description || '').split(/[\r\n|]+/).map(l => l.replace(/^[\s•\-*]+/, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    let hasCbc = false, hasEsr = false;
+    for (const line of lines) {
+        for (const [re, mapped] of BHV_PKG_LINE_RULES) {
+            if (re.test(line)) {
+                mapped.forEach(x => ids.add(x));
+                if (mapped.includes('BD5052')) hasCbc = true;
+                if (mapped.includes('BD2080')) hasEsr = true;
+            }
+        }
+        const nFull = normBhvTestName(line);
+        if (nFull.length >= 3) exactLines.add(nFull);
+        const nNoParen = normBhvTestName(line.replace(/\([^)]*\)/g, ''));
+        if (nNoParen.length >= 3) exactLines.add(nNoParen);
+    }
+    if (hasCbc && hasEsr) ids.add('BD7213');
+    return { ids, exactLines };
+}
+function isSingleCoveredByPackage(singleSvc, pkgSvc) {
+    if (!singleSvc || !pkgSvc) return false;
+    const sId = String(singleSvc.service_id || '').trim().toUpperCase();
+    const pId = String(pkgSvc.service_id || '').trim().toUpperCase();
+    if (!sId || sId === pId || /^SURP-/i.test(sId) || /^VIP-FREE/i.test(sId)) return false;
+    if (isPackageCatalogItem(singleSvc)) return false;
+    const cov = getBhvPackageCoverage(pkgSvc);
+    if (cov.ids.has(sId)) return true;
+    const rawName = String(singleSvc.service_name || '').trim();
+    const nFull = normBhvTestName(rawName);
+    const nNoParen = normBhvTestName(rawName.replace(/\([^)]*\)/g, ''));
+    if (cov.exactLines.has(nFull)) return true;
+    if (nNoParen.length >= 4 && !/\b(24|hour|spot|urine|free|ratio|culture|pcr|rna|dna|western|genotyp|pp|postprandial|random|ogtt|hs crp|ionized|with peripheral)\b/i.test(rawName) && cov.exactLines.has(nNoParen)) return true;
+    return false;
+}
+// === END BHAVYA MATCHER ===
+function findCoveringPackageForCartItem(item) {
+    if (!item || isVipFreePackage(item.service_id) || isSurpriseItem(item)) return null;
+    const singleSvc = findCatalogServiceById(item.service_id) || item;
+    if (isPackageCatalogItem(singleSvc)) return null;
+    const singleMem = getSelectedSingleMember();
+    for (const c of cart) {
+        if (!c || String(c.service_id) === String(item.service_id) || isSurpriseItem(c)) continue;
+        if (isVipFreePackage(c.service_id)) {
+            if (!(singleMem && getMemberVipPackageStatus(singleMem, c.service_id).eligible)) continue;
+        }
+        const pkgSvc = findCatalogServiceById(c.service_id) || c;
+        if (!isPackageCatalogItem(pkgSvc)) continue;
+        if (isSingleCoveredByPackage(singleSvc, pkgSvc)) {
+            return { service_id: pkgSvc.service_id, service_name: formatText(pkgSvc.service_name || c.service_name) };
+        }
+    }
+    return null;
+}
+
 function getCartItemPricingSummary(item) {
     const liveSvc = findCatalogServiceById(item.service_id);
     const isFreeVip = isVipFreePackage(item.service_id);
@@ -747,6 +860,26 @@ function getCartItemPricingSummary(item) {
             vipDiscount: 0,
             unitBasic: 100,
             unitVip: 100,
+            unitMrp,
+            assignedMembers: singleMem ? [singleMem] : []
+        };
+    }
+
+    const coveredByPkg = findCoveringPackageForCartItem(item);
+    if (coveredByPkg) {
+        return {
+            qty: 1,
+            lineTotal: 0,
+            lineMrp: 0,
+            lineBasic: 0,
+            vipCount: 0,
+            basicCount: 0,
+            mrpDiscount: 0,
+            vipDiscount: 0,
+            origUnitPrice: (singleMem ? isMemberEligibleForVipRate(singleMem) : isCurrentOrderVipEligible()) ? unitVip : unitBasic,
+            coveredByPackage: coveredByPkg,
+            unitBasic,
+            unitVip,
             unitMrp,
             assignedMembers: singleMem ? [singleMem] : []
         };
@@ -3947,38 +4080,17 @@ window.applyLabChangeForCartItem = function (cartIdx, labId, rawLabel) {
 // =======================================================
 function detectCartDuplicatesAndOverlaps() {
     const warnings = [];
-    const packagesInCart = cart.filter(c => {
-        const t = String(c.service_type || "").toLowerCase().trim();
-        return t === "profile" || t === "package" || t === "discount_profile";
+    cart.forEach((item, idx) => {
+        const cov = findCoveringPackageForCartItem(item);
+        if (cov) {
+            warnings.push({
+                type: "covered",
+                index: idx,
+                message: `<b>${escapeHtml(item.service_name)}</b> पहले से आपके पैकेज <b>${escapeHtml(cov.service_name)}</b> में शामिल है — अतिरिक्त चार्ज <b>₹0</b> (Already included free).`,
+                btnLabel: "Remove"
+            });
+        }
     });
-
-    if (packagesInCart.length > 0) {
-        cart.forEach((item, idx) => {
-            const t = String(item.service_type || "").toLowerCase().trim();
-            if (t === "profile" || t === "package" || t === "discount_profile" || isVipFreePackage(item.service_id)) return;
-
-            const testClean = String(item.service_name || "").replace(/^🎁\s*Surprise:\s*/i, "").toLowerCase().trim();
-            const testTokens = extractKeywordsFromText(testClean);
-
-            for (const pkg of packagesInCart) {
-                const livePkg = findCatalogServiceById(pkg.service_id);
-                const pkgBlob = `${String(pkg.service_name || "")} ${livePkg ? (livePkg.description || "") + " " + (livePkg.second_name || "") : ""}`.toLowerCase();
-                const isIncluded = (testClean.length >= 3 && pkgBlob.includes(testClean)) ||
-                    (testTokens.length > 0 && testTokens.every(tok => pkgBlob.includes(tok)));
-
-                if (isIncluded) {
-                    warnings.push({
-                        type: "overlap",
-                        index: idx,
-                        message: `Duplicate Parameter Warning: <b>${escapeHtml(item.service_name)}</b> is already covered inside <b>${escapeHtml(pkg.service_name)}</b>!`,
-                        btnLabel: "Remove Duplicate"
-                    });
-                    break;
-                }
-            }
-        });
-    }
-
     return warnings;
 }
 
@@ -4019,10 +4131,13 @@ function renderSelectedPackagesSection() {
     if (warnBox) {
         if (warnings.length > 0) {
             warnBox.style.display = "flex";
+            warnBox.style.background = "#ecfdf5";
+            warnBox.style.borderColor = "#86efac";
+            warnBox.style.color = "#065f46";
             warnBox.innerHTML = warnings.map(w => `
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <span><i class="fas fa-exclamation-triangle" style="color:#d97706;"></i> ${w.message}</span>
-                    <button type="button" onclick="fixCartDuplicateWarning('${w.type}', ${w.index})" style="background:#d97706; color:#fff; border:none; padding:5px 10px; border-radius:7px; font-size:11px; font-weight:800; cursor:pointer; white-space:nowrap;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; width:100%;">
+                    <span><i class="fas fa-check-circle" style="color:#059669;"></i> ${w.message}</span>
+                    <button type="button" onclick="fixCartDuplicateWarning('${w.type}', ${w.index})" style="background:#ffffff; color:#065f46; border:1px solid #86efac; padding:4px 9px; border-radius:7px; font-size:11px; font-weight:800; cursor:pointer; white-space:nowrap;">
                         ${w.btnLabel}
                     </button>
                 </div>
@@ -4049,16 +4164,18 @@ function renderSelectedPackagesSection() {
         const labDisplay = item.selected_lab_name || (availableLabs[0] && availableLabs[0].raw_label) || "Bhavya Diagnostics (NABL)";
         const safeSid = String(item.service_id || "").replace(/'/g, "\\'");
 
-        const changeLabBtnHtml = hasMultipleLabs
+        const covPkg = pSum.coveredByPackage || null;
+        const changeLabBtnHtml = (hasMultipleLabs && !covPkg)
             ? `<button type="button" class="btn-change-lab" onclick="openChangeLabModal(${idx})"><i class="fas fa-exchange-alt"></i> Change Lab</button>`
             : "";
 
-        const discountPct = totalItemMrp > totalItemPrice
+        const discountPct = (!covPkg && totalItemMrp > totalItemPrice)
             ? Math.round(((totalItemMrp - totalItemPrice) / totalItemMrp) * 100)
             : 0;
 
         let rateLabel = "BASIC RATE";
         if (isFreeVip) rateLabel = "VIP FREE ₹0";
+        else if (covPkg) rateLabel = "INCLUDED IN PKG • ₹0";
         else if (campActive && item.is_camp_item) rateLabel = "CAMP OFFER";
         else if (pSum.vipCount > 0) rateLabel = "VIP MEMBER RATE";
         else if (discountPct > 0) rateLabel = `${discountPct}% OFF`;
@@ -4093,7 +4210,19 @@ function renderSelectedPackagesSection() {
                </div>`
             : "";
 
-        const discountBottomHtml = totalSaved > 0
+        if (covPkg) {
+            vipProtectionHtml = `<div class="vip-elig-box" style="background:#ecfdf5;border-color:#86efac;color:#065f46;">
+                <i class="fas fa-check-circle" style="color:#059669;"></i> आपने यह टेस्ट पैकेज <b>${escapeHtml(covPkg.service_name)}</b> में पहले ही बुक कर लिया है — इसकी पेमेंट <b>₹0</b> लगेगी।
+                <div style="font-size:11px;font-weight:700;margin-top:2px;">Already covered in ${escapeHtml(covPkg.service_name)} • ₹0 extra</div>
+            </div>`;
+        }
+
+        const discountBottomHtml = covPkg
+            ? `<div class="sel-offer-left" style="color:#065f46;">
+                <span><i class="fas fa-check-circle"></i> Included with ${escapeHtml(covPkg.service_name)}</span>
+                <del style="color:#64748b;">₹${Math.round(pSum.origUnitPrice || 0)}</del>
+               </div>`
+            : totalSaved > 0
             ? `<div class="sel-offer-left">
                 <span><i class="fas fa-tag"></i> Total Discount: Save ₹${totalSaved} (${discountPct}% OFF)</span>
                 <del style="color:#64748b;">MRP ₹${Math.round(totalItemMrp)}</del>
@@ -4908,7 +5037,8 @@ async function v8mSaveBooking() {
         const enrichedCart = cart.map(item => {
             const liveSvc = findCatalogServiceById(item.service_id);
             const sidUp = String(item.service_id || "").toUpperCase();
-            const unitPrice = getPriceForSpecificMember(item, singleMember);
+            const covPkg = findCoveringPackageForCartItem(item);
+            const unitPrice = covPkg ? 0 : getPriceForSpecificMember(item, singleMember);
 
             if (isVipFreePackage(sidUp) && userPlanStatus === "vip") {
                 const targetSet = sidUp === "VIP-FREE-002" ? claimedEcgSet : claimedBloodSet;
@@ -4933,15 +5063,18 @@ async function v8mSaveBooking() {
                     name: singleMember.name,
                     age_display: primaryAgeDisp,
                     gender: singleMember.gender || "",
-                    rate_type: isVipFreePackage(sidUp) ? "VIP_FREE" : (isMemberEligibleForVipRate(singleMember) ? "VIP" : "BASIC"),
+                    rate_type: covPkg ? "INCLUDED_IN_PACKAGE" : (isVipFreePackage(sidUp) ? "VIP_FREE" : (isMemberEligibleForVipRate(singleMember) ? "VIP" : "BASIC")),
                     unit_price: unitPrice
                 }],
                 assigned_member_names: singleMember.name,
                 vip_target_member: isVipFreePackage(sidUp) ? singleMember.name : "",
+                is_duplicate_covered: !!covPkg,
+                included_in_package: covPkg ? covPkg.service_name : "",
+                included_in_package_id: covPkg ? covPkg.service_id : "",
                 mrp_price: Number(item.mrp_price ?? (liveSvc ? liveSvc.service_price : unitPrice)) || 0,
                 basic_price: Number(item.basic_price ?? (liveSvc ? liveSvc.basic_price : unitPrice)) || 0,
                 vip_price: Number(item.vip_price ?? (liveSvc ? liveSvc.vip_price : unitPrice)) || 0,
-                lab_cost: Number(item.lab_cost || (liveSvc ? liveSvc.lab_cost : 0) || defaultLabCost)
+                lab_cost: covPkg ? 0 : (Number(item.lab_cost || (liveSvc ? liveSvc.lab_cost : 0) || defaultLabCost))
             };
         });
 
@@ -5658,23 +5791,74 @@ async function waV7ARequest(user, method, enabled) {
         return await r.json();
     }finally{clearTimeout(timer);}
 }
+let waV7APreLogin = { dirty: false, checked: false };
+function placeWaV7AConsentBox(isLoggedIn) {
+    const wrap = document.getElementById("waV7AConsentBox");
+    if (!wrap) return;
+    if (isLoggedIn) {
+        const postBox = document.getElementById("step1PostLoginPrefsBox");
+        const verified = document.getElementById("prefsVerifiedUserLabel")?.parentElement;
+        if (postBox && verified && wrap.parentElement !== postBox) {
+            verified.insertAdjacentElement("afterend", wrap);
+        }
+    } else {
+        const loginBox = document.getElementById("step1LoginFormBox");
+        const mobRow = document.getElementById("step1Mobile")?.parentElement;
+        if (loginBox && mobRow && wrap.parentElement !== loginBox) {
+            mobRow.insertAdjacentElement("afterend", wrap);
+        }
+    }
+}
 function waV7AInit(){
     const box=document.getElementById("waV7AConsent"), status=document.getElementById("waV7AStatus");
     if(!box||!status||!db)return;
-    box.addEventListener("change",()=>{waV7AState.dirty=true;});
+    box.disabled=false;
+    box.addEventListener("change",()=>{
+        if(!waV7AState.uid){
+            waV7APreLogin={dirty:true,checked:box.checked===true};
+        }else{
+            waV7AState.dirty=true;
+        }
+    });
     firebase.auth().onAuthStateChanged(async user=>{
-        const state={uid:user?.uid||null,ready:false,enabled:false,dirty:false};
-        waV7AState=state;box.checked=false;box.disabled=true;
-        status.textContent="Login with your mobile number to choose WhatsApp updates.";
-        if(!user?.phoneNumber)return;
+        const prevUid=waV7AState.uid;
+        if(!user?.phoneNumber){
+            waV7AState={uid:null,ready:false,enabled:false,dirty:false};
+            if(prevUid){waV7APreLogin={dirty:false,checked:false};box.checked=false;}
+            box.disabled=false;
+            placeWaV7AConsentBox(false);
+            status.textContent="Tick now — saved automatically after OTP login. Previously enabled users stay ticked.";
+            return;
+        }
+        const state={uid:user.uid,ready:false,enabled:false,dirty:false};
+        waV7AState=state;
+        placeWaV7AConsentBox(true);
+        status.textContent="Loading WhatsApp preference...";
         try{
             const data=await waV7ARequest(user,"GET");
             if(waV7AState!==state)return;
-            state.ready=true;state.enabled=data.enabled===true;
-            box.checked=state.enabled;box.disabled=data.stopped===true;
-            status.textContent=data.stopped?"WhatsApp updates are stopped. Send START on WhatsApp to enable them again.":"Optional. Your choice will be saved when you confirm booking. You can also send STOP on WhatsApp.";
+            state.ready=true;
+            state.enabled=data.enabled===true;
+            if(data.stopped===true){
+                waV7APreLogin={dirty:false,checked:false};
+                box.checked=false;
+                box.disabled=true;
+                status.textContent="WhatsApp updates are stopped. Send START on WhatsApp to enable them again.";
+            }else if(waV7APreLogin.dirty){
+                box.checked=waV7APreLogin.checked;
+                box.disabled=false;
+                state.dirty=true;
+                status.textContent="Choice remembered from login. Saved when you confirm booking. You can also send STOP on WhatsApp.";
+            }else{
+                box.checked=state.enabled;
+                box.disabled=false;
+                status.textContent=state.enabled?"WhatsApp updates are ON (remembered). You can change anytime or send STOP on WhatsApp.":"Optional. Your choice will be saved when you confirm booking. You can also send STOP on WhatsApp.";
+            }
         }catch{
-            if(waV7AState===state)status.textContent="WhatsApp preference unavailable. Booking can still continue without automatic WhatsApp updates.";
+            if(waV7AState===state){
+                box.disabled=false;
+                status.textContent="WhatsApp preference unavailable. Booking can still continue without automatic WhatsApp updates.";
+            }
         }
     });
 }
@@ -5690,7 +5874,7 @@ async function waV7ASaveBookingPreference(user,mobile){
     try{
         const data=await waV7ARequest(user,"POST",wanted);
         if(waV7AState!==state||firebase.auth().currentUser?.uid!==user.uid)return false;
-        state.enabled=data.enabled===true;state.dirty=false;
+        state.enabled=data.enabled===true;state.dirty=false;waV7APreLogin={dirty:false,checked:state.enabled};
         return wanted&&state.enabled;
     }catch{
         if(status)status.textContent="Preference could not be saved. This booking will not send automatic WhatsApp updates. To stop earlier updates, send STOP on WhatsApp.";
