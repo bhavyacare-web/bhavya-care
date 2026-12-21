@@ -43,7 +43,7 @@ jobs:
           GCLOUD_PROJECT: bhavya-care
           FIREBASE_CONFIG: '{"projectId":"bhavya-care"}'
         run: |
-          node -e 'const f = require("./index.js"); for (const n of ["whatsappWebhook", "whatsappInbox", "whatsappReply", "whatsappUnread", "whatsappMedia", "whatsappSendMedia", "whatsappSendTemplate", "whatsappConsent", "whatsappAutoConfirmBooking", "whatsappAutoBookingUpdate"]) { if (typeof f[n] !== "function") throw new Error("Missing export: " + n); } console.log("All ten exports found");'
+          node -e 'const f = require("./index.js"); for (const n of ["whatsappWebhook", "whatsappInbox", "whatsappReply", "whatsappUnread", "whatsappMedia", "whatsappSendMedia", "whatsappSendTemplate", "whatsappConsent", "whatsappAutoConfirmBooking", "whatsappAutoBookingUpdate", "whatsappAutoAppointmentReminder"]) { if (typeof f[n] !== "function") throw new Error("Missing export: " + n); } console.log("All eleven exports found");'
 
   identity-check:
     needs: check
@@ -105,7 +105,7 @@ jobs:
         uses: google-github-actions/setup-gcloud@v3
         with:
           project_id: bhavya-care
-      - name: Deploy ten WhatsApp functions only
+      - name: Deploy eleven WhatsApp functions only
         shell: bash
         run: |
           set -euo pipefail
@@ -174,11 +174,16 @@ jobs:
           gcloud functions deploy whatsappAutoBookingUpdate "${common[@]}" \
             --entry-point=whatsappAutoBookingUpdate \
             --set-secrets="WHATSAPP_ACCESS_TOKEN=WHATSAPP_ACCESS_TOKEN:$access_version"
+          reminder_common=("${common[@]/--max-instances=5/--max-instances=1}")
+          gcloud functions deploy whatsappAutoAppointmentReminder "${reminder_common[@]}" \
+            --entry-point=whatsappAutoAppointmentReminder \
+            --concurrency=1 \
+            --set-secrets="WHATSAPP_ACCESS_TOKEN=WHATSAPP_ACCESS_TOKEN:$access_version"
       - name: Show deployed function identities and URLs
         shell: bash
         run: |
           set -euo pipefail
-          for fn in whatsappWebhook whatsappInbox whatsappReply whatsappUnread whatsappMedia whatsappSendMedia whatsappSendTemplate whatsappConsent whatsappAutoConfirmBooking whatsappAutoBookingUpdate; do
+          for fn in whatsappWebhook whatsappInbox whatsappReply whatsappUnread whatsappMedia whatsappSendMedia whatsappSendTemplate whatsappConsent whatsappAutoConfirmBooking whatsappAutoBookingUpdate whatsappAutoAppointmentReminder; do
             gcloud functions describe "$fn" --gen2 --project="$PROJECT_ID" --region="$REGION" \
               --format='yaml(name,state,buildConfig.serviceAccount,serviceConfig.serviceAccountEmail,serviceConfig.uri)'
           done
