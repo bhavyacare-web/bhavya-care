@@ -709,187 +709,6 @@
             .filter-actions { width: 100%; display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
         }
     </style>
-<style id="bd-presentation-v1" media="screen">
-
-:root{
- --bd-ink:#152f49; --bd-copy:#415a71; --bd-rule:#d7e3ed;
- --bd-paper:#f4f8fb; --bd-shadow:0 3px 12px rgba(15,52,80,.055);
- --primary:#0759b8; --primary-hover:#074995; --primary-dark:#083f83;
- --primary-light:#e9f3ff; --primary-soft:#f1f7ff; --teal:#007267;
- --text-main:var(--bd-ink); --text-muted:var(--bd-copy);
- --border:var(--bd-rule); --success-dark:#087457;
-}
-body{background-color:var(--bd-paper);-webkit-font-smoothing:antialiased}
-:where(button,a,input,select,textarea,[tabindex]):focus-visible{
- outline:3px solid #1667bb!important;outline-offset:3px;box-shadow:0 0 0 3px white
-}
-:where(button,a,input,select,textarea){scroll-margin-block:110px}
-button:disabled{cursor:not-allowed}
-:is(.form-input,.input-box,.full-input,.input-ctrl,.filter-input,.auth-input-wrap input){
- border-color:#b5c9da;border-radius:10px;min-height:44px;font-size:15px;line-height:1.4
-}
-:is(.form-input,.input-box,.full-input,.input-ctrl,.filter-input):focus{
- border-color:var(--primary);box-shadow:0 0 0 3px #e0effe
-}
-:is(.input-label,.form-label,.field-label){font-size:14px;line-height:1.45;color:#29445e}
-:is(.navbar,.top-header,.mobile-header,.desktop-header){box-shadow:0 2px 9px #133e620a;border-bottom:1px solid var(--bd-rule)}
-:is(.card,.form-card,.section-card,.data-box,.table-card,.section-packages,.section-triple,.section-hiw,.section-reviews,.section-about,.section-trust,.section-diagnostics,.acc-card,.sel-item-card,.c-card,.photo-upload-card,.saved-entity-card){
- border-radius:16px;box-shadow:var(--bd-shadow);border-color:var(--bd-rule)
-}
-:is(.btn-primary,.btn-submit,.submit-btn,.btn-main,.action-btn,.btn-submit-vip,.btn-gate-submit,.btn-success,.btn-orange,.btn-vip,.proceed-btn,.cta-btn,.dash-btn,.btn-more-services){
- min-height:46px;font-size:15px;line-height:1.35;font-weight:700;border-radius:11px;box-shadow:0 3px 8px #163f6414
-}
-:is(.btn-back,.back-btn,.btn-inline,.gps-btn,.btn-outline-add,.btn-outline-add-dash,.btn-get-app-cta,.btn-dash-get-app){
- min-height:40px;align-content:center;border-radius:10px
-}
-:is(.section-title,.card-heading,.section-heading h2){letter-spacing:-.015em;line-height:1.32}
-:is(.bill-row,.bill-total,.price-box,.pkg-price-area,.cc-value,.kpi-val,.txn-table,.plan-price,.cart-summary,.wallet-card){font-variant-numeric:tabular-nums}
-:is(.dob-easy-card,.inline-subform,.dash-inline-form){border-radius:12px;box-shadow:none}
-:is(.btn-get-app-cta,.btn-dash-get-app,.btn-success):enabled{background:#08745b;color:white}
-@media(max-width:768px){
- :is(.form-input,.input-box,.full-input,.auth-input-wrap input,.input-ctrl,.filter-input){font-size:16px;min-width:0}
- :is(.grid-2-col,.two-col-grid,.three-col-grid,.grid-2,.direct-age-grid,.dob-quick-selects)>*{min-width:0}
- :is(.btn-main,.btn-orange,.btn-submit,.submit-btn,.btn-submit-vip,.action-btn){white-space:normal;overflow-wrap:anywhere}
- :is(.card,.section-card,.form-card,.data-box){border-radius:14px}
-}
-@media(max-width:420px){
- :is(.two-col-grid,.grid-2,.grid-2-col,.three-col-grid){grid-template-columns:minmax(0,1fr)}
-}
-
-.pkg-card{background:#fff;border:1px solid #cfdfed;box-shadow:var(--bd-shadow);border-radius:16px}
-.pkg-title{color:#11375a;font-weight:750;line-height:1.35}
-.pkg-desc,.pkg-test-count{font-size:13px;line-height:1.5}
-.pkg-meta-badge,.pkg-cat-badge,.pkg-param-pill{font-size:12px}
-.pkg-footer{border-top-color:var(--bd-rule);gap:8px;flex-wrap:wrap}
-.pkg-basic-price{color:#075e54}
-.btn-add-cart,.btn-added-cart,.ds-add-btn,.ds-added-btn,.hs-add-btn,.hs-added-btn{
- min-height:40px;border-radius:10px;font-size:14px;font-weight:700
-}
-.btn-add-cart:not(:disabled),.ds-add-btn:not(:disabled),.hs-add-btn:not(:disabled){background:var(--primary);border-color:var(--primary);color:white}
-.btn-add-cart:not(:disabled):hover,.ds-add-btn:not(:disabled):hover,.hs-add-btn:not(:disabled):hover{background:var(--primary-hover);color:white}
-.home-cat-btn,.dash-cat-btn,.health-chip{min-height:39px;font-size:13px;box-shadow:none}
-.home-cat-btn.active,.dash-cat-btn.active{box-shadow:none}
-@media(max-width:420px){.pkg-card{min-width:min(80vw,310px);padding:14px}}
-
-.main-content{min-width:0;background:#f4f8fb}
-.main-content>.tab-content,.desktop-header{max-width:1220px;margin-inline:auto}
-.bottom-nav{border-color:var(--bd-rule)}
-.nav-item{color:#415e75;min-width:0;font-weight:650}
-.nav-item.active{background:#e6f1ff;color:#064e9f;font-weight:750}
-.nav-item[data-tab="reports"] i{color:#007267}
-.global-search-box{border:1px solid #aac5df;border-radius:14px;box-shadow:var(--bd-shadow)}
-#globalTestSearch{min-width:0;font-size:16px}
-.global-search-btn,.filter-btn{min-height:40px;font-size:14px}
-.q-btn,.fa-dual-btn{min-width:0;box-shadow:none;border-radius:13px}
-.quick-actions-grid .q-btn span{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
-.quick-actions-grid .q-btn:first-child{border-color:#b6d3f2;background:#f2f8ff}
-.q-btn:hover,.fa-dual-btn:hover{border-color:#87b6de}
-.fa-text-stack strong{white-space:normal;line-height:1.3}
-.data-box>.section-title{flex-wrap:wrap;gap:8px;font-size:17px;color:var(--bd-ink)}
-#recentActivityContainer>div,#reportsTabContainer>div,#patientBookingsContainer>div{box-shadow:none!important;overflow-wrap:anywhere}
-#recentActivityContainer>div:last-child{margin-bottom:0!important}
-#recentActivityContainer .status-badge{font-size:11px!important;line-height:1.3;white-space:normal;text-align:center}
-[data-m5] [role=status]{font-size:14px!important;line-height:1.55!important;margin-block:9px!important}
-[data-m5] button{min-height:46px;border-radius:11px!important;font-size:15px!important;white-space:normal}
-#reportsTabContainer>div>div:first-child{flex-wrap:wrap;gap:8px}
-#reportsTabContainer h5{font-size:16px!important}
-#reportsTabContainer>div>div:nth-child(2){font-size:14px!important;color:var(--bd-copy)!important}
-#reportsTabContainer>div>a[target="_blank"]{padding:13px!important;background:#006f60!important;color:white!important;line-height:1.4;font-size:15px!important;border-radius:10px!important}
-.booking-action-row{flex-wrap:wrap;gap:8px}
-.btn-bill-print,.btn-book-again,.withdraw-promo-btn{min-height:42px;font-size:14px;line-height:1.35}
-.filter-bar{border:1px solid var(--bd-rule);background:#f5f9fc;border-radius:12px}
-.compact-card{border-radius:15px;box-shadow:none}
-.card-wallet{background:linear-gradient(110deg,#005d56,#087b70)}
-.card-vip{background:linear-gradient(110deg,#153756,#203047)}
-.cc-title{font-size:13px}.cc-action{min-height:36px;font-size:13px}
-#overview .compact-cards-row+.data-box{background:#f1f4ff!important;border-color:#d1dbef!important}
-#overview .compact-cards-row+.data-box p{font-size:13px!important}
-#dashGetAppBanner{background:#fff;border:1px solid var(--bd-rule);box-shadow:none}
-@media(min-width:769px){.bottom-nav{border-right:1px solid var(--bd-rule);box-shadow:none}.nav-item{font-size:15px}.main-content{padding:24px clamp(18px,2.5vw,42px) 48px}}
-@media(max-width:768px){
- .bottom-nav{padding:7px 5px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--bd-rule);border-radius:16px 16px 0 0}
- .bottom-nav .nav-item{padding:7px 2px;font-size:12px;min-height:51px;line-height:1.25;overflow-wrap:anywhere}
- .main-content{padding-bottom:calc(108px + env(safe-area-inset-bottom))}
- .quick-actions-grid{gap:7px;grid-template-columns:repeat(4,minmax(0,1fr))}
- .quick-actions-grid .q-btn{padding:11px 3px}
- .quick-actions-grid .q-btn span{font-size:12px}
- .data-box{padding:13px}
- .filter-row-inner{flex-wrap:wrap}
- .cc-action{max-width:100%;white-space:normal}
-}
-@media(max-width:370px){.quick-actions-grid,.fam-addr-dual-btns{grid-template-columns:repeat(2,minmax(0,1fr))}.fam-addr-dual-btns,.compact-cards-row{grid-template-columns:minmax(0,1fr)}.bottom-nav .nav-item{font-size:11px}}
-
-@media(min-width:769px){#sidebar .brand-designer-title{font-size:16px!important;line-height:1.3;white-space:normal;overflow-wrap:normal}}
-@media(max-width:420px){.data-box>.section-title{font-size:16px}#recentActivityContainer>div{padding:11px!important}}
-</style>
-<style media="screen">
-.bd-lang{font:700 14px/1.4 system-ui,sans-serif;color:#07559e;background:#edf6ff;border:1px solid #b9d5ed;border-radius:10px;min-height:40px;padding:7px 13px;cursor:pointer;flex:none}
-.bd-lang:hover{background:#dceefe}
-.desktop-header,.desktop-header>div:last-child{flex-wrap:wrap}
-.mobile-header .brand-designer-title{white-space:normal;line-height:1.12}
-.mobile-header .header-right-cluster{max-width:100%}
-.mobile-header .greeting .name{max-width:95px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media(max-width:540px){
- .mobile-header{flex-wrap:wrap;gap:6px;padding:8px 12px}
- .mobile-header .brand{flex:1 1 140px}
- .mobile-header .brand-designer-title{font-size:15px}
- .mobile-header .user-profile-mini .greeting{display:none}
- .mobile-header .header-right-cluster{gap:5px;margin-left:auto}
- .mobile-header .bd-lang{padding:5px 9px;font-size:14px}
- .mobile-header .mobile-brand-logo{width:31px;height:31px}
- .bottom-nav .nav-item{font-size:11px}
-}
-@media(max-width:365px){.mobile-header .brand{flex-basis:100%}.mobile-header .header-right-cluster{width:100%;justify-content:space-between}.mobile-header .user-profile-mini .greeting{display:block}}
-#overview .bd-history,#bookings>.data-box{padding:0;background:transparent;border:none;box-shadow:none}
-.bd-history>.section-title,#bookings .data-box>.section-title{padding:4px 2px 0;margin-bottom:13px;font-size:19px}
-#recentActivityContainer,#patientBookingsContainer{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start;min-width:0}
-#recentActivityContainer>div,#patientBookingsContainer>div{margin:0!important;min-width:0}
-#recentActivityContainer>.bd-visit,#patientBookingsContainer>.bd-book{
- background:white!important;border:1px solid #cadbe8!important;box-shadow:0 3px 9px #10364b0a!important;border-radius:17px!important;padding:18px!important;
- overflow-wrap:anywhere;line-height:1.5;color:#19344d;container-type:inline-size
-}
-#recentActivityContainer>.bd-visit:hover{border-color:#7eaccc!important}
-.bd-visit-head,.bd-book-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid #dae6ef!important;padding-bottom:13px!important}
-.bd-visit-name,.bd-book-head>div:first-child{flex:1 1 185px;min-width:0}
-.bd-visit-name h3{margin:0;font-size:17px;font-weight:750;line-height:1.35;letter-spacing:-.015em;color:#123957}
-.bd-id{margin-top:4px;font-size:13px;color:#52677d;font-weight:550}
-.bd-state,.bd-book-head>div:last-child{text-align:right;max-width:100%}
-.bd-ready{color:#00634f;font-size:13px;font-weight:700;margin-top:5px}
-#recentActivityContainer .bd-state .status-badge,.bd-book .status-badge{font-size:12px!important;letter-spacing:0;text-transform:none;white-space:normal;line-height:1.4;padding:5px 10px;border-radius:8px}
-.bd-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;padding:15px 0}
-.bd-fact{display:flex;flex-direction:column;gap:2px}
-.bd-fact>span,.bd-tests h5,.bd-book-head>div:first-child>div:first-child{font-size:12px!important;color:#52697e!important;font-weight:600!important;text-transform:none!important}
-.bd-fact b{font-size:14px;font-weight:650;line-height:1.45}
-.bd-total{border-top:1px solid #e0e9ef;padding:12px 0 3px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:650;font-size:14px}
-.bd-total strong{font-size:18px;font-variant-numeric:tabular-nums}
-.bd-balance{font-size:14px!important;padding:11px 12px!important;border-radius:10px!important}
-.bd-visit [data-m5]:empty,.bd-book [data-m5]:empty{margin:0}
-.bd-visit [data-m5] button,.bd-book [data-m5] button{line-height:1.35!important}
-.bd-book-head>div:last-child>span:last-child{font-size:13px!important;color:#435f79!important}
-.bd-book-head .notranslate{font-size:16px!important}
-.bd-tests{padding-block:3px}
-.bd-tests ul{font-size:15px!important;line-height:1.5}
-.bd-person,.bd-invoice{font-size:14px!important;line-height:1.7!important;padding:12px!important;border-radius:12px!important}
-.bd-person{background:#f1f7fc!important;border:0!important}
-.bd-invoice{background:white!important;border:1px solid #d8e5ee!important}
-.bd-invoice>div{gap:8px;flex-wrap:wrap}
-.bd-book summary,.bd-book .booking-action-row button{min-height:42px;font-size:14px!important}
-.bd-book a[target="_blank"]{line-height:1.45}
-@container (max-width:390px){
- .bd-book-head>div:last-child,.bd-state{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;text-align:left}
- .bd-book-head br{display:none}
- .bd-facts{grid-template-columns:minmax(0,1fr);gap:9px}
- .bd-fact{display:grid;grid-template-columns:minmax(70px,30%) minmax(0,1fr);gap:8px}
- .bd-fact span{padding-top:1px}
-}
-@media(max-width:540px){
- #recentActivityContainer>.bd-visit,#patientBookingsContainer>.bd-book{padding:14px!important}
- .bd-visit-name h3{font-size:16px}
- .bd-visit-head,.bd-book-head{gap:8px!important}
- .bd-person,.bd-invoice{font-size:13px!important}
-}
-
-</style>
 </head>
 <body>
 
@@ -903,7 +722,7 @@ button:disabled{cursor:not-allowed}
         </a>
 
         <a class="nav-item active" data-tab="overview" onclick="switchTab('overview', this)"><i class="fas fa-home"></i> <span>Home</span></a>
-        <a class="nav-item" data-tab="bookings" onclick="switchTab('bookings', this)"><i class="fas fa-microscope"></i> <span>Bookings</span></a>
+        <a class="nav-item" data-tab="bookings" onclick="switchTab('bookings', this)"><i class="fas fa-microscope"></i> <span>Tests</span></a>
         <a class="nav-item" data-tab="reports" onclick="switchTab('reports', this)"><i class="fas fa-file-medical-alt"></i> <span>Reports</span></a>
         <a class="nav-item" data-tab="tickets" onclick="switchTab('tickets', this)"><i class="fas fa-headset"></i> <span>Help</span> <span id="navTicketBadge" class="nav-badge">0</span></a>
 
@@ -918,7 +737,7 @@ button:disabled{cursor:not-allowed}
             <div style="font-size:10px; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">Language, Zoom &amp; Alerts</div>
             <div style="display:flex; justify-content:space-between; align-items:center;">
                 <span style="font-size:12px; font-weight:700;">Language</span>
-                <button type="button" class="menu-lang-btn dash-lang-btn notranslate" onclick="bhavyaToggleLanguage()">🇮🇳 हिंदी</button>
+                <button type="button" class="menu-lang-btn dash-lang-btn" onclick="bhavyaToggleLanguage()">🇮🇳 हिंदी</button>
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center;">
                 <span style="font-size:12px; font-weight:700;">Text Zoom</span>
@@ -946,7 +765,7 @@ button:disabled{cursor:not-allowed}
             <div class="menu-tools-title">Language, Text Size &amp; Notifications</div>
             <div class="menu-tool-row">
                 <span class="menu-tool-lbl"><i class="fas fa-language" style="color:var(--primary);"></i> Website Translator</span>
-                <button type="button" class="menu-lang-btn dash-lang-btn notranslate" onclick="bhavyaToggleLanguage()">🇮🇳 हिंदी</button>
+                <button type="button" class="menu-lang-btn dash-lang-btn" onclick="bhavyaToggleLanguage()">🇮🇳 हिंदी</button>
             </div>
             <div class="menu-tool-row">
                 <span class="menu-tool-lbl"><i class="fas fa-text-height" style="color:var(--primary);"></i> Text Zoom</span>
@@ -1010,7 +829,6 @@ button:disabled{cursor:not-allowed}
                 <h2 class="brand-designer-title">Bhavya <span>Diagnostics</span></h2>
             </a>
             <div class="header-right-cluster">
-                <button type="button" class="dash-lang-btn bd-lang notranslate" translate="no" onclick="bhavyaToggleLanguage()">हिंदी</button>
                 <button type="button" id="mobileNotifBellBtn" class="btn-notif-bell" onclick="openNotificationsModal()" title="Recent Notifications" aria-label="Recent Notifications">
                     <i class="fas fa-bell"></i>
                     <span id="mobileNotifBadge" class="notif-bell-badge">0</span>
@@ -1035,7 +853,6 @@ button:disabled{cursor:not-allowed}
                 </div>
             </div>
             <div style="display: flex; align-items: center; gap: 10px;">
-                <button type="button" class="dash-lang-btn bd-lang notranslate" translate="no" onclick="bhavyaToggleLanguage()">हिंदी</button>
                 <button type="button" id="desktopNotifBellBtn" class="btn-notif-bell" style="width:40px; height:40px; font-size:16px;" onclick="openNotificationsModal()" title="Recent 10 Notifications" aria-label="Recent Notifications">
                     <i class="fas fa-bell"></i>
                     <span id="desktopNotifBadge" class="notif-bell-badge">0</span>
@@ -1082,6 +899,20 @@ button:disabled{cursor:not-allowed}
                 </div>
             </div>
 
+            <!-- DASHBOARD GET APP BANNER -->
+            <div id="dashGetAppBanner" class="dash-get-app-card bhavya-app-only-hide">
+                <div class="dash-get-app-left">
+                    <img src="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" alt="Bhavya Diagnostics App">
+                    <div>
+                        <strong style="font-size:13.5px; color:#0f172a; display:block;">Get Bhavya Diagnostics App</strong>
+                        <span style="font-size:11.5px; color:#475569; font-weight:500;">Quick home-screen icon &amp; instant report alerts on your phone.</span>
+                    </div>
+                </div>
+                <button type="button" class="btn-dash-get-app bhavya-get-app-btn" onclick="bhavyaTriggerAppInstall(event)">
+                    <i class="fas fa-download"></i> Get App
+                </button>
+            </div>
+
             <!-- PENDING VIP WARNING BANNER -->
             <div id="dashPendingVipWarning" class="dash-vip-warning">
                 <i class="fas fa-exclamation-triangle"></i>
@@ -1120,35 +951,6 @@ button:disabled{cursor:not-allowed}
                 <button class="q-btn" onclick="window.open('https://wa.me/918950112467', '_blank', 'noopener,noreferrer')">
                     <div class="icon-circle" style="background:#dcfce7; color:#25D366;"><i class="fab fa-whatsapp"></i></div><span>WhatsApp</span>
                 </button>
-            </div>
-            <!-- TRENDING HEALTH PACKAGES -->
-            <div class="data-box" style="padding: 16px 18px; background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);">
-                <div class="section-title" style="margin-bottom: 10px; color: var(--text-main);">
-                    <span><i class="fas fa-heartbeat" style="color: var(--primary); margin-right: 6px;"></i> Trending Health Packages</span>
-                    <span style="font-size: 12px; color: var(--primary); cursor: pointer; font-weight: 700;" onclick="window.location.href='../booking/booking.html'">View All <i class="fas fa-chevron-right"></i></span>
-                </div>
-                <div id="dashPackageCategories" class="dash-cat-nav"></div>
-                <div class="horizontal-slider" id="dashboardDiscountSlider">
-                    <div class="pkg-card" style="min-width: 280px; border-color: transparent; box-shadow: none; background: #fff;">
-                        <div class="dash-skel" style="height: 20px; width: 35%; margin-bottom: 10px;"></div>
-                        <div class="dash-skel" style="height: 18px; width: 75%; margin-bottom: 12px;"></div>
-                        <div class="dash-skel" style="height: 60px; width: 100%; margin-bottom: 12px;"></div>
-                        <div style="display: flex; justify-content: space-between; align-items: flex-end;">
-                            <div class="dash-skel" style="height: 28px; width: 40%;"></div>
-                            <div class="dash-skel" style="height: 30px; width: 35%; border-radius: 10px;"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="data-box bd-history">
-                <div class="section-title">
-                    <span>Recent activity</span>
-                    <span style="font-size:12px; color:var(--primary); cursor:pointer; font-weight:700;" onclick="switchTab('tickets')">Support History <i class="fas fa-chevron-right"></i></span>
-                </div>
-                <div id="recentActivityContainer">
-                    <div class="skel-card skeleton-box"><div class="skel-icon skeleton-box"></div><div style="flex:1"><div class="skel-text skeleton-box"></div><div class="skel-text short skeleton-box"></div></div></div>
-                </div>
             </div>
 
             <!-- ADD/EDIT MEMBER & ADD/EDIT ADDRESS BUTTONS -->
@@ -1197,6 +999,26 @@ button:disabled{cursor:not-allowed}
                 <div class="horizontal-slider" id="vipSpecialOffersSlider"></div>
             </div>
 
+            <!-- TRENDING HEALTH PACKAGES -->
+            <div class="data-box" style="padding: 16px 18px; background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);">
+                <div class="section-title" style="margin-bottom: 10px; color: var(--text-main);">
+                    <span><i class="fas fa-heartbeat" style="color: var(--primary); margin-right: 6px;"></i> Trending Health Packages</span>
+                    <span style="font-size: 12px; color: var(--primary); cursor: pointer; font-weight: 700;" onclick="window.location.href='../booking/booking.html'">View All <i class="fas fa-chevron-right"></i></span>
+                </div>
+                <div id="dashPackageCategories" class="dash-cat-nav"></div>
+                <div class="horizontal-slider" id="dashboardDiscountSlider">
+                    <div class="pkg-card" style="min-width: 280px; border-color: transparent; box-shadow: none; background: #fff;">
+                        <div class="dash-skel" style="height: 20px; width: 35%; margin-bottom: 10px;"></div>
+                        <div class="dash-skel" style="height: 18px; width: 75%; margin-bottom: 12px;"></div>
+                        <div class="dash-skel" style="height: 60px; width: 100%; margin-bottom: 12px;"></div>
+                        <div style="display: flex; justify-content: space-between; align-items: flex-end;">
+                            <div class="dash-skel" style="height: 28px; width: 40%;"></div>
+                            <div class="dash-skel" style="height: 30px; width: 35%; border-radius: 10px;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="compact-cards-row">
                 <div class="compact-card card-wallet" onclick="switchTab('wallet')" style="cursor: pointer;">
                     <i class="fas fa-wallet cc-icon"></i>
@@ -1225,26 +1047,21 @@ button:disabled{cursor:not-allowed}
                 </div>
             </div>
 
-            <!-- DASHBOARD GET APP BANNER -->
-            <div id="dashGetAppBanner" class="dash-get-app-card bhavya-app-only-hide">
-                <div class="dash-get-app-left">
-                    <img src="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" alt="Bhavya Diagnostics App">
-                    <div>
-                        <strong style="font-size:13.5px; color:#0f172a; display:block;">Get Bhavya Diagnostics App</strong>
-                        <span style="font-size:11.5px; color:#475569; font-weight:500;">Quick home-screen icon &amp; instant report alerts on your phone.</span>
-                    </div>
+            <div class="data-box">
+                <div class="section-title">
+                    <span>Recent Activity</span>
+                    <span style="font-size:12px; color:var(--primary); cursor:pointer; font-weight:700;" onclick="switchTab('tickets')">Support History <i class="fas fa-chevron-right"></i></span>
                 </div>
-                <button type="button" class="btn-dash-get-app bhavya-get-app-btn" onclick="bhavyaTriggerAppInstall(event)">
-                    <i class="fas fa-download"></i> Get App
-                </button>
+                <div id="recentActivityContainer">
+                    <div class="skel-card skeleton-box"><div class="skel-icon skeleton-box"></div><div style="flex:1"><div class="skel-text skeleton-box"></div><div class="skel-text short skeleton-box"></div></div></div>
+                </div>
             </div>
-
         </div>
 
         <!-- TAB 2: BOOKINGS (WITH "SELECT DATE AND TIME" FILTER LABEL) -->
         <div id="bookings" class="tab-content">
             <div class="data-box">
-                <div class="section-title">Booking history</div>
+                <div class="section-title">My Lab Tests &amp; Bookings</div>
                 <div class="filter-bar">
                     <div class="filter-card-title"><i class="far fa-calendar-check"></i> Select Date and Time</div>
                     <div class="filter-row-inner">
@@ -1873,7 +1690,7 @@ button:disabled{cursor:not-allowed}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="../custom-alert.js"></script>
     <script src="../bhavya-utils.js"></script>
-    <script src="patient_dashboard.js?v=9-ui2"></script>
+    <script src="patient_dashboard.js?v=9"></script>
 
     <!-- DASHBOARD MENU SYNC, DOB/DIRECT AGE (YRS/MOS/DAYS) & BELL HELPERS -->
     <script>
@@ -2069,9 +1886,7 @@ button:disabled{cursor:not-allowed}
         function syncDashMenuControls() {
             const isHindi = document.cookie.includes("googtrans=") && decodeURIComponent(document.cookie).includes("/hi");
             document.querySelectorAll(".dash-lang-btn").forEach((btn) => {
-                btn.innerText = isHindi ? "English" : "हिंदी";
-                btn.lang = isHindi ? "en" : "hi";
-                btn.setAttribute("aria-label",isHindi ? "Switch to English" : "हिंदी में देखें");
+                btn.innerText = isHindi ? "🇬🇧 English" : "🇮🇳 हिंदी";
             });
 
             const curScale = localStorage.getItem("bhavya_font_scale") || "normal";
