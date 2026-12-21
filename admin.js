@@ -772,6 +772,11 @@ function applyRolePermissions(role) {
     const campWalkinBtn = document.getElementById("btnOpenCampWalkin");
     if (campWalkinBtn) campWalkinBtn.style.display = canManageSampleCollection() ? "inline-flex" : "none";
 
+    ["btnHeaderRateCalc", "btnToolbarRateCalc", "btnCampRateCalc"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = canManageSampleCollection() ? "inline-flex" : "none";
+    });
+
     const repLabWrap = document.getElementById("repLabCostWrap");
     if (repLabWrap) repLabWrap.style.display = (role === "super_admin") ? "block" : "none";
 
@@ -7022,3 +7027,575 @@ window.saveClinicalHistory = async function () {
         btn.innerHTML = '<i class="fas fa-save"></i> Save Private Clinical History';
     }
 };
+
+
+window.bhvRateCalcMatcher = (function () {
+// === BHAVYA STRICT PACKAGE-DUPLICATE COVERAGE MATCHER (v1) ===
+const BHV_PKG_TYPES = new Set(['profile', 'package', 'discount_profile']);
+function isPackageCatalogItem(s) {
+    if (!s) return false;
+    const idUp = String(s.service_id || '').trim().toUpperCase();
+    if (idUp === 'VIP-FREE-001' || idUp === 'VIP-FREE-002') return true;
+    return BHV_PKG_TYPES.has(String(s.service_type || '').toLowerCase().trim());
+}
+function normBhvTestName(s) {
+    return String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+const BHV_PKG_LINE_RULES = [
+    [/^(?:complete blood count\s*\(cbc\)|cbc\s*-\s*complete blood count|cbc)$/i, ['BD5052']],
+    [/^(?:erythrocyte sedimentation rate\s*\(esr\)|esr)$/i, ['BD2080']],
+    [/^blood sugar fasting$/i, ['BD6429']],
+    [/^blood sugar$/i, ['BD6429', 'BD3298']],
+    [/^hba1c\b/i, ['BD4235']],
+    [/^urine sugar\s*\(fasting\)$/i, ['BD0113']],
+    [/^liver function test\s*\(lft\)$/i, ['BD6700','BD3822','BD2811','BD2662','BD7967','BD1959','BD9459','BD7346','BD8291','BD2081','BD2969']],
+    [/^kidney function test\s*\(kft\)$/i, ['BD9525','BD3300','BD3032','BD5593','BD7292']],
+    [/^lipid profile$/i, ['BD3631','BD8146','BD6394','BD5344','BD8721','BD2176']],
+    [/^thyroid profile\b/i, ['BD9168','BD3613','BD3849','BD2786']],
+    [/^thyroid stimulating hormone\s*\(tsh\)$/i, ['BD2786']],
+    [/^iron profile$/i, ['BD8914','BD6279','BD6774','BD7700']],
+    [/^ferritin$/i, ['BD0448']],
+    [/^vitamin d3$/i, ['BD9928']],
+    [/^vitamin b12$/i, ['BD9339']],
+    [/^folic acid$/i, ['BD0807']],
+    [/^sgot\s*\/\s*ast$/i, ['BD3822']],
+    [/^creatinine$/i, ['BD3300']],
+    [/^total protein$/i, ['BD2081']],
+    [/^calcium$/i, ['BD1127']],
+    [/^urine examination$/i, ['BD9505']],
+    [/^blood group$/i, ['BD1716']],
+    [/^hiv 1\s*&\s*2 antibody$/i, ['BD8347','BD8749','BD1000']],
+    [/^hepatitis b surface antigen\s*\(hbsag\)$/i, ['BD0557','BD5406']],
+    [/^hepatitis c antibody\s*\(hcv\)$/i, ['BD3882','BD8193']],
+    [/^vdrl$/i, ['BD5361']],
+    [/^total ige$/i, ['BD3192']],
+    [/^malaria parasite$/i, ['BD4551']],
+    [/^widal test\s*\(typhoid\)$/i, ['BD1753','BD4506']],
+    [/^c-reactive protein\s*\(crp\)$/i, ['BD1890']],
+    [/^typhidot igm\s*&\s*igg$/i, ['BD3582','BD1739']],
+    [/^dengue ns1 antigen$/i, ['BD6567','BD9548']],
+    [/^hemoglobin electrophoresis\s*\(hplc\)$/i, ['BD7442']],
+    [/^peripheral blood smear examination\s*\(ps\)$/i, ['BD6475']],
+    [/^luteinizing hormone\s*\(lh\)$/i, ['BD8050']],
+    [/^follicle stimulating hormone\s*\(fsh\)$/i, ['BD6830']],
+    [/^prolactin$/i, ['BD5213']],
+    [/^estradiol\s*\(e2\)$/i, ['BD0604']],
+    [/^total testosterone$/i, ['BD9967']],
+    [/^insulin\s*\(fasting\)$/i, ['BD8329']],
+    [/^anti-mullerian hormone\s*\(amh\)$/i, ['BD4403']],
+    [/^progesterone$/i, ['BD1408']],
+    [/^ecg$/i, ['ECG2']],
+    [/^pft$/i, ['PFT1']]
+];
+function getBhvPackageCoverage(pkgSvc) {
+    const ids = new Set();
+    const exactLines = new Set();
+    const lines = String(pkgSvc?.description || '').split(/[\r\n|]+/).map(l => l.replace(/^[\s•\-*]+/, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    let hasCbc = false, hasEsr = false;
+    for (const line of lines) {
+        for (const [re, mapped] of BHV_PKG_LINE_RULES) {
+            if (re.test(line)) {
+                mapped.forEach(x => ids.add(x));
+                if (mapped.includes('BD5052')) hasCbc = true;
+                if (mapped.includes('BD2080')) hasEsr = true;
+            }
+        }
+        const nFull = normBhvTestName(line);
+        if (nFull.length >= 3) exactLines.add(nFull);
+        const nNoParen = normBhvTestName(line.replace(/\([^)]*\)/g, ''));
+        if (nNoParen.length >= 3) exactLines.add(nNoParen);
+    }
+    if (hasCbc && hasEsr) ids.add('BD7213');
+    return { ids, exactLines };
+}
+function isSingleCoveredByPackage(singleSvc, pkgSvc) {
+    if (!singleSvc || !pkgSvc) return false;
+    const sId = String(singleSvc.service_id || '').trim().toUpperCase();
+    const pId = String(pkgSvc.service_id || '').trim().toUpperCase();
+    if (!sId || sId === pId || /^SURP-/i.test(sId) || /^VIP-FREE/i.test(sId)) return false;
+    if (isPackageCatalogItem(singleSvc)) return false;
+    const cov = getBhvPackageCoverage(pkgSvc);
+    if (cov.ids.has(sId)) return true;
+    const rawName = String(singleSvc.service_name || '').trim();
+    const nFull = normBhvTestName(rawName);
+    const nNoParen = normBhvTestName(rawName.replace(/\([^)]*\)/g, ''));
+    if (cov.exactLines.has(nFull)) return true;
+    if (nNoParen.length >= 4 && !/\b(24|hour|spot|urine|free|ratio|culture|pcr|rna|dna|western|genotyp|pp|postprandial|random|ogtt|hs crp|ionized|with peripheral)\b/i.test(rawName) && cov.exactLines.has(nNoParen)) return true;
+    return false;
+}
+// === END BHAVYA MATCHER ===
+return { isPackageCatalogItem, isSingleCoveredByPackage };
+})();
+
+// =======================================================
+// ADMIN & COLLECTION STAFF: LIVE RATE CALCULATOR (BASIC / VIP / CAMP)
+// =======================================================
+(function () {
+    const RC_POPULAR_QUERIES = [
+        "CBC", "LFT", "KFT", "Lipid Profile", "Thyroid",
+        "HbA1c", "Vitamin D3", "Vitamin B12", "BHAVYA GOLD", "BHAVYA PLATINUM"
+    ];
+
+    const rcState = {
+        mode: "basic",
+        includeHomeColl: false,
+        items: [],
+        listenersBound: false
+    };
+
+    function isSellableForRateCalc(s) {
+        if (!s || !s.service_id) return false;
+        const idUp = String(s.service_id).trim().toUpperCase();
+        if (idUp.startsWith("VIP-FREE-") || idUp.startsWith("SURP-")) return false;
+        const st = String(s.status ?? "active").trim().toLowerCase();
+        if (["inactive", "disabled", "false", "0"].includes(st)) return false;
+        const ty = String(s.service_type || "").toLowerCase().trim();
+        if (/surprise[ _]package/i.test(ty)) return false;
+        return Number(s.basic_price || s.service_price || 0) > 0;
+    }
+
+    function getModePriceForSingle(svc, mode) {
+        const mrp = Math.round(Number(svc.service_price || svc.basic_price || 0));
+        const basic = Math.round(Number(svc.basic_price || svc.service_price || 0));
+        const vip = Math.round(Number(svc.vip_price || basic));
+        const campRaw = Math.round(Number(svc.camp_price || 0));
+        const camp = campRaw > 0 ? campRaw : basic;
+        const price = mode === "camp" ? camp : (mode === "vip" ? vip : basic);
+        return { mrp: Math.max(mrp, basic), basic, vip, camp, campFallback: campRaw <= 0, price };
+    }
+
+    function computeQuoteForMode(items, mode, includeHomeColl, rules) {
+        const list = Array.isArray(items) ? items : [];
+        const r = rules || {};
+        const matcher = (typeof window !== "undefined" && window.bhvRateCalcMatcher)
+            ? window.bhvRateCalcMatcher
+            : { isPackageCatalogItem: () => false, isSingleCoveredByPackage: () => false };
+
+        const pkgs = list.filter(s => matcher.isPackageCatalogItem(s));
+        let totalMrp = 0;
+        let basicSubtotal = 0;
+        let subtotal = 0;
+        let dupAvoidedTotal = 0;
+        let dupCount = 0;
+        let campFallbackCount = 0;
+
+        const rows = list.map(svc => {
+            const p = getModePriceForSingle(svc, mode);
+            const isPkg = matcher.isPackageCatalogItem(svc);
+            let coveredBy = null;
+            if (!isPkg) {
+                for (const pkg of pkgs) {
+                    if (matcher.isSingleCoveredByPackage(svc, pkg)) {
+                        coveredBy = pkg;
+                        break;
+                    }
+                }
+            }
+            if (coveredBy) {
+                dupCount++;
+                dupAvoidedTotal += p.price;
+                return {
+                    svc, isPkg, coveredByName: coveredBy.service_name,
+                    mrp: p.mrp, basic: p.basic, modeUnit: p.price,
+                    effective: 0, campFallback: mode === "camp" && p.campFallback
+                };
+            }
+            totalMrp += p.mrp;
+            basicSubtotal += p.basic;
+            subtotal += p.price;
+            if (mode === "camp" && p.campFallback) campFallbackCount++;
+            return {
+                svc, isPkg, coveredByName: "",
+                mrp: p.mrp, basic: p.basic, modeUnit: p.price,
+                effective: p.price, campFallback: mode === "camp" && p.campFallback
+            };
+        });
+
+        const stdFee = Math.max(0, Math.round(Number(r.home_collection_charge ?? 50)));
+        const freeLimit = mode === "vip"
+            ? Math.max(0, Math.round(Number(r.free_collection_limit_vip ?? 100)))
+            : Math.max(0, Math.round(Number(r.free_collection_limit_basic ?? 300)));
+
+        let homeCollFee = 0;
+        let homeCollReason = "";
+        if (mode === "camp") {
+            homeCollFee = 0;
+            homeCollReason = "Camp Desk Only (No Home Collection)";
+        } else if (!includeHomeColl || list.length === 0) {
+            homeCollFee = 0;
+            homeCollReason = list.length === 0 ? "Add tests to calculate" : "Centre Visit (₹0)";
+        } else if (subtotal >= freeLimit) {
+            homeCollFee = 0;
+            homeCollReason = "FREE (Order ≥ ₹" + freeLimit + ")";
+        } else {
+            homeCollFee = stdFee;
+            homeCollReason = "Below ₹" + freeLimit + " free limit";
+        }
+
+        const payable = subtotal + homeCollFee;
+        const savingsVsMrp = Math.max(0, totalMrp - subtotal);
+        const mrpPct = totalMrp > 0 ? Math.round((savingsVsMrp / totalMrp) * 100) : 0;
+        const extraVsBasic = Math.max(0, basicSubtotal - subtotal);
+
+        return {
+            mode, rows, totalMrp, basicSubtotal, subtotal,
+            homeCollFee, homeCollReason, freeLimit, stdFee, payable,
+            savingsVsMrp, mrpPct, extraVsBasic, dupAvoidedTotal, dupCount, campFallbackCount
+        };
+    }
+
+    if (typeof window !== "undefined") {
+        window.bhvComputeRateCalcQuote = computeQuoteForMode;
+    }
+
+    function modeLabel(mode) {
+        if (mode === "vip") return "VIP Member Rates";
+        if (mode === "camp") return "Health Camp Rates";
+        return "Basic Rates";
+    }
+
+    function buildQuoteShareText(q) {
+        const lines = [];
+        lines.push("Bhavya Diagnostics — Rate Quotation");
+        lines.push("Plan: " + modeLabel(q.mode));
+        lines.push("--------------------------------");
+        q.rows.forEach((row, i) => {
+            const label = (i + 1) + ". " + row.svc.service_name;
+            if (row.coveredByName) {
+                lines.push(label + " — ₹0 (Included in " + row.coveredByName + ")");
+            } else {
+                const tag = row.campFallback ? " (Basic)" : "";
+                lines.push(label + " — ₹" + row.effective.toLocaleString("en-IN") + tag);
+            }
+        });
+        lines.push("--------------------------------");
+        if (q.totalMrp > q.subtotal) {
+            lines.push("Total MRP: ₹" + q.totalMrp.toLocaleString("en-IN"));
+        }
+        lines.push("Tests Subtotal: ₹" + q.subtotal.toLocaleString("en-IN"));
+        if (q.mode === "camp") {
+            lines.push("Collection: Camp Desk Only (₹0)");
+        } else {
+            lines.push("Collection Charge: " + (q.homeCollFee > 0 ? "₹" + q.homeCollFee : "FREE (₹0)"));
+        }
+        lines.push("Estimated Total Payable: ₹" + q.payable.toLocaleString("en-IN"));
+        if (q.savingsVsMrp > 0) {
+            lines.push("Total Savings vs MRP: ₹" + q.savingsVsMrp.toLocaleString("en-IN") + " (" + q.mrpPct + "% OFF)");
+        }
+        if (q.mode !== "basic" && q.extraVsBasic > 0) {
+            lines.push("Extra Savings vs Basic: ₹" + q.extraVsBasic.toLocaleString("en-IN"));
+        }
+        if (q.dupAvoidedTotal > 0) {
+            lines.push("Duplicate Test Saved: ₹" + q.dupAvoidedTotal.toLocaleString("en-IN") + " (" + q.dupCount + " included free)");
+        }
+        lines.push("");
+        lines.push("Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh");
+        lines.push("Call / WhatsApp: 89501 12467");
+        lines.push("bhavyadiagnostics.com");
+        return lines.join("\n");
+    }
+
+    function renderPopularChips() {
+        const box = document.getElementById("rcQuickChips");
+        if (!box) return;
+        box.innerHTML = RC_POPULAR_QUERIES.map(lbl =>
+            '<button type="button" class="rc-chip" data-rc-chip="' + escapeHtml(lbl) + '">' + escapeHtml(lbl) + "</button>"
+        ).join("");
+    }
+
+    function renderSearchResults() {
+        const box = document.getElementById("rcSearchResults");
+        const inp = document.getElementById("rcSearchInput");
+        if (!box || !inp) return;
+
+        const q = String(inp.value || "").trim().toLowerCase();
+        const pool = (Array.isArray(allCatalogServices) ? allCatalogServices : []).filter(isSellableForRateCalc);
+
+        if (!q) {
+            box.style.display = "none";
+            box.innerHTML = "";
+            return;
+        }
+        if (pool.length === 0) {
+            box.innerHTML = '<div class="rc-res-empty">Catalog loading or empty. Tap Refresh Sheet above.</div>';
+            box.style.display = "block";
+            return;
+        }
+
+        const tokens = q.split(/\s+/).filter(Boolean);
+        const matches = pool.filter(s => {
+            const hay = [s.service_name, s.second_name, s.service_id, s.service_category, s.description].join(" ").toLowerCase();
+            return tokens.every(t => hay.includes(t));
+        }).sort((a, b) => {
+            const aName = String(a.service_name || "").toLowerCase();
+            const bName = String(b.service_name || "").toLowerCase();
+            const aExact = aName === q || aName.includes(q) ? 0 : 1;
+            const bExact = bName === q || bName.includes(q) ? 0 : 1;
+            if (aExact !== bExact) return aExact - bExact;
+            const aPkg = window.bhvRateCalcMatcher.isPackageCatalogItem(a) ? 0 : 1;
+            const bPkg = window.bhvRateCalcMatcher.isPackageCatalogItem(b) ? 0 : 1;
+            return aPkg - bPkg;
+        }).slice(0, 18);
+
+        if (matches.length === 0) {
+            box.innerHTML = '<div class="rc-res-empty">No matching tests or packages found for "' + escapeHtml(inp.value) + '".</div>';
+            box.style.display = "block";
+            return;
+        }
+
+        box.innerHTML = matches.map(s => {
+            const sid = String(s.service_id);
+            const p = getModePriceForSingle(s, rcState.mode);
+            const isPkg = window.bhvRateCalcMatcher.isPackageCatalogItem(s);
+            const added = rcState.items.some(i => String(i.service_id) === sid);
+            const meta = (rcState.mode === "camp" && p.campFallback) ? " • Basic fallback" : "";
+            return '<div class="rc-res-row">' +
+                '<div class="rc-res-info">' +
+                    '<div class="rc-res-name">' +
+                        '<span class="rc-type-pill ' + (isPkg ? "pkg" : "tst") + '">' + (isPkg ? "PKG" : "TEST") + '</span> ' +
+                        escapeHtml(s.service_name) +
+                    '</div>' +
+                    '<div class="rc-res-prices">' +
+                        '<strong>₹' + p.price.toLocaleString("en-IN") + '</strong>' +
+                        (p.mrp > p.price ? ' <del>MRP ₹' + p.mrp.toLocaleString("en-IN") + '</del>' : '') +
+                        '<span class="rc-mini-all">B: ₹' + p.basic + ' · V: ₹' + p.vip + ' · C: ₹' + p.camp + meta + '</span>' +
+                    '</div>' +
+                '</div>' +
+                '<button type="button" class="rc-add-btn ' + (added ? "added" : "") + '" data-rc-add="' + escapeHtml(sid) + '">' +
+                    (added ? "✓ Added" : "+ Add") +
+                '</button>' +
+            '</div>';
+        }).join("");
+        box.style.display = "block";
+    }
+
+    function renderRateCalcUI() {
+        document.querySelectorAll("#rateCalculatorModal .rc-mode-btn").forEach(btn => {
+            const m = btn.getAttribute("data-rc-mode");
+            btn.classList.toggle("active", m === rcState.mode);
+        });
+
+        const hcCb = document.getElementById("rcHomeCollToggle");
+        const hcHint = document.getElementById("rcHomeCollHint");
+        const q = computeQuoteForMode(rcState.items, rcState.mode, rcState.includeHomeColl, sheetRules);
+        const qB = computeQuoteForMode(rcState.items, "basic", rcState.includeHomeColl, sheetRules);
+        const qV = computeQuoteForMode(rcState.items, "vip", rcState.includeHomeColl, sheetRules);
+        const qC = computeQuoteForMode(rcState.items, "camp", false, sheetRules);
+
+        if (hcCb) {
+            hcCb.disabled = (rcState.mode === "camp");
+            hcCb.checked = (rcState.mode !== "camp") && rcState.includeHomeColl;
+        }
+        if (hcHint) hcHint.innerText = q.homeCollReason;
+
+        const countEl = document.getElementById("rcSelectedCount");
+        if (countEl) countEl.innerText = rcState.items.length + " Selected";
+
+        const listEl = document.getElementById("rcSelectedList");
+        if (listEl) {
+            if (q.rows.length === 0) {
+                listEl.innerHTML = '<div class="rc-empty-sel">Search &amp; add tests above (e.g. CBC, LFT, KFT, BHAVYA GOLD) to see live rates and savings.</div>';
+            } else {
+                listEl.innerHTML = q.rows.map(row => {
+                    const sid = String(row.svc.service_id);
+                    const subNote = row.coveredByName
+                        ? '<div class="rc-dup-pill"><i class="fas fa-check-circle"></i> Included in ' + escapeHtml(row.coveredByName) + ' (₹0 extra · saves ₹' + row.modeUnit.toLocaleString("en-IN") + ')</div>'
+                        : (row.campFallback ? '<div class="rc-fallback-note">No separate camp rate — using Basic rate</div>' : '');
+                    const rightPrice = row.coveredByName
+                        ? '<div class="rc-sel-price free">₹0</div><del class="rc-sel-mrp">₹' + row.modeUnit.toLocaleString("en-IN") + '</del>'
+                        : '<div class="rc-sel-price">₹' + row.effective.toLocaleString("en-IN") + '</div>' +
+                          (row.mrp > row.effective ? '<del class="rc-sel-mrp">MRP ₹' + row.mrp.toLocaleString("en-IN") + '</del>' : '') +
+                          (rcState.mode !== "basic" && row.basic > row.effective ? '<div class="rc-sel-vsb">Basic ₹' + row.basic.toLocaleString("en-IN") + '</div>' : '');
+                    return '<div class="rc-sel-row ' + (row.coveredByName ? "covered" : "") + '">' +
+                        '<div class="rc-sel-left">' +
+                            '<div class="rc-sel-title"><span class="rc-type-pill ' + (row.isPkg ? "pkg" : "tst") + '">' + (row.isPkg ? "PKG" : "TEST") + '</span> ' + escapeHtml(row.svc.service_name) + '</div>' +
+                            subNote +
+                        '</div>' +
+                        '<div class="rc-sel-right">' + rightPrice + '</div>' +
+                        '<button type="button" class="rc-rem-btn" data-rc-rem="' + escapeHtml(sid) + '" title="Remove">×</button>' +
+                    '</div>';
+                }).join("");
+            }
+        }
+
+        const sumEl = document.getElementById("rcSummaryBox");
+        if (sumEl) {
+            sumEl.innerHTML =
+                '<div class="rc-sum-head">' + escapeHtml(modeLabel(rcState.mode)) + ' Summary</div>' +
+                (q.totalMrp > q.subtotal ? '<div class="rc-sum-row muted"><span>Total MRP</span><span><del>₹' + q.totalMrp.toLocaleString("en-IN") + '</del></span></div>' : '') +
+                (rcState.mode !== "basic" && q.basicSubtotal > 0 ? '<div class="rc-sum-row muted"><span>Basic Rate Total</span><span>₹' + q.basicSubtotal.toLocaleString("en-IN") + '</span></div>' : '') +
+                '<div class="rc-sum-row"><span>Tests Subtotal</span><strong>₹' + q.subtotal.toLocaleString("en-IN") + '</strong></div>' +
+                '<div class="rc-sum-row"><span>Collection Charge</span><strong>' + (q.homeCollFee > 0 ? "+₹" + q.homeCollFee : "FREE (₹0)") + '</strong></div>' +
+                '<div class="rc-sum-total"><span>Estimated Payable</span><span>₹' + q.payable.toLocaleString("en-IN") + '</span></div>' +
+                '<div class="rc-savings-wrap">' +
+                    (q.savingsVsMrp > 0 ? '<span class="rc-sav-pill mrp"><i class="fas fa-tag"></i> Save vs MRP: ₹' + q.savingsVsMrp.toLocaleString("en-IN") + ' (' + q.mrpPct + '% OFF)</span>' : '') +
+                    (rcState.mode !== "basic" && q.extraVsBasic > 0 ? '<span class="rc-sav-pill extra"><i class="fas fa-crown"></i> Extra vs Basic: ₹' + q.extraVsBasic.toLocaleString("en-IN") + '</span>' : '') +
+                    (q.dupAvoidedTotal > 0 ? '<span class="rc-sav-pill dup"><i class="fas fa-check-circle"></i> Duplicate Saved: ₹' + q.dupAvoidedTotal.toLocaleString("en-IN") + '</span>' : '') +
+                '</div>';
+        }
+
+        const cmpEl = document.getElementById("rcCompareGrid");
+        if (cmpEl) {
+            const card = (m, label, data) =>
+                '<button type="button" class="rc-cmp-card ' + m + (rcState.mode === m ? " active" : "") + '" data-rc-mode="' + m + '">' +
+                    '<span class="rc-cmp-lbl">' + label + '</span>' +
+                    '<strong class="rc-cmp-val">₹' + data.payable.toLocaleString("en-IN") + '</strong>' +
+                    '<small class="rc-cmp-sub">' + (data.savingsVsMrp > 0 ? "Save ₹" + data.savingsVsMrp.toLocaleString("en-IN") : "Standard") + '</small>' +
+                '</button>';
+            cmpEl.innerHTML = card("basic", "Basic", qB) + card("vip", "VIP", qV) + card("camp", "Camp", qC);
+        }
+
+        const quoteActionsDisabled = (rcState.items.length === 0);
+        const copyBtn = document.getElementById("rcCopyBtn");
+        const waBtn = document.getElementById("rcWaBtn");
+        if (copyBtn) copyBtn.disabled = quoteActionsDisabled;
+        if (waBtn) waBtn.disabled = quoteActionsDisabled;
+    }
+
+    function bindModalEventsOnce() {
+        if (rcState.listenersBound) return;
+        const modal = document.getElementById("rateCalculatorModal");
+        if (!modal) return;
+        rcState.listenersBound = true;
+
+        modal.addEventListener("click", (e) => {
+            const modeBtn = e.target.closest("[data-rc-mode]");
+            if (modeBtn) {
+                rcState.mode = modeBtn.getAttribute("data-rc-mode") || "basic";
+                renderSearchResults();
+                renderRateCalcUI();
+                return;
+            }
+            const addBtn = e.target.closest("[data-rc-add]");
+            if (addBtn) {
+                const sid = addBtn.getAttribute("data-rc-add");
+                const idx = rcState.items.findIndex(i => String(i.service_id) === String(sid));
+                if (idx >= 0) {
+                    rcState.items.splice(idx, 1);
+                } else {
+                    const svc = (allCatalogServices || []).find(s => String(s.service_id) === String(sid));
+                    if (svc) rcState.items.push(svc);
+                }
+                renderSearchResults();
+                renderRateCalcUI();
+                return;
+            }
+            const remBtn = e.target.closest("[data-rc-rem]");
+            if (remBtn) {
+                const sid = remBtn.getAttribute("data-rc-rem");
+                rcState.items = rcState.items.filter(i => String(i.service_id) !== String(sid));
+                renderSearchResults();
+                renderRateCalcUI();
+                return;
+            }
+            const chipBtn = e.target.closest("[data-rc-chip]");
+            if (chipBtn) {
+                const inp = document.getElementById("rcSearchInput");
+                if (inp) {
+                    inp.value = chipBtn.getAttribute("data-rc-chip") || "";
+                    inp.focus();
+                    renderSearchResults();
+                }
+                return;
+            }
+        });
+
+        const inp = document.getElementById("rcSearchInput");
+        if (inp) {
+            inp.addEventListener("input", renderSearchResults);
+        }
+        const hcCb = document.getElementById("rcHomeCollToggle");
+        if (hcCb) {
+            hcCb.addEventListener("change", () => {
+                rcState.includeHomeColl = !!hcCb.checked;
+                renderRateCalcUI();
+            });
+        }
+    }
+
+    window.openRateCalculator = async function (defaultMode) {
+        if (typeof canManageSampleCollection === "function" && !canManageSampleCollection()) {
+            return showMsg("Only Admin and Collection Staff can open the Rate Calculator.", "Access Denied");
+        }
+        if (defaultMode === "basic" || defaultMode === "vip" || defaultMode === "camp") {
+            rcState.mode = defaultMode;
+        }
+        bindModalEventsOnce();
+        renderPopularChips();
+        const modal = document.getElementById("rateCalculatorModal");
+        if (modal) modal.classList.add("active");
+        renderRateCalcUI();
+
+        if (!Array.isArray(allCatalogServices) || allCatalogServices.length === 0) {
+            const box = document.getElementById("rcSearchResults");
+            if (box) { box.innerHTML = '<div class="rc-res-empty">Loading live Google Sheet catalog...</div>'; box.style.display = "block"; }
+            if (typeof loadSheetRulesAndCatalog === "function") await loadSheetRulesAndCatalog(false);
+        }
+        renderSearchResults();
+        renderRateCalcUI();
+        setTimeout(() => document.getElementById("rcSearchInput")?.focus(), 80);
+    };
+
+    window.closeRateCalculator = function () {
+        const modal = document.getElementById("rateCalculatorModal");
+        if (modal) modal.classList.remove("active");
+    };
+
+    window.clearRateCalcItems = function () {
+        rcState.items = [];
+        const inp = document.getElementById("rcSearchInput");
+        if (inp) inp.value = "";
+        renderSearchResults();
+        renderRateCalcUI();
+    };
+
+    window.refreshRateCalcCatalog = async function () {
+        const btn = document.getElementById("rcRefreshSheetBtn");
+        if (btn) btn.disabled = true;
+        try {
+            if (typeof loadSheetRulesAndCatalog === "function") await loadSheetRulesAndCatalog(true);
+            showAdminToast("Live rates refreshed from Google Sheet.", "success");
+            renderSearchResults();
+            renderRateCalcUI();
+        } catch (e) {
+            showAdminToast("Could not refresh sheet right now.", "error");
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    };
+
+    window.copyRateCalcQuote = async function () {
+        if (rcState.items.length === 0) return;
+        const q = computeQuoteForMode(rcState.items, rcState.mode, rcState.includeHomeColl, sheetRules);
+        const txt = buildQuoteShareText(q);
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(txt);
+            } else {
+                const ta = document.createElement("textarea");
+                ta.value = txt;
+                ta.style.position = "fixed";
+                ta.style.opacity = "0";
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand("copy");
+                ta.remove();
+            }
+            showAdminToast("Rate quotation copied! Ready to paste on WhatsApp.", "success");
+        } catch (e) {
+            showMsg("Copy failed. Please copy manually:\n\n" + txt, "Rate Quotation");
+        }
+    };
+
+    window.shareRateCalcWhatsApp = function () {
+        if (rcState.items.length === 0) return;
+        const q = computeQuoteForMode(rcState.items, rcState.mode, rcState.includeHomeColl, sheetRules);
+        const txt = buildQuoteShareText(q);
+        const mobRaw = String(document.getElementById("rcWaMobileInput")?.value || "").replace(/\D/g, "").slice(-10);
+        const url = /^[6-9]\d{9}$/.test(mobRaw)
+            ? "https://wa.me/91" + mobRaw + "?text=" + encodeURIComponent(txt)
+            : "https://wa.me/?text=" + encodeURIComponent(txt);
+        window.open(url, "_blank", "noopener,noreferrer");
+    };
+})();
+
