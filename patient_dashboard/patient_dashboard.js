@@ -4694,7 +4694,15 @@ function renderV8m8PaymentHistory() {
             msg.style.cssText='color:#184963;margin-top:7px;font-size:12.5px;line-height:1.5;white-space:pre-line';
             if(s.text)box.appendChild(msg);
             const pay=s.ready && !s.started && b.m5Eligible && !b.m5Lock && s.amount===b.final_payable;
+            const canResume=!!b.m5Lock && !s.noResume && s.amount===b.final_payable;
             if(s.busy||s.done||(!pay&&!s.started&&!b.m5Lock))return;
+            if(canResume){
+                const rBtn=document.createElement('button');
+                rBtn.type='button';rBtn.textContent='Resume Online Payment ₹'+s.amount.toLocaleString('en-IN')+' (भुगतान जारी रखें)';
+                rBtn.style.cssText='font:700 14px system-ui;width:100%;padding:12px;margin-top:8px;cursor:pointer;border:0;border-radius:10px;color:white;background:#00715f';
+                rBtn.onclick=e=>{e.stopPropagation();if(e.isTrusted)update(id,s,'resume')};
+                box.appendChild(rBtn);
+            }
             const btn=document.createElement('button');
             btn.type='button';btn.textContent=pay?'Pay Online ₹'+s.amount.toLocaleString('en-IN'):'Check payment status (स्टेटस जाँचें)';
             btn.style.cssText='font:700 14px system-ui;width:100%;padding:12px;margin-top:8px;cursor:pointer;border:0;border-radius:10px;color:white;background:'+(pay?'#00715f':'#135786');
@@ -4724,9 +4732,12 @@ function renderV8m8PaymentHistory() {
             const latest=row(id);
             if(!latest||!latest.m5Eligible||latest.m5Lock||latest.final_payable!==s.amount)return;
             paying=true;
+        }else if(action==='resume'){
+            if(paying||!b.m5Lock||b.final_payable!==s.amount)return;
+            paying=true;
         }
         s.busy=true;s.ready=false;
-        s.text=action==='review'?'':action==='start'?'सुरक्षित Cashfree चेकआउट खुल रहा है… (Opening secure checkout…)':'भुगतान स्थिति जाँची जा रही है… (Checking payment status…)';
+        s.text=action==='review'?'':(action==='start'||action==='resume')?'सुरक्षित Cashfree चेकआउट खुल रहा है… (Opening secure checkout…)':'भुगतान स्थिति जाँची जा रही है… (Checking payment status…)';
         draw(id,s);
         try{
             if(action==='start'){
@@ -4738,6 +4749,18 @@ function renderV8m8PaymentHistory() {
                 if(d.state==='ACTIVE'&&d.amount===s.amount&&d.currency==='INR'&&typeof d.session==='string'&&d.session.length>10){
                     await cf.checkout({paymentSessionId:d.session,redirectTarget:'_modal'});
                 }
+            }else if(action==='resume'){
+                const rev=await call(id,s,'review');
+                if(rev.state==='READY'&&rev.amount===s.amount&&rev.currency==='INR'){
+                    await sdk();
+                    const cf=window.Cashfree({mode:'production'});
+                    const d=await call(id,s,'start');
+                    if(d.state==='ACTIVE'&&d.amount===s.amount&&d.currency==='INR'&&typeof d.session==='string'&&d.session.length>10){
+                        await cf.checkout({paymentSessionId:d.session,redirectTarget:'_modal'});
+                    }
+                }else if(rev.state==='PENDING'||rev.state==='REFUND_REVIEW'||rev.state==='CLOSED_REVIEW'){
+                    s.noResume=true;
+                }
             }
             const d=await call(id,s,action==='review'?'review':'status');
             if(d.state==='PAID'){
@@ -4745,11 +4768,11 @@ function renderV8m8PaymentHistory() {
             }else if(action==='review' && d.state==='READY' && d.amount===s.amount && d.currency==='INR' && !row(id)?.m5Lock){
                 s.ready=true;s.text='ऑनलाइन या सैंपल कलेक्शन पर भुगतान करें — केवल एक बार पेमेंट करें।';
             }else if(action==='review')s.text='';
-            else if(d.state==='REFUND_REVIEW')s.text='रिफंड समीक्षा (Refund review) · दोबारा भुगतान न करें। कृपया सेंटर (89501 12467) पर संपर्क करें।';
-            else if(d.state==='WAITING')s.text='चेकआउट अभी खुला है और कोई पेमेंट प्रयास नहीं दिखा। दोबारा पेमेंट न करें — 20 मिनट बाद Status जाँचें।';
-            else if(d.state==='PENDING')s.text='बैंक पुष्टि लंबित है (Bank confirmation pending)। दोबारा ऑनलाइन या कैश पेमेंट न करें — कुछ मिनट बाद Status जाँचें।';
-            else if(d.state==='ATTEMPT_ENDED')s.text='पेमेंट प्रयास अधूरा रहा (Attempt ended)। दोबारा पेमेंट न करें — सत्र एक्सपायर होने के 3 मिनट बाद Status जाँचें या सेंटर से पुष्टि करें।';
-            else if(d.state==='CLOSED_REVIEW')s.text='चेकआउट बंद हो गया है और पेमेंट समीक्षा में है। दोबारा पेमेंट न करें — सेंटर (89501 12467) से संपर्क करें।';
+            else if(d.state==='REFUND_REVIEW'){s.noResume=true;s.text='रिफंड समीक्षा (Refund review) · दोबारा भुगतान न करें। कृपया सेंटर (89501 12467) पर संपर्क करें।';}
+            else if(d.state==='WAITING'){s.noResume=false;s.text='चेकआउट अभी खुला है। आप ऊपर "Resume Online Payment" से भुगतान जारी रख सकते हैं या Status जाँच सकते हैं।';}
+            else if(d.state==='PENDING'){s.noResume=true;s.text='बैंक पुष्टि लंबित है (Bank confirmation pending)। दोबारा ऑनलाइन या कैश पेमेंट न करें — कुछ मिनट बाद Status जाँचें।';}
+            else if(d.state==='ATTEMPT_ENDED'){s.noResume=false;s.text='पिछला पेमेंट प्रयास अधूरा रहा। यदि पैसे नहीं कटे हैं तो "Resume Online Payment" से तुरंत दोबारा प्रयास करें, या Status जाँचें।';}
+            else if(d.state==='CLOSED_REVIEW'){s.noResume=true;s.text='चेकआउट बंद हो गया है और पेमेंट समीक्षा में है। दोबारा पेमेंट न करें — सेंटर (89501 12467) से संपर्क करें।';}
             else if(d.state==='WAIT'){
                 s.text='पिछला अधूरा सत्र सुरक्षित रूप से हट गया है। बुकिंग रिफ्रेश हो रही है… (Refreshing booking…)';
                 setTimeout(()=>{
@@ -4767,7 +4790,7 @@ function renderV8m8PaymentHistory() {
                 s.text=s.started||b.m5Lock?'भुगतान की पुष्टि अभी नहीं हुई है। दोबारा पेमेंट न करें — Status जाँचें या सेंटर से संपर्क करें।':action==='review'?'':'चेकआउट अभी उपलब्ध नहीं है। पेज रिफ्रेश करके पुनः प्रयास करें।';
             }
         }finally{
-            if(action==='start')paying=false;
+            if(action==='start'||action==='resume')paying=false;
             s.busy=false;draw(id,s);
         }
     }
