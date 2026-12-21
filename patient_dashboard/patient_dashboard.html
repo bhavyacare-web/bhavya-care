@@ -822,6 +822,74 @@ button:disabled{cursor:not-allowed}
 @media(min-width:769px){#sidebar .brand-designer-title{font-size:16px!important;line-height:1.3;white-space:normal;overflow-wrap:normal}}
 @media(max-width:420px){.data-box>.section-title{font-size:16px}#recentActivityContainer>div{padding:11px!important}}
 </style>
+<style media="screen">
+.bd-lang{font:700 14px/1.4 system-ui,sans-serif;color:#07559e;background:#edf6ff;border:1px solid #b9d5ed;border-radius:10px;min-height:40px;padding:7px 13px;cursor:pointer;flex:none}
+.bd-lang:hover{background:#dceefe}
+.desktop-header,.desktop-header>div:last-child{flex-wrap:wrap}
+.mobile-header .brand-designer-title{white-space:normal;line-height:1.12}
+.mobile-header .header-right-cluster{max-width:100%}
+.mobile-header .greeting .name{max-width:95px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:540px){
+ .mobile-header{flex-wrap:wrap;gap:6px;padding:8px 12px}
+ .mobile-header .brand{flex:1 1 140px}
+ .mobile-header .brand-designer-title{font-size:15px}
+ .mobile-header .user-profile-mini .greeting{display:none}
+ .mobile-header .header-right-cluster{gap:5px;margin-left:auto}
+ .mobile-header .bd-lang{padding:5px 9px;font-size:14px}
+ .mobile-header .mobile-brand-logo{width:31px;height:31px}
+ .bottom-nav .nav-item{font-size:11px}
+}
+@media(max-width:365px){.mobile-header .brand{flex-basis:100%}.mobile-header .header-right-cluster{width:100%;justify-content:space-between}.mobile-header .user-profile-mini .greeting{display:block}}
+#overview .bd-history,#bookings>.data-box{padding:0;background:transparent;border:none;box-shadow:none}
+.bd-history>.section-title,#bookings .data-box>.section-title{padding:4px 2px 0;margin-bottom:13px;font-size:19px}
+#recentActivityContainer,#patientBookingsContainer{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start;min-width:0}
+#recentActivityContainer>div,#patientBookingsContainer>div{margin:0!important;min-width:0}
+#recentActivityContainer>.bd-visit,#patientBookingsContainer>.bd-book{
+ background:white!important;border:1px solid #cadbe8!important;box-shadow:0 3px 9px #10364b0a!important;border-radius:17px!important;padding:18px!important;
+ overflow-wrap:anywhere;line-height:1.5;color:#19344d;container-type:inline-size
+}
+#recentActivityContainer>.bd-visit:hover{border-color:#7eaccc!important}
+.bd-visit-head,.bd-book-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid #dae6ef!important;padding-bottom:13px!important}
+.bd-visit-name,.bd-book-head>div:first-child{flex:1 1 185px;min-width:0}
+.bd-visit-name h3{margin:0;font-size:17px;font-weight:750;line-height:1.35;letter-spacing:-.015em;color:#123957}
+.bd-id{margin-top:4px;font-size:13px;color:#52677d;font-weight:550}
+.bd-state,.bd-book-head>div:last-child{text-align:right;max-width:100%}
+.bd-ready{color:#00634f;font-size:13px;font-weight:700;margin-top:5px}
+#recentActivityContainer .bd-state .status-badge,.bd-book .status-badge{font-size:12px!important;letter-spacing:0;text-transform:none;white-space:normal;line-height:1.4;padding:5px 10px;border-radius:8px}
+.bd-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;padding:15px 0}
+.bd-fact{display:flex;flex-direction:column;gap:2px}
+.bd-fact>span,.bd-tests h5,.bd-book-head>div:first-child>div:first-child{font-size:12px!important;color:#52697e!important;font-weight:600!important;text-transform:none!important}
+.bd-fact b{font-size:14px;font-weight:650;line-height:1.45}
+.bd-total{border-top:1px solid #e0e9ef;padding:12px 0 3px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:650;font-size:14px}
+.bd-total strong{font-size:18px;font-variant-numeric:tabular-nums}
+.bd-balance{font-size:14px!important;padding:11px 12px!important;border-radius:10px!important}
+.bd-visit [data-m5]:empty,.bd-book [data-m5]:empty{margin:0}
+.bd-visit [data-m5] button,.bd-book [data-m5] button{line-height:1.35!important}
+.bd-book-head>div:last-child>span:last-child{font-size:13px!important;color:#435f79!important}
+.bd-book-head .notranslate{font-size:16px!important}
+.bd-tests{padding-block:3px}
+.bd-tests ul{font-size:15px!important;line-height:1.5}
+.bd-person,.bd-invoice{font-size:14px!important;line-height:1.7!important;padding:12px!important;border-radius:12px!important}
+.bd-person{background:#f1f7fc!important;border:0!important}
+.bd-invoice{background:white!important;border:1px solid #d8e5ee!important}
+.bd-invoice>div{gap:8px;flex-wrap:wrap}
+.bd-book summary,.bd-book .booking-action-row button{min-height:42px;font-size:14px!important}
+.bd-book a[target="_blank"]{line-height:1.45}
+@container (max-width:390px){
+ .bd-book-head>div:last-child,.bd-state{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;text-align:left}
+ .bd-book-head br{display:none}
+ .bd-facts{grid-template-columns:minmax(0,1fr);gap:9px}
+ .bd-fact{display:grid;grid-template-columns:minmax(70px,30%) minmax(0,1fr);gap:8px}
+ .bd-fact span{padding-top:1px}
+}
+@media(max-width:540px){
+ #recentActivityContainer>.bd-visit,#patientBookingsContainer>.bd-book{padding:14px!important}
+ .bd-visit-name h3{font-size:16px}
+ .bd-visit-head,.bd-book-head{gap:8px!important}
+ .bd-person,.bd-invoice{font-size:13px!important}
+}
+
+</style>
 </head>
 <body>
 
@@ -835,7 +903,7 @@ button:disabled{cursor:not-allowed}
         </a>
 
         <a class="nav-item active" data-tab="overview" onclick="switchTab('overview', this)"><i class="fas fa-home"></i> <span>Home</span></a>
-        <a class="nav-item" data-tab="bookings" onclick="switchTab('bookings', this)"><i class="fas fa-microscope"></i> <span>Tests</span></a>
+        <a class="nav-item" data-tab="bookings" onclick="switchTab('bookings', this)"><i class="fas fa-microscope"></i> <span>Bookings</span></a>
         <a class="nav-item" data-tab="reports" onclick="switchTab('reports', this)"><i class="fas fa-file-medical-alt"></i> <span>Reports</span></a>
         <a class="nav-item" data-tab="tickets" onclick="switchTab('tickets', this)"><i class="fas fa-headset"></i> <span>Help</span> <span id="navTicketBadge" class="nav-badge">0</span></a>
 
@@ -850,7 +918,7 @@ button:disabled{cursor:not-allowed}
             <div style="font-size:10px; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">Language, Zoom &amp; Alerts</div>
             <div style="display:flex; justify-content:space-between; align-items:center;">
                 <span style="font-size:12px; font-weight:700;">Language</span>
-                <button type="button" class="menu-lang-btn dash-lang-btn" onclick="bhavyaToggleLanguage()">🇮🇳 हिंदी</button>
+                <button type="button" class="menu-lang-btn dash-lang-btn notranslate" onclick="bhavyaToggleLanguage()">🇮🇳 हिंदी</button>
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center;">
                 <span style="font-size:12px; font-weight:700;">Text Zoom</span>
@@ -878,7 +946,7 @@ button:disabled{cursor:not-allowed}
             <div class="menu-tools-title">Language, Text Size &amp; Notifications</div>
             <div class="menu-tool-row">
                 <span class="menu-tool-lbl"><i class="fas fa-language" style="color:var(--primary);"></i> Website Translator</span>
-                <button type="button" class="menu-lang-btn dash-lang-btn" onclick="bhavyaToggleLanguage()">🇮🇳 हिंदी</button>
+                <button type="button" class="menu-lang-btn dash-lang-btn notranslate" onclick="bhavyaToggleLanguage()">🇮🇳 हिंदी</button>
             </div>
             <div class="menu-tool-row">
                 <span class="menu-tool-lbl"><i class="fas fa-text-height" style="color:var(--primary);"></i> Text Zoom</span>
@@ -942,6 +1010,7 @@ button:disabled{cursor:not-allowed}
                 <h2 class="brand-designer-title">Bhavya <span>Diagnostics</span></h2>
             </a>
             <div class="header-right-cluster">
+                <button type="button" class="dash-lang-btn bd-lang notranslate" translate="no" onclick="bhavyaToggleLanguage()">हिंदी</button>
                 <button type="button" id="mobileNotifBellBtn" class="btn-notif-bell" onclick="openNotificationsModal()" title="Recent Notifications" aria-label="Recent Notifications">
                     <i class="fas fa-bell"></i>
                     <span id="mobileNotifBadge" class="notif-bell-badge">0</span>
@@ -966,6 +1035,7 @@ button:disabled{cursor:not-allowed}
                 </div>
             </div>
             <div style="display: flex; align-items: center; gap: 10px;">
+                <button type="button" class="dash-lang-btn bd-lang notranslate" translate="no" onclick="bhavyaToggleLanguage()">हिंदी</button>
                 <button type="button" id="desktopNotifBellBtn" class="btn-notif-bell" style="width:40px; height:40px; font-size:16px;" onclick="openNotificationsModal()" title="Recent 10 Notifications" aria-label="Recent Notifications">
                     <i class="fas fa-bell"></i>
                     <span id="desktopNotifBadge" class="notif-bell-badge">0</span>
@@ -1051,9 +1121,29 @@ button:disabled{cursor:not-allowed}
                     <div class="icon-circle" style="background:#dcfce7; color:#25D366;"><i class="fab fa-whatsapp"></i></div><span>WhatsApp</span>
                 </button>
             </div>
-            <div class="data-box">
+            <!-- TRENDING HEALTH PACKAGES -->
+            <div class="data-box" style="padding: 16px 18px; background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);">
+                <div class="section-title" style="margin-bottom: 10px; color: var(--text-main);">
+                    <span><i class="fas fa-heartbeat" style="color: var(--primary); margin-right: 6px;"></i> Trending Health Packages</span>
+                    <span style="font-size: 12px; color: var(--primary); cursor: pointer; font-weight: 700;" onclick="window.location.href='../booking/booking.html'">View All <i class="fas fa-chevron-right"></i></span>
+                </div>
+                <div id="dashPackageCategories" class="dash-cat-nav"></div>
+                <div class="horizontal-slider" id="dashboardDiscountSlider">
+                    <div class="pkg-card" style="min-width: 280px; border-color: transparent; box-shadow: none; background: #fff;">
+                        <div class="dash-skel" style="height: 20px; width: 35%; margin-bottom: 10px;"></div>
+                        <div class="dash-skel" style="height: 18px; width: 75%; margin-bottom: 12px;"></div>
+                        <div class="dash-skel" style="height: 60px; width: 100%; margin-bottom: 12px;"></div>
+                        <div style="display: flex; justify-content: space-between; align-items: flex-end;">
+                            <div class="dash-skel" style="height: 28px; width: 40%;"></div>
+                            <div class="dash-skel" style="height: 30px; width: 35%; border-radius: 10px;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="data-box bd-history">
                 <div class="section-title">
-                    <span>Recent Activity</span>
+                    <span>Recent activity</span>
                     <span style="font-size:12px; color:var(--primary); cursor:pointer; font-weight:700;" onclick="switchTab('tickets')">Support History <i class="fas fa-chevron-right"></i></span>
                 </div>
                 <div id="recentActivityContainer">
@@ -1107,26 +1197,6 @@ button:disabled{cursor:not-allowed}
                 <div class="horizontal-slider" id="vipSpecialOffersSlider"></div>
             </div>
 
-            <!-- TRENDING HEALTH PACKAGES -->
-            <div class="data-box" style="padding: 16px 18px; background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);">
-                <div class="section-title" style="margin-bottom: 10px; color: var(--text-main);">
-                    <span><i class="fas fa-heartbeat" style="color: var(--primary); margin-right: 6px;"></i> Trending Health Packages</span>
-                    <span style="font-size: 12px; color: var(--primary); cursor: pointer; font-weight: 700;" onclick="window.location.href='../booking/booking.html'">View All <i class="fas fa-chevron-right"></i></span>
-                </div>
-                <div id="dashPackageCategories" class="dash-cat-nav"></div>
-                <div class="horizontal-slider" id="dashboardDiscountSlider">
-                    <div class="pkg-card" style="min-width: 280px; border-color: transparent; box-shadow: none; background: #fff;">
-                        <div class="dash-skel" style="height: 20px; width: 35%; margin-bottom: 10px;"></div>
-                        <div class="dash-skel" style="height: 18px; width: 75%; margin-bottom: 12px;"></div>
-                        <div class="dash-skel" style="height: 60px; width: 100%; margin-bottom: 12px;"></div>
-                        <div style="display: flex; justify-content: space-between; align-items: flex-end;">
-                            <div class="dash-skel" style="height: 28px; width: 40%;"></div>
-                            <div class="dash-skel" style="height: 30px; width: 35%; border-radius: 10px;"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
             <div class="compact-cards-row">
                 <div class="compact-card card-wallet" onclick="switchTab('wallet')" style="cursor: pointer;">
                     <i class="fas fa-wallet cc-icon"></i>
@@ -1174,7 +1244,7 @@ button:disabled{cursor:not-allowed}
         <!-- TAB 2: BOOKINGS (WITH "SELECT DATE AND TIME" FILTER LABEL) -->
         <div id="bookings" class="tab-content">
             <div class="data-box">
-                <div class="section-title">My Lab Tests &amp; Bookings</div>
+                <div class="section-title">Booking history</div>
                 <div class="filter-bar">
                     <div class="filter-card-title"><i class="far fa-calendar-check"></i> Select Date and Time</div>
                     <div class="filter-row-inner">
@@ -1803,7 +1873,7 @@ button:disabled{cursor:not-allowed}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="../custom-alert.js"></script>
     <script src="../bhavya-utils.js"></script>
-    <script src="patient_dashboard.js?v=9"></script>
+    <script src="patient_dashboard.js?v=9-ui2"></script>
 
     <!-- DASHBOARD MENU SYNC, DOB/DIRECT AGE (YRS/MOS/DAYS) & BELL HELPERS -->
     <script>
@@ -1999,7 +2069,9 @@ button:disabled{cursor:not-allowed}
         function syncDashMenuControls() {
             const isHindi = document.cookie.includes("googtrans=") && decodeURIComponent(document.cookie).includes("/hi");
             document.querySelectorAll(".dash-lang-btn").forEach((btn) => {
-                btn.innerText = isHindi ? "🇬🇧 English" : "🇮🇳 हिंदी";
+                btn.innerText = isHindi ? "English" : "हिंदी";
+                btn.lang = isHindi ? "en" : "hi";
+                btn.setAttribute("aria-label",isHindi ? "Switch to English" : "हिंदी में देखें");
             });
 
             const curScale = localStorage.getItem("bhavya_font_scale") || "normal";
