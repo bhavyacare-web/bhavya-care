@@ -666,6 +666,14 @@ table.responsive-table td small{line-height:1.45}
     .rc-copy-btn { flex: 1 1 120px; background: #0f172a; color: #fff; border: none; border-radius: 10px; padding: 11px 12px; font-size: 13px; font-weight: 800; cursor: pointer; }
     .rc-wa-btn { flex: 1 1 150px; background: #16a34a; color: #fff; border: none; border-radius: 10px; padding: 11px 12px; font-size: 13px; font-weight: 800; cursor: pointer; }
     .rc-copy-btn:disabled, .rc-wa-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .rc-wa-status { margin-top: 10px; border-radius: 10px; padding: 10px 12px; font-size: 12.2px; font-weight: 700; line-height: 1.45; }
+    .rc-wa-status.ok { background: #ecfdf5; border: 1.5px solid #86efac; color: #065f46; }
+    .rc-wa-status.warn { background: #fffbeb; border: 1.5px solid #fcd34d; color: #92400e; }
+    .rc-wa-status.err { background: #fef2f2; border: 1.5px solid #fecaca; color: #991b1b; }
+    .rc-wa-status.info { background: #eff6ff; border: 1.5px solid #bfdbfe; color: #1e3a8a; }
+    .rc-wa-fallback-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .rc-wa-fallback-btn { flex: 1 1 170px; background: #16a34a; color: #fff; border: none; border-radius: 8px; padding: 9px 11px; font-size: 12px; font-weight: 800; cursor: pointer; }
+    .rc-wa-retry-btn { flex: 0 1 auto; background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 11px; font-size: 12px; font-weight: 800; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -2463,10 +2471,11 @@ table.responsive-table td small{line-height:1.45}
         <div id="rcCompareGrid" class="rc-compare-grid"></div>
 
         <div class="rc-share-row">
-            <input type="tel" id="rcWaMobileInput" class="rc-wa-mob" inputmode="numeric" maxlength="10" placeholder="WhatsApp No. (optional)">
+            <input type="tel" id="rcWaMobileInput" class="rc-wa-mob" inputmode="numeric" maxlength="10" placeholder="10-digit WhatsApp No.">
             <button type="button" id="rcCopyBtn" class="rc-copy-btn" onclick="copyRateCalcQuote()" disabled><i class="fas fa-copy"></i> Copy Quote</button>
-            <button type="button" id="rcWaBtn" class="rc-wa-btn" onclick="shareRateCalcWhatsApp()" disabled><i class="fab fa-whatsapp"></i> Share WhatsApp</button>
+            <button type="button" id="rcWaBtn" class="rc-wa-btn" onclick="shareRateCalcWhatsApp()" disabled><i class="fab fa-whatsapp"></i> Send WhatsApp</button>
         </div>
+        <div id="rcWaApiStatus" class="rc-wa-status" style="display:none;" role="status"></div>
     </div>
 </div>
 
