@@ -1278,15 +1278,99 @@
                 <option value="DUE">Payment Still Pending (DUE)</option>
             </select>
 
+            <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; font-size:12px; color:#334155; margin-top:8px;">
+                <i class="fas fa-user-shield" style="color:var(--primary);"></i> <b>Logged-in ID (Admin View Only):</b> <span id="scLoggedStaffLabel">-</span>
+            </div>
+
             <label class="form-label">Sample Collector / Phlebotomist Name (Optional)</label>
             <input type="text" id="scCollectorNameInput" class="full-input" placeholder="e.g. Rohan (Leave blank to hide name in notification)">
-            <small style="font-size:11px; color:var(--text-muted);">If left blank, notification will NOT show "Admin" or "Super Admin".</small>
+            <small style="font-size:11px; color:var(--text-muted);">Login ID name is saved automatically for Admin view; collector name is shown in patient notification.</small>
 
             <label class="form-label">Barcode / Vial / Technician Note (Optional)</label>
             <input type="text" id="scNoteInput" class="full-input" placeholder="e.g. Fasting EDTA + Serum vials collected">
 
-            <button id="btnConfirmSample" onclick="submitSampleCollected()" class="btn-act btn-sky" style="width:100%; padding:13px; margin:16px 0 0; font-size:14.5px;">
+            <button type="button" onclick="openClinicalHistoryModal(document.getElementById('scModalDocId').value)" class="btn-act" style="width:100%; padding:10px; margin:12px 0 0; font-size:13px; background:#f5f3ff; color:#5b21b6; border:1.5px solid #c4b5fd;">
+                <i class="fas fa-notes-medical"></i> Fill / View Patient History, Medicines &amp; Symptoms (Private)
+            </button>
+
+            <button id="btnConfirmSample" onclick="submitSampleCollected()" class="btn-act btn-sky" style="width:100%; padding:13px; margin:12px 0 0; font-size:14.5px;">
                 <i class="fas fa-check-circle"></i> Mark Sample Collected
+            </button>
+        </div>
+    </div>
+
+    <!-- =================================================== -->
+    <!-- MODAL 2B: PRIVATE PATIENT CLINICAL HISTORY FORM     -->
+    <!-- =================================================== -->
+    <div class="modal-backdrop" id="clinicalHistoryModal" style="z-index:10050;">
+        <div class="modal-box" style="max-width:560px; max-height:90vh; overflow-y:auto;">
+            <button class="modal-close" type="button" onclick="closeClinicalHistoryModal()">&times;</button>
+            <h3 style="margin-top:0; color:#5b21b6; font-size:17px;"><i class="fas fa-notes-medical"></i> Patient Clinical History (Admin / Collector Only)</h3>
+            <div style="background:#f5f3ff; border:1px solid #ddd6fe; border-radius:8px; padding:8px 10px; font-size:12px; color:#4c1d95; margin-bottom:10px;">
+                <i class="fas fa-lock"></i> <b>Private Record:</b> Hidden from patient dashboard &amp; notifications. Visible only to Super Admin, Booking Admin &amp; Technician.<br>
+                Order: <strong id="chModalOrderId">-</strong> | Patient: <strong id="chModalPatientName">-</strong>
+            </div>
+            <input type="hidden" id="chModalDocId">
+
+            <label class="form-label">Chief Symptoms / Complaints</label>
+            <textarea id="chSymptoms" class="full-input" rows="2" placeholder="e.g. Fever 3 days, weakness, joint pain, hair fall..."></textarea>
+
+            <label class="form-label">Current Medicines / Supplements</label>
+            <textarea id="chMedicines" class="full-input" rows="2" placeholder="e.g. Telmisartan 40mg OD, Metformin 500mg, Vitamin D..."></textarea>
+
+            <label class="form-label">Past Medical History / Existing Conditions</label>
+            <div id="chConditionsWrap" style="display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 8px;">
+                <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:16px;padding:4px 10px;cursor:pointer;"><input type="checkbox" class="ch-cond-cb" value="BP / Hypertension"> BP / Hypertension</label>
+                <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:16px;padding:4px 10px;cursor:pointer;"><input type="checkbox" class="ch-cond-cb" value="Diabetes / Sugar"> Diabetes / Sugar</label>
+                <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:16px;padding:4px 10px;cursor:pointer;"><input type="checkbox" class="ch-cond-cb" value="Thyroid"> Thyroid</label>
+                <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:16px;padding:4px 10px;cursor:pointer;"><input type="checkbox" class="ch-cond-cb" value="Heart Disease"> Heart Disease</label>
+                <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:16px;padding:4px 10px;cursor:pointer;"><input type="checkbox" class="ch-cond-cb" value="Asthma / COPD"> Asthma / COPD</label>
+                <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:16px;padding:4px 10px;cursor:pointer;"><input type="checkbox" class="ch-cond-cb" value="Kidney Disease"> Kidney Disease</label>
+                <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:16px;padding:4px 10px;cursor:pointer;"><input type="checkbox" class="ch-cond-cb" value="Liver Disease"> Liver Disease</label>
+                <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:16px;padding:4px 10px;cursor:pointer;"><input type="checkbox" class="ch-cond-cb" value="Anemia"> Anemia</label>
+                <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:16px;padding:4px 10px;cursor:pointer;"><input type="checkbox" class="ch-cond-cb" value="Fever / Infection"> Fever / Infection</label>
+            </div>
+            <input type="text" id="chHistoryDetails" class="full-input" placeholder="Surgery / other chronic history details (optional)">
+
+            <label class="form-label">Allergies (Drug / Food / Other)</label>
+            <input type="text" id="chAllergies" class="full-input" placeholder="e.g. Penicillin, Sulfa, Dust, None">
+
+            <div class="two-col-grid">
+                <div>
+                    <label class="form-label">Fasting Status</label>
+                    <select id="chFastingStatus" class="full-input">
+                        <option value="Not Required">Not Required</option>
+                        <option value="Fasting Confirmed">Fasting Confirmed</option>
+                        <option value="Non-Fasting">Non-Fasting</option>
+                        <option value="Post-Meal (PP)">Post-Meal (PP)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label">Fasting Hours (if any)</label>
+                    <input type="text" id="chFastingHours" class="full-input" placeholder="e.g. 10-12 hrs">
+                </div>
+            </div>
+
+            <label class="form-label">Vitals at Collection (Optional)</label>
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap:8px;">
+                <input type="text" id="chBp" class="full-input" placeholder="BP (120/80)" style="margin-top:0;">
+                <input type="text" id="chSugar" class="full-input" placeholder="Sugar (mg/dL)" style="margin-top:0;">
+                <input type="text" id="chSpo2" class="full-input" placeholder="SpO2 (%)" style="margin-top:0;">
+                <input type="text" id="chPulse" class="full-input" placeholder="Pulse (bpm)" style="margin-top:0;">
+                <input type="text" id="chWeight" class="full-input" placeholder="Weight (kg)" style="margin-top:0;">
+                <input type="text" id="chHeight" class="full-input" placeholder="Height (cm)" style="margin-top:0;">
+            </div>
+
+            <label class="form-label">Pregnancy / LMP Note (If Applicable)</label>
+            <input type="text" id="chPregnancyLmp" class="full-input" placeholder="e.g. N/A, 2nd trimester, LMP date">
+
+            <label class="form-label">Additional Clinical / Collection Remarks</label>
+            <textarea id="chRemarks" class="full-input" rows="2" placeholder="Any extra note for lab/doctor/admin..."></textarea>
+
+            <div id="chMetaFooter" style="font-size:11px; color:#64748b; margin-top:8px;"></div>
+
+            <button id="btnSaveClinicalHistory" type="button" onclick="saveClinicalHistory()" class="btn-act" style="width:100%; padding:13px; margin:14px 0 0; font-size:14.5px; background:#5b21b6; color:#fff;">
+                <i class="fas fa-save"></i> Save Private Clinical History
             </button>
         </div>
     </div>
