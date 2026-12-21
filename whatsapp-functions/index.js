@@ -835,6 +835,7 @@ const V7B_EVENT_FLAGS = Object.freeze({
   payment_confirmed: 'paymentEnabled',
   sample_collected: 'sampleCollectedEnabled',
   report_ready: 'reportReadyEnabled',
+  appointment_reminder: 'appointmentReminderEnabled',
 });
 
 let v7bJwksCache = { keys: {}, expiresAt: 0, lastFetchAt: 0 };
@@ -1222,6 +1223,213 @@ exports.whatsappAutoBookingUpdate = onRequest({ ...adminOptions, secrets: [acces
     return res.status(out.http).json(out.body);
   } catch {
     safeLog('whatsapp_auto_update_unavailable');
+    return fail(res, 503, 'AUTOMATION_UNAVAILABLE');
+  }
+});
+
+// --- V7C: Scheduled appointment reminder (~1 hour before sample collection) ---
+const defaultDb = getFirestore(app);
+const V7C_REMINDER_URL = process.env.WA_REMINDER_URL || 'https://asia-south1-bhavya-care.cloudfunctions.net/whatsappAutoAppointmentReminder';
+const V7C_SCHEDULER_SA_EMAIL = process.env.WA_SCHEDULER_SA_EMAIL || 'bhavya-wa-scheduler@bhavya-care.iam.gserviceaccount.com';
+const V7C_ALLOWED_STATUSES = new Set(['Confirmed', 'Assigned', 'Phlebo Assigned', 'Rescheduled']);
+const V7C_WINDOW_MIN_MS = 45 * 60 * 1000;
+const V7C_WINDOW_MAX_MS = 65 * 60 * 1000;
+const V7C_MIN_BOOKING_AGE_MS = 15 * 60 * 1000;
+const V7C_MAX_PER_RUN = 15;
+
+async function v7cVerifySchedulerOidc(headerVal) {
+  const m = /^Bearer ([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(String(headerVal || '').trim());
+  if (!m) throw new Error('INVALID_SCHEDULER_TOKEN');
+  const hdr = JSON.parse(v7bBase64UrlToBuf(m[1]).toString('utf8'));
+  const claims = JSON.parse(v7bBase64UrlToBuf(m[2]).toString('utf8'));
+  if (hdr.alg !== 'RS256' || typeof hdr.kid !== 'string' || !hdr.kid) throw new Error('INVALID_ALG');
+  const jwk = await v7bGetGoogleJwk(hdr.kid);
+  if (!jwk) throw new Error('UNKNOWN_KID');
+  const { createPublicKey, verify } = require('node:crypto');
+  const pubKey = createPublicKey({ key: jwk, format: 'jwk' });
+  const sigOk = verify('RSA-SHA256', Buffer.from(m[1] + '.' + m[2], 'utf8'), pubKey, v7bBase64UrlToBuf(m[3]));
+  if (!sigOk) throw new Error('BAD_SIGNATURE');
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (!['https://accounts.google.com', 'accounts.google.com'].includes(claims.iss)) throw new Error('BAD_ISS');
+  if (claims.aud !== V7C_REMINDER_URL) throw new Error('BAD_AUD');
+  if (String(claims.email || '').toLowerCase() !== V7C_SCHEDULER_SA_EMAIL.toLowerCase() || claims.email_verified !== true) throw new Error('BAD_CALLER');
+  if (!Number.isFinite(claims.exp) || claims.exp <= nowSec) throw new Error('TOKEN_EXPIRED');
+  if (!Number.isFinite(claims.iat) || claims.iat > nowSec + 60) throw new Error('TOKEN_FUTURE');
+  return { email: V7C_SCHEDULER_SA_EMAIL, role: 'wa_scheduler' };
+}
+
+function v7cToMillis(v) {
+  if (!v) return NaN;
+  if (typeof v.toMillis === 'function') return v.toMillis();
+  if (typeof v === 'string') return Date.parse(v);
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  return NaN;
+}
+
+function v7cMapCollectionType(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (s === 'home' || s === 'home collection' || s === 'home_collection') return 'Home Collection';
+  if (s === 'center' || s === 'centre' || s === 'center visit' || s === 'centre visit' ||
+      s === 'centre_visit' || s === 'center_visit' || s === 'lab' || s === 'walk-in') return 'Centre Visit';
+  return null;
+}
+
+function v7cParseTime(raw) {
+  const s = String(raw || '').trim();
+  let m = /^(\d{1,2}):(\d{2})\s*(AM|PM)\b/i.exec(s);
+  if (m) {
+    const h12 = Number(m[1]), min = Number(m[2]);
+    if (h12 < 1 || h12 > 12 || min > 59) return null;
+    const h24 = (h12 % 12) + (m[3].toUpperCase() === 'PM' ? 12 : 0);
+    return String(h24).padStart(2, '0') + ':' + m[2];
+  }
+  m = /^(\d{1,2}):(\d{2})$/.exec(s);
+  if (m) {
+    const h24 = Number(m[1]), min = Number(m[2]);
+    if (h24 > 23 || min > 59) return null;
+    return String(h24).padStart(2, '0') + ':' + m[2];
+  }
+  return null;
+}
+
+function v7cParseAppt(d) {
+  const dateStr = typeof d.collection_date === 'string' ? d.collection_date.trim() : '';
+  let ymd = /^(20\d\d)-(\d\d)-(\d\d)$/.test(dateStr) ? dateStr : null;
+  let hhmm = v7cParseTime(d.collection_time);
+  if ((!ymd || !hhmm) && typeof d.slot === 'string') {
+    const sm = /^\s*(20\d\d-\d\d-\d\d)\s+(.+)$/.exec(d.slot);
+    if (sm) {
+      if (!ymd) ymd = sm[1];
+      if (!hhmm) hhmm = v7cParseTime(sm[2]);
+    }
+  }
+  if (!hhmm && ymd && d.lab_slots && typeof d.lab_slots === 'object' && !Array.isArray(d.lab_slots)) {
+    const matches = [];
+    for (const entry of Object.values(d.lab_slots)) {
+      if (entry && typeof entry === 'object' && String(entry.date || '').trim() === ymd) {
+        const t = v7cParseTime(entry.time);
+        if (t) matches.push(t);
+      }
+    }
+    if (matches.length) {
+      matches.sort();
+      hhmm = matches[0];
+    }
+  }
+  if (!ymd || !hhmm) return null;
+  const dm = /^(20\d\d)-(\d\d)-(\d\d)$/.exec(ymd);
+  const tm = /^(\d\d):(\d\d)$/.exec(hhmm);
+  if (!dm || !tm) return null;
+  const year = Number(dm[1]), month = Number(dm[2]), day = Number(dm[3]);
+  const hour = Number(tm[1]), min = Number(tm[2]);
+  const utcCheck = new Date(Date.UTC(year, month - 1, day, hour, min));
+  if (utcCheck.getUTCFullYear() !== year || utcCheck.getUTCMonth() !== month - 1 || utcCheck.getUTCDate() !== day) return null;
+  return { slotIso: ymd + 'T' + hhmm, apptMs: utcCheck.getTime() - 330 * 60000 };
+}
+
+function v7cReminderDataFromBooking(d, orderId, nowMs, checkWindow = true) {
+  if (!d || typeof orderId !== 'string' || !/^ORD-[A-Z0-9-]{1,35}$/.test(orderId)) return { ok: false, reason: 'BAD_ID' };
+  if (d.order_id !== orderId) return { ok: false, reason: 'ORDER_ID_MISMATCH' };
+  const status = String(d.status || '').trim();
+  if (!V7C_ALLOWED_STATUSES.has(status)) return { ok: false, reason: 'STATUS_SKIP' };
+  if (d.sample_collected_at) return { ok: false, reason: 'ALREADY_COLLECTED' };
+  if (typeof d.sample_collected_by === 'string' && d.sample_collected_by.trim().length > 0) return { ok: false, reason: 'ALREADY_COLLECTED' };
+  const uid = typeof d.uid === 'string' ? d.uid.trim() : '';
+  if (!uid || !(d.whatsapp_updates_requested === true || d.booked_by_admin === true)) return { ok: false, reason: 'NO_BOOKING_OPTIN' };
+  const phone = indianPhone(d.mobile);
+  if (!phone) return { ok: false, reason: 'BAD_PHONE' };
+  const collectionType = v7cMapCollectionType(d.fulfillment);
+  if (!collectionType) return { ok: false, reason: 'BAD_FULFILLMENT' };
+  const appt = v7cParseAppt(d);
+  if (!appt) return { ok: false, reason: 'BAD_DATETIME' };
+  const deltaMs = appt.apptMs - nowMs;
+  if (checkWindow && (deltaMs < V7C_WINDOW_MIN_MS || deltaMs > V7C_WINDOW_MAX_MS)) return { ok: false, reason: 'OUT_OF_WINDOW' };
+  const cMs = v7cToMillis(d.confirmed_at);
+  const crMs = v7cToMillis(d.created_at);
+  const ageAnchor = Math.max(Number.isFinite(cMs) ? cMs : -Infinity, Number.isFinite(crMs) ? crMs : -Infinity);
+  if (checkWindow && Number.isFinite(ageAnchor) && nowMs - ageAnchor < V7C_MIN_BOOKING_AGE_MS) {
+    return { ok: false, reason: 'TOO_RECENTLY_BOOKED' };
+  }
+  const params = templateParams('appointment_reminder', [String(d.patient_name || ''), orderId, appt.slotIso, collectionType]);
+  if (!params) return { ok: false, reason: 'BAD_PARAMS' };
+  return { ok: true, data: { phone, uid, params, eventKey: 'appointment-reminder-v7c:' + orderId + ':' + appt.slotIso } };
+}
+
+exports.whatsappAutoAppointmentReminder = onRequest({
+  ...base,
+  concurrency: 1,
+  maxInstances: 1,
+  secrets: [accessToken],
+}, async (req, res) => {
+  noCache(res);
+  if (req.method !== 'POST') return fail(res, 405, 'METHOD_NOT_ALLOWED');
+  try {
+    let caller;
+    try { caller = await v7cVerifySchedulerOidc(req.get('authorization')); }
+    catch { return fail(res, 401, 'INVALID_SCHEDULER_TOKEN'); }
+    const settings = await waAutoSettings.get();
+    if (settings.get('appointmentReminderEnabled') !== true) {
+      return res.json({ status: 'skipped', reason: 'AUTOMATION_OFF' });
+    }
+    const nowMs = Date.now();
+    const todayIst = v7bIstDate(nowMs);
+    const lookaheadIst = v7bIstDate(nowMs + V7C_WINDOW_MAX_MS + 15 * 60 * 1000);
+    const [todaySnap, nextSnap] = await Promise.all([
+      defaultDb.collection('bookings').where('collection_date', '==', todayIst).get(),
+      lookaheadIst !== todayIst
+        ? defaultDb.collection('bookings').where('collection_date', '==', lookaheadIst).get()
+        : Promise.resolve({ docs: [] }),
+    ]);
+    const seen = new Set();
+    const docs = [];
+    for (const snap of [...todaySnap.docs, ...nextSnap.docs]) {
+      if (seen.has(snap.id)) continue;
+      seen.add(snap.id);
+      docs.push(snap);
+    }
+    const counts = { scanned: docs.length, accepted: 0, skipped: 0, failed: 0 };
+    const skipReasons = {};
+    let attempted = 0;
+    for (const snap of docs) {
+      if (attempted >= V7C_MAX_PER_RUN) break;
+      const evalRes = v7cReminderDataFromBooking(snap.data(), snap.id, nowMs, true);
+      if (!evalRes.ok) {
+        counts.skipped++;
+        skipReasons[evalRes.reason] = (skipReasons[evalRes.reason] || 0) + 1;
+        continue;
+      }
+      const cand = evalRes.data;
+      const orderId = snap.id;
+      const out = await v7bDispatchAutoTemplate({
+        eventType: 'appointment_reminder',
+        data: cand,
+        operatorUid: 'svc:' + caller.email,
+        recheckFn: async () => {
+          const freshSnap = await defaultDb.collection('bookings').doc(orderId).get();
+          if (!freshSnap.exists) return false;
+          const fresh = v7cReminderDataFromBooking(freshSnap.data(), orderId, Date.now(), false);
+          return fresh.ok &&
+            fresh.data.eventKey === cand.eventKey &&
+            fresh.data.phone === cand.phone &&
+            fresh.data.uid === cand.uid &&
+            JSON.stringify(fresh.data.params) === JSON.stringify(cand.params);
+        }
+      });
+      if (out.body?.status === 'accepted') {
+        attempted++;
+        counts.accepted++;
+      } else if (out.body?.status === 'skipped') {
+        counts.skipped++;
+        const r = String(out.body?.reason || 'SKIPPED');
+        skipReasons[r] = (skipReasons[r] || 0) + 1;
+      } else {
+        attempted++;
+        counts.failed++;
+      }
+    }
+    return res.json({ status: 'ok', ...counts, skipReasons });
+  } catch {
+    safeLog('whatsapp_auto_reminder_unavailable');
     return fail(res, 503, 'AUTOMATION_UNAVAILABLE');
   }
 });
