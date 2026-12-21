@@ -449,11 +449,37 @@ exports.whatsappMedia = onRequest({ ...adminOptions, concurrency: 1, secrets: [a
   }
 });
 
+const REPLY_STAFF_ROLES = new Set(['super_admin', 'booking_staff', 'phlebo_staff']);
+async function requireReplyOperator(req, res) {
+  const header = req.get('authorization') || '';
+  if (!header.startsWith('Bearer ')) { fail(res, 401, 'AUTH_REQUIRED'); return null; }
+  let user;
+  try { user = await getAuth(app).verifyIdToken(header.slice(7), true); }
+  catch (error) {
+    const invalid = ['auth/id-token-expired', 'auth/id-token-revoked', 'auth/user-disabled',
+      'auth/user-not-found', 'auth/invalid-id-token', 'auth/argument-error', 'auth/invalid-argument'];
+    if (!invalid.includes(error?.code)) { fail(res, 503, 'AUTH_UNAVAILABLE'); return null; }
+    fail(res, 401, 'INVALID_TOKEN'); return null;
+  }
+  const snap = await admins.doc(user.uid).get();
+  if (snap.exists && snap.get('enabled') === true) return user;
+  const email = typeof user.email === 'string' ? user.email.trim().toLowerCase() : '';
+  if (email && email.includes('@')) {
+    try {
+      const role = await v7bReadRoleViaCaller(header, email);
+      if (role && REPLY_STAFF_ROLES.has(role)) return user;
+    } catch {
+      fail(res, 503, 'AUTH_UNAVAILABLE'); return null;
+    }
+  }
+  fail(res, 403, 'ADMIN_REQUIRED'); return null;
+}
+
 exports.whatsappReply = onRequest({ ...adminOptions, secrets: [accessToken] }, async (req, res) => {
   noCache(res);
   if (req.method !== 'POST') return fail(res, 405, 'METHOD_NOT_ALLOWED');
   try {
-    const user = await requireAdmin(req, res);
+    const user = await requireReplyOperator(req, res);
     if (!user) return;
     const { phone, text, requestId } = req.body || {};
     if (!isPhone(phone) || typeof text !== 'string' || !text.trim() || text.length > 4096
