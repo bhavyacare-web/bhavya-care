@@ -709,6 +709,119 @@
             .filter-actions { width: 100%; display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
         }
     </style>
+<style id="bd-presentation-v1" media="screen">
+
+:root{
+ --bd-ink:#152f49; --bd-copy:#415a71; --bd-rule:#d7e3ed;
+ --bd-paper:#f4f8fb; --bd-shadow:0 3px 12px rgba(15,52,80,.055);
+ --primary:#0759b8; --primary-hover:#074995; --primary-dark:#083f83;
+ --primary-light:#e9f3ff; --primary-soft:#f1f7ff; --teal:#007267;
+ --text-main:var(--bd-ink); --text-muted:var(--bd-copy);
+ --border:var(--bd-rule); --success-dark:#087457;
+}
+body{background-color:var(--bd-paper);-webkit-font-smoothing:antialiased}
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{
+ outline:3px solid #1667bb!important;outline-offset:3px;box-shadow:0 0 0 3px white
+}
+:where(button,a,input,select,textarea){scroll-margin-block:110px}
+button:disabled{cursor:not-allowed}
+:is(.form-input,.input-box,.full-input,.input-ctrl,.filter-input,.auth-input-wrap input){
+ border-color:#b5c9da;border-radius:10px;min-height:44px;font-size:15px;line-height:1.4
+}
+:is(.form-input,.input-box,.full-input,.input-ctrl,.filter-input):focus{
+ border-color:var(--primary);box-shadow:0 0 0 3px #e0effe
+}
+:is(.input-label,.form-label,.field-label){font-size:14px;line-height:1.45;color:#29445e}
+:is(.navbar,.top-header,.mobile-header,.desktop-header){box-shadow:0 2px 9px #133e620a;border-bottom:1px solid var(--bd-rule)}
+:is(.card,.form-card,.section-card,.data-box,.table-card,.section-packages,.section-triple,.section-hiw,.section-reviews,.section-about,.section-trust,.section-diagnostics,.acc-card,.sel-item-card,.c-card,.photo-upload-card,.saved-entity-card){
+ border-radius:16px;box-shadow:var(--bd-shadow);border-color:var(--bd-rule)
+}
+:is(.btn-primary,.btn-submit,.submit-btn,.btn-main,.action-btn,.btn-submit-vip,.btn-gate-submit,.btn-success,.btn-orange,.btn-vip,.proceed-btn,.cta-btn,.dash-btn,.btn-more-services){
+ min-height:46px;font-size:15px;line-height:1.35;font-weight:700;border-radius:11px;box-shadow:0 3px 8px #163f6414
+}
+:is(.btn-back,.back-btn,.btn-inline,.gps-btn,.btn-outline-add,.btn-outline-add-dash,.btn-get-app-cta,.btn-dash-get-app){
+ min-height:40px;align-content:center;border-radius:10px
+}
+:is(.section-title,.card-heading,.section-heading h2){letter-spacing:-.015em;line-height:1.32}
+:is(.bill-row,.bill-total,.price-box,.pkg-price-area,.cc-value,.kpi-val,.txn-table,.plan-price,.cart-summary,.wallet-card){font-variant-numeric:tabular-nums}
+:is(.dob-easy-card,.inline-subform,.dash-inline-form){border-radius:12px;box-shadow:none}
+:is(.btn-get-app-cta,.btn-dash-get-app,.btn-success):enabled{background:#08745b;color:white}
+@media(max-width:768px){
+ :is(.form-input,.input-box,.full-input,.auth-input-wrap input,.input-ctrl,.filter-input){font-size:16px;min-width:0}
+ :is(.grid-2-col,.two-col-grid,.three-col-grid,.grid-2,.direct-age-grid,.dob-quick-selects)>*{min-width:0}
+ :is(.btn-main,.btn-orange,.btn-submit,.submit-btn,.btn-submit-vip,.action-btn){white-space:normal;overflow-wrap:anywhere}
+ :is(.card,.section-card,.form-card,.data-box){border-radius:14px}
+}
+@media(max-width:420px){
+ :is(.two-col-grid,.grid-2,.grid-2-col,.three-col-grid){grid-template-columns:minmax(0,1fr)}
+}
+
+.pkg-card{background:#fff;border:1px solid #cfdfed;box-shadow:var(--bd-shadow);border-radius:16px}
+.pkg-title{color:#11375a;font-weight:750;line-height:1.35}
+.pkg-desc,.pkg-test-count{font-size:13px;line-height:1.5}
+.pkg-meta-badge,.pkg-cat-badge,.pkg-param-pill{font-size:12px}
+.pkg-footer{border-top-color:var(--bd-rule);gap:8px;flex-wrap:wrap}
+.pkg-basic-price{color:#075e54}
+.btn-add-cart,.btn-added-cart,.ds-add-btn,.ds-added-btn,.hs-add-btn,.hs-added-btn{
+ min-height:40px;border-radius:10px;font-size:14px;font-weight:700
+}
+.btn-add-cart:not(:disabled),.ds-add-btn:not(:disabled),.hs-add-btn:not(:disabled){background:var(--primary);border-color:var(--primary);color:white}
+.btn-add-cart:not(:disabled):hover,.ds-add-btn:not(:disabled):hover,.hs-add-btn:not(:disabled):hover{background:var(--primary-hover);color:white}
+.home-cat-btn,.dash-cat-btn,.health-chip{min-height:39px;font-size:13px;box-shadow:none}
+.home-cat-btn.active,.dash-cat-btn.active{box-shadow:none}
+@media(max-width:420px){.pkg-card{min-width:min(80vw,310px);padding:14px}}
+
+.main-content{min-width:0;background:#f4f8fb}
+.main-content>.tab-content,.desktop-header{max-width:1220px;margin-inline:auto}
+.bottom-nav{border-color:var(--bd-rule)}
+.nav-item{color:#415e75;min-width:0;font-weight:650}
+.nav-item.active{background:#e6f1ff;color:#064e9f;font-weight:750}
+.nav-item[data-tab="reports"] i{color:#007267}
+.global-search-box{border:1px solid #aac5df;border-radius:14px;box-shadow:var(--bd-shadow)}
+#globalTestSearch{min-width:0;font-size:16px}
+.global-search-btn,.filter-btn{min-height:40px;font-size:14px}
+.q-btn,.fa-dual-btn{min-width:0;box-shadow:none;border-radius:13px}
+.quick-actions-grid .q-btn span{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.quick-actions-grid .q-btn:first-child{border-color:#b6d3f2;background:#f2f8ff}
+.q-btn:hover,.fa-dual-btn:hover{border-color:#87b6de}
+.fa-text-stack strong{white-space:normal;line-height:1.3}
+.data-box>.section-title{flex-wrap:wrap;gap:8px;font-size:17px;color:var(--bd-ink)}
+#recentActivityContainer>div,#reportsTabContainer>div,#patientBookingsContainer>div{box-shadow:none!important;overflow-wrap:anywhere}
+#recentActivityContainer>div:last-child{margin-bottom:0!important}
+#recentActivityContainer .status-badge{font-size:11px!important;line-height:1.3;white-space:normal;text-align:center}
+[data-m5] [role=status]{font-size:14px!important;line-height:1.55!important;margin-block:9px!important}
+[data-m5] button{min-height:46px;border-radius:11px!important;font-size:15px!important;white-space:normal}
+#reportsTabContainer>div>div:first-child{flex-wrap:wrap;gap:8px}
+#reportsTabContainer h5{font-size:16px!important}
+#reportsTabContainer>div>div:nth-child(2){font-size:14px!important;color:var(--bd-copy)!important}
+#reportsTabContainer>div>a[target="_blank"]{padding:13px!important;background:#006f60!important;color:white!important;line-height:1.4;font-size:15px!important;border-radius:10px!important}
+.booking-action-row{flex-wrap:wrap;gap:8px}
+.btn-bill-print,.btn-book-again,.withdraw-promo-btn{min-height:42px;font-size:14px;line-height:1.35}
+.filter-bar{border:1px solid var(--bd-rule);background:#f5f9fc;border-radius:12px}
+.compact-card{border-radius:15px;box-shadow:none}
+.card-wallet{background:linear-gradient(110deg,#005d56,#087b70)}
+.card-vip{background:linear-gradient(110deg,#153756,#203047)}
+.cc-title{font-size:13px}.cc-action{min-height:36px;font-size:13px}
+#overview .compact-cards-row+.data-box{background:#f1f4ff!important;border-color:#d1dbef!important}
+#overview .compact-cards-row+.data-box p{font-size:13px!important}
+#dashGetAppBanner{background:#fff;border:1px solid var(--bd-rule);box-shadow:none}
+@media(min-width:769px){.bottom-nav{border-right:1px solid var(--bd-rule);box-shadow:none}.nav-item{font-size:15px}.main-content{padding:24px clamp(18px,2.5vw,42px) 48px}}
+@media(max-width:768px){
+ .bottom-nav{padding:7px 5px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--bd-rule);border-radius:16px 16px 0 0}
+ .bottom-nav .nav-item{padding:7px 2px;font-size:12px;min-height:51px;line-height:1.25;overflow-wrap:anywhere}
+ .main-content{padding-bottom:calc(108px + env(safe-area-inset-bottom))}
+ .quick-actions-grid{gap:7px;grid-template-columns:repeat(4,minmax(0,1fr))}
+ .quick-actions-grid .q-btn{padding:11px 3px}
+ .quick-actions-grid .q-btn span{font-size:12px}
+ .data-box{padding:13px}
+ .filter-row-inner{flex-wrap:wrap}
+ .cc-action{max-width:100%;white-space:normal}
+}
+@media(max-width:370px){.quick-actions-grid,.fam-addr-dual-btns{grid-template-columns:repeat(2,minmax(0,1fr))}.fam-addr-dual-btns,.compact-cards-row{grid-template-columns:minmax(0,1fr)}.bottom-nav .nav-item{font-size:11px}}
+
+@media(min-width:769px){#sidebar .brand-designer-title{font-size:16px!important;line-height:1.3;white-space:normal;overflow-wrap:normal}}
+@media(max-width:420px){.data-box>.section-title{font-size:16px}#recentActivityContainer>div{padding:11px!important}}
+</style>
 </head>
 <body>
 
@@ -899,20 +1012,6 @@
                 </div>
             </div>
 
-            <!-- DASHBOARD GET APP BANNER -->
-            <div id="dashGetAppBanner" class="dash-get-app-card bhavya-app-only-hide">
-                <div class="dash-get-app-left">
-                    <img src="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" alt="Bhavya Diagnostics App">
-                    <div>
-                        <strong style="font-size:13.5px; color:#0f172a; display:block;">Get Bhavya Diagnostics App</strong>
-                        <span style="font-size:11.5px; color:#475569; font-weight:500;">Quick home-screen icon &amp; instant report alerts on your phone.</span>
-                    </div>
-                </div>
-                <button type="button" class="btn-dash-get-app bhavya-get-app-btn" onclick="bhavyaTriggerAppInstall(event)">
-                    <i class="fas fa-download"></i> Get App
-                </button>
-            </div>
-
             <!-- PENDING VIP WARNING BANNER -->
             <div id="dashPendingVipWarning" class="dash-vip-warning">
                 <i class="fas fa-exclamation-triangle"></i>
@@ -951,6 +1050,15 @@
                 <button class="q-btn" onclick="window.open('https://wa.me/918950112467', '_blank', 'noopener,noreferrer')">
                     <div class="icon-circle" style="background:#dcfce7; color:#25D366;"><i class="fab fa-whatsapp"></i></div><span>WhatsApp</span>
                 </button>
+            </div>
+            <div class="data-box">
+                <div class="section-title">
+                    <span>Recent Activity</span>
+                    <span style="font-size:12px; color:var(--primary); cursor:pointer; font-weight:700;" onclick="switchTab('tickets')">Support History <i class="fas fa-chevron-right"></i></span>
+                </div>
+                <div id="recentActivityContainer">
+                    <div class="skel-card skeleton-box"><div class="skel-icon skeleton-box"></div><div style="flex:1"><div class="skel-text skeleton-box"></div><div class="skel-text short skeleton-box"></div></div></div>
+                </div>
             </div>
 
             <!-- ADD/EDIT MEMBER & ADD/EDIT ADDRESS BUTTONS -->
@@ -1047,15 +1155,20 @@
                 </div>
             </div>
 
-            <div class="data-box">
-                <div class="section-title">
-                    <span>Recent Activity</span>
-                    <span style="font-size:12px; color:var(--primary); cursor:pointer; font-weight:700;" onclick="switchTab('tickets')">Support History <i class="fas fa-chevron-right"></i></span>
+            <!-- DASHBOARD GET APP BANNER -->
+            <div id="dashGetAppBanner" class="dash-get-app-card bhavya-app-only-hide">
+                <div class="dash-get-app-left">
+                    <img src="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" alt="Bhavya Diagnostics App">
+                    <div>
+                        <strong style="font-size:13.5px; color:#0f172a; display:block;">Get Bhavya Diagnostics App</strong>
+                        <span style="font-size:11.5px; color:#475569; font-weight:500;">Quick home-screen icon &amp; instant report alerts on your phone.</span>
+                    </div>
                 </div>
-                <div id="recentActivityContainer">
-                    <div class="skel-card skeleton-box"><div class="skel-icon skeleton-box"></div><div style="flex:1"><div class="skel-text skeleton-box"></div><div class="skel-text short skeleton-box"></div></div></div>
-                </div>
+                <button type="button" class="btn-dash-get-app bhavya-get-app-btn" onclick="bhavyaTriggerAppInstall(event)">
+                    <i class="fas fa-download"></i> Get App
+                </button>
             </div>
+
         </div>
 
         <!-- TAB 2: BOOKINGS (WITH "SELECT DATE AND TIME" FILTER LABEL) -->
