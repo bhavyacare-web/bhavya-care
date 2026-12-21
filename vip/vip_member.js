@@ -641,7 +641,7 @@ function renderPendingAddMemberRequests(list) {
                 ${(st === "pending" && String(r.payment_status || "").toUpperCase() !== "PAID" && !r.refund_status) ? `
                 <div style="margin-top:7px;">
                     <button type="button" class="btn-inline" style="padding:7px 12px; font-size:12px; background:linear-gradient(135deg,#0056b3,#2563eb);" onclick="startVipCashfreeFlow('vip_add', '${escapeHtml(r.id)}', ${Number(r.amount_paid || 1800)})">
-                        <i class="fas fa-bolt"></i> ${r.payment_lock ? "Check Online Payment Status" : ("Pay ₹" + Number(r.amount_paid || 1800).toLocaleString("en-IN") + " Online Now")}
+                        <i class="fas fa-bolt"></i> ${r.payment_lock ? ("Resume / Pay ₹" + Number(r.amount_paid || 1800).toLocaleString("en-IN") + " Online") : ("Pay ₹" + Number(r.amount_paid || 1800).toLocaleString("en-IN") + " Online Now")}
                     </button>
                 </div>` : ""}
             </div>`;
@@ -2053,11 +2053,11 @@ async function refreshPendingVipOnlinePayBox(patient) {
             </div>
             <div style="font-size:12px; color:#334155; margin-bottom:10px; line-height:1.5;">
                 ${hasLock
-                    ? "Your previous online payment session is open or verifying. Click below to check payment status immediately."
+                    ? "Your previous online payment session is still open. Click below to resume payment immediately or check status."
                     : ("Pay <strong>₹" + amt.toLocaleString("en-IN") + "</strong> via UPI / Card / Net Banking to unlock your 6-Month VIP ID Card immediately.")}
             </div>
             <button type="button" id="btnPendingVipPayOnline" class="btn-submit-vip" style="margin-top:0; padding:12px 16px; font-size:14px; background:linear-gradient(135deg,#0056b3,#2563eb); box-shadow:none;" onclick="startVipCashfreeFlow('vip_new', null, ${amt})">
-                <i class="fas fa-bolt"></i> ${hasLock ? "Check Online Payment Status" : ("Pay ₹" + amt.toLocaleString("en-IN") + " Online Now")}
+                <i class="fas fa-bolt"></i> ${hasLock ? ("Resume / Pay ₹" + amt.toLocaleString("en-IN") + " Online") : ("Pay ₹" + amt.toLocaleString("en-IN") + " Online Now")}
             </button>
             <div id="vipPendingPayStatusNote" style="font-size:11.5px; font-weight:700; color:#475569; margin-top:7px;"></div>
         `;
@@ -2101,12 +2101,29 @@ window.startVipCashfreeFlow = async function (kind, reqId, expectedHint, meta) {
             }
         }
 
+        if (rev.state === "WAIT") {
+            rev = await v8m10Call("/vip-review", basePayload);
+        }
         if (rev.state === "PAID") {
             await handleVipOnlineSuccess(kind, expectedHint, meta);
             return;
         }
+        if (rev.state === "PENDING") {
+            setNote("Bank confirmation pending. Please do not pay again — wait 1-2 minutes and tap again.");
+            await showMsg("Your previous payment is pending confirmation from the bank. Do NOT pay again — wait 1-2 minutes and click the button again to check status.", "Bank Confirmation Pending");
+            return;
+        }
+        if (rev.state === "WAITING" || rev.state === "ATTEMPT_ENDED") {
+            setNote("Previous payment session is about to expire. Please wait 2 minutes and tap again.");
+            await showMsg("Your previous payment session is nearly expired. Wait 2 minutes and tap again to start a fresh payment.", "Session Expiring");
+            return;
+        }
+        if (rev.state === "REFUND_REVIEW" || rev.state === "CLOSED_REVIEW") {
+            await showMsg("This payment is under review. Please call/WhatsApp Bhavya Diagnostics at 89501 12467.", "Review Required");
+            return;
+        }
         if (rev.state !== "READY" || !rev.amount) {
-            throw new Error("NOT_READY");
+            throw new Error(rev.state || "NOT_READY");
         }
 
         const verifiedAmount = Number(rev.amount);
