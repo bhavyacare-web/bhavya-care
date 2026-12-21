@@ -721,6 +721,106 @@
             .dropbtn { width: 32px; height: 32px; font-size: 17px; }
         }
     </style>
+<style id="bd-presentation-v1" media="screen">
+
+:root{
+ --bd-ink:#152f49; --bd-copy:#415a71; --bd-rule:#d7e3ed;
+ --bd-paper:#f4f8fb; --bd-shadow:0 3px 12px rgba(15,52,80,.055);
+ --primary:#0759b8; --primary-hover:#074995; --primary-dark:#083f83;
+ --primary-light:#e9f3ff; --primary-soft:#f1f7ff; --teal:#007267;
+ --text-main:var(--bd-ink); --text-muted:var(--bd-copy);
+ --border:var(--bd-rule); --success-dark:#087457;
+}
+body{background-color:var(--bd-paper);-webkit-font-smoothing:antialiased}
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{
+ outline:3px solid #1667bb!important;outline-offset:3px;box-shadow:0 0 0 3px white
+}
+:where(button,a,input,select,textarea){scroll-margin-block:110px}
+button:disabled{cursor:not-allowed}
+:is(.form-input,.input-box,.full-input,.input-ctrl,.filter-input,.auth-input-wrap input){
+ border-color:#b5c9da;border-radius:10px;min-height:44px;font-size:15px;line-height:1.4
+}
+:is(.form-input,.input-box,.full-input,.input-ctrl,.filter-input):focus{
+ border-color:var(--primary);box-shadow:0 0 0 3px #e0effe
+}
+:is(.input-label,.form-label,.field-label){font-size:14px;line-height:1.45;color:#29445e}
+:is(.navbar,.top-header,.mobile-header,.desktop-header){box-shadow:0 2px 9px #133e620a;border-bottom:1px solid var(--bd-rule)}
+:is(.card,.form-card,.section-card,.data-box,.table-card,.section-packages,.section-triple,.section-hiw,.section-reviews,.section-about,.section-trust,.section-diagnostics,.acc-card,.sel-item-card,.c-card,.photo-upload-card,.saved-entity-card){
+ border-radius:16px;box-shadow:var(--bd-shadow);border-color:var(--bd-rule)
+}
+:is(.btn-primary,.btn-submit,.submit-btn,.btn-main,.action-btn,.btn-submit-vip,.btn-gate-submit,.btn-success,.btn-orange,.btn-vip,.proceed-btn,.cta-btn,.dash-btn,.btn-more-services){
+ min-height:46px;font-size:15px;line-height:1.35;font-weight:700;border-radius:11px;box-shadow:0 3px 8px #163f6414
+}
+:is(.btn-back,.back-btn,.btn-inline,.gps-btn,.btn-outline-add,.btn-outline-add-dash,.btn-get-app-cta,.btn-dash-get-app){
+ min-height:40px;align-content:center;border-radius:10px
+}
+:is(.section-title,.card-heading,.section-heading h2){letter-spacing:-.015em;line-height:1.32}
+:is(.bill-row,.bill-total,.price-box,.pkg-price-area,.cc-value,.kpi-val,.txn-table,.plan-price,.cart-summary,.wallet-card){font-variant-numeric:tabular-nums}
+:is(.dob-easy-card,.inline-subform,.dash-inline-form){border-radius:12px;box-shadow:none}
+:is(.btn-get-app-cta,.btn-dash-get-app,.btn-success):enabled{background:#08745b;color:white}
+@media(max-width:768px){
+ :is(.form-input,.input-box,.full-input,.auth-input-wrap input,.input-ctrl,.filter-input){font-size:16px;min-width:0}
+ :is(.grid-2-col,.two-col-grid,.three-col-grid,.grid-2,.direct-age-grid,.dob-quick-selects)>*{min-width:0}
+ :is(.btn-main,.btn-orange,.btn-submit,.submit-btn,.btn-submit-vip,.action-btn){white-space:normal;overflow-wrap:anywhere}
+ :is(.card,.section-card,.form-card,.data-box){border-radius:14px}
+}
+@media(max-width:420px){
+ :is(.two-col-grid,.grid-2,.grid-2-col,.three-col-grid){grid-template-columns:minmax(0,1fr)}
+}
+
+.pkg-card{background:#fff;border:1px solid #cfdfed;box-shadow:var(--bd-shadow);border-radius:16px}
+.pkg-title{color:#11375a;font-weight:750;line-height:1.35}
+.pkg-desc,.pkg-test-count{font-size:13px;line-height:1.5}
+.pkg-meta-badge,.pkg-cat-badge,.pkg-param-pill{font-size:12px}
+.pkg-footer{border-top-color:var(--bd-rule);gap:8px;flex-wrap:wrap}
+.pkg-basic-price{color:#075e54}
+.btn-add-cart,.btn-added-cart,.ds-add-btn,.ds-added-btn,.hs-add-btn,.hs-added-btn{
+ min-height:40px;border-radius:10px;font-size:14px;font-weight:700
+}
+.btn-add-cart:not(:disabled),.ds-add-btn:not(:disabled),.hs-add-btn:not(:disabled){background:var(--primary);border-color:var(--primary);color:white}
+.btn-add-cart:not(:disabled):hover,.ds-add-btn:not(:disabled):hover,.hs-add-btn:not(:disabled):hover{background:var(--primary-hover);color:white}
+.home-cat-btn,.dash-cat-btn,.health-chip{min-height:39px;font-size:13px;box-shadow:none}
+.home-cat-btn.active,.dash-cat-btn.active{box-shadow:none}
+@media(max-width:420px){.pkg-card{min-width:min(80vw,310px);padding:14px}}
+
+.section-hero{background:linear-gradient(168deg,#eaf5ff,#f4fbfb 58%,white);padding:28px 22px 22px;border:1px solid #cfdfef;box-shadow:var(--bd-shadow);border-radius:20px}
+.section-hero .search-container{border:1.5px solid #7faad6;border-radius:15px;box-shadow:0 5px 15px #0f578112;margin-bottom:14px;z-index:10}
+.section-hero .search-container:focus-within{border-color:#0759b8;box-shadow:0 0 0 4px #cde6ff}
+#globalSearchInput{min-width:0;font-size:16px}
+.search-btn{min-height:44px;border-radius:10px;font-size:15px}
+.hero-quick-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-width:820px;margin:0 auto 20px}
+.hero-quick-actions>a{margin:0;min-width:0;min-height:52px;justify-content:center;font-size:14px;line-height:1.35;border-radius:12px;font-weight:700;padding:12px 8px;box-shadow:none;white-space:normal}
+.hero-quick-actions .btn-more-services{background:#0759b8;color:white;gap:7px}
+.hero-quick-actions .call-btn{background:white;color:#094f99;border:1px solid #bbd3ea}
+.hero-quick-actions .wa-btn{background:#e6f8f1;color:#046349;border:1px solid #a8dfce}
+.hero-quick-actions .rx-btn{background:white;color:#124765;border:1px solid #bbd3ea}
+.hero-quick-actions a:hover{box-shadow:0 3px 10px #19375018;transform:translateY(-1px)}
+.header-slider-wrap{background:white;border-radius:14px;box-shadow:none;margin-bottom:0}
+.hs-arrow{width:38px;height:38px;background:#123655ce}
+.trust-stats-bar{border-top:0;padding-top:0;margin-top:20px}
+.stat-text{font-size:13px;color:var(--bd-copy)}
+#homeGetAppBanner{width:100%;max-width:100%;margin:0;background:#fff;box-shadow:none;border:1px solid var(--bd-rule)}
+.section-diagnostics{padding:24px 18px}
+.section-diagnostics .section-heading{margin-bottom:0!important}
+.triple-card,.review-card,.hiw-step{box-shadow:none;border-color:var(--bd-rule);border-radius:14px}
+.section-heading p,.review-text,.hiw-step p,.triple-card p{font-size:15px;line-height:1.6}
+.vip-banner{background:linear-gradient(115deg,#0b2843,#123d5a);box-shadow:var(--bd-shadow)}
+#login-section{border-radius:20px;box-shadow:0 18px 55px #102e4e26}
+#login-section .phone-input-wrap{min-height:46px}
+@media(max-width:768px){
+ .section-hero{padding:14px 12px 18px;border-radius:16px}
+ .hero-quick-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
+ .hero-quick-actions>a{flex-direction:row;min-height:55px;gap:7px;font-size:13px;padding:9px 6px}
+ .hero-quick-actions>a i{font-size:16px}
+ .health-chips-strip{margin-bottom:10px}
+ .search-btn{padding:10px 14px;font-size:14px}
+ .hs-arrow{height:32px;width:32px}
+ .trust-stats-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:15px}
+ .stat-item{min-width:0}.stat-text{font-size:12px;white-space:normal}
+ .stat-num{font-size:19px}.section-heading p,.hiw-step p,.triple-card p{font-size:14px}
+ .section-diagnostics{padding:18px 12px}
+}
+</style>
 </head>
 <body>
 
@@ -827,6 +927,31 @@
 
         <!-- SECTION 1: HEADER IMAGE SLIDER, SEARCH BAR, HEALTH CHIPS & QUICK ACTIONS -->
         <section class="section-hero">
+            <div class="search-container">
+                <i class="fas fa-search"></i>
+                <input type="text" id="globalSearchInput" class="notranslate" placeholder="Search CBC, Thyroid, Vitamin D3, Full Body Packages..." onkeyup="liveHomeSearch()" onfocus="liveHomeSearch()" onkeypress="if(event.key==='Enter') executeHomeSearch()">
+                <button class="search-btn" onclick="executeHomeSearch()">Search</button>
+                <div id="homeSearchResults" style="display:none; position:absolute; top:110%; left:0; width:100%; background:white; border-radius:16px; box-shadow:0 15px 40px rgba(0,0,0,0.15); border:1px solid #e2e8f0; z-index:1000; max-height:350px; overflow-y:auto; text-align:left;"></div>
+            </div>
+
+            <!-- POPULAR ORGAN & HEALTH CONDITION QUICK CHIPS -->
+            <div class="health-chips-strip" aria-label="Popular Health Categories">
+                <a href="booking/booking.html?chip=fullbody" class="health-chip">🩺 Full Body</a>
+                <a href="booking/booking.html?chip=fever" class="health-chip">🌡️ Fever</a>
+                <a href="booking/booking.html?chip=thyroid" class="health-chip">🦋 Thyroid</a>
+                <a href="booking/booking.html?chip=diabetes" class="health-chip">🩸 Diabetes</a>
+                <a href="booking/booking.html?chip=vitamin" class="health-chip">☀️ Vitamins</a>
+                <a href="booking/booking.html?chip=lipid" class="health-chip">❤️ Heart / Lipid</a>
+                <a href="booking/booking.html?chip=liver" class="health-chip">🧪 Liver (LFT)</a>
+                <a href="booking/booking.html?chip=kidney" class="health-chip">💧 Kidney (KFT)</a>
+            </div>
+
+            <div class="hero-quick-actions">
+            <a href="booking/booking.html" class="btn-more-services">Book Tests &amp; Packages <i class="fas fa-arrow-right"></i></a>
+                <a href="tel:8950112467" class="btn-quick call-btn"><i class="fas fa-phone-alt"></i> <span>Book by Call</span></a>
+                <a href="https://wa.me/918950112467" target="_blank" rel="noopener noreferrer" class="btn-quick wa-btn"><i class="fab fa-whatsapp"></i> <span>WhatsApp Booking</span></a>
+                <a href="prescription.html" class="btn-quick rx-btn"><i class="fas fa-file-prescription"></i> <span>Upload Prescription</span></a>
+            </div>
             <div class="header-slider-wrap" id="headerSliderWrap">
                 <div class="header-slider-track" id="headerSliderTrack">
                     <a href="booking/booking.html?search=senior_citizen_male" class="header-slide">
@@ -859,44 +984,6 @@
                 <div class="hs-dots" id="headerSliderDots"></div>
             </div>
 
-            <div class="search-container">
-                <i class="fas fa-search"></i>
-                <input type="text" id="globalSearchInput" class="notranslate" placeholder="Search CBC, Thyroid, Vitamin D3, Full Body Packages..." onkeyup="liveHomeSearch()" onfocus="liveHomeSearch()" onkeypress="if(event.key==='Enter') executeHomeSearch()">
-                <button class="search-btn" onclick="executeHomeSearch()">Search</button>
-                <div id="homeSearchResults" style="display:none; position:absolute; top:110%; left:0; width:100%; background:white; border-radius:16px; box-shadow:0 15px 40px rgba(0,0,0,0.15); border:1px solid #e2e8f0; z-index:1000; max-height:350px; overflow-y:auto; text-align:left;"></div>
-            </div>
-
-            <!-- POPULAR ORGAN & HEALTH CONDITION QUICK CHIPS -->
-            <div class="health-chips-strip" aria-label="Popular Health Categories">
-                <a href="booking/booking.html?chip=fullbody" class="health-chip">🩺 Full Body</a>
-                <a href="booking/booking.html?chip=fever" class="health-chip">🌡️ Fever</a>
-                <a href="booking/booking.html?chip=thyroid" class="health-chip">🦋 Thyroid</a>
-                <a href="booking/booking.html?chip=diabetes" class="health-chip">🩸 Diabetes</a>
-                <a href="booking/booking.html?chip=vitamin" class="health-chip">☀️ Vitamins</a>
-                <a href="booking/booking.html?chip=lipid" class="health-chip">❤️ Heart / Lipid</a>
-                <a href="booking/booking.html?chip=liver" class="health-chip">🧪 Liver (LFT)</a>
-                <a href="booking/booking.html?chip=kidney" class="health-chip">💧 Kidney (KFT)</a>
-            </div>
-
-            <div class="hero-quick-actions">
-                <a href="tel:8950112467" class="btn-quick call-btn"><i class="fas fa-phone-alt"></i> <span>Book by Call</span></a>
-                <a href="https://wa.me/918950112467" target="_blank" rel="noopener noreferrer" class="btn-quick wa-btn"><i class="fab fa-whatsapp"></i> <span>WhatsApp Booking</span></a>
-                <a href="prescription.html" class="btn-quick rx-btn"><i class="fas fa-file-prescription"></i> <span>Upload Prescription</span></a>
-            </div>
-
-            <!-- HOME PAGE GET APP CARD -->
-            <div id="homeGetAppBanner" class="get-app-home-banner bhavya-app-only-hide">
-                <div class="get-app-home-left">
-                    <img src="image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" alt="Bhavya Diagnostics Mobile App">
-                    <div>
-                        <strong style="font-size:14px; color:#0f172a; display:block;">Get Bhavya Diagnostics App</strong>
-                        <span style="font-size:12px; color:#475569; font-weight:500;">1-tap home screen access for fast test booking, instant reports &amp; offers.</span>
-                    </div>
-                </div>
-                <button type="button" class="btn-get-app-cta bhavya-get-app-btn" onclick="bhavyaTriggerAppInstall(event)">
-                    <i class="fas fa-download"></i> Get App
-                </button>
-            </div>
 
             <div class="trust-stats-bar">
                 <div class="stat-item">
@@ -920,7 +1007,6 @@
                 <h1 class="hero-title">Bhavya Diagnostics Bahadurgarh —<br><span>Fast, Affordable &amp; Trusted Lab Tests.</span></h1>
                 <p class="hero-subtitle">Choose from 700+ NABL-certified blood tests, full body checkup packages, ECG &amp; PFT with doorstep sample collection in Bahadurgarh.</p>
             </div>
-            <a href="booking/booking.html" class="btn-more-services">Book Tests &amp; Packages <i class="fas fa-arrow-right"></i></a>
 
             <!-- LIVE HEALTH CAMP BOOKING OPTION -->
             <div id="campBookingSection" class="camp-live-card">
@@ -964,6 +1050,20 @@
                 <div style="text-align:center; width:100%; padding:20px; color:#64748b;">Loading packages... <i class="fas fa-spinner fa-spin"></i></div>
             </div>
         </section>
+
+            <!-- HOME PAGE GET APP CARD -->
+            <div id="homeGetAppBanner" class="get-app-home-banner bhavya-app-only-hide">
+                <div class="get-app-home-left">
+                    <img src="image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" alt="Bhavya Diagnostics Mobile App">
+                    <div>
+                        <strong style="font-size:14px; color:#0f172a; display:block;">Get Bhavya Diagnostics App</strong>
+                        <span style="font-size:12px; color:#475569; font-weight:500;">1-tap home screen access for fast test booking, instant reports &amp; offers.</span>
+                    </div>
+                </div>
+                <button type="button" class="btn-get-app-cta bhavya-get-app-btn" onclick="bhavyaTriggerAppInstall(event)">
+                    <i class="fas fa-download"></i> Get App
+                </button>
+            </div>
 
         <!-- SECTION 4: STANDARD BHAVYA VIP MEMBERSHIP (6 MONTHS VALIDITY) -->
         <section class="section-vip-wrap">
