@@ -821,6 +821,129 @@ button:disabled{cursor:not-allowed}
  .section-diagnostics{padding:18px 12px}
 }
 </style>
+<style id="phase3HomeStyles">
+    .bhv-trust-strip {
+        max-width: 820px;
+        margin: 12px auto 14px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 8px 12px;
+        padding: 9px 14px;
+        background: #f0f9ff;
+        border: 1px solid #bae6fd;
+        border-radius: 12px;
+    }
+    .bhv-trust-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12.5px;
+        font-weight: 800;
+        color: #0f3b5c;
+        white-space: nowrap;
+    }
+    .bhv-trust-pill i { color: #059669; font-size: 13.5px; }
+    .bhv-trust-dot { color: #94a3b8; font-weight: 900; }
+    @media (max-width: 640px) {
+        .bhv-trust-strip { padding: 8px 10px; gap: 6px 10px; margin: 10px auto 12px; }
+        .bhv-trust-pill { font-size: 11.5px; }
+        .bhv-trust-dot { display: none; }
+    }
+
+    /* Responsive PC + Mobile fit for VIP Comparison Image Modal */
+    #vipImageModal {
+        padding: 14px !important;
+        box-sizing: border-box !important;
+        overflow-y: auto !important;
+    }
+    .vip-modal-card {
+        background: #ffffff;
+        padding: 16px 18px;
+        border-radius: 20px;
+        width: 100%;
+        max-width: 420px;
+        max-height: calc(100vh - 28px);
+        max-height: calc(100dvh - 28px);
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        text-align: center;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+        animation: slideUpToast 0.25s ease-out;
+        box-sizing: border-box;
+        overflow-y: auto;
+    }
+    .vip-modal-img-wrap {
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 6px;
+        margin-bottom: 14px;
+        box-sizing: border-box;
+        overflow: hidden;
+    }
+    .vip-modal-img {
+        width: auto;
+        max-width: 100%;
+        height: auto;
+        max-height: min(62vh, 480px);
+        object-fit: contain;
+        border-radius: 8px;
+        display: block;
+    }
+    @media (min-width: 769px) {
+        .vip-modal-card { max-width: 400px; padding: 16px 18px; }
+        .vip-modal-img { max-height: min(58vh, 440px); }
+    }
+
+    /* Search-Miss Prescription CTA */
+    .bhv-search-miss-box {
+        padding: 16px 14px;
+        text-align: center;
+        background: #f8fafc;
+        border-radius: 12px;
+    }
+    .bhv-search-miss-title {
+        font-size: 13.5px;
+        font-weight: 800;
+        color: #1e293b;
+        margin-bottom: 4px;
+    }
+    .bhv-search-miss-sub {
+        font-size: 12px;
+        font-weight: 600;
+        color: #64748b;
+        margin-bottom: 12px;
+        line-height: 1.45;
+    }
+    .bhv-search-miss-actions {
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+    .bhv-miss-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 9px 13px;
+        border-radius: 10px;
+        font-size: 12.5px;
+        font-weight: 800;
+        text-decoration: none;
+        cursor: pointer;
+        border: none;
+    }
+    .bhv-miss-btn.rx { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .bhv-miss-btn.wa { background: #059669; color: #ffffff; }
+</style>
 </head>
 <body>
 
@@ -951,6 +1074,14 @@ button:disabled{cursor:not-allowed}
                 <a href="tel:8950112467" class="btn-quick call-btn"><i class="fas fa-phone-alt"></i> <span>Book by Call</span></a>
                 <a href="https://wa.me/918950112467" target="_blank" rel="noopener noreferrer" class="btn-quick wa-btn"><i class="fab fa-whatsapp"></i> <span>WhatsApp Booking</span></a>
                 <a href="prescription.html" class="btn-quick rx-btn"><i class="fas fa-file-prescription"></i> <span>Upload Prescription</span></a>
+            </div>
+
+            <div class="bhv-trust-strip" aria-label="Bhavya Diagnostics Trust Highlights">
+                <span class="bhv-trust-pill"><i class="fas fa-award"></i> NABL Partner Labs</span>
+                <span class="bhv-trust-dot" aria-hidden="true">&bull;</span>
+                <span class="bhv-trust-pill"><i class="fas fa-shield-alt"></i> Zero Doctor Commission</span>
+                <span class="bhv-trust-dot" aria-hidden="true">&bull;</span>
+                <span class="bhv-trust-pill"><i class="fas fa-home"></i> Free Home Collection Available</span>
             </div>
             <div class="header-slider-wrap" id="headerSliderWrap">
                 <div class="header-slider-track" id="headerSliderTrack">
@@ -1264,14 +1395,16 @@ button:disabled{cursor:not-allowed}
     </div>
 
     <!-- VIP IMAGE MODAL -->
-    <div id="vipImageModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15, 23, 42, 0.85); z-index:3000; justify-content:center; align-items:center; backdrop-filter: blur(4px);">
-        <div style="background:white; padding:20px; border-radius:24px; width:92%; max-width:440px; position:relative; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,0.3); animation: slideUpToast 0.25s ease-out;">
-            <button onclick="closeVipImageModal()" style="position:absolute; right:14px; top:14px; border:none; background:#f1f5f9; width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:15px; color:#64748b;"><i class="fas fa-times"></i></button>
-            <h3 style="margin:0 0 14px; color:#0f172a; font-size:19px; font-weight:800;">Basic vs <span style="color:var(--warning);">Bhavya VIP Plan (6 Months)</span></h3>
-            <img src="image/BASIC AND VIP PLAN.jpg" loading="lazy" alt="Basic vs VIP Plan Comparison" style="width:100%; border-radius:12px; margin-bottom:18px; border:1px solid #e2e8f0; display:block;">
-            <div style="display:flex; gap:10px; width:100%;">
-                <button onclick="closeVipImageModal()" style="flex:1; background:#f1f5f9; color:#64748b; border:none; padding:14px; border-radius:12px; font-weight:800; font-size:14px; cursor:pointer;">Skip</button>
-                <button onclick="handleVipBuyClick()" style="flex:2; background:linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color:white; border:none; padding:14px; border-radius:12px; font-weight:800; font-size:14.5px; cursor:pointer; box-shadow:0 6px 20px rgba(245, 158, 11, 0.4); display:flex; align-items:center; justify-content:center; gap:8px;">
+    <div id="vipImageModal" onclick="if(event.target===this) closeVipImageModal()" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15, 23, 42, 0.85); z-index:3000; justify-content:center; align-items:center; backdrop-filter: blur(4px);">
+        <div class="vip-modal-card">
+            <button onclick="closeVipImageModal()" aria-label="Close VIP comparison" style="position:absolute; right:12px; top:12px; border:none; background:#f1f5f9; width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:15px; color:#64748b; z-index:2;"><i class="fas fa-times"></i></button>
+            <h3 style="margin:0 28px 12px 0; color:#0f172a; font-size:18px; font-weight:800;">Basic vs <span style="color:var(--warning);">Bhavya VIP Plan (6 Months)</span></h3>
+            <div class="vip-modal-img-wrap">
+                <img src="image/BASIC AND VIP PLAN.jpg" loading="lazy" alt="Basic vs VIP Plan Comparison" class="vip-modal-img">
+            </div>
+            <div style="display:flex; gap:10px; width:100%; flex-shrink:0;">
+                <button onclick="closeVipImageModal()" style="flex:1; background:#f1f5f9; color:#64748b; border:none; padding:12px; border-radius:12px; font-weight:800; font-size:14px; cursor:pointer;">Skip</button>
+                <button onclick="handleVipBuyClick()" style="flex:2; background:linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color:white; border:none; padding:12px; border-radius:12px; font-weight:800; font-size:14.5px; cursor:pointer; box-shadow:0 6px 20px rgba(245, 158, 11, 0.4); display:flex; align-items:center; justify-content:center; gap:8px;">
                     <i class="fas fa-crown"></i> Buy VIP Plan
                 </button>
             </div>
@@ -2017,7 +2150,16 @@ button:disabled{cursor:not-allowed}
                     .slice(0, 6);
 
                 if (matchingTests.length === 0 && matchingPackages.length === 0) {
-                    resultsDiv.innerHTML = `<div style='padding:16px; text-align:center; color:#64748b; font-weight:600;'><i class='fas fa-search' style='font-size:22px; color:#cbd5e1; margin-bottom:8px;'></i><br>No tests or packages found for "${homeEscapeHtml(query)}"</div>`;
+                    const safeQ = String(query || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+                    const waUrl = "https://wa.me/918950112467?text=" + encodeURIComponent("Hi Bhavya Diagnostics, I could not find '" + query + "' online. I want to share my prescription for booking.");
+                    resultsDiv.innerHTML = `<div class="bhv-search-miss-box">
+                        <div class="bhv-search-miss-title">No matching tests or packages found for "${safeQ}".</div>
+                        <div class="bhv-search-miss-sub">Share your doctor's prescription and our team will add the exact tests for you.</div>
+                        <div class="bhv-search-miss-actions">
+                            <a href="prescription.html" class="bhv-miss-btn rx"><i class="fas fa-file-upload"></i> Upload Prescription</a>
+                            <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="bhv-miss-btn wa"><i class="fab fa-whatsapp"></i> WhatsApp Prescription</a>
+                        </div>
+                    </div>`;
                     resultsDiv.style.display = "block";
                     return;
                 }
