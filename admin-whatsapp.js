@@ -340,7 +340,8 @@ function templatePreview(name,params){
   }
   const uncertain=new Map();
   const isCount=n=>Number.isSafeInteger(n)&&n>=0;
-  const canOpen=()=>auth.currentUser?.email?.trim().toLowerCase()===operator;
+  let staffWaAllowed=false;
+  const canOpen=()=>{const u=auth.currentUser;if(!u||!u.email)return false;const em=u.email.trim().toLowerCase();return em===operator||((staffWaAllowed||window.__bhvWaManageAllowed===true)&&window.__bhvWaManageUid===u.uid);};
   const current=()=>items.find(x=>x.phone===selected)||selectedRecord;
   const eligible=c=>!!c&&!c.optedOut&&Number.isFinite(c.lastIncomingAt)&&Date.now()<c.lastIncomingAt+86400000;
   const date=n=>Number.isFinite(n)?new Date(n).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}):'';
@@ -663,5 +664,23 @@ function templatePreview(name,params){
     open.hidden=!allowed;open.style.display=allowed?'':'none';
     if(allowed)startBadge();
   });
+  window.bhvSyncWhatsappInboxAccess=function(uid,allowed){
+    const cur=auth.currentUser;
+    const isMainOp=!!(cur&&cur.email&&cur.email.trim().toLowerCase()===operator);
+    staffWaAllowed=!!(allowed&&cur&&uid&&cur.uid===uid);
+    const ok=isMainOp||staffWaAllowed;
+    sessionUid=ok&&cur?cur.uid:null;
+    open.hidden=!ok;open.style.display=ok?'':'none';
+    if(ok){
+      startBadge();update();
+    }else{
+      stopSound();incomingTotal=null;signalAvailable=false;stopBadge(true);reset();
+      if(dialog.open)dialog.close();
+      update();
+    }
+  };
+  if(auth.currentUser&&window.__bhvWaManageUid===auth.currentUser.uid&&window.__bhvWaManageAllowed===true){
+    window.bhvSyncWhatsappInboxAccess(auth.currentUser.uid,true);
+  }
   paintBadge();update();
 })();
