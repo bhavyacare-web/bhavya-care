@@ -595,8 +595,40 @@ exports.whatsappWebhook = onRequest({ ...base, secrets: [verifyToken, appSecret,
   }
 });
 
+const WA_CHAT_TAGS = new Set(['', 'new_lead', 'prescription', 'booked', 'resolved']);
+
 exports.whatsappInbox = onRequest(adminOptions, async (req, res) => {
   noCache(res);
+  if (req.method === 'POST') {
+    try {
+      const user = await requireAdmin(req, res);
+      if (!user) return;
+      const { phone, tag } = req.body || {};
+      const cleanTag = tag === null || tag === undefined ? '' : String(tag).trim().toLowerCase();
+      if (!isPhone(phone) || !WA_CHAT_TAGS.has(cleanTag)) return fail(res, 400, 'INVALID_TAG_REQUEST');
+      const tagBy = String(user.email || user.uid || '').trim().toLowerCase().slice(0, 80);
+      const ref = conversations.doc(phone);
+      const outcome = await db.runTransaction(async (tx) => {
+        const [permission, conversation] = await Promise.all([
+          user._waViaStaffRole ? Promise.resolve({ exists: true, get: (k) => k === 'enabled' }) : tx.get(admins.doc(user.uid)),
+          tx.get(ref),
+        ]);
+        if (!permission.exists || permission.get('enabled') !== true) return { error: 'ADMIN_REQUIRED', code: 403 };
+        if (!conversation.exists) return { error: 'CONVERSATION_NOT_FOUND', code: 404 };
+        tx.update(ref, {
+          waTag: cleanTag,
+          waTagBy: cleanTag ? tagBy : '',
+          waTagAt: FieldValue.serverTimestamp(),
+        });
+        return { ok: true, phone, tag: cleanTag, tagBy: cleanTag ? tagBy : '' };
+      });
+      if (outcome.error) return fail(res, outcome.code, outcome.error);
+      return res.json(outcome);
+    } catch {
+      safeLog('whatsapp_tag_update_failed');
+      return fail(res, 500, 'TAG_UPDATE_UNAVAILABLE');
+    }
+  }
   if (req.method !== 'GET') return fail(res, 405, 'METHOD_NOT_ALLOWED');
   try {
     if (!await requireAdmin(req, res)) return;
@@ -614,6 +646,8 @@ exports.whatsappInbox = onRequest(adminOptions, async (req, res) => {
         lastIncomingAt: d.get('lastIncomingAt')?.toMillis() || null,
         lastActivityAt: d.get('lastActivityAt')?.toMillis() || null,
         unreadCount: unreadState(d.data()).count,
+        tag: WA_CHAT_TAGS.has(d.get('waTag')) ? (d.get('waTag') || '') : '',
+        tagBy: typeof d.get('waTagBy') === 'string' ? d.get('waTagBy') : '',
       })) });
     }
     if (!isPhone(phone)) return fail(res, 400, 'INVALID_PHONE');
