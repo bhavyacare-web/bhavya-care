@@ -664,7 +664,45 @@ function computeCartPreparationSummary(items, catalogList) {
     };
 }
 
-function buildPrepGuideInnerHtml(prep) {
+function parseSlotStartMinutes(slotStr) {
+    const s = String(slotStr || "").trim().toUpperCase();
+    if (!s) return null;
+    const m12 = s.match(/\b(\d{1,2})(?::(\d{2}))?\s*(AM|PM)\b/);
+    if (m12) {
+        let hh = parseInt(m12[1], 10);
+        const mm = parseInt(m12[2] || "0", 10);
+        const ap = m12[3];
+        if (hh < 1 || hh > 12 || mm < 0 || mm > 59) return null;
+        if (ap === "AM" && hh === 12) hh = 0;
+        if (ap === "PM" && hh !== 12) hh += 12;
+        return hh * 60 + mm;
+    }
+    const m24 = s.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+    if (m24) return parseInt(m24[1], 10) * 60 + parseInt(m24[2], 10);
+    return null;
+}
+
+function isAfter4PmCollectionSlot(slotStr) {
+    const mins = parseSlotStartMinutes(slotStr);
+    return mins !== null && mins >= 16 * 60;
+}
+
+function getEffectiveReportCutoffNote(slotStr) {
+    if (isAfter4PmCollectionSlot(slotStr)) {
+        return {
+            isLate: true,
+            badge: "+1 Working Day (After 4:00 PM Slot)",
+            text: "Your selected sample collection slot is 4:00 PM or later. Since partner lab pickups close by 4:00 PM, report delivery shifts by +1 working day."
+        };
+    }
+    return {
+        isLate: false,
+        badge: "4:00 PM Cutoff",
+        text: "Standard reporting times apply to samples collected before 4:00 PM. For samples collected at or after 4:00 PM, report delivery shifts by +1 working day."
+    };
+}
+
+function buildPrepGuideInnerHtml(prep, collectionSlot = "") {
     if (!prep) return "";
     const badgeTxt = prep.fastingLevel === "required"
         ? "Fasting Required"
@@ -688,21 +726,40 @@ function buildPrepGuideInnerHtml(prep) {
             <li>${fIcon}<span><strong>Fasting:</strong> ${escapeHtml(prep.fastingHeadline)}${testsHint}</span></li>
             ${specialHtml}
             <li><i class="fas fa-file-medical-alt" style="color:#059669;"></i><span><strong>Estimated Report Time:</strong> ${escapeHtml(prep.reportTimeSummary)}</span></li>
+            ${(() => {
+                const cNote = getEffectiveReportCutoffNote(collectionSlot || prep.slotTime || "");
+                const boxStyle = cNote.isLate
+                    ? "background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:7px 9px; border-radius:8px; margin-top:2px;"
+                    : "background:#f8fafc; border:1px solid #e2e8f0; color:#475569; padding:6px 9px; border-radius:8px; margin-top:2px;";
+                const iconCol = cNote.isLate ? "#d97706" : "#64748b";
+                return `<li style="${boxStyle}"><i class="fas fa-business-time" style="color:${iconCol};"></i><span><strong>${escapeHtml(cNote.badge)}:</strong> ${escapeHtml(cNote.text)}</span></li>`;
+            })()}
         </ul>`;
 }
 
 function renderCartPreparationGuide() {
     const box = document.getElementById("cartPrepGuideBox");
+    const activeSlot = (typeof selectedCollectionTime !== "undefined" && selectedCollectionTime) ? String(selectedCollectionTime) : "";
     const prep = computeCartPreparationSummary(cart, allServices);
-    if (prep) lastComputedCartPrepSummary = prep;
+    if (prep) {
+        prep.slotTime = activeSlot;
+        lastComputedCartPrepSummary = prep;
+    }
     if (!box) return;
     if (!prep) {
         box.style.display = "none";
         box.innerHTML = "";
+        if (box.dataset) box.dataset.lastPrepHtml = "";
         return;
     }
-    box.className = "bhv-prep-guide-card" + (prep.fastingLevel === "required" ? " fasting-required" : "");
-    box.innerHTML = buildPrepGuideInnerHtml(prep);
+    const isLate = isAfter4PmCollectionSlot(activeSlot);
+    const nextCls = "bhv-prep-guide-card" + ((prep.fastingLevel === "required" || isLate) ? " fasting-required" : "");
+    const nextHtml = buildPrepGuideInnerHtml(prep, activeSlot);
+    if (box.className !== nextCls) box.className = nextCls;
+    if (!box.dataset || box.dataset.lastPrepHtml !== nextHtml) {
+        box.innerHTML = nextHtml;
+        if (box.dataset) box.dataset.lastPrepHtml = nextHtml;
+    }
     box.style.display = "block";
 }
 
@@ -5128,6 +5185,7 @@ function calculateFinalBill() {
 }
 
 function validateCheckout() {
+    if (typeof renderCartPreparationGuide === "function") renderCartPreparationGuide();
     const btn = document.getElementById("confirmBtn");
     if (!btn) return;
 
@@ -5610,7 +5668,9 @@ async function v8mSaveBooking() {
         if (bsPrepBox) {
             if (prepForModal) {
                 bsPrepBox.className = "bhv-prep-guide-card" + (prepForModal.fastingLevel === "required" ? " fasting-required" : "");
-                bsPrepBox.innerHTML = buildPrepGuideInnerHtml(prepForModal);
+                const modalSlot = (typeof selectedCollectionTime !== "undefined" && selectedCollectionTime) ? String(selectedCollectionTime) : (prepForModal.slotTime || "");
+                bsPrepBox.className = "bhv-prep-guide-card" + ((prepForModal.fastingLevel === "required" || isAfter4PmCollectionSlot(modalSlot)) ? " fasting-required" : "");
+                bsPrepBox.innerHTML = buildPrepGuideInnerHtml(prepForModal, modalSlot);
                 bsPrepBox.style.display = "block";
             } else {
                 bsPrepBox.style.display = "none";
