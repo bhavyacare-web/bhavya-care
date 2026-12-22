@@ -163,7 +163,7 @@ async function v7bReadStaffDocViaCaller(authHeader, email) {
   const url = 'https://firestore.googleapis.com/v1/projects/bhavya-care/databases/(default)/documents/admin_roles/' + encodeURIComponent(em);
   const r = await fetch(url, { headers: { Authorization: authHeader }, redirect: 'error', signal: AbortSignal.timeout(8000) });
   if (r.status === 404) {
-    return V7B_FALLBACK_SUPER_ADMINS.has(em) ? { role: 'super_admin', whatsappManage: true } : null;
+    return V7B_FALLBACK_SUPER_ADMINS.has(em) ? { role: 'super_admin', whatsappManage: true, name: 'Super Admin' } : null;
   }
   if (!r.ok) throw new Error('ROLE_READ_UNAVAILABLE');
   const f = (await r.json()).fields || {};
@@ -171,7 +171,8 @@ async function v7bReadStaffDocViaCaller(authHeader, email) {
   const role = String(f.role?.stringValue || '').trim();
   if (st === 'inactive' || !role) return null;
   const whatsappManage = role === 'super_admin' || f.whatsapp_manage?.booleanValue === true;
-  return { role, whatsappManage };
+  const staffName = String(f.name?.stringValue || '').trim().slice(0, 60);
+  return { role, whatsappManage, name: staffName };
 }
 
 async function recheckAdminPermissionDoc(user) {
@@ -186,6 +187,48 @@ async function recheckAdminPermissionDoc(user) {
     }
   } catch {}
   return { exists: false, get: () => null };
+}
+
+
+const WA_FALLBACK_NAMES = new Map([
+  ['admin@bhavyadiagnostics.com', 'Super Admin'],
+  ['contact@bhavyadiagnostics.com', 'Super Admin'],
+  ['diagnosticsbhavya@gmail.com', 'Super Admin'],
+]);
+const waUidNameCache = new Map();
+function waResolveStaffName(user, hintName) {
+  const direct = typeof hintName === 'string' ? hintName.trim() : '';
+  if (direct) return direct.slice(0, 60);
+  const cached = typeof user?._waStaffName === 'string' ? user._waStaffName.trim() : '';
+  if (cached) return cached.slice(0, 60);
+  const tokenName = typeof user?.name === 'string' ? user.name.trim() : '';
+  if (tokenName) return tokenName.slice(0, 60);
+  const em = typeof user?.email === 'string' ? user.email.trim().toLowerCase() : '';
+  if (em && WA_FALLBACK_NAMES.has(em)) return WA_FALLBACK_NAMES.get(em);
+  if (em && em.includes('@')) return em.split('@')[0].slice(0, 40);
+  return 'Staff';
+}
+async function waLookupLegacyUidNames(uidList) {
+  const now = Date.now();
+  const missing = [];
+  for (const uid of uidList) {
+    const c = waUidNameCache.get(uid);
+    if (!c || (now - c.at > 10 * 60 * 1000)) missing.push(uid);
+  }
+  if (missing.length > 0) {
+    try {
+      const resp = await getAuth(app).getUsers(missing.slice(0, 100).map((uid) => ({ uid })));
+      for (const u of (resp.users || [])) {
+        const lbl = waResolveStaffName({ email: u.email, name: u.displayName }, '');
+        waUidNameCache.set(u.uid, { name: lbl, at: now });
+      }
+      for (const nf of (resp.notFound || [])) {
+        if (nf.uid) waUidNameCache.set(nf.uid, { name: '', at: now });
+      }
+    } catch {
+      for (const uid of missing) waUidNameCache.set(uid, { name: '', at: now });
+    }
+  }
 }
 
 async function requireAdmin(req, res, checkRevoked = false) {
@@ -206,6 +249,7 @@ async function requireAdmin(req, res, checkRevoked = false) {
   const snap = await admins.doc(user.uid).get();
   if (snap.exists && snap.get('enabled') === true) {
     user._waViaStaffRole = false;
+    user._waStaffName = waResolveStaffName(user, snap.get('name'));
     return user;
   }
   const email = typeof user.email === 'string' ? user.email.trim().toLowerCase() : '';
@@ -214,6 +258,7 @@ async function requireAdmin(req, res, checkRevoked = false) {
       const info = await v7bReadStaffDocViaCaller(header, email);
       if (info && info.whatsappManage === true) {
         user._waViaStaffRole = true;
+        user._waStaffName = waResolveStaffName(user, info.name);
         return user;
       }
     } catch {
@@ -603,6 +648,38 @@ exports.whatsappInbox = onRequest(adminOptions, async (req, res) => {
     try {
       const user = await requireAdmin(req, res);
       if (!user) return;
+      if (req.body?.action === 'note') {
+        const { phone: nPhone, text: nText, requestId: nReqId } = req.body || {};
+        const cleanNote = typeof nText === 'string' ? nText.trim() : '';
+        if (!isPhone(nPhone) || !cleanNote || cleanNote.length > 2000 || (nReqId !== undefined && (typeof nReqId !== 'string' || !/^[A-Za-z0-9_-]{12,100}$/.test(nReqId)))) {
+          return fail(res, 400, 'INVALID_NOTE_REQUEST');
+        }
+        const operatorName = waResolveStaffName(user);
+        const ref = conversations.doc(nPhone);
+        const noteDocRef = nReqId ? ref.collection('messages').doc(hash('note:' + nReqId)) : ref.collection('messages').doc();
+        const noteOut = await db.runTransaction(async (tx) => {
+          const [permission, conversation, existing] = await Promise.all([
+            user._waViaStaffRole ? Promise.resolve({ exists: true, get: (k) => k === 'enabled' }) : tx.get(admins.doc(user.uid)),
+            tx.get(ref),
+            nReqId ? tx.get(noteDocRef) : Promise.resolve(null),
+          ]);
+          if (!permission.exists || permission.get('enabled') !== true) return { error: 'ADMIN_REQUIRED', code: 403 };
+          if (!conversation.exists) return { error: 'CONVERSATION_NOT_FOUND', code: 404 };
+          if (existing && existing.exists) return { ok: true, id: noteDocRef.id, duplicate: true };
+          tx.set(noteDocRef, {
+            direction: 'note',
+            type: 'note',
+            text: cleanNote,
+            status: null,
+            at: Timestamp.now(),
+            operatorUid: user.uid,
+            operatorName,
+          });
+          return { ok: true, id: noteDocRef.id, operatorName };
+        });
+        if (noteOut.error) return fail(res, noteOut.code, noteOut.error);
+        return res.json(noteOut);
+      }
       const { phone, tag } = req.body || {};
       const cleanTag = tag === null || tag === undefined ? '' : String(tag).trim().toLowerCase();
       if (!isPhone(phone) || !WA_CHAT_TAGS.has(cleanTag)) return fail(res, 400, 'INVALID_TAG_REQUEST');
@@ -657,11 +734,27 @@ exports.whatsappInbox = onRequest(adminOptions, async (req, res) => {
     const conversation = await ref.get();
     const readThrough = unreadState(conversation.data()).incoming;
     const snap = await ref.collection('messages').orderBy('at', 'desc').limit(100).get();
+    const legacyUids = [...new Set(snap.docs.map((d) => {
+      const m = d.data();
+      const u = typeof m.operatorUid === 'string' ? m.operatorUid : '';
+      return (!m.operatorName && ['outgoing', 'note'].includes(m.direction) && u && u !== 'auto_bot' && !u.startsWith('svc:')) ? u : '';
+    }).filter(Boolean))];
+    if (legacyUids.length) await waLookupLegacyUidNames(legacyUids);
     const items = await Promise.all(snap.docs.map(async (d) => {
       const m = d.data();
       const receipt = m.direction === 'outgoing' ? await ref.collection('delivery').doc(d.id).get() : null;
+      const u = typeof m.operatorUid === 'string' ? m.operatorUid : '';
+      let operatorName = '';
+      if (['outgoing', 'note'].includes(m.direction)) {
+        if (typeof m.operatorName === 'string' && m.operatorName.trim()) operatorName = m.operatorName.trim();
+        else if (u === 'auto_bot') operatorName = 'Auto Bot';
+        else if (u.startsWith('svc:')) operatorName = 'Auto Update';
+        else if (m.automatic === true) operatorName = 'Auto Template';
+        else if (u && waUidNameCache.has(u)) operatorName = waUidNameCache.get(u).name || '';
+      }
       return { id: d.id, direction: m.direction, type: m.type, text: m.text,
         at: m.at.toMillis(), status: receipt?.get('status') || m.status || null,
+        ...(operatorName ? { operatorName } : {}),
         ...(['incoming','outgoing'].includes(m.direction) && mediaMatchesKind(m.type,m.media?.mime) && publicMedia(m.media) ? { media: publicMedia(m.media) } : {}) };
     }));
     return res.json({ messages: items.reverse(), readThrough });
@@ -864,12 +957,18 @@ async function requireReplyOperator(req, res) {
     fail(res, 401, 'INVALID_TOKEN'); return null;
   }
   const snap = await admins.doc(user.uid).get();
-  if (snap.exists && snap.get('enabled') === true) return user;
+  if (snap.exists && snap.get('enabled') === true) {
+    user._waStaffName = waResolveStaffName(user, snap.get('name'));
+    return user;
+  }
   const email = typeof user.email === 'string' ? user.email.trim().toLowerCase() : '';
   if (email && email.includes('@')) {
     try {
       const info = await v7bReadStaffDocViaCaller(header, email);
-      if (info && (info.whatsappManage === true || REPLY_STAFF_ROLES.has(info.role))) return user;
+      if (info && (info.whatsappManage === true || REPLY_STAFF_ROLES.has(info.role))) {
+        user._waStaffName = waResolveStaffName(user, info.name);
+        return user;
+      }
     } catch {
       fail(res, 503, 'AUTH_UNAVAILABLE'); return null;
     }
@@ -932,7 +1031,7 @@ exports.whatsappReply = onRequest({ ...adminOptions, secrets: [accessToken] }, a
         const c = await tx.get(ref);
         tx.set(ref.collection('messages').doc(hash(id)), {
           messageId: id, direction: 'outgoing', type: 'text', text: text.trim(),
-          status: 'accepted', at: now, operatorUid: user.uid,
+          status: 'accepted', at: now, operatorUid: user.uid, operatorName: waResolveStaffName(user),
         });
         if (now.toMillis() >= (c.get('lastActivityAt')?.toMillis() || 0)) tx.update(ref, { lastActivityAt: now });
         tx.update(attempt, { status: 'accepted', messageId: id });
@@ -1058,7 +1157,7 @@ exports.whatsappSendMedia = onRequest({ ...adminOptions, memory: '512MiB', concu
     await db.runTransaction(async tx=>{
       const latest=await tx.get(ref);
       tx.set(ref.collection('messages').doc(hash(id)),{messageId:id,direction:'outgoing',type:kind,text:'',
-        status:'accepted',at:now,operatorUid:user.uid,media});
+        status:'accepted',at:now,operatorUid:user.uid,operatorName:waResolveStaffName(user),media});
       if (now.toMillis()>=(latest.get('lastActivityAt')?.toMillis()||0)) tx.update(ref,{lastActivityAt:now});
       tx.update(attempt,{status:'accepted',messageId:id});
     });
@@ -1189,7 +1288,7 @@ exports.whatsappSendTemplate = onRequest({...adminOptions,secrets:[accessToken]}
     await db.runTransaction(async tx=>{
       const latest=await tx.get(ref);
       tx.set(ref.collection('messages').doc(hash(id)),{messageId:id,direction:'outgoing',type:'template',text:templatePreview(template,params),
-        status:'accepted',at:now,operatorUid:user.uid,templateName:template});
+        status:'accepted',at:now,operatorUid:user.uid,operatorName:waResolveStaffName(user),templateName:template});
       if(now.toMillis()>=(latest.get('lastActivityAt')?.toMillis()||0))tx.update(ref,{lastActivityAt:now});
       tx.update(attempt,{status:'accepted',messageId:id});
     });
