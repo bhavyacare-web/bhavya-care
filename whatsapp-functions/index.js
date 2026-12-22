@@ -59,6 +59,37 @@ function unreadState(data) {
 
 // Dedicated database authorization. Create whatsapp_admins/<Firebase Auth UID>
 // with enabled: true for each trusted operator. Missing records deny access.
+async function v7bReadStaffDocViaCaller(authHeader, email) {
+  const em = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (!em || !em.includes('@')) return null;
+  const url = 'https://firestore.googleapis.com/v1/projects/bhavya-care/databases/(default)/documents/admin_roles/' + encodeURIComponent(em);
+  const r = await fetch(url, { headers: { Authorization: authHeader }, redirect: 'error', signal: AbortSignal.timeout(8000) });
+  if (r.status === 404) {
+    return V7B_FALLBACK_SUPER_ADMINS.has(em) ? { role: 'super_admin', whatsappManage: true } : null;
+  }
+  if (!r.ok) throw new Error('ROLE_READ_UNAVAILABLE');
+  const f = (await r.json()).fields || {};
+  const st = String(f.status?.stringValue || 'active').toLowerCase().trim();
+  const role = String(f.role?.stringValue || '').trim();
+  if (st === 'inactive' || !role) return null;
+  const whatsappManage = role === 'super_admin' || f.whatsapp_manage?.booleanValue === true;
+  return { role, whatsappManage };
+}
+
+async function recheckAdminPermissionDoc(user) {
+  try {
+    const snap = await admins.doc(user.uid).get();
+    if (snap.exists && snap.get('enabled') === true) return snap;
+    if (user && user._authHeader && user.email) {
+      const info = await v7bReadStaffDocViaCaller(user._authHeader, user.email);
+      if (info && info.whatsappManage === true) {
+        return { exists: true, get: (k) => k === 'enabled' };
+      }
+    }
+  } catch {}
+  return { exists: false, get: () => null };
+}
+
 async function requireAdmin(req, res, checkRevoked = false) {
   const header = req.get('authorization') || '';
   if (!header.startsWith('Bearer ')) { fail(res, 401, 'AUTH_REQUIRED'); return null; }
@@ -73,11 +104,26 @@ async function requireAdmin(req, res, checkRevoked = false) {
     }
     fail(res, 401, 'INVALID_TOKEN'); return null;
   }
+  user._authHeader = header;
   const snap = await admins.doc(user.uid).get();
-  if (!snap.exists || snap.get('enabled') !== true) {
-    fail(res, 403, 'ADMIN_REQUIRED'); return null;
+  if (snap.exists && snap.get('enabled') === true) {
+    user._waViaStaffRole = false;
+    return user;
   }
-  return user;
+  const email = typeof user.email === 'string' ? user.email.trim().toLowerCase() : '';
+  if (email && email.includes('@')) {
+    try {
+      const info = await v7bReadStaffDocViaCaller(header, email);
+      if (info && info.whatsappManage === true) {
+        user._waViaStaffRole = true;
+        return user;
+      }
+    } catch {
+      fail(res, 503, checkRevoked ? 'MEDIA_AUTH_UNAVAILABLE' : 'AUTH_UNAVAILABLE');
+      return null;
+    }
+  }
+  fail(res, 403, 'ADMIN_REQUIRED'); return null;
 }
 
 // Media bytes and access tokens are never stored in Firestore.
@@ -301,7 +347,7 @@ exports.whatsappUnread = onRequest(adminOptions, async (req, res) => {
     const ref = conversations.doc(phone);
     const decision = await db.runTransaction(async (tx) => {
       // Recheck authorization in the same transaction as the write.
-      const [permission, conversation] = await Promise.all([tx.get(admins.doc(user.uid)), tx.get(ref)]);
+      const [permission, conversation] = await Promise.all([user._waViaStaffRole ? Promise.resolve({ exists: true, get: k => k === 'enabled' }) : tx.get(admins.doc(user.uid)), tx.get(ref)]);
       if (!permission.exists || permission.get('enabled') !== true) return { error: 'ADMIN_REQUIRED', code: 403 };
       if (!conversation.exists) return { error: 'CONVERSATION_NOT_FOUND', code: 404 };
       const state = unreadState(conversation.data());
@@ -437,7 +483,7 @@ exports.whatsappMedia = onRequest({ ...adminOptions, concurrency: 1, secrets: [a
     }
     const bytes = await fetchMedia(record.media);
     // Recheck operator membership before releasing sensitive bytes.
-    const permission = await admins.doc(user.uid).get();
+    const permission = await recheckAdminPermissionDoc(user);
     if (!permission.exists || permission.get('enabled') !== true) return fail(res, 403, 'ADMIN_REQUIRED');
     res.set('Content-Type', record.media.mime);
     res.set('Content-Disposition', 'attachment; filename="' + mediaFilename(record.media.filename, record.media.mime) + '"');
@@ -466,8 +512,8 @@ async function requireReplyOperator(req, res) {
   const email = typeof user.email === 'string' ? user.email.trim().toLowerCase() : '';
   if (email && email.includes('@')) {
     try {
-      const role = await v7bReadRoleViaCaller(header, email);
-      if (role && REPLY_STAFF_ROLES.has(role)) return user;
+      const info = await v7bReadStaffDocViaCaller(header, email);
+      if (info && (info.whatsappManage === true || REPLY_STAFF_ROLES.has(info.role))) return user;
     } catch {
       fail(res, 503, 'AUTH_UNAVAILABLE'); return null;
     }
@@ -591,7 +637,7 @@ exports.whatsappSendMedia = onRequest({ ...adminOptions, memory: '512MiB', concu
     const fingerprint = hash(JSON.stringify(['media-v5', phone, mime, name, text, digest]));
     const ref = conversations.doc(phone), attemptRef = ref.collection('send_requests').doc(hash(requestId));
     const decision = await db.runTransaction(async tx => {
-      const [permission,c,prior] = await Promise.all([tx.get(admins.doc(user.uid)),tx.get(ref),tx.get(attemptRef)]);
+      const [permission,c,prior] = await Promise.all([user._waViaStaffRole ? Promise.resolve({ exists: true, get: k => k === 'enabled' }) : tx.get(admins.doc(user.uid)),tx.get(ref),tx.get(attemptRef)]);
       if (!permission.exists || permission.get('enabled') !== true) return { denied: 'ADMIN_REQUIRED', code: 403 };
       if (prior.exists) return { duplicate:true, same:prior.get('fingerprint')===fingerprint, status:prior.get('status') };
       const denied = sendEligibility(c);
@@ -623,7 +669,7 @@ exports.whatsappSendMedia = onRequest({ ...adminOptions, memory: '512MiB', concu
       return fail(res,502,'MEDIA_UPLOAD_FAILED');
     }
     // Recheck permission and the 24-hour window immediately before sending.
-    const [permission,c]=await Promise.all([admins.doc(user.uid).get(),ref.get()]);
+    const [permission,c]=await Promise.all([recheckAdminPermissionDoc(user),ref.get()]);
     if (!permission.exists || permission.get('enabled')!==true) {
       await attempt.update({status:'rejected'});return fail(res,403,'ADMIN_REQUIRED');
     }
@@ -746,7 +792,7 @@ exports.whatsappSendTemplate = onRequest({...adminOptions,secrets:[accessToken]}
     const key=hash(JSON.stringify(['template-v6b',phone,template,params]));
     const attemptRef=ref.collection('send_requests').doc(key);
     const decision=await db.runTransaction(async tx=>{
-      const [permission,c,prior,pref]=await Promise.all([tx.get(admins.doc(user.uid)),tx.get(ref),tx.get(attemptRef),tx.get(waConsents.doc(phone))]);
+      const [permission,c,prior,pref]=await Promise.all([user._waViaStaffRole ? Promise.resolve({ exists: true, get: k => k === 'enabled' }) : tx.get(admins.doc(user.uid)),tx.get(ref),tx.get(attemptRef),tx.get(waConsents.doc(phone))]);
       if(pref.exists && pref.get('enabled')===false)return {error:'NOT_CONTACTABLE',code:409};
       if(!permission.exists||permission.get('enabled')!==true)return {error:'ADMIN_REQUIRED',code:403};
       if(!c.exists||c.get('optedOut')===true)return {error:'NOT_CONTACTABLE',code:409};
@@ -760,7 +806,7 @@ exports.whatsappSendTemplate = onRequest({...adminOptions,secrets:[accessToken]}
       return fail(res,409,'TEMPLATE_OUTCOME_UNKNOWN');
     }
     attempt=attemptRef;
-    const [permission,c,pref]=await Promise.all([admins.doc(user.uid).get(),ref.get(),waConsents.doc(phone).get()]);
+    const [permission,c,pref]=await Promise.all([recheckAdminPermissionDoc(user),ref.get(),waConsents.doc(phone).get()]);
     if(pref.exists && pref.get('enabled')===false){await attempt.update({status:'rejected'});return fail(res,409,'NOT_CONTACTABLE');}
     if(!permission.exists||permission.get('enabled')!==true){await attempt.update({status:'rejected'});return fail(res,403,'ADMIN_REQUIRED');}
     if(!c.exists||c.get('optedOut')===true){await attempt.update({status:'rejected'});return fail(res,409,'NOT_CONTACTABLE');}
