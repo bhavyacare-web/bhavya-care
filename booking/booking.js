@@ -485,6 +485,227 @@ let finalBill = {
 let labSlots = {};
 let renderedLabClusters = [];
 
+
+// =======================================================
+// PHASE 3 HELPERS: SEARCH-MISS CTA, ADDRESS CARD DETAIL & PRE-TEST PREP GUIDE
+// =======================================================
+let lastComputedCartPrepSummary = null;
+
+function buildBookingSearchMissHtml(query) {
+    const cleanQ = String(query || "").trim();
+    const title = cleanQ
+        ? `No matching tests or packages found for "${escapeHtml(cleanQ)}".`
+        : "No tests or packages found.";
+    const waText = cleanQ
+        ? `Hi Bhavya Diagnostics, I could not find "${cleanQ}" online. I want to share my prescription for booking.`
+        : "Hi Bhavya Diagnostics, I want to share my prescription for test booking.";
+    const waHref = "https://wa.me/918950112467?text=" + encodeURIComponent(waText);
+    return `<div class="bhv-search-miss-box">
+        <div class="bhv-search-miss-title">${title}</div>
+        <div class="bhv-search-miss-sub">Share your doctor's prescription and our team will add the exact tests for you.</div>
+        <div class="bhv-search-miss-actions">
+            <a href="../prescription.html" class="bhv-miss-btn rx"><i class="fas fa-file-upload"></i> Upload Prescription</a>
+            <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="bhv-miss-btn wa"><i class="fab fa-whatsapp"></i> WhatsApp Prescription</a>
+        </div>
+    </div>`;
+}
+
+function formatCheckoutFullAddressLine(addr) {
+    if (!addr) return "";
+    const parts = [];
+    const seen = new Set();
+    const pushUnique = (val) => {
+        const s = String(val || "").trim();
+        if (!s) return;
+        const low = s.toLowerCase();
+        if (seen.has(low)) return;
+        if (parts.some(p => p.toLowerCase().includes(low))) return;
+        seen.add(low);
+        parts.push(s);
+    };
+    pushUnique(addr.address_line || addr.full_address);
+    pushUnique(addr.area);
+    pushUnique(addr.city || "Bahadurgarh");
+    const base = parts.join(", ");
+    const pin = String(addr.pincode || "").trim();
+    if (pin && !base.includes(pin)) {
+        return base ? `${base} - ${pin}` : pin;
+    }
+    return base;
+}
+
+function formatCheckoutCompactAddressPill(addr) {
+    if (!addr) return "Add Address";
+    const lbl = String(addr.label || "Home").trim();
+    const full = formatCheckoutFullAddressLine(addr);
+    const shortFull = full.length > 44 ? full.slice(0, 42).trim() + "…" : full;
+    return shortFull ? `${lbl} • ${shortFull}` : lbl;
+}
+
+function updateStep3AddressPreviewCard(addr, opts = {}) {
+    const box = document.getElementById("accStep3AddressPreview");
+    if (!box) return;
+    if (opts.campActive) {
+        const campName = String(opts.campArea || "Health Camp Desk").trim();
+        box.innerHTML = `<div class="acc-addr-preview-main">
+            <div class="acc-addr-preview-title"><i class="fas fa-campground" style="color:#059669;"></i> Health Camp Visit &bull; ${escapeHtml(campName)}</div>
+            <div class="acc-addr-preview-line">Sample will be collected at the Health Camp Desk.</div>
+        </div><span class="acc-addr-preview-edit">View</span>`;
+        box.style.display = "flex";
+        return;
+    }
+    if (opts.isCenter) {
+        box.innerHTML = `<div class="acc-addr-preview-main">
+            <div class="acc-addr-preview-title"><i class="fas fa-hospital" style="color:#0284c7;"></i> Centre Visit &bull; Bhavya Diagnostics Centre</div>
+            <div class="acc-addr-preview-line">Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Haryana - 124507</div>
+        </div><span class="acc-addr-preview-edit">Change</span>`;
+        box.style.display = "flex";
+        return;
+    }
+    if (!addr) {
+        box.style.display = "none";
+        box.innerHTML = "";
+        return;
+    }
+    const fullLine = formatCheckoutFullAddressLine(addr);
+    const hasGps = !!(addr.lat && addr.lng) || !!addr.map_link;
+    const gpsTag = hasGps ? '<span class="saved-addr-gps-pill"><i class="fas fa-map-pin"></i> GPS Saved</span>' : '';
+    box.innerHTML = `<div class="acc-addr-preview-main">
+        <div class="acc-addr-preview-title"><i class="fas fa-map-marker-alt" style="color:#059669;"></i> ${escapeHtml(addr.label || "Home")} Collection Address ${gpsTag}</div>
+        <div class="acc-addr-preview-line">${escapeHtml(fullLine)}</div>
+    </div><span class="acc-addr-preview-edit">Change</span>`;
+    box.style.display = "flex";
+}
+
+function parseReportingRank(rawStr) {
+    const s = String(rawStr || "").trim();
+    if (!s) return { rank: -1, label: "" };
+    const low = s.toLowerCase();
+    if (low.includes("same day")) return { rank: 0, label: s };
+    if (low.includes("next day")) return { rank: 1, label: s };
+    const m = low.match(/(d+)s*(?:st|nd|rd|th)?s*(?:workings*)?day/);
+    if (m) return { rank: Math.max(1, Number(m[1])), label: s };
+    if (low.includes("working day")) return { rank: 1, label: s };
+    return { rank: 50, label: s };
+}
+
+function computeCartPreparationSummary(items, catalogList) {
+    const list = Array.isArray(items) ? items : [];
+    const cat = Array.isArray(catalogList) ? catalogList : [];
+    if (list.length === 0) return null;
+
+    const strictFasting = [];
+    const preferredFasting = [];
+    const specialNotes = [];
+    let strictestHours = 0;
+    let strictestFastingText = "";
+    let earliestRep = null;
+    let latestRep = null;
+
+    for (const item of list) {
+        if (!item) continue;
+        const sid = String(item.service_id || "").trim();
+        const live = cat.find(s => String(s.service_id || "").trim() === sid) || item;
+        const name = String(item.service_name || live.service_name || "Test").trim();
+        const fRaw = String(live.fasting || item.fasting || "").trim();
+        const fLow = fRaw.toLowerCase();
+
+        if (fRaw) {
+            if (fLow.startsWith("required")) {
+                strictFasting.push({ name, text: fRaw });
+                const hrsMatch = fLow.match(/(d+)s*tos*(d+)s*hour/);
+                const maxHrs = hrsMatch ? Number(hrsMatch[2]) : 12;
+                if (maxHrs >= strictestHours) {
+                    strictestHours = maxHrs;
+                    strictestFastingText = fRaw;
+                }
+            } else if (fLow.startsWith("preferred")) {
+                preferredFasting.push({ name, text: fRaw });
+            } else if (!/^not required$/i.test(fRaw)) {
+                specialNotes.push({ name, text: fRaw });
+            }
+        }
+
+        const rRaw = String(live.reporting_time || item.reporting_time || "").trim();
+        const parsedRep = parseReportingRank(rRaw);
+        if (parsedRep.rank >= 0) {
+            if (!earliestRep || parsedRep.rank < earliestRep.rank) earliestRep = parsedRep;
+            if (!latestRep || parsedRep.rank > latestRep.rank) latestRep = parsedRep;
+        }
+    }
+
+    let fastingLevel = "none";
+    let fastingHeadline = "No fasting required — you may eat and drink normally before sample collection.";
+    let fastingTestNames = [];
+
+    if (strictFasting.length > 0) {
+        fastingLevel = "required";
+        fastingHeadline = strictestFastingText || "10 to 12 Hours Overnight Fasting Required (plain water allowed).";
+        fastingTestNames = strictFasting.map(x => x.name);
+    } else if (preferredFasting.length > 0) {
+        fastingLevel = "preferred";
+        fastingHeadline = preferredFasting[0].text || "8 to 10 Hours Morning Fasting Recommended.";
+        fastingTestNames = preferredFasting.map(x => x.name);
+    }
+
+    let reportTimeSummary = "Same Day / As per lab schedule";
+    if (earliestRep && latestRep) {
+        reportTimeSummary = earliestRep.label === latestRep.label
+            ? earliestRep.label
+            : `Starts ${earliestRep.label} (full report by ${latestRep.label})`;
+    }
+
+    return {
+        fastingLevel,
+        fastingHeadline,
+        fastingTestNames,
+        specialNotes,
+        reportTimeSummary
+    };
+}
+
+function buildPrepGuideInnerHtml(prep) {
+    if (!prep) return "";
+    const badgeTxt = prep.fastingLevel === "required"
+        ? "Fasting Required"
+        : (prep.fastingLevel === "preferred" ? "Fasting Preferred" : "No Fasting Needed");
+    const fIcon = prep.fastingLevel === "required"
+        ? '<i class="fas fa-utensils" style="color:#d97706;"></i>'
+        : (prep.fastingLevel === "preferred"
+            ? '<i class="fas fa-clock" style="color:#0284c7;"></i>'
+            : '<i class="fas fa-check-circle" style="color:#059669;"></i>');
+    const testsHint = prep.fastingTestNames.length > 0
+        ? ` <span style="color:#64748b; font-weight:700;">(${escapeHtml(prep.fastingTestNames.slice(0, 3).join(", "))}${prep.fastingTestNames.length > 3 ? " +" + (prep.fastingTestNames.length - 3) + " more" : ""})</span>`
+        : "";
+    const specialHtml = prep.specialNotes.slice(0, 3).map(n =>
+        `<li><i class="fas fa-info-circle" style="color:#0284c7;"></i><span><strong>${escapeHtml(n.name)}:</strong> ${escapeHtml(n.text)}</span></li>`
+    ).join("");
+    return `<div class="bhv-prep-head">
+            <span><i class="fas fa-clipboard-check" style="color:${prep.fastingLevel === "required" ? "#d97706" : "#0284c7"};"></i> Pre-Test Preparation &amp; Report Guide</span>
+            <span class="bhv-prep-badge">${badgeTxt}</span>
+        </div>
+        <ul class="bhv-prep-list">
+            <li>${fIcon}<span><strong>Fasting:</strong> ${escapeHtml(prep.fastingHeadline)}${testsHint}</span></li>
+            ${specialHtml}
+            <li><i class="fas fa-file-medical-alt" style="color:#059669;"></i><span><strong>Estimated Report Time:</strong> ${escapeHtml(prep.reportTimeSummary)}</span></li>
+        </ul>`;
+}
+
+function renderCartPreparationGuide() {
+    const box = document.getElementById("cartPrepGuideBox");
+    const prep = computeCartPreparationSummary(cart, allServices);
+    if (prep) lastComputedCartPrepSummary = prep;
+    if (!box) return;
+    if (!prep) {
+        box.style.display = "none";
+        box.innerHTML = "";
+        return;
+    }
+    box.className = "bhv-prep-guide-card" + (prep.fastingLevel === "required" ? " fasting-required" : "");
+    box.innerHTML = buildPrepGuideInnerHtml(prep);
+    box.style.display = "block";
+}
+
 // =======================================================
 // 3. HEADER PINCODE CHECKER ("YOUR PINCODE")
 // =======================================================
@@ -1316,7 +1537,10 @@ function ensureFirstAddressPreselected() {
 
         const sum3 = document.getElementById("accSum3");
         if (sum3 && selectedFulfillmentGlobal !== "center") {
-            sum3.innerText = `${firstOrSelected.label || "Home"} • ${firstOrSelected.area || firstOrSelected.pincode}`;
+            sum3.innerText = formatCheckoutCompactAddressPill(firstOrSelected);
+        }
+        if (selectedFulfillmentGlobal !== "center") {
+            updateStep3AddressPreviewCard(firstOrSelected, { campActive: !!(isCampBookingMode && campConfig && campConfig.active), campArea: campConfig?.area_name });
         }
     }
     return firstOrSelected;
@@ -1915,7 +2139,7 @@ function handleAutoSuggest() {
     const { tests: matchingTests, pkgs: matchingPackages } = buildSmartTestAndRelatedPackagesMatches(pool, query);
 
     if (matchingTests.length === 0 && matchingPackages.length === 0) {
-        suggestBox.innerHTML = `<div style="padding:14px; text-align:center; color:#64748b; font-size:13px; font-weight:600;">No matching tests or packages for "${escapeHtml(query)}".</div>`;
+        suggestBox.innerHTML = buildBookingSearchMissHtml(query);
         suggestBox.style.display = "block";
         filterServices();
         return;
@@ -2066,7 +2290,7 @@ function handleOverlayCartSearchInput() {
         const { tests: matchingTests, pkgs: matchingPackages } = buildSmartTestAndRelatedPackagesMatches(pool, query);
 
         if (matchingTests.length === 0 && matchingPackages.length === 0) {
-            box.innerHTML = `<div style="padding:18px; text-align:center; color:#64748b; font-size:13px; font-weight:600;">No matching tests or packages for "${escapeHtml(query)}".</div>`;
+            box.innerHTML = buildBookingSearchMissHtml(query);
             return;
         }
 
@@ -2157,7 +2381,7 @@ function renderServices(searchQuery = "") {
     }
 
     if (filtered.length === 0) {
-        container.innerHTML = "<div style='text-align:center; padding:40px; grid-column:1/-1;'><i class='fas fa-search' style='font-size:28px; color:#cbd5e1; margin-bottom:12px;'></i><br><span style='color:var(--text-muted); font-weight:600;'>No tests or packages found.</span></div>";
+        container.innerHTML = "<div style='grid-column:1/-1; padding:12px 0;'>" + buildBookingSearchMissHtml(searchQuery) + "</div>";
         return;
     }
 
@@ -3363,21 +3587,24 @@ function renderSavedAddressesList() {
             : `<span style="background:#fef3c7; color:#92400e; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;">Centre Visit Only</span>`;
 
         const safeId = escapeHtml(addr.id).replace(/'/g, "\\'");
-        const lineText = addr.address_line || addr.full_address || addr.area || "";
+        const fullAddrDisplay = formatCheckoutFullAddressLine(addr);
+        const hasGps = !!(addr.lat && addr.lng) || !!addr.map_link;
+        const gpsBadge = hasGps
+            ? `<span class="saved-addr-gps-pill"><i class="fas fa-map-pin"></i> GPS Pinned</span>`
+            : `<span><i class="fas fa-map-marker-alt" style="color:#94a3b8;"></i> Pincode: ${escapeHtml(addr.pincode || "-")}</span>`;
 
         html += `
             <div class="saved-item-card ${isSel ? "selected" : ""}" onclick="selectSavedAddress('${safeId}')">
                 <div style="display:flex; align-items:flex-start; gap:10px; min-width:0; flex:1;">
                     <span class="saved-radio-dot" style="margin-top:2px;">${isSel ? "✓" : ""}</span>
-                    <div style="min-width:0;">
+                    <div style="min-width:0; flex:1;">
                         <div style="font-size:13.5px; font-weight:800; color:var(--text-main); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                             <span>${escapeHtml(addr.label || "Home")} • ${escapeHtml(addr.area || addr.city)}</span>
                             ${primaryTag}
                             ${pinBadge}
                         </div>
-                        <div style="font-size:11.5px; color:var(--text-muted); font-weight:600; margin-top:2px; line-height:1.4;">
-                            ${escapeHtml(lineText)}${addr.area && !lineText.includes(addr.area) ? ", " + escapeHtml(addr.area) : ""}, ${escapeHtml(addr.city)} - <b>${escapeHtml(addr.pincode)}</b>
-                        </div>
+                        <div class="saved-addr-detail">${escapeHtml(fullAddrDisplay)}</div>
+                        <div class="saved-addr-meta">${gpsBadge}</div>
                     </div>
                 </div>
                 <button type="button" onclick="event.stopPropagation(); editBookingAddress('${safeId}');" title="Edit Address" style="background:#eff6ff; color:var(--primary); border:1px solid #bfdbfe; padding:6px 10px; border-radius:8px; font-size:11.5px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:4px; flex-shrink:0;">
@@ -3650,7 +3877,8 @@ function confirmStep3Address() {
         bookingData.address = BHAVYA_CENTRE_ADDRESS;
         forceShowPatientAddressBox = false;
         document.getElementById("accStep3").classList.add("done");
-        document.getElementById("accSum3").innerText = campActive
+        updateStep3AddressPreviewCard(null, { campActive: !!campActive, campArea: campConfig?.area_name, isCenter: !campActive });
+            document.getElementById("accSum3").innerText = campActive
             ? `Health Camp • ${campConfig.area_name || "Camp"}`
             : "Centre Visit • Main Jhajjar Road";
     } else {
@@ -3676,7 +3904,8 @@ function confirmStep3Address() {
         bookingData.map_link = addr.map_link || "";
 
         document.getElementById("accStep3").classList.add("done");
-        document.getElementById("accSum3").innerText = `${addr.label || "Home"} • ${addr.area || effPin}`;
+        document.getElementById("accSum3").innerText = formatCheckoutCompactAddressPill(addr);
+            updateStep3AddressPreviewCard(addr, { campActive: false, isCenter: false });
     }
 
     initDefaultStep4DateSlots();
@@ -4305,6 +4534,7 @@ function renderSelectedPackagesSection() {
     });
 
     listContainer.innerHTML = html;
+    renderCartPreparationGuide();
 }
 
 function removeCartItem(originalIndex) {
@@ -5375,6 +5605,17 @@ async function v8mSaveBooking() {
         const summary = document.getElementById("v8mReceipt");
         if (summary) summary.textContent = v8mVisit(campActive,isCentreMode) + " · Collection ₹" + visitFee +
             (finalNetPayable > 0 ? " · Payment due ₹"+finalNetPayable : " · No balance due");
+        const prepForModal = (cart.length > 0 ? computeCartPreparationSummary(cart, allServices) : null) || lastComputedCartPrepSummary;
+        const bsPrepBox = document.getElementById("bsPrepGuideBox");
+        if (bsPrepBox) {
+            if (prepForModal) {
+                bsPrepBox.className = "bhv-prep-guide-card" + (prepForModal.fastingLevel === "required" ? " fasting-required" : "");
+                bsPrepBox.innerHTML = buildPrepGuideInnerHtml(prepForModal);
+                bsPrepBox.style.display = "block";
+            } else {
+                bsPrepBox.style.display = "none";
+            }
+        }
         const campWarnBox = document.getElementById("bsCampWarningBox");
         if (campWarnBox) campWarnBox.style.display = campActive ? "block" : "none";
 
