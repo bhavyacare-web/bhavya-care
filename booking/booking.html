@@ -996,6 +996,147 @@ button:disabled{cursor:not-allowed}
 .desc-preview ul{font-size:13px;line-height:1.55}
 @media(max-width:400px){#confirmBtn{padding:12px 13px;font-size:14px}.checkout-container{padding-bottom:150px}}
 </style>
+<style id="phase3BookingStyles">
+    .bhv-trust-strip {
+        margin: 0 0 12px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 6px 12px;
+        padding: 8px 12px;
+        background: #f0f9ff;
+        border: 1px solid #bae6fd;
+        border-radius: 12px;
+    }
+    .bhv-trust-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 12px;
+        font-weight: 800;
+        color: #0f3b5c;
+        white-space: nowrap;
+    }
+    .bhv-trust-pill i { color: #059669; font-size: 13px; }
+    .bhv-trust-dot { color: #94a3b8; font-weight: 900; }
+    @media (max-width: 600px) {
+        .bhv-trust-strip { padding: 7px 9px; gap: 5px 9px; }
+        .bhv-trust-pill { font-size: 11.2px; }
+        .bhv-trust-dot { display: none; }
+    }
+
+    /* Checkout Step 3 Enhanced Address Visibility */
+    #accStep3 .acc-summary-pill {
+        max-width: 66%;
+        white-space: normal;
+        text-align: right;
+        line-height: 1.3;
+        font-size: 11.5px;
+    }
+    .acc-addr-preview-bar {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 14px 12px;
+        background: #f8fbff;
+        border-top: 1px dashed #cbd5e1;
+        cursor: pointer;
+        font-size: 12.5px;
+        color: #1e293b;
+        line-height: 1.45;
+    }
+    .acc-addr-preview-bar:hover { background: #eff6ff; }
+    #accStep3.active .acc-addr-preview-bar { display: none !important; }
+    .acc-addr-preview-main { flex: 1; min-width: 0; }
+    .acc-addr-preview-title { font-weight: 800; color: #0f172a; font-size: 12.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .acc-addr-preview-line { font-weight: 600; color: #334155; margin-top: 3px; word-break: break-word; }
+    .acc-addr-preview-edit { font-size: 11.5px; font-weight: 800; color: #0759b8; background: #e0f2fe; border: 1px solid #bae6fd; padding: 4px 9px; border-radius: 8px; flex-shrink: 0; white-space: nowrap; }
+    .saved-addr-detail { font-size: 12.5px; color: #334155; font-weight: 600; margin-top: 4px; line-height: 1.48; word-break: break-word; }
+    .saved-addr-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 5px; font-size: 11px; font-weight: 700; color: #475569; }
+    .saved-addr-gps-pill { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800; }
+
+    /* Search-Miss Prescription CTA */
+    .bhv-search-miss-box {
+        padding: 18px 14px;
+        text-align: center;
+        background: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        border-radius: 14px;
+    }
+    .bhv-search-miss-title { font-size: 13.5px; font-weight: 800; color: #1e293b; margin-bottom: 4px; }
+    .bhv-search-miss-sub { font-size: 12px; font-weight: 600; color: #64748b; margin-bottom: 12px; line-height: 1.45; }
+    .bhv-search-miss-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .bhv-miss-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 9px 14px;
+        border-radius: 10px;
+        font-size: 12.5px;
+        font-weight: 800;
+        text-decoration: none;
+        cursor: pointer;
+        border: none;
+    }
+    .bhv-miss-btn.rx { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .bhv-miss-btn.wa { background: #059669; color: #ffffff; }
+
+    /* Pre-Test Preparation & Report Guide */
+    .bhv-prep-guide-card {
+        background: #ffffff;
+        border: 1.5px solid #bae6fd;
+        border-left: 4px solid #0284c7;
+        border-radius: 14px;
+        padding: 13px 15px;
+        margin: 0 0 14px;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    }
+    .bhv-prep-guide-card.fasting-required {
+        background: #fffbeb;
+        border-color: #fcd34d;
+        border-left-color: #d97706;
+    }
+    .bhv-prep-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 8px;
+        font-size: 13.5px;
+        font-weight: 800;
+        color: #0f172a;
+    }
+    .bhv-prep-badge {
+        font-size: 10.5px;
+        font-weight: 800;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #e0f2fe;
+        color: #0369a1;
+        white-space: nowrap;
+    }
+    .bhv-prep-guide-card.fasting-required .bhv-prep-badge {
+        background: #fef3c7;
+        color: #92400e;
+        border: 1px solid #fde68a;
+    }
+    .bhv-prep-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 6px;
+        font-size: 12.5px;
+        color: #334155;
+        font-weight: 600;
+        line-height: 1.45;
+    }
+    .bhv-prep-list li { display: flex; align-items: flex-start; gap: 8px; }
+    .bhv-prep-list li i { margin-top: 3px; flex-shrink: 0; }
+</style>
 </head>
 <body>
 
@@ -1062,6 +1203,14 @@ button:disabled{cursor:not-allowed}
         <span class="search-icon" aria-hidden="true"><i class="fas fa-search"></i></span>
         <input type="search" id="searchInput" class="notranslate" aria-label="Search blood tests, health packages, ECG or PFT" placeholder="Search CBC, Thyroid, Vitamin D3, Full Body Package..." onkeyup="handleAutoSuggest()" onfocus="handleAutoSuggest()">
         <div id="autoSuggestBox"></div>
+      </div>
+
+      <div class="bhv-trust-strip" aria-label="Bhavya Diagnostics Trust Highlights">
+        <span class="bhv-trust-pill"><i class="fas fa-award"></i> NABL Partner Labs</span>
+        <span class="bhv-trust-dot" aria-hidden="true">&bull;</span>
+        <span class="bhv-trust-pill"><i class="fas fa-shield-alt"></i> Zero Doctor Commission</span>
+        <span class="bhv-trust-dot" aria-hidden="true">&bull;</span>
+        <span class="bhv-trust-pill"><i class="fas fa-home"></i> Free Home Collection Available</span>
       </div>
 
       <!-- HEALTH & ORGAN QUICK FILTER CHIPS -->
@@ -1366,6 +1515,7 @@ button:disabled{cursor:not-allowed}
               </div>
               <span class="acc-summary-pill" id="accSum3">1st Address Ready</span>
             </div>
+            <div id="accStep3AddressPreview" class="acc-addr-preview-bar" onclick="toggleAccordionStep(3)" style="display:none;"></div>
 
             <div class="acc-body" id="accBody3">
               <div id="step3CollectionModeBox"></div>
@@ -1607,6 +1757,9 @@ button:disabled{cursor:not-allowed}
             <div id="selectedPackagesCardsList"></div>
           </div>
 
+          <!-- AUTOMATIC PRE-TEST PREPARATION & REPORT GUIDE -->
+          <div id="cartPrepGuideBox" class="bhv-prep-guide-card" style="display:none;"></div>
+
           <!-- ===================================================== -->
           <!-- RATE & DISCOUNT SUMMARY                               -->
           <!-- ===================================================== -->
@@ -1763,6 +1916,7 @@ button:disabled{cursor:not-allowed}
       </p>
 
       <div id="v8mReceipt" role="status" style="font-size:13px;line-height:1.6;color:#154c71;background:#eef6fc;padding:10px;border-radius:10px;margin-bottom:12px"></div>
+      <div id="bsPrepGuideBox" class="bhv-prep-guide-card" style="display:none; text-align:left; margin-bottom:12px;"></div>
       <div id="bsCampWarningBox" class="notranslate" style="display: none; background: #fffbeb; border: 1.5px solid #f59e0b; color: #92400e; padding: 11px 13px; border-radius: 12px; font-size: 12.5px; font-weight: 700; line-height: 1.5; margin-bottom: 14px; text-align: left;">
         <i class="fas fa-exclamation-triangle" style="color: #d97706;"></i>
         Payment must be made at the camp only. Home collection will not be available. VIP membership will be activated only after visiting the camp.
