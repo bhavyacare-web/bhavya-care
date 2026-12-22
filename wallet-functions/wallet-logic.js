@@ -1,7 +1,7 @@
 'use strict';
 
 const DEFAULT_BASIC_DAILY_CAP = 50;
-const DEFAULT_VIP_DAILY_CAP = 200;
+const DEFAULT_VIP_DAILY_CAP = 100;
 const MAX_CONFIG_CAP = 1000;
 const MAX_REF_BONUS = 500;
 const MAX_VIP_REF_BONUS = 1000;
