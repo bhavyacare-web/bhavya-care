@@ -791,6 +791,33 @@ table.responsive-table td small{line-height:1.45}
     .wk-final-bar { display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border: 1.5px solid #6ee7b7; padding: 12px 15px; border-radius: 12px; margin-top: 10px; }
     @media (max-width: 540px) { .wk-mode-pills { grid-template-columns: 1fr; } }
 </style>
+<style id="pnlAuditFixStyles">
+    .pnl-extra-strip {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+        margin: -6px 0 18px;
+    }
+    .pnl-mini-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 11px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+    .pnl-mini-card small { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px; color: #475569; }
+    .pnl-mini-card strong { font-size: 19px; font-weight: 900; line-height: 1.2; }
+    .pnl-mini-card span { font-size: 11px; font-weight: 600; color: #64748b; }
+    .pnl-mini-card.due { border-left: 4px solid #f59e0b; background: #fffbeb; }
+    .pnl-mini-card.due strong { color: #b45309; }
+    .pnl-mini-card.payout { border-left: 4px solid #0ea5e9; background: #f0f9ff; }
+    .pnl-mini-card.payout strong { color: #0369a1; }
+    .pnl-mini-card.refund { border-left: 4px solid #ef4444; background: #fef2f2; }
+    .pnl-mini-card.refund strong { color: #b91c1c; }
+</style>
 </head>
 <body>
 
@@ -1541,7 +1568,25 @@ table.responsive-table td small{line-height:1.45}
                     <div class="kpi-card" id="pnlNetCard" style="border-left: 4px solid var(--success); background: #f0fdf4;">
                         <div class="kpi-label">Net Profit / Loss</div>
                         <div class="kpi-val" style="color:var(--success);">₹<span id="pnlNetProfit">0</span></div>
-                        <div class="kpi-sub" id="pnlNetStatus">Net Profit after all costs</div>
+                        <div class="kpi-sub" id="pnlNetStatus">Paid Revenue − (B2B + Expenses + Payouts)</div>
+                    </div>
+                </div>
+
+                <div class="pnl-extra-strip" id="pnlAuditStrip">
+                    <div class="pnl-mini-card due">
+                        <small>Pending Due (Not in Revenue)</small>
+                        <strong id="pnlPendingDue">₹0</strong>
+                        <span id="pnlPendingDueMeta">0 orders awaiting payment</span>
+                    </div>
+                    <div class="pnl-mini-card payout">
+                        <small>Wallet Payouts Paid (Outflow)</small>
+                        <strong id="pnlWalletPayouts">₹0</strong>
+                        <span id="pnlWalletPayoutsMeta">0 payouts transferred • Do not re-add in Expenses</span>
+                    </div>
+                    <div class="pnl-mini-card refund">
+                        <small>Excluded Refund / Review Orders</small>
+                        <strong id="pnlRefundedExcluded">0</strong>
+                        <span id="pnlRefundedExcludedMeta">₹0 excluded from revenue</span>
                     </div>
                 </div>
 
