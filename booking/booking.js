@@ -5055,7 +5055,7 @@ function calculateFinalBill() {
         if (dailyHintEl) dailyHintEl.style.display = "none";
     } else {
         if (walletCb) walletCb.disabled = campActive;
-        const dailyWalletCap = orderIsVip ? Number(appRules.vip_max_wallet_use || 200) : Number(appRules.basic_max_wallet_use || 50);
+        const dailyWalletCap = orderIsVip ? Number(appRules.vip_max_wallet_use || 100) : Number(appRules.basic_max_wallet_use || 50);
         const remainingDailyWallet = Math.max(0, dailyWalletCap - walletUsedToday);
         updateDailyWalletHintNote(dailyWalletCap, remainingDailyWallet);
         if (walletCb && walletCb.checked) {
