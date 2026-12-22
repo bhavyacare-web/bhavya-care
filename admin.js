@@ -1,3 +1,33 @@
+
+const WALLET_OPS_ENDPOINT = "https://asia-south1-bhavya-care.cloudfunctions.net/walletOps";
+async function bhavyaCallWalletOps(payload) {
+    const user = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
+    if (!user) throw new Error("Please login to use wallet balance.");
+    const token = await user.getIdToken();
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 15000);
+    try {
+        const res = await fetch(WALLET_OPS_ENDPOINT, {
+            method: "POST",
+            cache: "no-store",
+            credentials: "omit",
+            signal: ctl.signal,
+            headers: {
+                Authorization: "Bearer " + token,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.ok !== true) {
+            throw new Error(data.message || data.error || "Wallet service unavailable.");
+        }
+        return data;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 // =======================================================
 // BHAVYA DIAGNOSTICS - ADMIN & OPERATIONS PANEL ENGINE
 // Part 1 of 3: Sections 1 to 6
@@ -1691,36 +1721,26 @@ async function submitAdminCancelBooking() {
             status: "Cancelled",
             cancel_reason: reason,
             cancelled_by: `${currentStaff.name} (${currentStaff.email})`,
-            wallet_refunded: true,
             cancelled_at: firebase.firestore.FieldValue.serverTimestamp(),
             updated_at: firebase.firestore.FieldValue.serverTimestamp()
         });
 
         let refundedAmt = 0;
+        if (order.uid && Number(order.wallet_used ?? order.wallet_discount ?? 0) > 0 && !order.wallet_refunded) {
+            try {
+                const rfRes = await bhavyaCallWalletOps({ action: "refund_booking", orderId: docId });
+                refundedAmt = Number(rfRes.refunded || 0);
+            } catch (rfErr) {
+                console.warn("Server refund warning:", rfErr.message);
+                showAdminToast("Order cancelled, but wallet refund needs retry: " + rfErr.message, "error");
+            }
+        }
         if (order.uid) {
             const pRef = db.collection("patients").doc(order.uid);
             const pSnap = await pRef.get();
             if (pSnap.exists) {
                 const pData = pSnap.data();
                 const updates = {};
-
-                const walletUsedAmt = Number(order.wallet_used ?? order.wallet_discount ?? 0);
-                if (walletUsedAmt > 0 && !order.wallet_refunded) {
-                    const curBal = Number(pData.current_wallet_balance ?? pData.wallet_balance ?? 0);
-                    updates.current_wallet_balance = curBal + walletUsedAmt;
-                    updates.wallet_balance = curBal + walletUsedAmt;
-                    refundedAmt = walletUsedAmt;
-
-                    await db.collection("wallet_transactions").add({
-                        uid: order.uid,
-                        user_id: pData.user_id || order.uid,
-                        type: "credit",
-                        amount: walletUsedAmt,
-                        description: `Refund: Order #${order.order_id || docId} Cancelled by Admin`,
-                        reference: order.order_id || docId,
-                        created_at: firebase.firestore.FieldValue.serverTimestamp()
-                    });
-                }
 
                 const items = Array.isArray(order.cart_items) ? order.cart_items : [];
                 const membersTotal = Number(pData.vip_member_count || (Array.isArray(pData.vipMembers) ? pData.vipMembers.length : 1) || 1);
@@ -2078,43 +2098,6 @@ async function submitOrderReport() {
 
         let refCreditedNow = false;
         const refBonusAmt = Number(order.referral_bonus_amount || sheetRules.referral_bonus || 50);
-        if (order.referral_code && order.referrer_uid && !order.referral_bonus_credited && refBonusAmt > 0 && order.referrer_uid !== order.uid) {
-            try {
-                const rRef = db.collection("patients").doc(order.referrer_uid);
-                const rSnap = await rRef.get();
-                if (rSnap.exists) {
-                    const rData = rSnap.data();
-                    const rCur = Number(rData.current_wallet_balance ?? rData.wallet_balance ?? 0);
-                    await rRef.update({
-                        current_wallet_balance: rCur + refBonusAmt,
-                        wallet_balance: rCur + refBonusAmt
-                    });
-                    await db.collection("wallet_transactions").add({
-                        uid: order.referrer_uid,
-                        user_id: rData.user_id || order.referrer_user_id || order.referral_code,
-                        type: "credit",
-                        amount: refBonusAmt,
-                        description: `Booking Referral Bonus: ${order.patient_name || "Patient"} (#${order.order_id || docId})`,
-                        reference: order.order_id || docId,
-                        created_at: firebase.firestore.FieldValue.serverTimestamp()
-                    });
-                    updateData.referral_bonus_credited = true;
-                    updateData.referral_credited_at = firebase.firestore.FieldValue.serverTimestamp();
-                    refCreditedNow = true;
-
-                    queuePushNotification({
-                        uid: order.referrer_uid,
-                        mobile: rData.mobile || rData.mobile_number || "",
-                        title: `🎉 ₹${refBonusAmt} Referral Reward Credited!`,
-                        body: `Order #${order.order_id || docId} is completed. ₹${refBonusAmt} has been added to your wallet.`,
-                        url: "/patient_dashboard/patient_dashboard.html",
-                        type: "wallet"
-                    });
-                }
-            } catch (refErr) {
-                console.error("Booking completion referral credit error:", refErr);
-            }
-        }
 
         try {
             await db.collection("bookings").doc(docId).update(updateData);
@@ -2127,6 +2110,25 @@ async function submitOrderReport() {
                 await db.collection("bookings").doc(docId).update(legacyUpd);
             } else {
                 throw upErr;
+            }
+        }
+        if (order.referral_code && order.referrer_uid && !order.referral_bonus_credited && refBonusAmt > 0 && order.referrer_uid !== order.uid) {
+            try {
+                const rfCredit = await bhavyaCallWalletOps({ action: "credit_booking_referral", orderId: docId });
+                if (rfCredit.credited) {
+                    refCreditedNow = true;
+                    const refPat = allPatients.find(p => p.uid === order.referrer_uid);
+                    queuePushNotification({
+                        uid: order.referrer_uid,
+                        mobile: (refPat && (refPat.mobile || refPat.mobile_number)) || "",
+                        title: `🎉 ₹${rfCredit.amount} Referral Reward Credited!`,
+                        body: `Order #${order.order_id || docId} is completed. ₹${rfCredit.amount} has been added to your wallet.`,
+                        url: "/patient_dashboard/patient_dashboard.html",
+                        type: "wallet"
+                    });
+                }
+            } catch (refErr) {
+                console.warn("Server referral credit warning:", refErr.message);
             }
         }
 
@@ -3113,8 +3115,11 @@ function renderWalkinSelected() {
                 ? `Daily Wallet Limit: ₹${remDaily} of ₹${dailyCap} remaining today.`
                 : `Daily Wallet Limit reached (₹${usage.walletUsedToday}/₹${dailyCap} used today).`;
         }
-        if (walCb) { walCb.checked = false; walCb.disabled = true; }
-        walletUsed = 0;
+        if (walCb) {
+            walCb.disabled = isCamp || remDaily <= 0 || patWal <= 0;
+            if (walCb.disabled) walCb.checked = false;
+            if (walCb.checked && !isCamp) walletUsed = Math.min(patWal, remDaily, subtotal);
+        }
     }
 
     let promoDiscount = 0;
@@ -3155,6 +3160,7 @@ function renderWalkinSelected() {
             ${campDiscount > 0 ? `<div style="display:flex; justify-content:space-between; color:#047857;"><span>Camp Rate Savings (vs Basic):</span><strong>₹${campDiscount}</strong></div>` : ""}
             ${vipDiscount > 0 ? `<div style="display:flex; justify-content:space-between; color:#b45309;"><span>VIP Rate Savings (vs Basic):</span><strong>₹${vipDiscount}</strong></div>` : ""}
             <div style="display:flex; justify-content:space-between;"><span>Collection Charge:</span><strong>${collCharge > 0 ? "₹" + collCharge : (clubbedOrder ? "FREE (Clubbed #" + escapeHtml(clubbedOrder.order_id) + ")" : "FREE")}</strong></div>
+            ${walletUsed > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669;"><span>Wallet Discount (Server Verified):</span><strong>-₹${walletUsed}</strong></div>` : ""}
             ${promoDiscount > 0 ? `<div style="display:flex; justify-content:space-between; color:#6d28d9;"><span>Promo (${escapeHtml(walkinAppliedPromo.code)}):</span><strong>-₹${promoDiscount}</strong></div>` : ""}
             ${refDiscount > 0 ? `<div style="display:flex; justify-content:space-between; color:#6d28d9;"><span>Referral (${escapeHtml(walkinAppliedRef.code)}):</span><strong>-₹${refDiscount}</strong></div>` : ""}
             ${manualDisc > 0 ? `<div style="display:flex; justify-content:space-between; color:#6d28d9;"><span>Manual Discount:</span><strong>-₹${manualDisc}</strong></div>` : ""}
@@ -3300,8 +3306,8 @@ async function submitWalkinBooking() {
             vip_discount: bill.vipDiscount,
             camp_discount: bill.campDiscount || 0,
             free_collection_discount: bill.freeCollDisc,
-            wallet_used: bill.walletUsed,
-            wallet_discount: bill.walletUsed,
+            wallet_used: 0,
+            wallet_discount: 0,
             promo_code: walkinAppliedPromo ? walkinAppliedPromo.code : "",
             promo_discount: bill.promoDiscount,
             referral_code: walkinAppliedRef.code || "",
@@ -3312,8 +3318,8 @@ async function submitWalkinBooking() {
             referral_bonus_amount: walkinAppliedRef.code ? Number(sheetRules.referral_bonus || 50) : 0,
             referral_bonus_credited: false,
             manual_discount: bill.manualDisc,
-            total_discount: bill.mrpDiscount + bill.vipDiscount + (bill.campDiscount || 0) + bill.freeCollDisc + bill.walletUsed + bill.promoDiscount + bill.refDiscount + bill.manualDisc,
-            final_total: bill.finalTotal,
+            total_discount: bill.mrpDiscount + bill.vipDiscount + (bill.campDiscount || 0) + bill.freeCollDisc + bill.promoDiscount + bill.refDiscount + bill.manualDisc,
+            final_total: bill.finalTotal + bill.walletUsed,
             lab_cost: totalLabCost,
             payment_status: payStatus,
             payment_method: payMethod,
@@ -3326,29 +3332,21 @@ async function submitWalkinBooking() {
             created_at: firebase.firestore.FieldValue.serverTimestamp()
         });
 
-        if (linkedUid && (bill.walletUsed > 0 || walkinAppliedRef.code)) {
-            const pRef = db.collection("patients").doc(linkedUid);
-            const pSnap = await pRef.get();
-            if (pSnap.exists) {
-                const pData = pSnap.data();
-                const patch = {};
-                if (bill.walletUsed > 0) {
-                    const curBal = Number(pData.current_wallet_balance ?? pData.wallet_balance ?? 0);
-                    const nextBal = Math.max(0, curBal - bill.walletUsed);
-                    patch.current_wallet_balance = nextBal;
-                    patch.wallet_balance = nextBal;
-                    await db.collection("wallet_transactions").add({
-                        uid: linkedUid,
-                        user_id: pData.user_id || linkedUserId,
-                        type: "debit",
-                        amount: bill.walletUsed,
-                        description: `Used in Booking (${orderId})`,
-                        reference: orderId,
-                        created_at: firebase.firestore.FieldValue.serverTimestamp()
-                    });
+        if (linkedUid && walkinAppliedRef.code) {
+            await db.collection("patients").doc(linkedUid).set({ referral_code_used: true }, { merge: true }).catch(() => {});
+        }
+        if (linkedUid && bill.walletUsed > 0) {
+            try {
+                const wRes = await bhavyaCallWalletOps({
+                    action: "apply_booking_wallet",
+                    orderId,
+                    requestedAmount: bill.walletUsed
+                });
+                if (wRes.walletUsed > 0) {
+                    showAdminToast(`Wallet ₹${wRes.walletUsed} applied securely (Net: ₹${wRes.finalTotal})`, "success");
                 }
-                if (walkinAppliedRef.code) patch.referral_code_used = true;
-                if (Object.keys(patch).length > 0) await pRef.set(patch, { merge: true });
+            } catch (wErr) {
+                showAdminToast("Booking saved, wallet debit needs check: " + wErr.message, "error");
             }
         }
 
@@ -4467,8 +4465,7 @@ async function processVipApproval(newStatus) {
                 vip_b2b_cost: vipB2bCost,
                 vip_blood_pkg_remaining: bloodRem,
                 vip_ecg_pft_pkg_remaining: ecgRem,
-                current_wallet_balance: updatedWallet,
-                wallet_balance: updatedWallet,
+                /* wallet updated via walletOps */
                 vip_details: {
                     ...(pData.vip_details || {}),
                     validity_months: VIP_VALIDITY_MONTHS,
@@ -4501,49 +4498,21 @@ async function processVipApproval(newStatus) {
                 end_date: endStr,
                 end_timestamp_ms: endTimestampMs,
                 admin_remarks: remarks || "Approved",
-                vip_referral_credited: hasReferrer ? true : false,
+                vip_referral_credited: false,
                 approved_by: currentStaff.name,
                 approved_at: firebase.firestore.FieldValue.serverTimestamp()
             });
 
-            if (selfRefBonus > 0) {
-                await db.collection("wallet_transactions").add({
-                    uid: uid,
-                    user_id: userId,
-                    type: "credit",
-                    amount: selfRefBonus,
-                    description: `VIP Referral Reward (Code: ${req.referral_code_used || req.referrer_user_id || "REF"})`,
-                    reference: "VIP-REF-SELF",
-                    created_at: firebase.firestore.FieldValue.serverTimestamp()
-                });
-            }
-
-            if (referrerBonus > 0 && hasReferrer) {
-                let refDocSnap = null;
-                if (req.referrer_uid) {
-                    const s = await db.collection("patients").doc(req.referrer_uid).get();
-                    if (s.exists) refDocSnap = s;
-                } else if (req.referrer_user_id) {
-                    const q = await db.collection("patients").where("user_id", "==", req.referrer_user_id).limit(1).get();
-                    if (!q.empty) refDocSnap = q.docs[0];
-                }
-
-                if (refDocSnap && refDocSnap.id !== uid) {
-                    const rData = refDocSnap.data();
-                    const rCur = Number(rData.current_wallet_balance ?? rData.wallet_balance ?? 0);
-                    await db.collection("patients").doc(refDocSnap.id).update({
-                        current_wallet_balance: rCur + referrerBonus,
-                        wallet_balance: rCur + referrerBonus
+            if (hasReferrer && !alreadyActive && !alreadyRefCredited) {
+                try {
+                    await bhavyaCallWalletOps({
+                        action: "credit_vip_referral",
+                        targetUid: uid,
+                        selfBonus: selfRefBonus,
+                        referrerBonus: referrerBonus
                     });
-                    await db.collection("wallet_transactions").add({
-                        uid: refDocSnap.id,
-                        user_id: rData.user_id || refDocSnap.id,
-                        type: "credit",
-                        amount: referrerBonus,
-                        description: `VIP Referral Bonus from ${cleanedMembers[0].name}`,
-                        reference: userId,
-                        created_at: firebase.firestore.FieldValue.serverTimestamp()
-                    });
+                } catch (vipRefErr) {
+                    console.warn("VIP referral credit warning:", vipRefErr.message);
                 }
             }
 
@@ -5029,27 +4998,25 @@ async function submitAdminWalletAdjustment() {
 
     if (amt <= 0 || !reason) return showMsg("Enter valid amount and reason.", "Invalid Input");
 
-    const pRef = db.collection("patients").doc(uid);
-    const snap = await pRef.get();
-    if (!snap.exists) return;
-
-    const pData = snap.data();
-    const cur = Number(pData.current_wallet_balance ?? pData.wallet_balance ?? 0);
-    const nextBal = type === "credit" ? (cur + amt) : Math.max(0, cur - amt);
-
-    await pRef.update({ current_wallet_balance: nextBal, wallet_balance: nextBal });
-    await db.collection("wallet_transactions").add({
-        uid: uid,
-        user_id: pData.user_id || uid,
-        type: type,
-        amount: amt,
-        description: `Admin ${type === "credit" ? "Added" : "Deducted"}: ${reason}`,
-        reference: currentStaff.name,
-        created_at: firebase.firestore.FieldValue.serverTimestamp()
-    });
-
-    closeAllModals();
-    showAdminToast("Wallet updated successfully!", "success");
+    const btn = document.getElementById("btnSaveWalletAdj");
+    if (btn) btn.disabled = true;
+    try {
+        const idempotencyKey = "wadj_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
+        const res = await bhavyaCallWalletOps({
+            action: "admin_adjust",
+            targetUid: uid,
+            type,
+            amount: amt,
+            reason,
+            idempotencyKey
+        });
+        closeAllModals();
+        showAdminToast(`Wallet updated! New balance: ₹${res.newBalance}`, "success");
+    } catch (err) {
+        showMsg("Wallet adjustment failed: " + err.message, "Wallet Error");
+    } finally {
+        if (btn) btn.disabled = false;
+    }
 }
 // =======================================================
 // BHAVYA DIAGNOSTICS - ADMIN & OPERATIONS PANEL ENGINE
