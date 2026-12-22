@@ -1615,6 +1615,9 @@ function buildBookingRowHtml(b, isCampView = false) {
         const hasCh = !!allClinicalNotes[b.docId];
         actionBtns.push(`<button class="btn-act" style="background:${hasCh ? "#5b21b6" : "#f5f3ff"};color:${hasCh ? "#fff" : "#5b21b6"};border:1px solid #c4b5fd;" onclick="openClinicalHistoryModal('${escapeHtml(b.docId)}')"><i class="fas fa-notes-medical"></i> ${hasCh ? "History ✓" : "History"}</button>`);
     }
+    if (typeof canCurrentStaffEditBookingPatient === "function" && canCurrentStaffEditBookingPatient(b)) {
+        actionBtns.push(`<button class="btn-act btn-edit-pat" onclick="openEditBookingPatientModal('${escapeHtml(b.docId)}')"><i class="fas fa-user-edit"></i> Edit Patient</button>`);
+    }
     if (canUploadReport && (isSampleCollected || isCompleted)) {
         actionBtns.push(`<button class="btn-act btn-green" onclick="openReportUploadModal('${escapeHtml(b.docId)}')"><i class="fas fa-upload"></i> ${reportUrls.length > 0 ? "Manage Reports" : "3. Upload Report"}</button>`);
     }
@@ -1647,6 +1650,7 @@ function buildBookingRowHtml(b, isCampView = false) {
             <strong>${escapeHtml(pNameSafe)}</strong>${ageGenderBadge}<br>
             <small>📞 ${escapeHtml(b.mobile || "-")}${callBtn}</small>
             <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:2px;">${dobPillHtml}${areaPillHtml}</div>
+            ${typeof buildPatientEditedAuditBadgeHtml === "function" ? buildPatientEditedAuditBadgeHtml(b) : ""}
             ${multiMembersHtml}
             <small style="color:#64748b; display:block; margin-top:3px;">${escapeHtml(addressFull)}</small>
             ${mapLinkHtml}
@@ -9009,4 +9013,260 @@ document.addEventListener("keydown", function (e) {
         if (infoModal && infoModal.classList.contains("active")) window.closeRateCalcInfoModal();
     }
 });
+
+
+
+// =======================================================
+// ADMIN & STAFF POST-BOOKING PATIENT DETAILS EDIT ENGINE
+// =======================================================
+function epCalcAgeFromDob(dobStr, nowDate) {
+    const raw = String(dobStr || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+    const parts = raw.split("-").map(n => parseInt(n, 10));
+    const dob = new Date(parts[0], parts[1] - 1, parts[2]);
+    const now = nowDate instanceof Date ? nowDate : new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (isNaN(dob.getTime()) || dob > today) return null;
+
+    let years = today.getFullYear() - dob.getFullYear();
+    let months = today.getMonth() - dob.getMonth();
+    let days = today.getDate() - dob.getDate();
+
+    if (days < 0) {
+        const prevMonthDays = new Date(today.getFullYear(), today.getMonth(), 0).getDate();
+        days += prevMonthDays;
+        months -= 1;
+    }
+    if (months < 0) {
+        months += 12;
+        years -= 1;
+    }
+    if (years < 0 || years > 125) return null;
+
+    let ageDisplay = "";
+    if (years > 0) {
+        ageDisplay = months > 0 ? `${years} Yrs ${months} Mos` : `${years} Yrs`;
+    } else if (months > 0) {
+        ageDisplay = days > 0 ? `${months} Mos ${days} Days` : `${months} Mos`;
+    } else {
+        ageDisplay = `${days} Days`;
+    }
+    return { ageNum: years, ageDisplay, years, months, days };
+}
+
+function epFormatDirectAge(yearsRaw, monthsRaw, daysRaw) {
+    const hasAny = [yearsRaw, monthsRaw, daysRaw].some(v => String(v ?? "").trim() !== "");
+    if (!hasAny) return null;
+    const years = Math.max(0, parseInt(yearsRaw || "0", 10) || 0);
+    const months = Math.max(0, parseInt(monthsRaw || "0", 10) || 0);
+    const days = Math.max(0, parseInt(daysRaw || "0", 10) || 0);
+    if (years > 125 || months > 11 || days > 31) return null;
+    if (years === 0 && months === 0 && days === 0) return null;
+
+    let ageDisplay = "";
+    if (years > 0) {
+        ageDisplay = months > 0 ? `${years} Yrs ${months} Mos` : `${years} Yrs`;
+    } else if (months > 0) {
+        ageDisplay = days > 0 ? `${months} Mos ${days} Days` : `${months} Mos`;
+    } else {
+        ageDisplay = `${days} Days`;
+    }
+    return { ageNum: years, ageDisplay, years, months, days };
+}
+
+function epParseDisplayToParts(ageDisp, fallbackAge) {
+    const s = String(ageDisp || "").trim();
+    const yM = s.match(/(\d+)\s*Yr/i);
+    const mM = s.match(/(\d+)\s*Mo/i);
+    const dM = s.match(/(\d+)\s*Day/i);
+    if (yM || mM || dM) {
+        return {
+            years: yM ? yM[1] : "",
+            months: mM ? mM[1] : "",
+            days: dM ? dM[1] : ""
+        };
+    }
+    const n = Number(fallbackAge);
+    return {
+        years: (Number.isFinite(n) && n > 0) ? String(Math.floor(n)) : "",
+        months: "",
+        days: ""
+    };
+}
+
+function canCurrentStaffEditBookingPatient(b) {
+    if (!b || b.payment_lock) return false;
+    const role = String(currentStaff?.role || "").trim();
+    const st = String(b.status || "").toLowerCase();
+    if (st.includes("cancel")) return false;
+    if (role === "super_admin" || role === "booking_staff" || role === "report_staff") return true;
+    if (role === "phlebo_staff") return !st.includes("complete");
+    return false;
+}
+
+function buildPatientEditedAuditBadgeHtml(b) {
+    const by = String(b?.patient_details_edited_by || "").trim();
+    if (!by) return "";
+    const at = b.patient_details_edited_at ? formatDateDisplay(b.patient_details_edited_at) : "";
+    return `<div style="margin-top:3px;"><span style="display:inline-block;font-size:10px;font-weight:700;background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe;padding:1px 6px;border-radius:5px;"><i class="fas fa-user-edit"></i> Edited by ${escapeHtml(by)}${at ? ` &bull; ${escapeHtml(at)}` : ""}</span></div>`;
+}
+
+function epUpdateAgePreviewUI(text) {
+    const badge = document.getElementById("epAgePreviewBadge");
+    if (!badge) return;
+    if (text) {
+        badge.innerText = text;
+        badge.style.display = "inline-block";
+    } else {
+        badge.innerText = "";
+        badge.style.display = "none";
+    }
+}
+
+window.onEditPatientDobChanged = function () {
+    const dob = document.getElementById("epDobInput")?.value || "";
+    if (dob) {
+        ["epAgeYears", "epAgeMonths", "epAgeDays"].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = "";
+        });
+        const calc = epCalcAgeFromDob(dob);
+        epUpdateAgePreviewUI(calc ? calc.ageDisplay : "Invalid DOB");
+    } else {
+        epUpdateAgePreviewUI("");
+    }
+};
+
+window.onEditPatientDirectAgeChanged = function () {
+    const y = document.getElementById("epAgeYears")?.value || "";
+    const m = document.getElementById("epAgeMonths")?.value || "";
+    const d = document.getElementById("epAgeDays")?.value || "";
+    if (y !== "" || m !== "" || d !== "") {
+        const dobEl = document.getElementById("epDobInput");
+        if (dobEl) dobEl.value = "";
+        const calc = epFormatDirectAge(y, m, d);
+        epUpdateAgePreviewUI(calc ? calc.ageDisplay : "Invalid Age");
+    } else {
+        epUpdateAgePreviewUI("");
+    }
+};
+
+window.openEditBookingPatientModal = function (docId) {
+    const b = allBookings.find(x => x.docId === docId);
+    if (!b) return;
+    if (!canCurrentStaffEditBookingPatient(b)) {
+        return showMsg("You do not have permission to edit patient details on this booking.", "Access Denied");
+    }
+
+    document.getElementById("epDocId").value = docId;
+    document.getElementById("epOrderMeta").innerHTML =
+        `Order <strong>#${escapeHtml(b.order_id || docId)}</strong> &bull; Status: <strong>${escapeHtml(b.status || "Pending")}</strong><br>` +
+        `Mobile: <strong>${escapeHtml(b.mobile || "Not Provided")}</strong> <span style="color:#64748b;">(Locked for account &amp; WhatsApp safety)</span>`;
+
+    document.getElementById("epNameInput").value = String(b.patient_name || "").trim();
+    const gVal = String(b.patient_gender || "").trim();
+    const gSel = document.getElementById("epGenderSelect");
+    if (gSel) gSel.value = ["Male", "Female", "Other"].includes(gVal) ? gVal : "";
+
+    const dobVal = /^\d{4}-\d{2}-\d{2}$/.test(String(b.patient_dob || "").trim()) ? String(b.patient_dob).trim() : "";
+    const dobEl = document.getElementById("epDobInput");
+    if (dobEl) dobEl.value = dobVal;
+
+    if (dobVal) {
+        ["epAgeYears", "epAgeMonths", "epAgeDays"].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = "";
+        });
+        const calc = epCalcAgeFromDob(dobVal);
+        epUpdateAgePreviewUI(calc ? calc.ageDisplay : (b.patient_age_display || ""));
+    } else {
+        const parts = epParseDisplayToParts(b.patient_age_display, b.patient_age);
+        document.getElementById("epAgeYears").value = parts.years;
+        document.getElementById("epAgeMonths").value = parts.months;
+        document.getElementById("epAgeDays").value = parts.days;
+        const calc = epFormatDirectAge(parts.years, parts.months, parts.days);
+        epUpdateAgePreviewUI(calc ? calc.ageDisplay : (b.patient_age_display || ""));
+    }
+
+    document.getElementById("epNoteInput").value = "";
+    document.getElementById("editBookingPatientModal").classList.add("active");
+};
+
+window.submitEditBookingPatient = async function () {
+    const docId = document.getElementById("epDocId")?.value || "";
+    const order = allBookings.find(x => x.docId === docId);
+    if (!order || !canCurrentStaffEditBookingPatient(order)) {
+        return showMsg("Booking cannot be edited.", "Not Allowed");
+    }
+
+    const name = String(document.getElementById("epNameInput")?.value || "").trim().replace(/\s+/g, " ");
+    const gender = String(document.getElementById("epGenderSelect")?.value || "").trim();
+    const dobVal = String(document.getElementById("epDobInput")?.value || "").trim();
+    const yVal = document.getElementById("epAgeYears")?.value || "";
+    const mVal = document.getElementById("epAgeMonths")?.value || "";
+    const dVal = document.getElementById("epAgeDays")?.value || "";
+    const note = String(document.getElementById("epNoteInput")?.value || "").trim().slice(0, 160);
+
+    if (name.length < 2) return showMsg("Please enter a valid patient name (at least 2 characters).", "Invalid Name");
+    if (!["Male", "Female", "Other"].includes(gender)) return showMsg("Please select patient gender.", "Gender Required");
+
+    let ageInfo = null;
+    let finalDob = "";
+    if (dobVal) {
+        ageInfo = epCalcAgeFromDob(dobVal);
+        if (!ageInfo) return showMsg("Please enter a valid Date of Birth (cannot be in the future).", "Invalid DOB");
+        finalDob = dobVal;
+    } else {
+        ageInfo = epFormatDirectAge(yVal, mVal, dVal);
+        if (!ageInfo) return showMsg("Please enter either Date of Birth or Direct Age (Years / Months / Days).", "Age Required");
+    }
+
+    const btn = document.getElementById("btnSaveEditPatient");
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+    }
+
+    try {
+        const roleLabel = typeof getAdminRoleDisplayLabel === "function"
+            ? getAdminRoleDisplayLabel(currentStaff.role)
+            : (currentStaff.role || "Staff");
+        const editorTag = `${currentStaff.name || currentStaff.email || "Staff"} [${roleLabel}]`;
+
+        const payload = {
+            patient_name: name,
+            patient_dob: finalDob,
+            patient_age: ageInfo.ageNum,
+            patient_age_display: ageInfo.ageDisplay,
+            patient_gender: gender,
+            patient_details_edited_by: editorTag,
+            patient_details_edited_by_role: currentStaff.role || "",
+            patient_details_edit_note: note,
+            patient_details_edited_at: firebase.firestore.FieldValue.serverTimestamp(),
+            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        };
+
+        if (Array.isArray(order.selected_members) && order.selected_members.length === 1 && order.selected_members[0] && typeof order.selected_members[0] === "object") {
+            payload.selected_members = [{
+                ...order.selected_members[0],
+                name: name,
+                dob: finalDob,
+                age: ageInfo.ageNum,
+                age_display: ageInfo.ageDisplay,
+                gender: gender
+            }];
+        }
+
+        await db.collection("bookings").doc(docId).update(payload);
+        closeAllModals();
+        showAdminToast(`Patient details updated for #${order.order_id || docId}`, "success");
+    } catch (err) {
+        showMsg("Could not update patient details: " + err.message, "Update Failed");
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-save"></i> Save Patient Details';
+        }
+    }
+};
 
