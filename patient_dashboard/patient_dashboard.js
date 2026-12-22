@@ -2814,6 +2814,13 @@ function normalizeBookingDoc(docId, d) {
         retest_report_url: d.retest_report_url || "",
         retest_status: d.retest_status || "",
         hand_reports: d.hand_reports || "",
+        hard_copy_requested: !!d.hard_copy_requested,
+        hard_copy_status: String(d.hard_copy_status || "").trim(),
+        hard_copy_mode: String(d.hard_copy_mode || "").trim(),
+        hard_copy_delivered_by: String(d.hard_copy_delivered_by || "").trim(),
+        hard_copy_receiver: String(d.hard_copy_receiver || "").trim(),
+        hard_copy_note: String(d.hard_copy_note || "").trim(),
+        hard_copy_delivered_at: d.hard_copy_delivered_at ? formatFirestoreDate(d.hard_copy_delivered_at) : "",
         rating: d.rating || ""
     };
 }
@@ -3393,7 +3400,7 @@ function renderBookingCards(bookings) {
             if (handReportsArr.length > 0) {
                 reportSectionHtml += `<div class="bk-hand-title">Collect Physically (In-Hand):</div><ul class="bk-hand-list">${handReportsArr.map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ul>`;
             }
-            reportSectionHtml += buildRetestStatusOrBtnHtml(bk) + `</div>`;
+            reportSectionHtml += buildHardCopyStatusOrBtnHtml(bk) + buildRetestStatusOrBtnHtml(bk) + `</div>`;
         }
 
         cardsHtml += `
@@ -4037,7 +4044,7 @@ function renderFilteredReports(bookings) {
                 linksHtml += `<div style="font-size:11px; color:#b45309; margin-top:10px; font-weight:700; text-transform:uppercase;">Collect Physically (In-Hand):</div><ul style="margin:4px 0; padding-left:20px; font-size:12px; color:#b45309; font-weight:600;">${handReportsArr.map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ul>`;
             }
             linksHtml += `<button type="button" class="btn-bill-print" style="width:100%; margin-top:8px;" onclick="openBillPreview('${escapeHtml(bk.order_id)}')"><i class="fas fa-file-invoice"></i> View / Print Bill Receipt</button>`;
-            linksHtml += buildRetestStatusOrBtnHtml(bk);
+            linksHtml += buildHardCopyStatusOrBtnHtml(bk) + buildRetestStatusOrBtnHtml(bk);
 
             reportsHtml += `
             <div style="background:#fff; border:1px solid var(--border); border-left: 4px solid var(--success); border-radius:12px; padding:16px; margin-bottom:14px;">
@@ -4958,3 +4965,90 @@ function renderV8m8PaymentHistory() {
     }).observe(document.documentElement,{childList:true,subtree:true});
     scan(document.documentElement);
 })();
+
+
+// =======================================================
+// PRINTED HARD COPY REPORT REQUEST & DELIVERY STATUS (ENGLISH UI)
+// =======================================================
+function buildHardCopyStatusOrBtnHtml(bk) {
+    if (!bk || String(bk.status || "").toLowerCase().includes("cancel")) return "";
+    const hcStatus = String(bk.hard_copy_status || "").trim().toLowerCase();
+    const safeDocId = escapeHtml(bk.docId || bk.order_id || "").replace(/'/g, "\\'");
+    const safeOrderId = escapeHtml(bk.order_id || bk.docId || "");
+
+    if (hcStatus === "delivered") {
+        const by = bk.hard_copy_delivered_by ? ` by <strong>${escapeHtml(bk.hard_copy_delivered_by)}</strong>` : "";
+        const recv = bk.hard_copy_receiver ? ` &bull; Received by: ${escapeHtml(bk.hard_copy_receiver)}` : "";
+        const at = bk.hard_copy_delivered_at ? ` &bull; ${escapeHtml(bk.hard_copy_delivered_at)}` : "";
+        return `<div style="margin-top:9px; background:#ecfdf5; border:1px solid #86efac; border-radius:10px; padding:9px 11px; font-size:12px; color:#065f46; line-height:1.45;">
+            <div style="font-weight:800;"><i class="fas fa-print"></i> Printed Hard Copy Report Delivered ✓</div>
+            <div style="font-size:11.2px; font-weight:600; margin-top:2px;">Delivered${by}${recv}${at}</div>
+            ${bk.hard_copy_note ? `<div style="font-size:11px; color:#047857; margin-top:2px;">Remarks: ${escapeHtml(bk.hard_copy_note)}</div>` : ""}
+        </div>`;
+    }
+
+    if (bk.hard_copy_requested || hcStatus === "requested") {
+        const modeTxt = String(bk.hard_copy_mode || "").toLowerCase() === "center" ? "Centre Pickup" : "Home Delivery";
+        return `<div style="margin-top:9px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:9px 11px; font-size:12px; color:#1e40af; line-height:1.45;">
+            <div style="font-weight:800;"><i class="fas fa-print"></i> Printed Hard Copy Requested (${escapeHtml(modeTxt)})</div>
+            <div style="font-size:11.2px; font-weight:600; margin-top:2px;">Your printed report is being prepared. You will receive an email &amp; dashboard update once delivered.</div>
+        </div>`;
+    }
+
+    return `<button type="button" onclick="openPatientHardCopyModal('${safeDocId}', '${safeOrderId}')" style="width:100%; margin-top:8px; background:#f0f9ff; color:#0369a1; border:1.5px solid #bae6fd; padding:10px 12px; border-radius:10px; font-size:12px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:7px;">
+        <i class="fas fa-print"></i> Request Printed Hard Copy Report
+    </button>`;
+}
+
+function openPatientHardCopyModal(docId, orderId) {
+    let modal = document.getElementById("patientHardCopyModal");
+    if (!modal) {
+        modal = document.createElement("div");
+        modal.id = "patientHardCopyModal";
+        modal.style.cssText = "display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:9999; align-items:center; justify-content:center; padding:14px; backdrop-filter:blur(3px);";
+        modal.innerHTML = `<div style="background:#fff; width:100%; max-width:410px; border-radius:16px; padding:18px; box-shadow:0 20px 45px rgba(0,0,0,0.25); position:relative;">
+            <button type="button" onclick="document.getElementById('patientHardCopyModal').style.display='none'" style="position:absolute; right:12px; top:12px; border:none; background:#f1f5f9; width:30px; height:30px; border-radius:50%; cursor:pointer; font-weight:800; color:#475569;">&times;</button>
+            <h4 style="margin:0 26px 6px 0; font-size:16px; color:#0f172a; font-weight:800;"><i class="fas fa-print" style="color:#0284c7;"></i> Request Printed Hard Copy</h4>
+            <div id="phcOrderLabel" style="font-size:12px; color:#475569; font-weight:600; margin-bottom:12px;"></div>
+            <input type="hidden" id="phcDocId" value="">
+            <label style="display:block; font-size:12px; font-weight:800; color:#334155; margin-bottom:6px;">Select Delivery Preference</label>
+            <select id="phcModeSelect" style="width:100%; padding:10px 12px; border:1.5px solid #cbd5e1; border-radius:10px; font-size:13.5px; font-weight:700; margin-bottom:14px;">
+                <option value="home">Home Delivery (at Registered Address)</option>
+                <option value="center">Centre Pickup (Main Jhajjar Road, Bahadurgarh)</option>
+            </select>
+            <button id="phcSubmitBtn" type="button" onclick="submitPatientHardCopyRequest()" style="width:100%; background:#0284c7; color:#fff; border:none; padding:12px; border-radius:10px; font-size:13.5px; font-weight:800; cursor:pointer;">
+                Confirm Hard Copy Request
+            </button>
+        </div>`;
+        document.body.appendChild(modal);
+    }
+    document.getElementById("phcDocId").value = docId;
+    document.getElementById("phcOrderLabel").innerText = "Order #" + orderId + " — Choose how you want to receive your printed lab report:";
+    modal.style.display = "flex";
+}
+
+async function submitPatientHardCopyRequest() {
+    const docId = document.getElementById("phcDocId")?.value;
+    const mode = document.getElementById("phcModeSelect")?.value || "home";
+    const btn = document.getElementById("phcSubmitBtn");
+    if (!docId || !db) return;
+    btn.disabled = true;
+    btn.innerText = "Submitting...";
+    try {
+        await db.collection("bookings").doc(docId).update({
+            hard_copy_requested: true,
+            hard_copy_mode: mode,
+            hard_copy_status: "Requested",
+            hard_copy_requested_at: firebase.firestore.FieldValue.serverTimestamp(),
+            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        document.getElementById("patientHardCopyModal").style.display = "none";
+        if (typeof showToast === "function") showToast("Printed hard copy report requested!", "success");
+    } catch (err) {
+        if (typeof showToast === "function") showToast("Could not request hard copy: " + err.message, "error");
+    } finally {
+        btn.disabled = false;
+        btn.innerText = "Confirm Hard Copy Request";
+    }
+}
+
