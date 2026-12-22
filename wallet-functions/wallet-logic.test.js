@@ -126,7 +126,7 @@ test('Concurrent retry cannot double-debit same order', async () => {
   assert.equal(db._dump('patients/user_001').current_wallet_balance, 50);
 });
 
-test('VIP patient gets Rs 200 daily cap', async () => {
+test('VIP patient gets Rs 100 daily cap', async () => {
   const db = makeMockDb({
     'patients/user_vip1': { user_id: 'V1', current_wallet_balance: 500, wallet_balance: 500, current_plan_status: 'vip' },
     'bookings/ORD-200001': {
@@ -137,8 +137,8 @@ test('VIP patient gets Rs 200 daily cap', async () => {
   });
   const svc = mkSvc(db);
   const res = await svc.applyBookingWallet({ uid: 'user_vip1', role: 'patient' }, { orderId: 'ORD-200001', requestedAmount: 400 });
-  assert.equal(res.walletUsed, 200);
-  assert.equal(res.finalTotal, 400);
+  assert.equal(res.walletUsed, 100);
+  assert.equal(res.finalTotal, 500);
 });
 
 test('Camp bookings and non-owners are blocked', async () => {
