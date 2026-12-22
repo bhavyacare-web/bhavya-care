@@ -1389,13 +1389,20 @@ table.responsive-table td small{line-height:1.45}
                         <input type="text" id="newStaffPass" class="full-input" placeholder="e.g. Staff@2026">
 
                         <label class="form-label">Access Role</label>
-                        <select id="newStaffRole" class="full-input">
+                        <select id="newStaffRole" class="full-input" onchange="if(this.value==='super_admin'){const c=document.getElementById('newStaffWaManage');if(c)c.checked=true;}">
                             <option value="booking_staff">Booking Admin (Confirm, Sample Collect, Report Upload, Cancel, Camp, Re-tests &amp; Support)</option>
                             <option value="report_staff">Report Team (ONLY Report Upload, WhatsApp Share &amp; Re-tests)</option>
                             <option value="phlebo_staff">Technician / Phlebo (ONLY Sample Collection, GPS &amp; Walk-in)</option>
                             <option value="vip_staff">VIP Desk (ONLY Patients &amp; VIP Applications)</option>
                             <option value="super_admin">Super Admin (Full Access + P&amp;L + Push + Wallet + Staff + Cleanup)</option>
                         </select>
+
+                        <div style="margin-top:12px; padding:10px 12px; background:#ecfdf5; border:1.5px solid #86efac; border-radius:10px;">
+                            <label style="display:flex; align-items:flex-start; gap:9px; font-size:12.5px; font-weight:800; color:#065f46; cursor:pointer; line-height:1.4;">
+                                <input type="checkbox" id="newStaffWaManage" style="width:18px; height:18px; margin-top:1px; accent-color:#059669; flex-shrink:0;">
+                                <span><i class="fab fa-whatsapp" style="color:#059669;"></i> Allow WhatsApp Inbox Manage<br><small style="font-weight:600; color:#047857;">Read chats, send replies, send image/PDF &amp; send approved templates</small></span>
+                            </label>
+                        </div>
 
                         <button id="btnCreateStaff" onclick="createStaffAccount()" class="btn-act btn-green" style="width:100%; padding:12px; margin:14px 0 0; font-size:14px;">
                             <i class="fas fa-key"></i> Create / Update Staff Account
@@ -1410,6 +1417,7 @@ table.responsive-table td small{line-height:1.45}
                                     <th>Name</th>
                                     <th>Email</th>
                                     <th>Role</th>
+                                    <th>WhatsApp Inbox</th>
                                     <th>Status</th>
                                     <th>Action</th>
                                 </tr>
