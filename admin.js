@@ -144,10 +144,10 @@ async function runAdminVipAutoExpirySweep(patientsList) {
 }
 
 const ROLE_PERMISSIONS = {
-    super_admin: ["bookings", "supersearch", "camp", "retests", "patients", "promos", "push", "withdrawals", "support", "pnl", "staff"],
-    booking_staff: ["bookings", "supersearch", "camp", "retests", "support"],
-    report_staff: ["bookings", "retests"],
-    phlebo_staff: ["bookings", "camp"],
+    super_admin: ["bookings", "walkin", "supersearch", "camp", "retests", "patients", "promos", "push", "withdrawals", "support", "pnl", "staff"],
+    booking_staff: ["bookings", "walkin", "supersearch", "camp", "retests", "support"],
+    report_staff: ["bookings", "walkin", "retests"],
+    phlebo_staff: ["bookings", "walkin", "camp"],
     vip_staff: ["patients", "supersearch"]
 };
 
@@ -790,10 +790,14 @@ function applyRolePermissions(role) {
     const campWalkinBtn = document.getElementById("btnOpenCampWalkin");
     if (campWalkinBtn) campWalkinBtn.style.display = canManageSampleCollection() ? "inline-flex" : "none";
 
-    ["btnHeaderRateCalc", "btnToolbarRateCalc", "btnCampRateCalc"].forEach(id => {
+    ["btnHeaderRateCalc", "btnToolbarRateCalc", "btnCampRateCalc", "btnWalkinRateCalc"].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = canManageSampleCollection() ? "inline-flex" : "none";
     });
+    const walkinTabAddBtn = document.getElementById("btnOpenWalkinTab");
+    if (walkinTabAddBtn) walkinTabAddBtn.style.display = canManageSampleCollection() ? "inline-flex" : "none";
+    const walkinHoBtn = document.getElementById("btnWalkinHandover");
+    if (walkinHoBtn) walkinHoBtn.style.display = (role === "super_admin" || role === "booking_staff") ? "inline-flex" : "none";
 
     const repLabWrap = document.getElementById("repLabCostWrap");
     if (repLabWrap) repLabWrap.style.display = (role === "super_admin") ? "block" : "none";
@@ -1311,14 +1315,23 @@ function clearBookingFilters() {
     document.getElementById("bookingSearchInput").value = "";
     document.getElementById("bookingStatusFilter").value = "ALL";
     document.getElementById("bookingDateFilter").value = "";
+    const hcEl = document.getElementById("bookingHcFilter");
+    if (hcEl) hcEl.value = "ALL";
     renderBookingsTable();
 }
 
 function renderBookingsTable() {
+    if (typeof renderWalkinBookingsTable === "function") renderWalkinBookingsTable();
     const tbody = document.getElementById("bookingsTableBody");
     if (!tbody) return;
 
-    const regularBookings = allBookings.filter(b => String(b.booking_source || "").toLowerCase() !== "camp");
+    const hcFilter = (document.getElementById("bookingHcFilter")?.value || "ALL").toLowerCase();
+    const regularBookings = allBookings.filter(b => {
+        if (isCampBookingRecord(b) || isDeskWalkinBookingRecord(b)) return false;
+        if (hcFilter === "requested") return isHardCopyRequestedPending(b);
+        if (hcFilter === "delivered") return isHardCopyDelivered(b);
+        return true;
+    });
 
     const search = document.getElementById("bookingSearchInput").value.toLowerCase().trim();
     const statusFilter = document.getElementById("bookingStatusFilter").value.toLowerCase();
@@ -1472,7 +1485,7 @@ function buildBookingRowHtml(b, isCampView = false) {
     const reportLinkHtml = reportUrls.length > 0
         ? `<div style="margin-top:5px; display:flex; flex-direction:column; gap:3px;">` +
           reportUrls.map((u, i) => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" style="color:var(--success); font-weight:800; font-size:12px; text-decoration:none;"><i class="fas fa-file-pdf"></i> View Report ${reportUrls.length > 1 ? i + 1 : "PDF"}</a>`).join("") +
-          `${b.report_uploaded_by ? `<small style="color:#64748b;">By: ${escapeHtml(b.report_uploaded_by)}</small>` : ""}</div>`
+          formatReportUploaderBadgeHtml(b) + `</div>`
         : "";
 
     const retestUrlHtml = b.retest_report_url
@@ -1521,7 +1534,11 @@ function buildBookingRowHtml(b, isCampView = false) {
     if (manualDiscAmt > 0) {
         discountsHtml += `<div><span class="extra-disc-pill"><i class="fas fa-percent"></i> Manual Disc: -₹${manualDiscAmt}</span></div>`;
     }
-    if (vipDiscAmt > 0) {
+    const isCampRow = isCampBookingRecord(b) || String(b.pricing_tier || "").toLowerCase() === "camp";
+    const campDiscAmt = isCampRow ? Math.max(0, Number(b.camp_discount || b.vip_discount || 0)) : 0;
+    if (campDiscAmt > 0) {
+        discountsHtml += `<div><small style="color:#047857; font-weight:700;"><i class="fas fa-campground"></i> Camp Rate Savings: ₹${campDiscAmt}</small></div>`;
+    } else if (!isCampRow && vipDiscAmt > 0) {
         discountsHtml += `<div><small style="color:#b45309; font-weight:700;"><i class="fas fa-crown"></i> VIP Rate Savings: ₹${vipDiscAmt}</small></div>`;
     }
 
@@ -1570,6 +1587,11 @@ function buildBookingRowHtml(b, isCampView = false) {
     if (canUploadReport && (isSampleCollected || isCompleted)) {
         actionBtns.push(`<button class="btn-act btn-green" onclick="openReportUploadModal('${escapeHtml(b.docId)}')"><i class="fas fa-upload"></i> ${reportUrls.length > 0 ? "Manage Reports" : "3. Upload Report"}</button>`);
     }
+    const canDeliverHardCopy = ["super_admin", "booking_staff", "phlebo_staff", "report_staff"].includes(currentStaff.role);
+    if (canDeliverHardCopy && !isCancelled && !isHardCopyDelivered(b) && (isCompleted || reportUrls.length > 0 || isHardCopyRequestedPending(b))) {
+        const isHcReq = isHardCopyRequestedPending(b);
+        actionBtns.push(`<button class="btn-act btn-hc-deliver ${isHcReq ? "priority" : ""}" onclick="openHardCopyDeliveryModal('${escapeHtml(b.docId)}')"><i class="fas fa-print"></i> ${isHcReq ? "Deliver Hard Copy ★" : "Deliver Hard Copy"}</button>`);
+    }
     if (canCollectSample && v8mCanCollect(b) && !isCancelled && !isPending) {
         actionBtns.push(`<button class="btn-act btn-amber" onclick="markOrderPaid('${escapeHtml(b.docId)}')"><i class="fas fa-rupee-sign"></i> Mark Paid</button>`);
     }
@@ -1608,7 +1630,7 @@ function buildBookingRowHtml(b, isCampView = false) {
         </td>
         <td data-label="Status & Report">
             <span class="badge ${badgeCls}">${escapeHtml(b.status || "Pending")}</span>
-            ${collectedNote}${cancelReasonHtml}${reportLinkHtml}${retestUrlHtml}
+            ${collectedNote}${cancelReasonHtml}${reportLinkHtml}${retestUrlHtml}${buildAdminHardCopyStatusHtml(b)}
         </td>
         <td data-label="Actions">
             <div class="actions-wrap">${actionBtns.join("")}</div>
@@ -2036,12 +2058,16 @@ async function submitOrderReport() {
 
         const hadDigitalReport = !!(String(order.report_url || "").trim() || (Array.isArray(order.report_pdf) && order.report_pdf.some(u => String(u || "").trim())));
         const shouldNotifyReportReady = !hadDigitalReport && finalUrls.length > 0;
+        const uploaderRoleLbl = getAdminRoleDisplayLabel(currentStaff.role);
         const updateData = {
             status: "Completed",
             lab_cost: labCost,
             report_url: finalUrls[0] || "",
             report_pdf: finalUrls,
-            report_uploaded_by: `${currentStaff.name} (${currentStaff.email})`,
+            report_uploaded_by: `${currentStaff.name || currentStaff.email} [${uploaderRoleLbl}] (${currentStaff.email})`,
+            report_uploaded_by_name: currentStaff.name || currentStaff.email || "",
+            report_uploaded_by_role: currentStaff.role || "",
+            report_uploaded_at: firebase.firestore.FieldValue.serverTimestamp(),
             completed_at: order.completed_at || firebase.firestore.FieldValue.serverTimestamp(),
             updated_at: firebase.firestore.FieldValue.serverTimestamp()
         };
@@ -2089,7 +2115,19 @@ async function submitOrderReport() {
             }
         }
 
-        await db.collection("bookings").doc(docId).update(updateData);
+        try {
+            await db.collection("bookings").doc(docId).update(updateData);
+        } catch (upErr) {
+            if (String(upErr?.code || "").includes("permission-denied")) {
+                const legacyUpd = { ...updateData };
+                delete legacyUpd.report_uploaded_by_name;
+                delete legacyUpd.report_uploaded_by_role;
+                delete legacyUpd.report_uploaded_at;
+                await db.collection("bookings").doc(docId).update(legacyUpd);
+            } else {
+                throw upErr;
+            }
+        }
 
         const patientEmail = order.email || "";
         const itemsList = (Array.isArray(order.cart_items) ? order.cart_items : []).map(i => i.service_name).join(", ") || "Diagnostic Tests";
@@ -2501,6 +2539,13 @@ function openWalkinModal(defaultSource = "walkin", preselectUid = "") {
     if (patRes) patRes.style.display = "none";
     const patBanner = document.getElementById("wkLinkedPatientBanner");
     if (patBanner) patBanner.style.display = "none";
+    const hcCb = document.getElementById("wkHardCopyCb");
+    if (hcCb) hcCb.checked = false;
+    const hcMode = document.getElementById("wkHardCopyMode");
+    if (hcMode) { hcMode.value = "home"; hcMode.style.display = "none"; }
+    const fastBox = document.getElementById("wkFastingAlertBox");
+    if (fastBox) { fastBox.style.display = "none"; fastBox.innerHTML = ""; }
+    setTimeout(() => { if (typeof syncWalkinModePillsUI === "function") syncWalkinModePillsUI(); }, 0);
     const memWrap = document.getElementById("wkLinkedMemberWrap");
     if (memWrap) memWrap.style.display = "none";
     const addrWrap = document.getElementById("wkLinkedAddressWrap");
@@ -2740,7 +2785,9 @@ function onWalkinSourceOrModeChanged() {
     const source = document.getElementById("wkSource").value;
     if (source === "camp") {
         document.getElementById("wkFulfillmentMode").value = "center";
+        if (walkinAppliedPromo || walkinAppliedRef.code) clearWalkinPromoOrRef(true);
     }
+    if (typeof syncWalkinModePillsUI === "function") syncWalkinModePillsUI();
     repriceWalkinSelectedItems();
     searchWalkinServices();
     renderWalkinSelected();
@@ -2790,16 +2837,39 @@ async function applyWalkinPromoOrRef() {
             return;
         }
 
+        let rd = null;
         const refSnap = await db.collection("referral_codes").doc(code).get();
         if (refSnap.exists) {
+            rd = refSnap.data();
+        } else {
+            const matchedReferrer = allPatients.find(p =>
+                String(p.user_id || "").trim().toUpperCase() === code ||
+                String(p.referral_code || "").trim().toUpperCase() === code
+            );
+            if (matchedReferrer) {
+                rd = {
+                    uid: matchedReferrer.uid || "",
+                    user_id: matchedReferrer.user_id || code,
+                    mobile: matchedReferrer.mobile || matchedReferrer.mobile_number || ""
+                };
+            }
+        }
+        if (rd) {
             const uid = walkinLinkedPatient ? walkinLinkedPatient.uid : "";
+            const enteredMob = String(document.getElementById("wkMobile")?.value || "").replace(/\D/g, "").slice(-10);
             const usage = getPatientBookingUsageStats(uid);
-            if (usage.hasUsedReferral) {
-                if (msg) { msg.style.color = "#dc2626"; msg.innerText = "Referral discount already used once on this account."; }
+            const mobAlreadyUsedRef = enteredMob.length === 10 && allBookings.some(bk => {
+                if (String(bk.status || "").toLowerCase().includes("cancel")) return false;
+                const bkMob = String(bk.mobile || "").replace(/\D/g, "").slice(-10);
+                return bkMob === enteredMob && (Number(bk.referral_discount || 0) > 0 || !!(bk.referral_code && String(bk.referral_code).trim()));
+            });
+            if (usage.hasUsedReferral || mobAlreadyUsedRef) {
+                if (msg) { msg.style.color = "#dc2626"; msg.innerText = "Referral discount can only be used once per patient / mobile number."; }
                 return;
             }
-            const rd = refSnap.data();
-            if (uid && rd.uid === uid) {
+            const refPat = allPatients.find(p => p.uid === rd.uid);
+            const refMob = String(rd.mobile || refPat?.mobile || refPat?.mobile_number || "").replace(/\D/g, "").slice(-10);
+            if ((uid && rd.uid && rd.uid === uid) || (enteredMob.length === 10 && refMob.length === 10 && refMob === enteredMob)) {
                 if (msg) { msg.style.color = "#dc2626"; msg.innerText = "Self referral code is not allowed."; }
                 return;
             }
@@ -2810,7 +2880,14 @@ async function applyWalkinPromoOrRef() {
                 referrerUserId: rd.user_id || code,
                 discount: Number(sheetRules.referral_bonus || 50)
             };
-            if (msg) { msg.style.color = "#059669"; msg.innerText = `Referral ${code} applied (-₹${walkinAppliedRef.discount})!`; }
+            const minRef = Number(sheetRules.min_order_for_referral || 300);
+            const curSub = walkinSelectedItems.reduce((s, it) => s + Number(it.price || 0), 0);
+            if (msg) {
+                msg.style.color = curSub >= minRef ? "#059669" : "#b45309";
+                msg.innerText = curSub >= minRef
+                    ? `Referral ${code} applied (-₹${walkinAppliedRef.discount})!`
+                    : `Referral ${code} verified! Minimum order ₹${minRef} required to activate -₹${walkinAppliedRef.discount} discount.`;
+            }
             if (inp) inp.readOnly = true;
             if (btnApply) btnApply.style.display = "none";
             if (btnRem) btnRem.style.display = "inline-flex";
@@ -2839,38 +2916,70 @@ function clearWalkinPromoOrRef(silent = false) {
 }
 
 function searchWalkinServices() {
-    const q = document.getElementById("wkTestSearch").value.toLowerCase().trim();
+    const inp = document.getElementById("wkTestSearch");
     const box = document.getElementById("wkSearchResults");
-    const isCampSource = document.getElementById("wkSource").value === "camp";
-    if (!q || q.length < 1) { box.style.display = "none"; return; }
+    if (!inp || !box) return;
+    const q = inp.value.toLowerCase().trim();
+    const isCampSource = document.getElementById("wkSource")?.value === "camp";
+    if (!q) { box.style.display = "none"; return; }
 
-    const matches = allCatalogServices.filter(s => {
-        const sid = String(s.service_id || "").toUpperCase();
-        if (sid === "VIP-FREE-001" || sid === "VIP-FREE-002" || sid.startsWith("SURP-")) return false;
-        const name = String(s.service_name || "").toLowerCase();
-        const second = String(s.second_name || "").toLowerCase();
-        return name.startsWith(q) || name.includes(" " + q) || second.startsWith(q) || second.includes(" " + q) || sid.toLowerCase().includes(q);
-    }).slice(0, 12);
+    if (!Array.isArray(allCatalogServices) || allCatalogServices.length === 0) {
+        box.innerHTML = `<div style="padding:10px; color:#b45309; text-align:center; font-size:12px; font-weight:700;">Loading test catalog... please wait 1 second.</div>`;
+        box.style.display = "block";
+        void loadSheetRulesAndCatalog(false);
+        return;
+    }
 
+    const matches = scoreWalkinCatalogMatches(allCatalogServices, q);
     if (matches.length === 0) {
-        box.innerHTML = `<div style="padding:10px; color:#64748b; text-align:center;">No tests found.</div>`;
+        box.innerHTML = `<div style="padding:12px; color:#64748b; text-align:center; font-size:12.5px; font-weight:600;">No matching tests or packages found for "${escapeHtml(q)}".</div>`;
         box.style.display = "block";
         return;
     }
 
-    const isVipMem = isWalkinLinkedMemberVip();
-    box.innerHTML = matches.map(s => {
+    const isVipMem = !isCampSource && isWalkinLinkedMemberVip();
+    box.innerHTML = matches.map(({ svc: s, matchedViaDesc }) => {
         const appliedP = getWalkinEffectiveItemPrice(s);
+        const basicP = Number(s.basic_price || s.service_price || 0);
         const sid = String(s.service_id).replace(/'/g, "\\'");
-        const tag = (isCampSource && Number(s.camp_price || 0) > 0)
-            ? ` <span style="color:#059669; font-weight:800;">[Camp]</span>`
-            : (isVipMem ? ` <span style="color:#b45309; font-weight:800;">[VIP]</span>` : "");
-        return `<div class="walkin-res-row">
-                    <span><strong>${escapeHtml(s.service_name)}</strong> <small style="color:#64748b;">(₹${appliedP})</small>${tag}</span>
-                    <button type="button" class="btn-act btn-blue" onclick="addWalkinTest('${sid}')">+ Add</button>
+        const alreadyAdded = walkinSelectedItems.some(it => String(it.service_id) === String(s.service_id));
+        const stype = String(s.service_type || "").toLowerCase();
+        const isPkg = stype.includes("package") || stype.includes("profile");
+        const hasFast = s.fasting && !/^not required$/i.test(String(s.fasting).trim());
+
+        const rateTag = (isCampSource && Number(s.camp_price || 0) > 0)
+            ? `<span style="color:#047857; font-weight:800;">Camp Rate</span>`
+            : (isVipMem ? `<span style="color:#b45309; font-weight:800;">VIP Rate</span>` : `<span>Basic Rate</span>`);
+        const strikeHtml = (basicP > appliedP) ? `<del style="color:#94a3b8;">₹${basicP}</del>` : "";
+
+        return `<div class="wk-res-item">
+                    <div style="min-width:0; flex:1;">
+                        <div class="wk-res-title">
+                            ${escapeHtml(s.service_name)}
+                            ${isPkg ? `<span class="wk-pkg-tag">PACKAGE${s.number_of_test ? " • " + escapeHtml(s.number_of_test) : ""}</span>` : ""}
+                            ${hasFast ? `<span class="wk-fast-tag">Fasting</span>` : ""}
+                        </div>
+                        <div class="wk-res-meta">
+                            <strong style="color:#059669; font-size:12.5px;">₹${appliedP}</strong>
+                            ${strikeHtml}
+                            ${rateTag}
+                            ${matchedViaDesc ? `<span style="color:#2563eb;">• Includes searched test</span>` : ""}
+                        </div>
+                    </div>
+                    ${alreadyAdded
+                        ? `<button type="button" class="btn-act btn-green" style="opacity:0.85;" onclick="removeWalkinTestById('${sid}')">✓ Added</button>`
+                        : `<button type="button" class="btn-act btn-blue" onclick="addWalkinTest('${sid}')">+ Add</button>`
+                    }
                 </div>`;
     }).join("");
     box.style.display = "block";
+}
+
+function removeWalkinTestById(serviceId) {
+    const idx = walkinSelectedItems.findIndex(i => String(i.service_id) === String(serviceId));
+    if (idx >= 0) walkinSelectedItems.splice(idx, 1);
+    searchWalkinServices();
+    renderWalkinSelected();
 }
 
 function addWalkinTest(serviceId) {
@@ -2894,6 +3003,8 @@ function addWalkinTest(serviceId) {
         mrp_price: Number(svc.service_price || basicP || 0),
         qty: 1,
         service_type: svc.service_type || "pathology",
+        fasting: String(svc.fasting || "").trim(),
+        reporting_time: String(svc.reporting_time || "").trim(),
         selected_lab_name: String(svc.labs || "Bhavya Diagnostics").split(",")[0].trim(),
         fulfillment: fulfillment,
         lab_cost: Number(svc.lab_cost || 0)
@@ -2929,17 +3040,39 @@ function renderWalkinSelected() {
     }
 
     box.innerHTML = walkinSelectedItems.map((it, idx) => {
-        subtotal += Number(it.price || 0);
-        totalMrp += Math.max(Number(it.mrp_price || it.price || 0), Number(it.basic_price || it.price || 0));
-        totalBasic += Number(it.basic_price || it.price || 0);
-        return `<div style="display:flex; justify-content:space-between; align-items:center; padding:5px 0; border-bottom:1px dashed #e2e8f0;">
-                    <span><b>${escapeHtml(it.service_name)}</b> — ₹${it.price}</span>
-                    <button type="button" onclick="removeWalkinTest(${idx})" style="border:none; background:#fee2e2; color:#dc2626; border-radius:6px; padding:3px 8px; cursor:pointer; font-weight:800;">✖</button>
+        const lineP = Number(it.price || 0);
+        const lineBasic = Number(it.basic_price || lineP);
+        subtotal += lineP;
+        totalMrp += Math.max(Number(it.mrp_price || lineP), lineBasic);
+        totalBasic += lineBasic;
+        const rateBadge = (isCamp && Number(it.camp_price || 0) > 0)
+            ? `<span style="font-size:10px; background:#dcfce7; color:#065f46; padding:1px 6px; border-radius:5px; font-weight:800;">Camp</span>`
+            : ((!isCamp && isWalkinLinkedMemberVip()) ? `<span style="font-size:10px; background:#fef3c7; color:#92400e; padding:1px 6px; border-radius:5px; font-weight:800;">VIP</span>` : "");
+        return `<div class="wk-sel-row">
+                    <div style="min-width:0; flex:1;">
+                        <div style="font-size:12.5px; font-weight:800; color:#0f172a;">${escapeHtml(it.service_name)} ${rateBadge}</div>
+                        <div style="font-size:11.5px; font-weight:700; color:#059669;">₹${lineP}${lineBasic > lineP ? ` <del style="color:#94a3b8; font-weight:600;">₹${lineBasic}</del>` : ""}</div>
+                    </div>
+                    <button type="button" onclick="removeWalkinTest(${idx})" style="border:none; background:#fee2e2; color:#dc2626; border-radius:7px; padding:4px 9px; cursor:pointer; font-weight:800;">✖</button>
                 </div>`;
     }).join("");
 
+    const fastBox = document.getElementById("wkFastingAlertBox");
+    if (fastBox) {
+        const fAlerts = getWalkinFastingAlertList(walkinSelectedItems, allCatalogServices);
+        if (fAlerts.length > 0) {
+            fastBox.innerHTML = `<i class="fas fa-utensils"></i> <strong>Pre-Test Preparation Alert:</strong> ` +
+                fAlerts.slice(0, 3).map(a => `<b>${escapeHtml(a.name)}</b>: ${escapeHtml(a.text)}`).join(" &bull; ");
+            fastBox.style.display = "block";
+        } else {
+            fastBox.style.display = "none";
+            fastBox.innerHTML = "";
+        }
+    }
+
     const isVipOrder = !isCamp && isWalkinLinkedMemberVip();
-    const vipDiscount = Math.max(0, Math.round(totalBasic - subtotal));
+    const vipDiscount = isVipOrder ? Math.max(0, Math.round(totalBasic - subtotal)) : 0;
+    const campDiscount = isCamp ? Math.max(0, Math.round(totalBasic - subtotal)) : 0;
     const mrpDiscount = Math.max(0, Math.round(totalMrp - totalBasic));
 
     const stdCollCharge = Number(sheetRules.home_collection_charge || 50);
@@ -2979,13 +3112,8 @@ function renderWalkinSelected() {
                 ? `Daily Wallet Limit: ₹${remDaily} of ₹${dailyCap} remaining today.`
                 : `Daily Wallet Limit reached (₹${usage.walletUsedToday}/₹${dailyCap} used today).`;
         }
-        if (walCb && walCb.checked && !isCamp) {
-            if (remDaily <= 0 || patWal <= 0) {
-                walCb.checked = false;
-            } else {
-                walletUsed = Math.min(patWal, remDaily, subtotal);
-            }
-        }
+        if (walCb) { walCb.checked = false; walCb.disabled = true; }
+        walletUsed = 0;
     }
 
     let promoDiscount = 0;
@@ -3008,21 +3136,28 @@ function renderWalkinSelected() {
     const finalTotal = Math.max(0, Math.round(subtotal + collCharge - totalDiscounts));
 
     walkinLastBillSummary = {
-        subtotal, totalMrp, totalBasic, mrpDiscount, vipDiscount,
+        subtotal, totalMrp, totalBasic, mrpDiscount, vipDiscount, campDiscount,
         collCharge, freeCollDisc, walletUsed, promoDiscount, refDiscount, manualDisc,
         finalTotal,
         isClubbedVisit: !!clubbedOrder,
         clubbedOrderId: clubbedOrder ? String(clubbedOrder.order_id || clubbedOrder.docId) : ""
     };
 
+    const minRefCheck = Number(sheetRules.min_order_for_referral || 300);
+    const refMinHint = (!isCamp && !walkinAppliedPromo && walkinAppliedRef.code && subtotal < minRefCheck)
+        ? `<div style="color:#b45309; font-weight:700; font-size:11px; margin-top:3px;">Referral ${escapeHtml(walkinAppliedRef.code)} needs ₹${minRefCheck - subtotal} more (Min ₹${minRefCheck}) to apply -₹${walkinAppliedRef.discount}.</div>`
+        : "";
+
     if (breakupBox) {
         breakupBox.innerHTML = `
             <div style="display:flex; justify-content:space-between;"><span>Subtotal (${isVipOrder ? "VIP Rate" : (isCamp ? "Camp Rate" : "Basic Rate")}):</span><strong>₹${subtotal}</strong></div>
+            ${campDiscount > 0 ? `<div style="display:flex; justify-content:space-between; color:#047857;"><span>Camp Rate Savings (vs Basic):</span><strong>₹${campDiscount}</strong></div>` : ""}
+            ${vipDiscount > 0 ? `<div style="display:flex; justify-content:space-between; color:#b45309;"><span>VIP Rate Savings (vs Basic):</span><strong>₹${vipDiscount}</strong></div>` : ""}
             <div style="display:flex; justify-content:space-between;"><span>Collection Charge:</span><strong>${collCharge > 0 ? "₹" + collCharge : (clubbedOrder ? "FREE (Clubbed #" + escapeHtml(clubbedOrder.order_id) + ")" : "FREE")}</strong></div>
-            ${walletUsed > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669;"><span>Wallet Discount:</span><strong>-₹${walletUsed}</strong></div>` : ""}
             ${promoDiscount > 0 ? `<div style="display:flex; justify-content:space-between; color:#6d28d9;"><span>Promo (${escapeHtml(walkinAppliedPromo.code)}):</span><strong>-₹${promoDiscount}</strong></div>` : ""}
             ${refDiscount > 0 ? `<div style="display:flex; justify-content:space-between; color:#6d28d9;"><span>Referral (${escapeHtml(walkinAppliedRef.code)}):</span><strong>-₹${refDiscount}</strong></div>` : ""}
             ${manualDisc > 0 ? `<div style="display:flex; justify-content:space-between; color:#6d28d9;"><span>Manual Discount:</span><strong>-₹${manualDisc}</strong></div>` : ""}
+            ${refMinHint}
         `;
     }
 
@@ -3131,6 +3266,8 @@ async function submitWalkinBooking() {
             booking_source: source,
             booked_by_admin: true,
             booked_by_staff: currentStaff.email,
+            booked_by_staff_name: currentStaff.name || currentStaff.email,
+            booked_by_staff_role: currentStaff.role || "",
             pricing_tier: pricingTier,
             camp_area: campArea,
             patient_name: name,
@@ -3160,6 +3297,7 @@ async function submitWalkinBooking() {
             collection_charge: bill.collCharge,
             mrp_discount: bill.mrpDiscount,
             vip_discount: bill.vipDiscount,
+            camp_discount: bill.campDiscount || 0,
             free_collection_discount: bill.freeCollDisc,
             wallet_used: bill.walletUsed,
             wallet_discount: bill.walletUsed,
@@ -3173,13 +3311,16 @@ async function submitWalkinBooking() {
             referral_bonus_amount: walkinAppliedRef.code ? Number(sheetRules.referral_bonus || 50) : 0,
             referral_bonus_credited: false,
             manual_discount: bill.manualDisc,
-            total_discount: bill.mrpDiscount + bill.vipDiscount + bill.freeCollDisc + bill.walletUsed + bill.promoDiscount + bill.refDiscount + bill.manualDisc,
+            total_discount: bill.mrpDiscount + bill.vipDiscount + (bill.campDiscount || 0) + bill.freeCollDisc + bill.walletUsed + bill.promoDiscount + bill.refDiscount + bill.manualDisc,
             final_total: bill.finalTotal,
             lab_cost: totalLabCost,
             payment_status: payStatus,
             payment_method: payMethod,
             status: initialStatus,
             sample_collected_by: isNormalOnlineBooking ? "" : getSafeCollectorDisplayName(currentStaff.role === "phlebo_staff" ? currentStaff.name : ""),
+            hard_copy_requested: !!document.getElementById("wkHardCopyCb")?.checked,
+            hard_copy_mode: document.getElementById("wkHardCopyCb")?.checked ? (document.getElementById("wkHardCopyMode")?.value || "home") : "",
+            hard_copy_status: document.getElementById("wkHardCopyCb")?.checked ? "Requested" : "",
             report_url: "",
             created_at: firebase.firestore.FieldValue.serverTimestamp()
         });
@@ -8331,4 +8472,338 @@ return { isPackageCatalogItem, isSingleCoveredByPackage };
         w.document.close();
     };
 })();
+
+
+
+// =======================================================
+// WALK-IN / DESK TAB + SMART SEARCH + HARD COPY DELIVERY + UPLOADER ROLE HELPERS
+// =======================================================
+function getAdminRoleDisplayLabel(role) {
+    const map = {
+        super_admin: "Super Admin",
+        booking_staff: "Booking Admin",
+        report_staff: "Report Team",
+        phlebo_staff: "Technician / Phlebo",
+        vip_staff: "VIP Desk"
+    };
+    return map[String(role || "").trim()] || "Staff";
+}
+
+function isCampBookingRecord(b) {
+    return String(b?.booking_source || "").toLowerCase() === "camp";
+}
+
+function isDeskWalkinBookingRecord(b) {
+    if (isCampBookingRecord(b)) return false;
+    return String(b?.booking_source || "").toLowerCase() === "walkin" || b?.booked_by_admin === true;
+}
+
+function isHardCopyDelivered(b) {
+    return String(b?.hard_copy_status || "").trim().toLowerCase() === "delivered";
+}
+
+function isHardCopyRequestedPending(b) {
+    if (isHardCopyDelivered(b)) return false;
+    return b?.hard_copy_requested === true || String(b?.hard_copy_status || "").trim().toLowerCase() === "requested";
+}
+
+function formatReportUploaderBadgeHtml(b) {
+    const rawBy = String(b?.report_uploaded_by || "").trim();
+    const byName = String(b?.report_uploaded_by_name || "").trim();
+    const byRole = String(b?.report_uploaded_by_role || "").trim();
+    const atTxt = b?.report_uploaded_at ? formatDateDisplay(b.report_uploaded_at) : "";
+    if (!rawBy && !byName) return "";
+
+    let displayName = byName || rawBy;
+    let roleLabel = byRole ? getAdminRoleDisplayLabel(byRole) : "";
+    if (!roleLabel && /\[([^\]]+)\]/.test(rawBy)) {
+        const m = rawBy.match(/^([^\[]+)\[([^\]]+)\]/);
+        if (m) {
+            displayName = m[1].trim();
+            roleLabel = m[2].trim();
+        }
+    }
+    const isSuper = /super admin/i.test(roleLabel) || byRole === "super_admin";
+    const pillBg = isSuper ? "#fef3c7" : "#e0f2fe";
+    const pillCol = isSuper ? "#92400e" : "#075985";
+    const rolePill = roleLabel
+        ? ` <span style="background:${pillBg}; color:${pillCol}; font-size:9.5px; font-weight:800; padding:1px 6px; border-radius:999px;">${escapeHtml(roleLabel)}</span>`
+        : "";
+    return `<div style="margin-top:3px; font-size:10.5px; color:#475569; line-height:1.4;">
+        <i class="fas fa-user-check" style="color:#059669;"></i> <b>Uploaded by:</b> ${escapeHtml(displayName)}${rolePill}${atTxt ? `<br><span style="color:#64748b;">${escapeHtml(atTxt)}</span>` : ""}
+    </div>`;
+}
+
+function buildAdminHardCopyStatusHtml(b) {
+    if (isHardCopyDelivered(b)) {
+        const by = String(b.hard_copy_delivered_by || b.hard_copy_delivered_by_name || "Staff").trim();
+        const recv = String(b.hard_copy_receiver || "").trim();
+        const at = b.hard_copy_delivered_at ? formatDateDisplay(b.hard_copy_delivered_at) : "";
+        return `<div class="hc-status-pill delivered">
+            <div><i class="fas fa-print"></i> <strong>Hard Copy Delivered ✓</strong></div>
+            <div style="font-size:10.5px; font-weight:600; margin-top:2px;">By: ${escapeHtml(by)}${recv ? ` &bull; To: ${escapeHtml(recv)}` : ""}${at ? `<br>${escapeHtml(at)}` : ""}</div>
+        </div>`;
+    }
+    if (isHardCopyRequestedPending(b)) {
+        const modeLbl = String(b.hard_copy_mode || "").toLowerCase() === "center" ? "Centre Pickup" : "Home Delivery";
+        return `<div class="hc-status-pill requested">
+            <i class="fas fa-print"></i> <strong>Hard Copy Requested</strong> (${escapeHtml(modeLbl)})
+        </div>`;
+    }
+    return "";
+}
+
+function scoreWalkinCatalogMatches(services, rawQuery) {
+    const q = String(rawQuery || "").toLowerCase().trim();
+    if (!q) return [];
+    const tokens = q.replace(/[^a-z0-9]+/g, " ").trim().split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) return [];
+    const scored = [];
+
+    for (const s of (Array.isArray(services) ? services : [])) {
+        if (!s) continue;
+        const sid = String(s.service_id || "").toUpperCase();
+        if (sid === "VIP-FREE-001" || sid === "VIP-FREE-002" || sid.startsWith("SURP-")) continue;
+
+        const name = String(s.service_name || "").toLowerCase();
+        const second = String(s.second_name || "").toLowerCase();
+        const cat = String(s.service_category || "").toLowerCase();
+        const desc = String(s.description || "").replace(/<[^>]+>/g, " ").toLowerCase();
+        const normName = name.replace(/[^a-z0-9]+/g, " ");
+        const normSecond = second.replace(/[^a-z0-9]+/g, " ");
+        const sidLow = sid.toLowerCase();
+        const combined = `${normName} ${normSecond} ${sidLow} ${cat} ${desc}`;
+
+        let score = 0;
+        let matchedViaDesc = false;
+
+        if (sidLow === q || name === q || second === q) score = 120;
+        else if (name.startsWith(q) || second.startsWith(q)) score = 105;
+        else if (normName.includes(" " + q) || normName.startsWith(q + " ") || normSecond.includes(" " + q)) score = 95;
+        else if (name.includes(q) || second.includes(q) || sidLow.includes(q)) score = 85;
+        else if (tokens.every(t => normName.includes(t) || normSecond.includes(t) || sidLow.includes(t))) score = 78;
+        else if (tokens.every(t => combined.includes(t))) {
+            score = 55;
+            matchedViaDesc = true;
+        }
+
+        if (score > 0) {
+            scored.push({ svc: s, score, matchedViaDesc });
+        }
+    }
+
+    scored.sort((a, b) => (b.score - a.score) || String(a.svc.service_name || "").localeCompare(String(b.svc.service_name || "")));
+    return scored.slice(0, 18);
+}
+
+function getWalkinFastingAlertList(items, catalog) {
+    const alerts = [];
+    for (const it of (Array.isArray(items) ? items : [])) {
+        const live = (Array.isArray(catalog) ? catalog : []).find(s => String(s.service_id) === String(it.service_id)) || it;
+        const f = String(live?.fasting || it?.fasting || "").trim();
+        if (f && !/^not required$/i.test(f)) {
+            alerts.push({ name: it.service_name || live.service_name || "Test", text: f });
+        }
+    }
+    return alerts;
+}
+
+function setWalkinModePill(sourceVal) {
+    const sel = document.getElementById("wkSource");
+    if (sel && sel.value !== sourceVal) sel.value = sourceVal;
+    syncWalkinModePillsUI();
+    onWalkinSourceOrModeChanged();
+}
+
+function syncWalkinModePillsUI() {
+    const cur = document.getElementById("wkSource")?.value || "walkin";
+    document.querySelectorAll("#wkModePills .wk-mode-pill").forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-src") === cur);
+    });
+    const campNote = document.getElementById("wkPromoCampNote");
+    const promoRow = document.getElementById("wkPromoInputRow");
+    if (campNote && promoRow) {
+        campNote.style.display = (cur === "camp") ? "block" : "none";
+        promoRow.style.opacity = (cur === "camp") ? "0.5" : "1";
+    }
+    const hcMode = document.getElementById("wkHardCopyMode");
+    const hcCb = document.getElementById("wkHardCopyCb");
+    if (hcMode && hcCb) hcMode.style.display = hcCb.checked ? "inline-block" : "none";
+}
+
+function clearWalkinBookingsFilters() {
+    const s = document.getElementById("walkinSearchInput");
+    const st = document.getElementById("walkinStatusFilter");
+    const dt = document.getElementById("walkinDateFilter");
+    const hc = document.getElementById("walkinHcFilter");
+    if (s) s.value = "";
+    if (st) st.value = "ALL";
+    if (dt) dt.value = "";
+    if (hc) hc.value = "ALL";
+    renderWalkinBookingsTable();
+}
+
+function renderWalkinBookingsTable() {
+    const tbody = document.getElementById("walkinBookingsTableBody");
+    const badge = document.getElementById("walkinCountBadge");
+    const deskBookings = allBookings.filter(b => isDeskWalkinBookingRecord(b));
+
+    const activeCnt = deskBookings.filter(b => {
+        const st = String(b.status || "pending").toLowerCase();
+        return !st.includes("complete") && !st.includes("cancel");
+    }).length;
+    if (badge) {
+        badge.innerText = activeCnt;
+        badge.style.display = activeCnt > 0 ? "inline-block" : "none";
+    }
+
+    const wkBar = document.getElementById("walkinScopeBar");
+    const wkTxt = document.getElementById("walkinScopeText");
+    if (wkBar && wkTxt) {
+        if (adminAllHistoryLoaded) {
+            wkBar.classList.add("full");
+            wkTxt.innerHTML = `<i class="fas fa-check-circle"></i> Full History Loaded: <strong>${deskBookings.length}</strong> Desk / Walk-in bookings`;
+        } else {
+            wkBar.classList.remove("full");
+            wkTxt.innerHTML = `<i class="fas fa-bolt"></i> Fast Mode: Last ${ADMIN_BOOKING_LIVE_DAYS} Days &bull; <strong>${deskBookings.length}</strong> Desk / Walk-in bookings loaded`;
+        }
+    }
+
+    if (!tbody) return;
+
+    const search = (document.getElementById("walkinSearchInput")?.value || "").toLowerCase().trim();
+    const statusFilter = (document.getElementById("walkinStatusFilter")?.value || "ALL").toLowerCase();
+    const dateFilter = document.getElementById("walkinDateFilter")?.value || "";
+    const hcFilter = (document.getElementById("walkinHcFilter")?.value || "ALL").toLowerCase();
+
+    let pendingCnt = 0, collectedCnt = 0, completedCnt = 0;
+    deskBookings.forEach(b => {
+        const st = String(b.status || "pending").toLowerCase();
+        if (st.includes("complete")) completedCnt++;
+        else if (st.includes("sample")) collectedCnt++;
+        else if (!st.includes("cancel")) pendingCnt++;
+    });
+
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
+    setTxt("wkKpiTotal", deskBookings.length);
+    setTxt("wkKpiPending", pendingCnt);
+    setTxt("wkKpiCollected", collectedCnt);
+    setTxt("wkKpiCompleted", completedCnt);
+
+    const filtered = deskBookings.filter(b => {
+        if (hcFilter === "requested" && !isHardCopyRequestedPending(b)) return false;
+        if (hcFilter === "delivered" && !isHardCopyDelivered(b)) return false;
+        const st = String(b.status || "pending").toLowerCase();
+        if (statusFilter !== "all" && !st.includes(statusFilter)) return false;
+        if (dateFilter && b.isoDate !== dateFilter && String(b.collection_date || "") !== dateFilter) return false;
+        if (search) {
+            const hay = `${b.order_id || b.docId} ${b.patient_name || ""} ${b.mobile || ""} ${b.area || ""} ${b.booked_by_staff || ""} ${b.referral_code || ""} ${(b.cart_items || []).map(i => i.service_name || "").join(" ")}`.toLowerCase();
+            if (!hay.includes(search)) return false;
+        }
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="empty-row-cell" style="text-align:center; padding:26px; color:#64748b; font-weight:600;">No Desk / Walk-in bookings match the current filter.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = filtered.map(b => buildBookingRowHtml(b, false)).join("");
+}
+
+function openHardCopyDeliveryModal(docId) {
+    const b = allBookings.find(x => x.docId === docId);
+    if (!b) return;
+    if (!["super_admin", "booking_staff", "phlebo_staff", "report_staff"].includes(currentStaff.role)) {
+        return showMsg("You are not authorized to confirm Hard Copy delivery.", "Access Denied");
+    }
+    document.getElementById("hcModalDocId").value = docId;
+    document.getElementById("hcModalOrderMeta").innerHTML =
+        `Order <strong>#${escapeHtml(b.order_id || docId)}</strong> &bull; <strong>${escapeHtml(b.patient_name || "Patient")}</strong> (${escapeHtml(b.mobile || "No Mobile")})` +
+        (b.hard_copy_mode ? `<br><span style="color:#0369a1;">Preference: <strong>${b.hard_copy_mode === "center" ? "Centre Pickup" : "Home Delivery"}</strong></span>` : "") +
+        (b.email ? `<br><span style="color:#059669;"><i class="fas fa-envelope"></i> Auto Email will be sent to: ${escapeHtml(b.email)}</span>` : `<br><span style="color:#94a3b8;">No email saved on this booking (Dashboard status will still update).</span>`);
+
+    document.getElementById("hcDeliveredByInput").value = currentStaff.name || currentStaff.email || "";
+    document.getElementById("hcReceiverInput").value = b.patient_name || "";
+    document.getElementById("hcNoteInput").value = b.hard_copy_mode === "center" ? "Collected at Centre Desk" : "Delivered to Patient / Family";
+    document.getElementById("hardCopyDeliveryModal").classList.add("active");
+}
+
+async function submitHardCopyDelivery() {
+    const docId = document.getElementById("hcModalDocId").value;
+    const deliveredBy = document.getElementById("hcDeliveredByInput").value.trim();
+    const receiver = document.getElementById("hcReceiverInput").value.trim();
+    const note = document.getElementById("hcNoteInput").value.trim();
+    const order = allBookings.find(x => x.docId === docId);
+    if (!order) return;
+    if (!deliveredBy) return showMsg("Please enter the name of the staff member who delivered the hard copy.", "Staff Name Required");
+
+    const btn = document.getElementById("btnConfirmHardCopy");
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+
+    try {
+        await db.collection("bookings").doc(docId).update({
+            hard_copy_requested: true,
+            hard_copy_mode: order.hard_copy_mode || "home",
+            hard_copy_status: "Delivered",
+            hard_copy_delivered_by: deliveredBy,
+            hard_copy_delivered_by_email: currentStaff.email || "",
+            hard_copy_delivered_by_name: currentStaff.name || currentStaff.email || "",
+            hard_copy_delivered_by_role: currentStaff.role || "",
+            hard_copy_receiver: receiver || order.patient_name || "Patient",
+            hard_copy_note: note,
+            hard_copy_delivered_at: firebase.firestore.FieldValue.serverTimestamp(),
+            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        const orderNum = order.order_id || docId;
+        const patientEmail = String(order.email || "").trim();
+        const deliveredTimeStr = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+
+        if (patientEmail && patientEmail.includes("@") && typeof sendAutoEmail === "function") {
+            await sendAutoEmail({
+                type: "report",
+                to: patientEmail,
+                subject: `Printed Hard Copy Report Delivered - Order #${orderNum} | Bhavya Diagnostics`,
+                html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+                    <div style="background:#059669;color:#ffffff;padding:16px 20px;">
+                        <h2 style="margin:0;font-size:18px;">Printed Hard Copy Report Delivered</h2>
+                        <div style="font-size:12px;opacity:0.9;margin-top:3px;">Bhavya Diagnostics &bull; Bahadurgarh</div>
+                    </div>
+                    <div style="padding:18px 20px;color:#1e293b;font-size:13.5px;line-height:1.6;">
+                        <p style="margin:0 0 10px;">Dear <strong>${escapeHtml(order.patient_name || "Patient")}</strong>,</p>
+                        <p style="margin:0 0 12px;">Your printed hard copy diagnostic report for <strong>Order #${escapeHtml(orderNum)}</strong> has been delivered.</p>
+                        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;margin-bottom:14px;">
+                            <div><strong>Handed Over To:</strong> ${escapeHtml(receiver || order.patient_name || "Patient")}</div>
+                            <div><strong>Delivered By:</strong> ${escapeHtml(deliveredBy)}</div>
+                            <div><strong>Date &amp; Time:</strong> ${escapeHtml(deliveredTimeStr)}</div>
+                            ${note ? `<div><strong>Remarks:</strong> ${escapeHtml(note)}</div>` : ""}
+                        </div>
+                        <p style="margin:0;font-size:12px;color:#475569;">Your digital PDF copy also remains available anytime in your Patient Dashboard at <strong>bhavyadiagnostics.com</strong>. For any help, call/WhatsApp <strong>89501 12467</strong>.</p>
+                    </div>
+                </div>`
+            });
+        }
+
+        if ((order.uid || String(order.mobile || "").replace(/\D/g, "").length >= 10) && typeof queuePushNotification === "function") {
+            queuePushNotification({
+                uid: order.uid || "",
+                mobile: order.mobile || "",
+                title: `Printed Report Delivered (#${orderNum})`,
+                body: `Your hard copy report for Order #${orderNum} has been delivered by ${deliveredBy}.`,
+                url: "/patient_dashboard/patient_dashboard.html",
+                type: "report"
+            });
+        }
+
+        closeAllModals();
+        showAdminToast(`Hard copy marked Delivered for #${orderNum}${patientEmail ? " & Email sent!" : "!"}`, "success");
+    } catch (err) {
+        showMsg("Could not confirm hard copy delivery: " + err.message, "Error");
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-check-circle"></i> Confirm Hard Copy Delivered';
+    }
+}
 
