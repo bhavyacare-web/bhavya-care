@@ -3107,7 +3107,7 @@ function renderWalkinSelected() {
     const walNote = document.getElementById("wkWalletLimitNote");
     if (walkinLinkedPatient) {
         const patWal = Number(walkinLinkedPatient.current_wallet_balance ?? walkinLinkedPatient.wallet_balance ?? 0);
-        const dailyCap = isVipOrder ? Number(sheetRules.vip_max_wallet_use || 200) : Number(sheetRules.basic_max_wallet_use || 50);
+        const dailyCap = isVipOrder ? Number(sheetRules.vip_max_wallet_use || 100) : Number(sheetRules.basic_max_wallet_use || 50);
         const usage = getPatientBookingUsageStats(walkinLinkedPatient.uid);
         const remDaily = Math.max(0, dailyCap - usage.walletUsedToday);
         if (walNote) {
@@ -3160,7 +3160,7 @@ function renderWalkinSelected() {
             ${campDiscount > 0 ? `<div style="display:flex; justify-content:space-between; color:#047857;"><span>Camp Rate Savings (vs Basic):</span><strong>₹${campDiscount}</strong></div>` : ""}
             ${vipDiscount > 0 ? `<div style="display:flex; justify-content:space-between; color:#b45309;"><span>VIP Rate Savings (vs Basic):</span><strong>₹${vipDiscount}</strong></div>` : ""}
             <div style="display:flex; justify-content:space-between;"><span>Collection Charge:</span><strong>${collCharge > 0 ? "₹" + collCharge : (clubbedOrder ? "FREE (Clubbed #" + escapeHtml(clubbedOrder.order_id) + ")" : "FREE")}</strong></div>
-            ${walletUsed > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669;"><span>Wallet Discount (Server Verified):</span><strong>-₹${walletUsed}</strong></div>` : ""}
+            ${walletUsed > 0 ? `<div style="display:flex; justify-content:space-between; color:#059669;"><span>Wallet Discount:</span><strong>-₹${walletUsed}</strong></div>` : ""}
             ${promoDiscount > 0 ? `<div style="display:flex; justify-content:space-between; color:#6d28d9;"><span>Promo (${escapeHtml(walkinAppliedPromo.code)}):</span><strong>-₹${promoDiscount}</strong></div>` : ""}
             ${refDiscount > 0 ? `<div style="display:flex; justify-content:space-between; color:#6d28d9;"><span>Referral (${escapeHtml(walkinAppliedRef.code)}):</span><strong>-₹${refDiscount}</strong></div>` : ""}
             ${manualDisc > 0 ? `<div style="display:flex; justify-content:space-between; color:#6d28d9;"><span>Manual Discount:</span><strong>-₹${manualDisc}</strong></div>` : ""}
@@ -7734,7 +7734,7 @@ return { isPackageCatalogItem, isSingleCoveredByPackage };
                     '<div class="rc-res-name">' +
                         '<span class="rc-type-pill ' + (isPkg ? "pkg" : "tst") + '">' + (isPkg ? "PKG" : "TEST") + '</span> ' +
                         escapeHtml(s.service_name) +
-                    '</div>' +
+                    '<button type="button" class="rc-info-btn" data-rc-info="' + escapeHtml(sid) + '" title="View details" aria-label="View test or package details"><i class="fas fa-info"></i></button></div>' +
                     '<div class="rc-res-prices">' +
                         '<strong>₹' + p.price.toLocaleString("en-IN") + '</strong>' +
                         (p.mrp > p.price ? ' <del>MRP ₹' + p.mrp.toLocaleString("en-IN") + '</del>' : '') +
@@ -7788,7 +7788,7 @@ return { isPackageCatalogItem, isSingleCoveredByPackage };
                           (rcState.mode !== "basic" && row.basic > row.effective ? '<div class="rc-sel-vsb">Basic ₹' + row.basic.toLocaleString("en-IN") + '</div>' : '');
                     return '<div class="rc-sel-row ' + (row.coveredByName ? "covered" : "") + '">' +
                         '<div class="rc-sel-left">' +
-                            '<div class="rc-sel-title"><span class="rc-type-pill ' + (row.isPkg ? "pkg" : "tst") + '">' + (row.isPkg ? "PKG" : "TEST") + '</span> ' + escapeHtml(row.svc.service_name) + '</div>' +
+                            '<div class="rc-sel-title"><span class="rc-type-pill ' + (row.isPkg ? "pkg" : "tst") + '">' + (row.isPkg ? "PKG" : "TEST") + '</span> ' + escapeHtml(row.svc.service_name) + '<button type="button" class="rc-info-btn" data-rc-info="' + escapeHtml(sid) + '" title="View details" aria-label="View test or package details"><i class="fas fa-info"></i></button></div>' +
                             subNote +
                         '</div>' +
                         '<div class="rc-sel-right">' + rightPrice + '</div>' +
@@ -8843,4 +8843,170 @@ async function submitHardCopyDelivery() {
         btn.innerHTML = '<i class="fas fa-check-circle"></i> Confirm Hard Copy Delivered';
     }
 }
+
+
+
+// =======================================================
+// RATE CALCULATOR TEST / PACKAGE INFO ('i') MODAL ENGINE
+// =======================================================
+function rcStripHtmlToLines(raw) {
+    let s = String(raw || "");
+    if (!s.trim()) return [];
+    s = s.replace(/<script[\s\S]*?<\/script>/gi, " ")
+         .replace(/<style[\s\S]*?<\/style>/gi, " ")
+         .replace(/<br\s*\/?>/gi, "\n")
+         .replace(/<\/(li|p|div|tr|h[1-6])>/gi, "\n")
+         .replace(/<[^>]+>/g, " ")
+         .replace(/&nbsp;/gi, " ")
+         .replace(/&amp;/gi, "&")
+         .replace(/&lt;/gi, "<")
+         .replace(/&gt;/gi, ">")
+         .replace(/&#39;/gi, "'")
+         .replace(/&quot;/gi, '"');
+    const rawLines = s.split(/\r?\n/).map(x => x.replace(/^[•*\-\d.)\s]+/, "").trim()).filter(Boolean);
+    if (rawLines.length === 1 && /[,;|]/.test(rawLines[0]) && rawLines[0].length > 24) {
+        return rawLines[0].split(/\s*[,;|]\s*/).map(x => x.trim()).filter(Boolean);
+    }
+    return rawLines;
+}
+
+function rcBuildServiceDetailsPayload(s) {
+    const isPkg = (typeof window !== "undefined" && window.bhvRateCalcMatcher && typeof window.bhvRateCalcMatcher.isPackageCatalogItem === "function")
+        ? window.bhvRateCalcMatcher.isPackageCatalogItem(s)
+        : /package|profile/i.test(String(s?.service_type || ""));
+    const mrp = Math.round(Number(s?.service_price || s?.basic_price || 0) || 0);
+    const basic = Math.round(Number(s?.basic_price || s?.service_price || 0) || 0);
+    const vip = Math.round(Number(s?.vip_price || basic) || 0);
+    const campRaw = Math.round(Number(s?.camp_price || 0) || 0);
+    const camp = campRaw > 0 ? campRaw : basic;
+    const fasting = String(s?.fasting || "Not specified").trim();
+    const fastingReq = !!(fasting && !/^(not required|not specified|no|none)$/i.test(fasting));
+    const reportTime = String(s?.reporting_time || s?.report_time || "As per lab schedule").trim();
+    const sampleType = String(s?.sample_type || s?.specimen || s?.sample || "").trim();
+    const testCount = String(s?.number_of_test || s?.test_count || "").trim();
+    const labs = String(s?.labs || s?.lab_name || "Bhavya Diagnostics Partner Lab").trim();
+    const category = String(s?.service_category || (isPkg ? "Health Package" : "Pathology Test")).trim();
+    const secondName = String(s?.second_name || "").trim();
+    const prepNote = String(s?.preparation || s?.pre_test_note || "").trim();
+    const rawIncluded = s?.included_tests || s?.test_list || s?.parameters || s?.description || "";
+    const includedItems = rcStripHtmlToLines(rawIncluded);
+    return {
+        sid: String(s?.service_id || ""),
+        name: String(s?.service_name || "Service"),
+        secondName, isPkg, category, mrp, basic, vip, camp, campFallback: campRaw <= 0,
+        fasting, fastingReq, reportTime, sampleType, testCount, labs, prepNote, includedItems
+    };
+}
+
+let rcLastInfoCopyText = "";
+
+window.openRateCalcInfoModal = function (serviceId) {
+    const sid = String(serviceId || "").trim();
+    if (!sid) return;
+    const svc = (Array.isArray(allCatalogServices) ? allCatalogServices : []).find(x => String(x.service_id) === sid);
+    const modal = document.getElementById("rcInfoModal");
+    const body = document.getElementById("rcInfoModalBody");
+    if (!svc || !modal || !body) return;
+
+    const d = rcBuildServiceDetailsPayload(svc);
+    const lines = [
+        d.name + (d.testCount ? " (" + d.testCount + ")" : ""),
+        "Category: " + d.category,
+        "Fasting: " + d.fasting,
+        "Reporting Time: " + d.reportTime,
+        d.sampleType ? "Sample: " + d.sampleType : "",
+        "Rates — MRP: ₹" + d.mrp + " | Basic: ₹" + d.basic + " | VIP: ₹" + d.vip + " | Camp: ₹" + d.camp + (d.campFallback ? " (Basic)" : ""),
+        d.includedItems.length ? "Included Tests / Details:\n• " + d.includedItems.join("\n• ") : ""
+    ].filter(Boolean);
+    rcLastInfoCopyText = lines.join("\n");
+
+    const incHtml = d.includedItems.length > 0
+        ? '<ul class="rc-info-inc-list">' + d.includedItems.map(it => '<li>' + escapeHtml(it) + '</li>').join('') + '</ul>'
+        : '<div style="font-size:12px;color:#475569;">No extra parameter list available in Google Sheet for this item.</div>';
+
+    body.innerHTML =
+        '<div class="rc-info-head">' +
+            '<div style="min-width:0;flex:1;">' +
+                '<div style="margin-bottom:4px;">' +
+                    '<span class="rc-type-pill ' + (d.isPkg ? 'pkg' : 'tst') + '">' + (d.isPkg ? 'PACKAGE / PROFILE' : 'SINGLE TEST') + '</span> ' +
+                    '<span style="font-size:10.5px;font-weight:800;color:#475569;">' + escapeHtml(d.sid) + '</span>' +
+                '</div>' +
+                '<h3 class="rc-info-title">' + escapeHtml(d.name) + '</h3>' +
+                (d.secondName ? '<div class="rc-info-sub">Also known as: ' + escapeHtml(d.secondName) + '</div>' : '') +
+            '</div>' +
+        '</div>' +
+        '<div class="rc-info-rates">' +
+            '<div class="rc-info-rate-cell"><small>MRP</small><strong>₹' + d.mrp.toLocaleString("en-IN") + '</strong></div>' +
+            '<div class="rc-info-rate-cell"><small>Basic</small><strong>₹' + d.basic.toLocaleString("en-IN") + '</strong></div>' +
+            '<div class="rc-info-rate-cell vip"><small>VIP</small><strong>₹' + d.vip.toLocaleString("en-IN") + '</strong></div>' +
+            '<div class="rc-info-rate-cell camp"><small>Camp' + (d.campFallback ? ' (B)' : '') + '</small><strong>₹' + d.camp.toLocaleString("en-IN") + '</strong></div>' +
+        '</div>' +
+        '<div class="rc-info-meta-grid">' +
+            '<div class="rc-info-meta-card ' + (d.fastingReq ? 'fasting-warn' : '') + '">' +
+                '<div class="rc-info-meta-lbl"><i class="fas fa-utensils"></i> Fasting Requirement</div>' +
+                '<strong>' + escapeHtml(d.fasting) + '</strong>' +
+            '</div>' +
+            '<div class="rc-info-meta-card">' +
+                '<div class="rc-info-meta-lbl"><i class="far fa-clock"></i> Reporting Time</div>' +
+                '<strong>' + escapeHtml(d.reportTime) + '</strong>' +
+            '</div>' +
+            (d.testCount ? '<div class="rc-info-meta-card"><div class="rc-info-meta-lbl"><i class="fas fa-vials"></i> Total Tests / Params</div><strong>' + escapeHtml(d.testCount) + '</strong></div>' : '') +
+            (d.sampleType ? '<div class="rc-info-meta-card"><div class="rc-info-meta-lbl"><i class="fas fa-tint"></i> Sample Type</div><strong>' + escapeHtml(d.sampleType) + '</strong></div>' : '') +
+            '<div class="rc-info-meta-card"><div class="rc-info-meta-lbl"><i class="fas fa-clinic-medical"></i> Partner Lab(s)</div><strong>' + escapeHtml(d.labs) + '</strong></div>' +
+            '<div class="rc-info-meta-card"><div class="rc-info-meta-lbl"><i class="fas fa-folder-open"></i> Category</div><strong>' + escapeHtml(d.category) + '</strong></div>' +
+        '</div>' +
+        (d.prepNote ? '<div class="rc-info-meta-card" style="margin-bottom:12px;background:#fefce8;border-color:#fde047;"><div class="rc-info-meta-lbl" style="color:#854d0e;">Preparation Note</div><div>' + escapeHtml(d.prepNote) + '</div></div>' : '') +
+        '<div class="rc-info-inc-box">' +
+            '<div class="rc-info-inc-head"><i class="fas fa-list-ul"></i> ' + (d.isPkg ? 'Included Tests &amp; Profile Details' : 'Test Details &amp; Parameters') + (d.includedItems.length ? ' (' + d.includedItems.length + ')' : '') + '</div>' +
+            incHtml +
+        '</div>' +
+        '<div class="rc-info-actions">' +
+            '<button type="button" class="btn-act btn-blue" style="flex:1;" onclick="copyRateCalcInfoDetails()"><i class="fas fa-copy"></i> Copy Details</button>' +
+            '<button type="button" class="btn-act btn-gray" style="flex:1;" onclick="closeRateCalcInfoModal()">Close</button>' +
+        '</div>';
+
+    modal.classList.add("active");
+};
+
+window.closeRateCalcInfoModal = function () {
+    const modal = document.getElementById("rcInfoModal");
+    if (modal) modal.classList.remove("active");
+};
+
+window.copyRateCalcInfoDetails = async function () {
+    if (!rcLastInfoCopyText) return;
+    try {
+        await navigator.clipboard.writeText(rcLastInfoCopyText);
+        if (typeof showAdminToast === "function") showAdminToast("Test details copied!", "success");
+    } catch {
+        const ta = document.createElement("textarea");
+        ta.value = rcLastInfoCopyText;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        if (typeof showAdminToast === "function") showAdminToast("Test details copied!", "success");
+    }
+};
+
+document.addEventListener("click", function (e) {
+    const infoBtn = e.target && e.target.closest ? e.target.closest("[data-rc-info]") : null;
+    if (infoBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        window.openRateCalcInfoModal(infoBtn.getAttribute("data-rc-info"));
+        return;
+    }
+    const infoModal = document.getElementById("rcInfoModal");
+    if (infoModal && e.target === infoModal) {
+        window.closeRateCalcInfoModal();
+    }
+}, true);
+
+document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+        const infoModal = document.getElementById("rcInfoModal");
+        if (infoModal && infoModal.classList.contains("active")) window.closeRateCalcInfoModal();
+    }
+});
 
