@@ -474,6 +474,7 @@ let bookingData = {
     lat: "", lng: "", map_link: "", isVip: false, bookedForOther: false
 };
 let appRules = {};
+const WALLET_REDEMPTION_PAUSED = true; // Synced with V8M.10B.2H Firestore Rules
 let userWalletBalance = 0;
 let finalBill = {
     subtotal: 0, totalMrp: 0, totalBasic: 0, collectionCharge: 0,
@@ -2715,7 +2716,33 @@ function verifyInlineStep1Otp() {
         document.getElementById("prefsVerifiedUserLabel").innerText = `${accountHolderName} (+91 ${cleanMob})`;
         document.getElementById("step1LoginFormBox").style.display = "none";
         document.getElementById("step1PostLoginPrefsBox").style.display = "block";
-        step1PrefsCompleted = true;
+
+        let fastAdvanceToStep2 = false;
+        if (!isNewRegistration) {
+            try {
+                const curU = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
+                if (curU && db) {
+                    const pSnap = await db.collection("patients").doc(curU.uid).get();
+                    const pDat = pSnap.exists ? (pSnap.data() || {}) : {};
+                    if (pDat.email && String(pDat.email).includes("@")) {
+                        bookingData.email = pDat.email;
+                        const emInp = document.getElementById("postLoginEmailInput");
+                        if (emInp) emInp.value = pDat.email;
+                        fastAdvanceToStep2 = true;
+                    }
+                }
+            } catch (e) {}
+        }
+
+        if (fastAdvanceToStep2) {
+            step1PrefsCompleted = false;
+            document.getElementById("accStep1")?.classList.add("done");
+            const s1 = document.getElementById("accSum1");
+            if (s1) s1.innerText = `${accountHolderName} • +91 ${cleanMob}`;
+            setActiveAccordionStep(2);
+        } else {
+            step1PrefsCompleted = true;
+        }
 
         await startRealtimePatientSync();
     }).catch(() => {
@@ -4684,25 +4711,33 @@ function calculateFinalBill() {
         }
     }
 
-    // Daily Wallet Limit
-    const dailyWalletCap = orderIsVip ? Number(appRules.vip_max_wallet_use || 200) : Number(appRules.basic_max_wallet_use || 50);
-    const remainingDailyWallet = Math.max(0, dailyWalletCap - walletUsedToday);
-    updateDailyWalletHintNote(dailyWalletCap, remainingDailyWallet);
-
+    // Daily Wallet Limit (Paused while V8M.10B.2H wallet hold is active in Firestore Rules)
     let walletUsed = 0;
     let walletCb = document.getElementById("useWalletCb");
-    if (walletCb && walletCb.checked) {
-        if (campActive) {
+    if (WALLET_REDEMPTION_PAUSED) {
+        if (walletCb) {
             walletCb.checked = false;
-            showMsg("Wallet balance cannot be combined with discounted Health Camp rates.", "Camp Offer Active");
-        } else if (eligibleSubtotal <= 0) {
-            walletCb.checked = false;
-            showMsg("Add at least one Pathology Test or Health Package to use Wallet balance.", "Wallet Rule");
-        } else if (remainingDailyWallet <= 0) {
-            walletCb.checked = false;
-            showMsg(`You have already used today's maximum wallet limit (₹${dailyWalletCap}/day). You can use wallet balance again tomorrow.`, "Daily Wallet Limit Reached");
-        } else {
-            walletUsed = Math.min(userWalletBalance, remainingDailyWallet, eligibleSubtotal);
+            walletCb.disabled = true;
+        }
+        const dailyHintEl = document.getElementById("dailyWalletLimitHint");
+        if (dailyHintEl) dailyHintEl.style.display = "none";
+    } else {
+        const dailyWalletCap = orderIsVip ? Number(appRules.vip_max_wallet_use || 200) : Number(appRules.basic_max_wallet_use || 50);
+        const remainingDailyWallet = Math.max(0, dailyWalletCap - walletUsedToday);
+        updateDailyWalletHintNote(dailyWalletCap, remainingDailyWallet);
+        if (walletCb && walletCb.checked) {
+            if (campActive) {
+                walletCb.checked = false;
+                showMsg("Wallet balance cannot be combined with discounted Health Camp rates.", "Camp Offer Active");
+            } else if (eligibleSubtotal <= 0) {
+                walletCb.checked = false;
+                showMsg("Add at least one Pathology Test or Health Package to use Wallet balance.", "Wallet Rule");
+            } else if (remainingDailyWallet <= 0) {
+                walletCb.checked = false;
+                showMsg(`You have already used today's maximum wallet limit (₹${dailyWalletCap}/day). You can use wallet balance again tomorrow.`, "Daily Wallet Limit Reached");
+            } else {
+                walletUsed = Math.min(userWalletBalance, remainingDailyWallet, eligibleSubtotal);
+            }
         }
     }
 
