@@ -839,6 +839,39 @@ function applyRolePermissions(role) {
     if (handoverBtn) handoverBtn.style.display = (role === "super_admin" || role === "booking_staff") ? "inline-flex" : "none";
 
     if (allowedTabs.length > 0) switchMainTab(allowedTabs[0]);
+    if (!window.__bhvWaDeepLinkHandled) {
+        window.__bhvWaDeepLinkHandled = true;
+        try {
+            const __wp = new URLSearchParams(window.location.search);
+            const __waAct = __wp.get("wa_action");
+            const __waMob = String(__wp.get("phone") || __wp.get("q") || "").replace(/\D/g, "").slice(-10);
+            if (__waAct === "supersearch" && allowedTabs.includes("supersearch")) {
+                switchMainTab("supersearch");
+                setTimeout(() => {
+                    const inp = document.getElementById("superSearchInput") || document.querySelector("#panel-supersearch input[type='search'], #panel-supersearch input[type='text']");
+                    if (inp && __waMob) {
+                        inp.value = __waMob;
+                        inp.dispatchEvent(new Event("input", { bubbles: true }));
+                        const btn = document.querySelector("#panel-supersearch button[onclick*='SuperSearch'], #panel-supersearch button[onclick*='superSearch']");
+                        if (btn) btn.click();
+                    }
+                }, 450);
+                try { history.replaceState(null, "", window.location.pathname); } catch (e) {}
+            } else if (__waAct === "walkin" && typeof openWalkinModal === "function") {
+                if (allowedTabs.includes("walkin")) switchMainTab("walkin");
+                setTimeout(() => {
+                    try { openWalkinModal("walkin", ""); } catch (e) {}
+                    const mob = document.getElementById("wkMobile") || document.querySelector("#walkinModal input[type='tel']");
+                    if (mob && __waMob) {
+                        mob.value = __waMob;
+                        mob.dispatchEvent(new Event("input", { bubbles: true }));
+                        if (typeof onWalkinMobileAutoMatch === "function") onWalkinMobileAutoMatch();
+                    }
+                }, 450);
+                try { history.replaceState(null, "", window.location.pathname); } catch (e) {}
+            }
+        } catch (e) {}
+    }
 }
 
 function switchMainTab(tabName) {

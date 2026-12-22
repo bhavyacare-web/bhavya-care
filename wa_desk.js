@@ -228,15 +228,20 @@ window.waClearMediaViewer = function () {
 };
 
 window.waRenderList = function () {
+    if (typeof waRenderTagFilters === 'function') waRenderTagFilters();
     const box = document.getElementById('waChatList');
     const q = String(document.getElementById('waSearchInput')?.value || '').trim().toLowerCase();
     const list = state.conversations.filter(c => {
         if (state.filter === 'unread' && !(c.unreadCount > 0)) return false;
+        if (state.tagFilter && state.tagFilter !== 'all' && (c.tag || '') !== state.tagFilter) return false;
         if (!q) return true;
         return String(c.name || '').toLowerCase().includes(q) || String(c.phone || '').includes(q);
     });
     if (list.length === 0) {
-        box.innerHTML = `<div class="wa-empty-list">${state.filter === 'unread' ? 'No unread chats.' : 'No conversations found.'}</div>`;
+        const msg = state.tagFilter && state.tagFilter !== 'all'
+            ? 'No chats with this status tag.'
+            : (state.filter === 'unread' ? 'No unread chats.' : 'No conversations found.');
+        box.innerHTML = `<div class="wa-empty-list">${msg}</div>`;
         return;
     }
     box.innerHTML = list.map(c => {
@@ -244,6 +249,7 @@ window.waRenderList = function () {
         const init = name.replace(/[^A-Za-z0-9]/g, '').slice(0, 1).toUpperCase() || 'P';
         const isSel = c.phone === state.selectedPhone;
         const winTxt = c.optedOut ? 'Opted Out' : (isWindowOpen(c) ? '24h Active' : 'Template Only');
+        const tagHtml = typeof waTagBadgeHtml === 'function' ? waTagBadgeHtml(c.tag) : '';
         return `<button type="button" class="wa-chat-item ${isSel ? 'active' : ''} ${c.unreadCount > 0 ? 'unread' : ''}" onclick="waSelectChat('${esc(c.phone)}')">
             <div class="wa-avatar">${esc(init)}</div>
             <div class="wa-ci-mid">
@@ -252,8 +258,8 @@ window.waRenderList = function () {
                     <span class="wa-ci-time">${esc(fmtTime(c.lastActivityAt))}</span>
                 </div>
                 <div class="wa-ci-sub">
-                    <span>+${esc(c.phone)} &bull; ${winTxt}</span>
-                    ${c.unreadCount > 0 ? `<span class="wa-ci-badge">${c.unreadCount}</span>` : ''}
+                    <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">+${esc(c.phone)} &bull; ${winTxt}</span>
+                    <span class="wa-ci-tags">${tagHtml}${c.unreadCount > 0 ? `<span class="wa-ci-badge">${c.unreadCount}</span>` : ''}</span>
                 </div>
             </div>
         </button>`;
@@ -267,6 +273,7 @@ window.waSelectChat = async function (phone) {
     document.getElementById('waBodyGrid').classList.add('chat-open');
     waRenderList();
     updateActiveHeader();
+    if (typeof waRenderCrmBar === 'function') waRenderCrmBar(phone);
     await loadActiveMessages(true);
 };
 
@@ -282,6 +289,7 @@ function updateActiveHeader() {
         metaEl.textContent = 'Choose a patient chat from the left';
         metaEl.className = 'wa-ch-meta';
         sendBtn.disabled = true; attBtn.disabled = true; tplBtn.disabled = true;
+        if (typeof waRenderCrmBar === 'function') waRenderCrmBar(null);
         return;
     }
     nameEl.textContent = (conv.name ? conv.name + ' ' : '') + '(+' + conv.phone + ')';
@@ -721,4 +729,262 @@ function waHandleDeepLinkPhone() {
         }
     } catch {}
 }
+
+
+
+// =======================================================
+// PHASE 3: SHARED CHAT STATUS TAGS + MINI-CRM INFO STRIP
+// =======================================================
+const WA_TAG_DEFS = Object.freeze([
+    { id: 'new_lead', label: 'New Lead' },
+    { id: 'prescription', label: 'Prescription' },
+    { id: 'booked', label: 'Booked' },
+    { id: 'resolved', label: 'Resolved' }
+]);
+const WA_TAG_MAP = Object.freeze(Object.fromEntries(WA_TAG_DEFS.map(t => [t.id, t.label])));
+const WA_CRM_TTL_MS = 60 * 1000;
+
+state.tagFilter = 'all';
+state.crmCache = new Map();
+
+function waGetLocal10(phone) {
+    const d = String(phone || '').replace(/\D/g, '');
+    if (d.length === 12 && d.startsWith('91')) return d.slice(2);
+    if (d.length >= 10) return d.slice(-10);
+    return d;
+}
+
+function waTagBadgeHtml(tagId) {
+    if (!tagId || !WA_TAG_MAP[tagId]) return '';
+    return `<span class="wa-tag-pill tag-${esc(tagId)}">${esc(WA_TAG_MAP[tagId])}</span>`;
+}
+
+function waRenderTagFilters() {
+    const wrap = document.getElementById('waTagFilters');
+    if (!wrap) return;
+    const counts = { all: state.conversations.length };
+    for (const t of WA_TAG_DEFS) counts[t.id] = 0;
+    for (const c of state.conversations) {
+        if (c.tag && WA_TAG_MAP[c.tag]) counts[c.tag]++;
+    }
+    const items = [{ id: 'all', label: 'All Tags' }, ...WA_TAG_DEFS];
+    wrap.innerHTML = items.map(it =>
+        `<button type="button" class="wa-tf-chip ${state.tagFilter === it.id ? 'active' : ''}" onclick="waSetTagFilter('${it.id}')">${esc(it.label)} <span class="wa-tf-cnt">${counts[it.id] || 0}</span></button>`
+    ).join('');
+}
+
+window.waSetTagFilter = function (tagId) {
+    state.tagFilter = (tagId && (tagId === 'all' || WA_TAG_MAP[tagId])) ? tagId : 'all';
+    waRenderList();
+};
+
+function waRenderCrmTagRow(phone) {
+    const row = document.getElementById('waCrmTagRow');
+    if (!row) return;
+    const conv = state.conversations.find(c => c.phone === phone);
+    const curTag = conv ? (conv.tag || '') : '';
+    const byTxt = (conv && conv.tag && conv.tagBy) ? ` <span class="wa-tag-by">by ${esc(String(conv.tagBy).split('@')[0])}</span>` : '';
+    row.innerHTML =
+        `<span class="wa-crm-tag-lbl">Tag:</span>` +
+        WA_TAG_DEFS.map(t =>
+            `<button type="button" class="wa-tag-btn tag-${t.id} ${curTag === t.id ? 'active' : ''}" onclick="waSetChatTag('${t.id}')">${curTag === t.id ? '✓ ' : ''}${esc(t.label)}</button>`
+        ).join('') +
+        (curTag ? `<button type="button" class="wa-tag-btn tag-clear" onclick="waSetChatTag('')">Clear</button>` : '') +
+        byTxt;
+}
+
+window.waSetChatTag = async function (nextTag) {
+    const phone = state.selectedPhone;
+    if (!phone) return;
+    const conv = state.conversations.find(c => c.phone === phone);
+    if (!conv) return;
+    const targetTag = (nextTag && conv.tag === nextTag) ? '' : (WA_TAG_MAP[nextTag] ? nextTag : '');
+    const prevTag = conv.tag || '';
+    const prevBy = conv.tagBy || '';
+    conv.tag = targetTag;
+    conv.tagBy = targetTag ? (state.user?.email || '') : '';
+    waRenderList();
+    waRenderCrmTagRow(phone);
+    try {
+        const res = await waApi('whatsappInbox', {
+            method: 'POST',
+            body: { phone, tag: targetTag }
+        });
+        conv.tag = res.tag || '';
+        conv.tagBy = res.tagBy || '';
+        waRenderList();
+        waRenderCrmTagRow(phone);
+        setStatus(conv.tag ? `Chat tagged as "${WA_TAG_MAP[conv.tag]}".` : 'Chat tag cleared.');
+    } catch (e) {
+        conv.tag = prevTag;
+        conv.tagBy = prevBy;
+        waRenderList();
+        waRenderCrmTagRow(phone);
+        setStatus('Could not save tag: ' + e.message, true);
+    }
+};
+
+window.waCopyPhoneNumber = async function (num) {
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(num);
+        } else {
+            const ta = document.createElement('textarea');
+            ta.value = num;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+        }
+        setStatus(`Copied mobile number: ${num}`);
+    } catch {
+        setStatus(`Mobile: ${num}`);
+    }
+};
+
+function waTsToMs(v) {
+    if (!v) return 0;
+    if (typeof v === 'number') return v;
+    if (typeof v.toMillis === 'function') return v.toMillis();
+    if (typeof v.seconds === 'number') return v.seconds * 1000;
+    const parsed = Date.parse(String(v));
+    return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function waExtractVipInfo(p) {
+    if (!p) return { tier: 'new', label: 'New / Unregistered', expiry: '' };
+    const plan = String(p.plan || '').trim().toLowerCase();
+    const pStatus = String(p.current_plan_status || p.status || '').trim().toLowerCase();
+    const rawExp = p.vip_expiry || p.plan_expiry || p.vip_valid_till || p.vip_end_date || '';
+    const isExpired = pStatus.includes('expir') || pStatus === 'inactive';
+    const isVip = (plan.includes('vip') || pStatus === 'vip' || pStatus.includes('vip_active')) && !isExpired;
+    if (isVip) {
+        const expTxt = rawExp ? ` (till ${String(rawExp).slice(0, 10)})` : '';
+        return { tier: 'vip', label: 'VIP Member' + expTxt, expiry: String(rawExp || '') };
+    }
+    if (plan.includes('vip') && isExpired) {
+        return { tier: 'basic', label: 'Basic (VIP Expired)', expiry: '' };
+    }
+    return { tier: 'basic', label: 'Basic Member', expiry: '' };
+}
+
+function waBuildPhoneVariants(phone) {
+    const clean = String(phone || '').replace(/\D/g, '');
+    const l10 = waGetLocal10(clean);
+    return Array.from(new Set([l10, clean, clean ? ('+' + clean) : '', l10 ? ('91' + l10) : '', l10 ? ('+91' + l10) : ''].filter(Boolean))).slice(0, 10);
+}
+
+async function waFetchCrmData(phone, force = false) {
+    const cached = state.crmCache.get(phone);
+    if (!force && cached && (Date.now() - cached.at < WA_CRM_TTL_MS)) {
+        return cached.data;
+    }
+    const fdb = firebase.firestore();
+    const variants = waBuildPhoneVariants(phone);
+    let patient = null;
+    let permDenied = false;
+
+    const tryQuery = async (promise) => {
+        try { return await promise; }
+        catch (e) {
+            if (e && (e.code === 'permission-denied' || /permission/i.test(String(e.message || '')))) permDenied = true;
+            return null;
+        }
+    };
+
+    const [pSnap1, pSnap2, bSnap1] = await Promise.all([
+        tryQuery(fdb.collection('patients').where('mobile', 'in', variants).limit(3).get()),
+        tryQuery(fdb.collection('patients').where('mobile_number', 'in', variants).limit(3).get()),
+        tryQuery(fdb.collection('bookings').where('mobile', 'in', variants).limit(20).get())
+    ]);
+
+    const pDoc = (pSnap1 && !pSnap1.empty ? pSnap1.docs[0] : null) || (pSnap2 && !pSnap2.empty ? pSnap2.docs[0] : null);
+    if (pDoc) patient = { id: pDoc.id, ...(pDoc.data() || {}) };
+
+    let bookings = bSnap1 && !bSnap1.empty ? bSnap1.docs.map(d => ({ id: d.id, ...(d.data() || {}) })) : [];
+    const patUid = patient ? (patient.uid || patient.user_id || patient.id) : '';
+    if (bookings.length === 0 && patUid) {
+        const bSnap2 = await tryQuery(fdb.collection('bookings').where('uid', '==', patUid).limit(20).get());
+        if (bSnap2 && !bSnap2.empty) bookings = bSnap2.docs.map(d => ({ id: d.id, ...(d.data() || {}) }));
+    }
+
+    bookings.sort((a, b) => waTsToMs(b.created_at || b.updated_at) - waTsToMs(a.created_at || a.updated_at));
+    const latest = bookings[0] || null;
+    const rawBal = patient ? (patient.wallet_balance ?? patient.current_wallet_balance ?? 0) : 0;
+    const walletBal = Number.isFinite(Number(rawBal)) ? Number(rawBal) : 0;
+
+    const data = {
+        found: !!patient || bookings.length > 0,
+        permDenied: permDenied && !patient && bookings.length === 0,
+        vip: waExtractVipInfo(patient),
+        patientName: patient ? String(patient.patient_name || patient.name || '').trim() : '',
+        walletBal,
+        totalOrders: bookings.length,
+        latestOrder: latest ? {
+            orderId: String(latest.order_id || latest.id || '').trim(),
+            status: String(latest.status || 'Pending').trim(),
+            amount: Number(latest.final_total || 0),
+            payStatus: String(latest.payment_status || '').trim()
+        } : null
+    };
+    state.crmCache.set(phone, { at: Date.now(), data });
+    return data;
+}
+
+function waPaintCrmBadges(phone, data, loading = false) {
+    const badgesEl = document.getElementById('waCrmBadges');
+    const actsEl = document.getElementById('waCrmActions');
+    if (!badgesEl || !actsEl) return;
+    const l10 = waGetLocal10(phone);
+
+    actsEl.innerHTML =
+        `<button type="button" class="wa-crm-act" onclick="waRenderCrmBar('${esc(phone)}', true)" title="Refresh patient info"><i class="fas fa-sync-alt"></i></button>` +
+        `<button type="button" class="wa-crm-act" onclick="waCopyPhoneNumber('${esc(l10)}')" title="Copy 10-digit number"><i class="far fa-copy"></i> <span>Copy</span></button>` +
+        `<a class="wa-crm-act wa-crm-act-primary" href="admin.html?wa_action=walkin&phone=${encodeURIComponent(l10)}" target="_blank" rel="noopener"><i class="fas fa-plus-circle"></i> <span>Book / Walk-in</span></a>` +
+        `<a class="wa-crm-act" href="admin.html?wa_action=supersearch&q=${encodeURIComponent(l10)}" target="_blank" rel="noopener"><i class="fas fa-search"></i> <span>History</span></a>`;
+
+    if (loading) {
+        badgesEl.innerHTML = `<span class="wa-crm-chip chip-muted"><i class="fas fa-spinner fa-spin"></i> Loading patient info...</span>`;
+        return;
+    }
+    if (!data || data.permDenied) {
+        badgesEl.innerHTML = `<span class="wa-crm-chip chip-muted">CRM info unavailable for this role</span>`;
+        return;
+    }
+    const vipCls = data.vip.tier === 'vip' ? 'chip-vip' : (data.vip.tier === 'basic' ? 'chip-basic' : 'chip-new');
+    const vipIcon = data.vip.tier === 'vip' ? '<i class="fas fa-crown"></i> ' : '';
+    let html = `<span class="wa-crm-chip ${vipCls}">${vipIcon}${esc(data.vip.label)}</span>`;
+    if (data.found) {
+        html += `<span class="wa-crm-chip chip-wallet"><i class="fas fa-wallet"></i> Wallet: &#8377;${esc(data.walletBal)}</span>`;
+    }
+    if (data.latestOrder) {
+        const oid = data.latestOrder.orderId.startsWith('#') ? data.latestOrder.orderId : ('#' + data.latestOrder.orderId);
+        const amt = data.latestOrder.amount > 0 ? ` • ₹${data.latestOrder.amount}` : '';
+        html += `<span class="wa-crm-chip chip-order"><i class="fas fa-receipt"></i> ${esc(oid)} • ${esc(data.latestOrder.status)}${esc(amt)}${data.totalOrders > 1 ? ` (${data.totalOrders} orders)` : ''}</span>`;
+    } else if (data.found) {
+        html += `<span class="wa-crm-chip chip-muted">No orders yet</span>`;
+    }
+    badgesEl.innerHTML = html;
+}
+
+window.waRenderCrmBar = async function (phone, force = false) {
+    const strip = document.getElementById('waCrmStrip');
+    if (!strip) return;
+    if (!phone) {
+        strip.style.display = 'none';
+        return;
+    }
+    strip.style.display = 'flex';
+    waRenderCrmTagRow(phone);
+    const cached = !force ? state.crmCache.get(phone) : null;
+    if (cached && (Date.now() - cached.at < WA_CRM_TTL_MS)) {
+        waPaintCrmBadges(phone, cached.data, false);
+        return;
+    }
+    waPaintCrmBadges(phone, null, true);
+    const data = await waFetchCrmData(phone, force);
+    if (state.selectedPhone === phone) {
+        waPaintCrmBadges(phone, data, false);
+    }
+};
 
