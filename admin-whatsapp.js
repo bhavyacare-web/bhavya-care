@@ -77,6 +77,29 @@ function templatePreview(name,params){
   badge.setAttribute('aria-hidden','true');open.append(badge);
   open.setAttribute('aria-label','WhatsApp Inbox — unread count loading');
   nav.prepend(open);
+  const fab = make('button');
+  fab.id = 'bhvWaMobileFab';
+  fab.type = 'button';
+  fab.innerHTML = '<i class="fab fa-whatsapp" style="font-size:18px;"></i><span>WhatsApp Desk</span><span class="fab-badge">0</span>';
+  fab.addEventListener('click', () => { window.location.href = 'wa_desk.html'; });
+  document.body.append(fab);
+  const syncWaFab = () => {
+    const visible = !open.hidden && open.style.display !== 'none';
+    fab.classList.toggle('show-fab', visible);
+    const fb = fab.querySelector('.fab-badge');
+    if (fb) {
+      const n = Number(badge.textContent || 0);
+      fb.textContent = String(n);
+      fb.style.display = n > 0 ? 'inline-block' : 'none';
+    }
+  };
+  new MutationObserver(syncWaFab).observe(open, { attributes: true, subtree: true, characterData: true, childList: true });
+  open.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    window.location.href = 'wa_desk.html';
+  }, true);
+
   const style = make('style', `
     #bh-wa-open .bh-wa-badge{display:inline-block;margin-left:7px;padding:2px 7px;border-radius:999px;background:#fff;color:#087c5a;font-size:12px;font-weight:800;min-width:18px;text-align:center}
     #bh-wa-open .bh-wa-badge[data-active=true]{background:#b91c1c;color:#fff}

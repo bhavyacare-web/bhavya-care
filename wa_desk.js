@@ -1,0 +1,613 @@
+const firebaseConfig = {
+    apiKey: "AIzaSyC2nYH22wkYDhh-BWfHvkT-bQvdKLCxask",
+    authDomain: "bhavya-care.firebaseapp.com",
+    projectId: "bhavya-care",
+    storageBucket: "bhavya-care.firebasestorage.app",
+    messagingSenderId: "979254809111",
+    appId: "1:979254809111:web:0181e0c97277a5d0d9c252",
+    measurementId: "G-G82G4VWGGT"
+};
+if (!firebase.apps.length) { firebase.initializeApp(firebaseConfig); }
+
+'use strict';
+
+const WA_API_ORIGIN = 'https://asia-south1-bhavya-care.cloudfunctions.net/';
+const FALLBACK_SUPER_ADMINS = new Set([
+    'admin@bhavyadiagnostics.com',
+    'contact@bhavyadiagnostics.com',
+    'diagnosticsbhavya@gmail.com'
+]);
+
+const QUICK_REPLIES = [
+    { label: 'Greeting', text: 'Hello! Thank you for contacting Bhavya Diagnostics, Bahadurgarh. How may we help you today?' },
+    { label: 'Fasting (10-12 hrs)', text: 'For this test/package, 10–12 hours overnight fasting is recommended. Plain water is allowed.' },
+    { label: 'Share Prescription', text: 'Please share a clear photo of your doctor\'s prescription here. We will share the exact test rates and details shortly.' },
+    { label: 'Home Collection', text: 'Free home sample collection is available in Bahadurgarh (Basic orders ₹300+, VIP orders ₹100+). Would you like to book a slot?' },
+    { label: 'Centre Location', text: 'Bhavya Diagnostics, Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Haryana. Timings: 7:00 AM – 8:00 PM.' },
+    { label: 'Report Status', text: 'You can securely view and download your lab reports anytime by logging in at https://bhavyadiagnostics.com/patient_dashboard/patient_dashboard.html' },
+    { label: 'Book Online', text: 'You can check live rates and book tests directly here: https://bhavyadiagnostics.com/booking/booking.html' },
+    { label: 'Thank You', text: 'Thank you for choosing Bhavya Diagnostics! Please message us anytime if you need further assistance.' }
+];
+
+const TEMPLATES = Object.freeze({
+    booking_confirmed: { title: 'Booking Confirmed', button: 'View Booking', fields: ['name', 'booking', 'date', 'collection'], body: 'Dear {{1}},\n\nYour booking with Bhavya Diagnostics has been successfully confirmed.\n\nBooking ID: {{2}}\nBooking Date: {{3}}\nSample Collection Date And Time : {{4}}\n\nYou can view your booking details by logging in to your patient account.\n\nFor any assistance regarding your booking, please reply to this message.\n\nThank you for choosing Bhavya Diagnostics.' },
+    payment_confirmed: { title: 'Payment Received', button: 'View Booking', fields: ['name', 'booking', 'amount', 'paymentAt', 'mode'], body: 'Dear {{1}},\n\nWe have successfully received your payment for your booking with Bhavya Diagnostics.\n\nBooking ID: {{2}}\nAmount Paid: Rs. {{3}}\nPayment Date & Time: {{4}}\nPayment Mode: {{5}}\nPayment Status: Successful\n\nYou can view your booking and payment details by logging in to your patient account.\n\nFor any assistance regarding your payment, please reply to this message.\n\nThank you for choosing Bhavya Diagnostics.' },
+    sample_collected: { title: 'Sample Collection Confirmed', button: 'Track Booking', fields: ['name', 'booking', 'collection'], body: 'Dear {{1}},\n\nYour sample has been successfully collected by Bhavya Diagnostics.\n\nBooking ID: {{2}}\nSample Collection Date & Time: {{3}}\n\nWe will notify you once your report is ready.\n\nYou can check your booking status by logging in to your patient account.\n\nFor any assistance, please reply to this message.\n\nThank you for choosing Bhavya Diagnostics.' },
+    report_ready: { title: 'Your Report Is Ready', button: 'View Report', fields: ['name', 'booking'], body: 'Dear {{1}},\n\nYour report from Bhavya Diagnostics is now available.\n\nBooking ID: {{2}}\n\nYou can securely view and download your report by logging in to your patient account.\n\nPlease click the button below to access your report.\n\nFor any assistance regarding your report, please reply to this message.\n\nThank you for choosing Bhavya Diagnostics.' },
+    appointment_reminder: { title: 'Appointment Reminder', button: 'View Appointment', fields: ['name', 'booking', 'appointment', 'collectionType'], body: 'Dear {{1}},\n\nThis is a friendly reminder about your upcoming appointment with Bhavya Diagnostics.\n\nBooking ID: {{2}}\nAppointment Date & Time: {{3}}\nCollection Type: {{4}}\n\nPlease be available at your scheduled appointment time.\n\nYou can view your appointment details by logging in to your patient account.\n\nIf you need any assistance or wish to reschedule your appointment, please reply to this message.\n\nThank you for choosing Bhavya Diagnostics.' }
+});
+
+const TEMPLATE_FIELDS = Object.freeze({
+    name: { label: 'Patient Name', type: 'text', max: 100 },
+    booking: { label: 'Booking ID (ORD-...)', type: 'text', max: 40 },
+    date: { label: 'Booking Date (IST)', type: 'date' },
+    collection: { label: 'Collection Date & Time (IST)', type: 'datetime-local' },
+    amount: { label: 'Amount Paid (INR)', type: 'text', max: 12 },
+    paymentAt: { label: 'Payment Date & Time (IST)', type: 'datetime-local' },
+    mode: { label: 'Payment Mode', options: ['UPI', 'Cash', 'Card', 'Bank Transfer', 'Wallet', 'Other'] },
+    appointment: { label: 'Appointment Date & Time (IST)', type: 'datetime-local' },
+    collectionType: { label: 'Collection Type', options: ['Home Collection', 'Centre Visit'] }
+});
+
+const MEDIA_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'video/mp4': 'mp4' };
+
+const state = {
+    user: null,
+    staffName: '',
+    staffRole: '',
+    conversations: [],
+    filter: 'all',
+    selectedPhone: null,
+    activeMessages: [],
+    soundOn: false,
+    audioCtx: null,
+    lastIncomingTotal: null,
+    pollTimer: null,
+    sending: false,
+    mediaUrl: null,
+    tplInputs: []
+};
+
+function esc(s) {
+    return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function makeReqId() {
+    const rand = Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 10);
+    return ('wd_' + Date.now() + '_' + rand).slice(0, 64);
+}
+
+function fmtTime(ms) {
+    if (!ms) return '';
+    const d = new Date(ms);
+    const now = new Date();
+    const sameDay = d.toDateString() === now.toDateString();
+    return sameDay
+        ? d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
+        : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+}
+
+function isWindowOpen(conv) {
+    if (!conv || conv.optedOut || !conv.lastIncomingAt) return false;
+    return Date.now() < (conv.lastIncomingAt + 24 * 60 * 60 * 1000);
+}
+
+function setStatus(msg, isErr = false) {
+    const el = document.getElementById('waStatusStrip');
+    if (!el) return;
+    if (!msg) { el.style.display = 'none'; el.textContent = ''; return; }
+    el.style.display = 'block';
+    el.style.background = isErr ? '#fef2f2' : '#fffbeb';
+    el.style.color = isErr ? '#991b1b' : '#92400e';
+    el.textContent = msg;
+}
+
+async function waApi(pathAndQuery, opts = {}) {
+    if (!state.user) throw new Error('Not signed in');
+    const token = await state.user.getIdToken();
+    const res = await fetch(WA_API_ORIGIN + pathAndQuery, {
+        method: opts.method || 'GET',
+        cache: 'no-store',
+        credentials: 'omit',
+        headers: {
+            Authorization: 'Bearer ' + token,
+            ...(opts.body ? { 'Content-Type': 'application/json' } : {})
+        },
+        ...(opts.body ? { body: JSON.stringify(opts.body) } : {})
+    });
+    if (opts.rawBlob) {
+        if (!res.ok) {
+            const j = await res.json().catch(() => ({}));
+            throw new Error(j.error || ('HTTP_' + res.status));
+        }
+        return res.blob();
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ('HTTP_' + res.status));
+    return data;
+}
+
+function playBeep() {
+    if (!state.soundOn || !state.audioCtx || state.audioCtx.state !== 'running') return;
+    try {
+        const now = state.audioCtx.currentTime;
+        for (const [off, hz] of [[0, 660], [0.14, 880]]) {
+            const osc = state.audioCtx.createOscillator();
+            const gain = state.audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = hz;
+            gain.gain.setValueAtTime(0, now + off);
+            gain.gain.linearRampToValueAtTime(0.14, now + off + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.12);
+            osc.connect(gain);
+            gain.connect(state.audioCtx.destination);
+            osc.start(now + off);
+            osc.stop(now + off + 0.13);
+        }
+    } catch {}
+}
+
+window.waToggleSound = async function () {
+    const btn = document.getElementById('waSoundBtn');
+    if (state.soundOn) {
+        state.soundOn = false;
+        if (state.audioCtx) { try { await state.audioCtx.close(); } catch {} state.audioCtx = null; }
+        btn.classList.remove('sound-on');
+        btn.innerHTML = '<i class="fas fa-volume-mute"></i> <span>Sound OFF</span>';
+        return;
+    }
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return setStatus('Browser does not support sound alerts.', true);
+    try {
+        state.audioCtx = new AudioCtor();
+        await state.audioCtx.resume();
+        state.soundOn = true;
+        btn.classList.add('sound-on');
+        btn.innerHTML = '<i class="fas fa-volume-up"></i> <span>Sound ON</span>';
+        playBeep();
+        setStatus('');
+    } catch {
+        setStatus('Tap Sound button again to enable audio.', true);
+    }
+};
+
+function initStaticUI() {
+    const qBar = document.getElementById('waQuickBar');
+    if (qBar) {
+        qBar.innerHTML = QUICK_REPLIES.map((q, i) =>
+            `<button type="button" class="wa-qchip" onclick="waInsertQuickReply(${i})">${esc(q.label)}</button>`
+        ).join('');
+    }
+    const tSel = document.getElementById('waTplSelect');
+    if (tSel && tSel.options.length <= 1) {
+        for (const [k, spec] of Object.entries(TEMPLATES)) {
+            const opt = document.createElement('option');
+            opt.value = k;
+            opt.textContent = spec.title;
+            tSel.appendChild(opt);
+        }
+    }
+}
+
+window.waInsertQuickReply = function (idx) {
+    const item = QUICK_REPLIES[idx];
+    const inp = document.getElementById('waDraftInput');
+    if (!item || !inp) return;
+    inp.value = inp.value.trim() ? (inp.value.trim() + '\n' + item.text) : item.text;
+    waAutoResizeDraft(inp);
+    inp.focus();
+};
+
+window.waAutoResizeDraft = function (el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(120, Math.max(44, el.scrollHeight)) + 'px';
+};
+
+window.waSetFilter = function (f) {
+    state.filter = f;
+    document.getElementById('waTabAll').classList.toggle('active', f === 'all');
+    document.getElementById('waTabUnread').classList.toggle('active', f === 'unread');
+    waRefreshAll(false);
+};
+
+window.waCloseMobileChat = function () {
+    document.getElementById('waBodyGrid').classList.remove('chat-open');
+};
+
+window.waToggleDrawer = function (which) {
+    document.getElementById('waAttachDrawer').classList.toggle('open', which === 'attach');
+    document.getElementById('waTemplateDrawer').classList.toggle('open', which === 'template');
+    document.getElementById('waBtnAttachDrawer').classList.toggle('active', which === 'attach');
+    document.getElementById('waBtnTplDrawer').classList.toggle('active', which === 'template');
+};
+
+window.waClearMediaViewer = function () {
+    if (state.mediaUrl) { URL.revokeObjectURL(state.mediaUrl); state.mediaUrl = null; }
+    document.getElementById('waMediaContent').innerHTML = '';
+    document.getElementById('waMediaDrawer').classList.remove('open');
+};
+
+window.waRenderList = function () {
+    const box = document.getElementById('waChatList');
+    const q = String(document.getElementById('waSearchInput')?.value || '').trim().toLowerCase();
+    const list = state.conversations.filter(c => {
+        if (state.filter === 'unread' && !(c.unreadCount > 0)) return false;
+        if (!q) return true;
+        return String(c.name || '').toLowerCase().includes(q) || String(c.phone || '').includes(q);
+    });
+    if (list.length === 0) {
+        box.innerHTML = `<div class="wa-empty-list">${state.filter === 'unread' ? 'No unread chats.' : 'No conversations found.'}</div>`;
+        return;
+    }
+    box.innerHTML = list.map(c => {
+        const name = c.name || ('+' + c.phone);
+        const init = name.replace(/[^A-Za-z0-9]/g, '').slice(0, 1).toUpperCase() || 'P';
+        const isSel = c.phone === state.selectedPhone;
+        const winTxt = c.optedOut ? 'Opted Out' : (isWindowOpen(c) ? '24h Active' : 'Template Only');
+        return `<button type="button" class="wa-chat-item ${isSel ? 'active' : ''} ${c.unreadCount > 0 ? 'unread' : ''}" onclick="waSelectChat('${esc(c.phone)}')">
+            <div class="wa-avatar">${esc(init)}</div>
+            <div class="wa-ci-mid">
+                <div class="wa-ci-top">
+                    <span class="wa-ci-name">${esc(name)}</span>
+                    <span class="wa-ci-time">${esc(fmtTime(c.lastActivityAt))}</span>
+                </div>
+                <div class="wa-ci-sub">
+                    <span>+${esc(c.phone)} &bull; ${winTxt}</span>
+                    ${c.unreadCount > 0 ? `<span class="wa-ci-badge">${c.unreadCount}</span>` : ''}
+                </div>
+            </div>
+        </button>`;
+    }).join('');
+};
+
+window.waSelectChat = async function (phone) {
+    state.selectedPhone = phone;
+    waClearMediaViewer();
+    waToggleDrawer('none');
+    document.getElementById('waBodyGrid').classList.add('chat-open');
+    waRenderList();
+    updateActiveHeader();
+    await loadActiveMessages(true);
+};
+
+function updateActiveHeader() {
+    const conv = state.conversations.find(c => c.phone === state.selectedPhone);
+    const nameEl = document.getElementById('waActiveName');
+    const metaEl = document.getElementById('waActiveMeta');
+    const sendBtn = document.getElementById('waSendTextBtn');
+    const attBtn = document.getElementById('waBtnAttachDrawer');
+    const tplBtn = document.getElementById('waBtnTplDrawer');
+    if (!conv) {
+        nameEl.textContent = 'Select a conversation';
+        metaEl.textContent = 'Choose a patient chat from the left';
+        metaEl.className = 'wa-ch-meta';
+        sendBtn.disabled = true; attBtn.disabled = true; tplBtn.disabled = true;
+        return;
+    }
+    nameEl.textContent = (conv.name ? conv.name + ' ' : '') + '(+' + conv.phone + ')';
+    const open = isWindowOpen(conv);
+    if (conv.optedOut) {
+        metaEl.textContent = 'Patient opted out of WhatsApp messages';
+        metaEl.className = 'wa-ch-meta win-closed';
+    } else if (open) {
+        metaEl.textContent = '24-Hour Free Reply Window Active • Text, Image & PDF enabled';
+        metaEl.className = 'wa-ch-meta win-open';
+    } else {
+        metaEl.textContent = '24-Hour Window Closed • Use Approved Template button to message';
+        metaEl.className = 'wa-ch-meta win-closed';
+    }
+    sendBtn.disabled = !open || state.sending;
+    attBtn.disabled = !open || state.sending;
+    tplBtn.disabled = conv.optedOut || state.sending;
+}
+
+async function loadActiveMessages(scrollToBottom) {
+    if (!state.selectedPhone) return;
+    const phone = state.selectedPhone;
+    const box = document.getElementById('waMessagesBox');
+    try {
+        const data = await waApi('whatsappInbox?phone=' + encodeURIComponent(phone));
+        if (state.selectedPhone !== phone) return;
+        state.activeMessages = Array.isArray(data.messages) ? data.messages : [];
+        if (state.activeMessages.length === 0) {
+            box.innerHTML = '<div class="wa-placeholder">No messages in this conversation yet.</div>';
+        } else {
+            box.innerHTML = state.activeMessages.map((m, i) => {
+                const isOut = m.direction === 'outgoing';
+                const hasMedia = m.media && MEDIA_EXT[m.media.mime];
+                const bodyTxt = m.text || (m.media?.caption) || (hasMedia ? `[${m.type.toUpperCase()}]` : `[${m.type || 'message'}]`);
+                const mediaHtml = hasMedia
+                    ? `<div><button type="button" class="wa-media-btn" onclick="waViewMedia(${i})"><i class="fas fa-file-download"></i> View / Download ${esc(m.media.filename || m.type)}</button></div>`
+                    : '';
+                const stTxt = isOut && m.status ? ` &bull; ${esc(m.status)}` : '';
+                return `<div class="wa-bubble ${isOut ? 'out' : 'in'}">${esc(bodyTxt)}${mediaHtml}<div class="wa-b-meta">${esc(fmtTime(m.at))}${stTxt}</div></div>`;
+            }).join('');
+            if (scrollToBottom) box.scrollTop = box.scrollHeight;
+        }
+        if (typeof data.readThrough === 'number' && data.readThrough > 0) {
+            const conv = state.conversations.find(c => c.phone === phone);
+            if (conv && conv.unreadCount > 0) {
+                waApi('whatsappUnread', { method: 'POST', body: { phone, readThrough: data.readThrough } })
+                    .then(() => { conv.unreadCount = 0; waRenderList(); waPollUnreadSignal(); })
+                    .catch(() => {});
+            }
+        }
+    } catch (e) {
+        setStatus('Could not load messages: ' + e.message, true);
+    }
+}
+
+window.waViewMedia = async function (msgIdx) {
+    const m = state.activeMessages[msgIdx];
+    if (!m || !m.media || !state.selectedPhone) return;
+    waClearMediaViewer();
+    const drawer = document.getElementById('waMediaDrawer');
+    const title = document.getElementById('waMediaTitle');
+    const content = document.getElementById('waMediaContent');
+    title.textContent = m.media.filename || 'Attachment';
+    content.innerHTML = '<div style="font-size:13px;color:#475569;">Loading attachment securely...</div>';
+    drawer.classList.add('open');
+    try {
+        const blob = await waApi('whatsappMedia?phone=' + encodeURIComponent(state.selectedPhone) + '&message=' + encodeURIComponent(m.id), { rawBlob: true });
+        state.mediaUrl = URL.createObjectURL(blob);
+        let html = '';
+        if (m.media.mime.startsWith('image/')) html += `<img src="${state.mediaUrl}" alt="Attachment">`;
+        else if (m.media.mime.startsWith('video/')) html += `<video controls playsinline src="${state.mediaUrl}"></video>`;
+        else if (m.media.mime.startsWith('audio/')) html += `<audio controls src="${state.mediaUrl}"></audio>`;
+        html += `<div style="margin-top:8px;"><a href="${state.mediaUrl}" download="${esc(m.media.filename || 'attachment')}" class="wa-media-btn" style="text-decoration:none;"><i class="fas fa-download"></i> Download File</a></div>`;
+        content.innerHTML = html;
+    } catch (e) {
+        content.innerHTML = `<div style="color:#b91c1c;font-size:13px;font-weight:700;">Failed to load attachment: ${esc(e.message)}</div>`;
+    }
+};
+
+window.waSendTextReply = async function () {
+    const inp = document.getElementById('waDraftInput');
+    const text = String(inp?.value || '').trim();
+    if (!state.selectedPhone || !text || state.sending) return;
+    state.sending = true;
+    updateActiveHeader();
+    setStatus('Sending reply...');
+    try {
+        await waApi('whatsappReply', { method: 'POST', body: { phone: state.selectedPhone, text, requestId: makeReqId() } });
+        inp.value = '';
+        waAutoResizeDraft(inp);
+        setStatus('');
+        await loadActiveMessages(true);
+    } catch (e) {
+        setStatus('Send failed: ' + e.message, true);
+    } finally {
+        state.sending = false;
+        updateActiveHeader();
+    }
+};
+
+window.waSendAttachment = async function () {
+    const f = document.getElementById('waFileInp')?.files?.[0];
+    const cap = String(document.getElementById('waCaptionInp')?.value || '').trim();
+    if (!state.selectedPhone || !f || state.sending) return setStatus('Please select a JPG, PNG, or PDF file.', true);
+    const maxBytes = f.type.startsWith('image/') ? 5 * 1024 * 1024 : 10 * 1024 * 1024;
+    if (f.size > maxBytes) return setStatus('File is too large (Images max 5MB, PDF max 10MB).', true);
+    state.sending = true;
+    document.getElementById('waSendFileBtn').disabled = true;
+    setStatus('Uploading & sending attachment...');
+    try {
+        const base64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+            reader.onerror = () => reject(new Error('File read error'));
+            reader.readAsDataURL(f);
+        });
+        await waApi('whatsappSendMedia', {
+            method: 'POST',
+            body: { phone: state.selectedPhone, requestId: makeReqId(), mime: f.type, filename: f.name, caption: cap, base64 }
+        });
+        document.getElementById('waFileInp').value = '';
+        document.getElementById('waCaptionInp').value = '';
+        waToggleDrawer('none');
+        setStatus('');
+        await loadActiveMessages(true);
+    } catch (e) {
+        setStatus('Attachment failed: ' + e.message, true);
+    } finally {
+        state.sending = false;
+        document.getElementById('waSendFileBtn').disabled = false;
+    }
+};
+
+function fmtTemplateDate(val, withTime) {
+    const re = withTime ? /^(20\d\d)-(\d\d)-(\d\d)T(\d\d):(\d\d)$/ : /^(20\d\d)-(\d\d)-(\d\d)$/;
+    const m = re.exec(val);
+    if (!m) return null;
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const [, y, mo, d, h = '00', min = '00'] = m;
+    const hr = Number(h);
+    return Number(d) + ' ' + months[Number(mo) - 1] + ' ' + y + (withTime ? ', ' + (hr % 12 || 12) + ':' + min + ' ' + (hr < 12 ? 'AM' : 'PM') : '');
+}
+
+window.waDrawTemplateFields = function () {
+    const key = document.getElementById('waTplSelect').value;
+    const wrap = document.getElementById('waTplFields');
+    const prev = document.getElementById('waTplPreview');
+    document.getElementById('waTplConsent').checked = false;
+    wrap.innerHTML = '';
+    state.tplInputs = [];
+    if (!TEMPLATES[key]) { prev.style.display = 'none'; waUpdateTemplateBtn(); return; }
+    for (const fKey of TEMPLATES[key].fields) {
+        const def = TEMPLATE_FIELDS[fKey];
+        const lbl = document.createElement('label');
+        lbl.textContent = def.label;
+        const inp = document.createElement(def.options ? 'select' : 'input');
+        if (def.options) {
+            inp.innerHTML = '<option value="">Choose...</option>' + def.options.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
+        } else {
+            inp.type = def.type;
+            if (def.max) inp.maxLength = def.max;
+        }
+        inp.addEventListener('input', waUpdateTemplateBtn);
+        inp.addEventListener('change', waUpdateTemplateBtn);
+        lbl.appendChild(inp);
+        wrap.appendChild(lbl);
+        state.tplInputs.push({ key: fKey, el: inp });
+    }
+    waUpdateTemplateBtn();
+};
+
+window.waUpdateTemplateBtn = function () {
+    const key = document.getElementById('waTplSelect').value;
+    const prev = document.getElementById('waTplPreview');
+    const btn = document.getElementById('waSendTplBtn');
+    const consent = document.getElementById('waTplConsent').checked;
+    if (!TEMPLATES[key]) { btn.disabled = true; prev.style.display = 'none'; return; }
+    const rawVals = state.tplInputs.map(x => String(x.el.value || '').trim());
+    const allFilled = rawVals.every(Boolean);
+    if (allFilled) {
+        const pretty = state.tplInputs.map(x => {
+            const def = TEMPLATE_FIELDS[x.key];
+            if (def.type === 'date' || def.type === 'datetime-local') return fmtTemplateDate(x.el.value, def.type === 'datetime-local') || x.el.value;
+            return x.el.value.trim();
+        });
+        prev.textContent = TEMPLATES[key].body.replace(/\{\{(\d+)\}\}/g, (_, i) => pretty[Number(i) - 1] || '');
+        prev.style.display = 'block';
+    } else {
+        prev.style.display = 'none';
+    }
+    btn.disabled = !(allFilled && consent && state.selectedPhone && !state.sending);
+};
+
+window.waSendTemplate = async function () {
+    const key = document.getElementById('waTplSelect').value;
+    if (!TEMPLATES[key] || !state.selectedPhone || state.sending) return;
+    const values = state.tplInputs.map(x => String(x.el.value || '').trim());
+    state.sending = true;
+    waUpdateTemplateBtn();
+    setStatus('Sending approved template...');
+    try {
+        await waApi('whatsappSendTemplate', {
+            method: 'POST',
+            body: { phone: state.selectedPhone, template: key, values, consentConfirmed: true }
+        });
+        document.getElementById('waTplSelect').value = '';
+        waDrawTemplateFields();
+        waToggleDrawer('none');
+        setStatus('');
+        await loadActiveMessages(true);
+    } catch (e) {
+        setStatus('Template failed: ' + e.message, true);
+    } finally {
+        state.sending = false;
+        waUpdateTemplateBtn();
+    }
+};
+
+async function waPollUnreadSignal() {
+    if (!state.user) return;
+    try {
+        const res = await waApi('whatsappUnread?signal=1');
+        const unread = Number(res.unreadConversations || 0);
+        const chip = document.getElementById('waTopUnreadChip');
+        if (chip) {
+            chip.textContent = unread;
+            chip.style.display = unread > 0 ? 'inline-block' : 'none';
+        }
+        document.title = unread > 0 ? `(${unread}) New WhatsApp — Bhavya Desk` : 'WhatsApp Desk — Bhavya Diagnostics';
+        if (typeof res.incomingTotal === 'number') {
+            if (state.lastIncomingTotal !== null && res.incomingTotal > state.lastIncomingTotal) {
+                playBeep();
+                await waRefreshAll(false);
+            }
+            state.lastIncomingTotal = res.incomingTotal;
+        }
+    } catch {}
+}
+
+window.waRefreshAll = async function (showNote) {
+    if (!state.user) return;
+    if (showNote) setStatus('Refreshing chats...');
+    try {
+        const q = state.filter === 'unread' ? 'whatsappInbox?unread=1' : 'whatsappInbox';
+        const data = await waApi(q);
+        state.conversations = Array.isArray(data.conversations) ? data.conversations : [];
+        waRenderList();
+        updateActiveHeader();
+        if (state.selectedPhone) await loadActiveMessages(false);
+        if (showNote) setStatus('');
+    } catch (e) {
+        setStatus('Refresh error: ' + e.message, true);
+    }
+};
+
+async function checkStaffAuthorization(user) {
+    const email = String(user.email || '').trim().toLowerCase();
+    if (FALLBACK_SUPER_ADMINS.has(email)) return { ok: true, name: 'Super Admin', role: 'super_admin' };
+    try {
+        const snap = await firebase.firestore().collection('admin_roles').doc(email).get();
+        if (snap.exists) {
+            const d = snap.data() || {};
+            const active = String(d.status || 'active').toLowerCase() !== 'inactive';
+            if (active && (d.role === 'super_admin' || d.whatsapp_manage === true)) {
+                return { ok: true, name: d.name || email, role: d.role || 'staff' };
+            }
+        }
+    } catch {}
+    return { ok: false };
+}
+
+window.waDeskLogin = async function (e) {
+    e.preventDefault();
+    const errEl = document.getElementById('waLoginErr');
+    const btn = document.getElementById('waLoginBtn');
+    errEl.textContent = '';
+    btn.disabled = true;
+    try {
+        await firebase.auth().signInWithEmailAndPassword(
+            document.getElementById('waEmailInp').value.trim(),
+            document.getElementById('waPassInp').value
+        );
+    } catch (err) {
+        errEl.textContent = err.message || 'Login failed.';
+        btn.disabled = false;
+    }
+};
+
+window.waDeskLogout = async function () {
+    if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+    await firebase.auth().signOut();
+    location.reload();
+};
+
+initStaticUI();
+firebase.auth().onAuthStateChanged(async (user) => {
+    const gate = document.getElementById('waLoginGate');
+    const appEl = document.getElementById('waDeskApp');
+    const chk = document.getElementById('waAuthChecking');
+    const form = document.getElementById('waLoginForm');
+    const errEl = document.getElementById('waLoginErr');
+    if (!user) {
+        state.user = null;
+        if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+        chk.style.display = 'none';
+        form.style.display = 'block';
+        gate.style.display = 'flex';
+        appEl.style.display = 'none';
+        return;
+    }
+    const authz = await checkStaffAuthorization(user);
+    if (!authz.ok) {
+        chk.style.display = 'none';
+        form.style.display = 'block';
+        errEl.textContent = 'Access denied: WhatsApp Inbox Manage permission is not enabled for this account.';
+        await firebase.auth().signOut();
+        return;
+    }
+    state.user = user;
+    state.staffName = authz.name;
+    state.staffRole = authz.role;
+    document.getElementById('waStaffLabel').textContent = `${authz.name} (${user.email})`;
+    gate.style.display = 'none';
+    appEl.style.display = 'flex';
+    await waRefreshAll(false);
+    await waPollUnreadSignal();
+    if (state.pollTimer) clearInterval(state.pollTimer);
+    state.pollTimer = setInterval(waPollUnreadSignal, 15000);
+});

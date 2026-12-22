@@ -978,6 +978,58 @@ table.responsive-table td small{line-height:1.45}
     .ep-age-grid label { display: block; font-size: 11px; font-weight: 700; color: #475569; margin-bottom: 3px; }
     .ep-age-grid input { width: 100%; padding: 8px 10px; border: 1.5px solid #cbd5e1; border-radius: 9px; font-size: 13.5px; font-weight: 700; }
 </style>
+<style id="bhvWaMobileBtnFix">
+    #bh-wa-open {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        background: linear-gradient(135deg, #075e54 0%, #128c7e 100%) !important;
+        color: #ffffff !important;
+        font-weight: 800 !important;
+        border: none !important;
+        box-shadow: 0 3px 10px rgba(7, 94, 84, 0.28);
+    }
+    #bhvWaMobileFab {
+        display: none;
+        position: fixed;
+        right: 14px;
+        bottom: 18px;
+        z-index: 9950;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 16px;
+        border-radius: 999px;
+        border: none;
+        background: linear-gradient(135deg, #075e54 0%, #128c7e 100%);
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 800;
+        box-shadow: 0 8px 24px rgba(7, 94, 84, 0.38);
+        cursor: pointer;
+    }
+    #bhvWaMobileFab .fab-badge {
+        background: #dc2626;
+        color: #fff;
+        font-size: 11px;
+        font-weight: 900;
+        padding: 2px 7px;
+        border-radius: 999px;
+        display: none;
+    }
+    @media (max-width: 768px) {
+        #adminAppWrapper .nav-right #bh-wa-open {
+            grid-column: 1 / -1 !important;
+            width: 100% !important;
+            min-height: 46px !important;
+            font-size: 14.5px !important;
+            padding: 11px 14px !important;
+            border-radius: 11px !important;
+            order: -1;
+        }
+        #bhvWaMobileFab.show-fab { display: inline-flex; }
+    }
+</style>
 </head>
 <body>
 
@@ -2705,7 +2757,7 @@ table.responsive-table td small{line-height:1.45}
     <script src="custom-alert.js"></script>
     <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
     <script src="admin.js?v=13"></script>
-    <script src="admin-whatsapp.js?v=6b"></script>
+    <script src="admin-whatsapp.js?v=7"></script>
 
     <!-- WALK-IN DOB/DIRECT AGE (YRS/MOS/DAYS) & PUSH BANNER PREVIEW HELPERS -->
     <script>
