@@ -1600,7 +1600,19 @@ function getLabsForService(serviceObj) {
 function fetchBookingData() {
     const userId = localStorage.getItem("bhavya_user_id") || "";
     const cachedServices = localStorage.getItem("bhavya_services_cache");
+    const cachedRules = localStorage.getItem("bhavya_rules_cache");
     const cachedPlan = localStorage.getItem("bhavya_plan_cache");
+    if (cachedRules) {
+        try {
+            const parsedRules = JSON.parse(cachedRules);
+            if (parsedRules && typeof parsedRules === "object") {
+                appRules = parsedRules;
+                if (appRules.vip_plan_price_1_member || appRules.vip_plan_price) {
+                    baseVipPrice = Number(appRules.vip_plan_price_1_member || appRules.vip_plan_price);
+                }
+            }
+        } catch (e) {}
+    }
 
     function checkUrlAndRender() {
         const urlParams = new URLSearchParams(window.location.search);
@@ -1647,7 +1659,10 @@ function fetchBookingData() {
                         baseVipPrice = Number(appRules.vip_plan_price_1_member || appRules.vip_plan_price);
                     }
                 }
-                try { localStorage.setItem("bhavya_services_cache", JSON.stringify(allServices)); } catch (e) {}
+                try {
+                    localStorage.setItem("bhavya_services_cache", JSON.stringify(allServices));
+                    if (response.data.rules) localStorage.setItem("bhavya_rules_cache", JSON.stringify(response.data.rules));
+                } catch (e) {}
 
                 const curPin = document.getElementById("headerPincodeInput")?.value || "";
                 if (curPin.length === 6) handleHeaderPincodeChange(curPin, true);
