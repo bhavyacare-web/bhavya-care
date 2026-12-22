@@ -174,6 +174,13 @@ let liveUnsubscribers = [];
 let allClinicalNotes = {};
 let clinicalNotesListenerStarted = false;
 let initialBookingsLoaded = false;
+const ADMIN_BOOKING_LIVE_DAYS = 45;
+const ADMIN_BOOKING_LIVE_LIMIT = 200;
+let adminLiveBookingsMap = new Map();
+let adminArchiveBookingsMap = new Map();
+let adminAllHistoryLoaded = false;
+let adminLoadingAllHistory = false;
+let adminSeenBookingIds = new Set();
 let currentModalReportUrls = [];
 let walkinSelectedItems = [];
 let walkinLinkedPatient = null;
@@ -794,6 +801,9 @@ function applyRolePermissions(role) {
     const masterExportBtn = document.getElementById("btnOpenMasterExport");
     if (masterExportBtn) masterExportBtn.style.display = (role === "super_admin" || role === "booking_staff") ? "inline-flex" : "none";
 
+    const handoverBtn = document.getElementById("btnDailyHandover");
+    if (handoverBtn) handoverBtn.style.display = (role === "super_admin" || role === "booking_staff") ? "inline-flex" : "none";
+
     if (allowedTabs.length > 0) switchMainTab(allowedTabs[0]);
 }
 
@@ -816,53 +826,177 @@ function closeAllModals() {
 // 3. LOAD SHEET RULES & SERVICES CATALOG
 // =======================================================
 async function loadSheetRulesAndCatalog(forceRefresh = false) {
-    try {
-        const res = await fetch(GAS_URL, {
-            method: "POST",
-            body: JSON.stringify({ action: "getBookingData", user_id: "", forceRefresh: forceRefresh })
-        });
-        const json = await res.json();
-        if (json.status === "success" && json.data) {
-            sheetRules = json.data.rules || {};
-            allCatalogServices = json.data.services || [];
-        }
-    } catch (e) {
-        console.warn("Catalog fetch skipped:", e);
+    let hydratedFromCache = false;
+    if (!forceRefresh) {
+        try {
+            const cSvc = localStorage.getItem("bhavya_services_cache");
+            const cRules = localStorage.getItem("bhavya_rules_cache");
+            if (cSvc) {
+                const parsedSvc = JSON.parse(cSvc);
+                if (Array.isArray(parsedSvc) && parsedSvc.length > 0) {
+                    allCatalogServices = parsedSvc;
+                    hydratedFromCache = true;
+                }
+            }
+            if (cRules) {
+                const parsedRules = JSON.parse(cRules);
+                if (parsedRules && typeof parsedRules === "object") {
+                    sheetRules = parsedRules;
+                }
+            }
+        } catch (e) {}
     }
+
+    const fetchLiveCatalog = async () => {
+        try {
+            const res = await fetch(GAS_URL, {
+                method: "POST",
+                body: JSON.stringify({ action: "getBookingData", user_id: "", forceRefresh: forceRefresh })
+            });
+            const json = await res.json();
+            if (json.status === "success" && json.data) {
+                sheetRules = json.data.rules || {};
+                allCatalogServices = json.data.services || [];
+                try {
+                    localStorage.setItem("bhavya_services_cache", JSON.stringify(allCatalogServices));
+                    localStorage.setItem("bhavya_rules_cache", JSON.stringify(sheetRules));
+                } catch (e) {}
+            }
+        } catch (e) {
+            console.warn("Catalog fetch skipped:", e);
+        }
+    };
+
+    if (hydratedFromCache && !forceRefresh) {
+        void fetchLiveCatalog(); // Stale-While-Revalidate: instant UI, silent live refresh
+        return;
+    }
+    await fetchLiveCatalog();
 }
+
+function mapAdminBookingDoc(doc) {
+    const d = doc.data();
+    const ts = getDateObj(d.created_at || d.date);
+    return {
+        docId: doc.id,
+        ...d,
+        tsMillis: ts ? ts.getTime() : 0,
+        isoDate: getIsoDateStr(d.created_at || d.date)
+    };
+}
+
+function updateBookingHistoryScopeUI() {
+    const liveCnt = adminLiveBookingsMap.size;
+    const totalCnt = allBookings.length;
+    const bkBar = document.getElementById("bookingsScopeBar");
+    const bkTxt = document.getElementById("bookingsScopeText");
+    const pnlBar = document.getElementById("pnlScopeBar");
+    const pnlTxt = document.getElementById("pnlScopeText");
+
+    if (adminAllHistoryLoaded) {
+        if (bkBar) bkBar.classList.add("full");
+        if (pnlBar) pnlBar.classList.add("full");
+        if (bkTxt) bkTxt.innerHTML = `<i class="fas fa-check-circle"></i> Full History Loaded: <strong>${totalCnt}</strong> total bookings (live updates remain capped at ${ADMIN_BOOKING_LIVE_LIMIT})`;
+        if (pnlTxt) pnlTxt.innerHTML = `<i class="fas fa-check-circle"></i> Full History Loaded: <strong>${totalCnt}</strong> total bookings included in P&amp;L`;
+    } else {
+        if (bkBar) bkBar.classList.remove("full");
+        if (pnlBar) pnlBar.classList.remove("full");
+        if (bkTxt) bkTxt.innerHTML = `<i class="fas fa-bolt"></i> Fast Mode: Last ${ADMIN_BOOKING_LIVE_DAYS} Days (max ${ADMIN_BOOKING_LIVE_LIMIT} live orders) &bull; <strong>${liveCnt}</strong> loaded`;
+        if (pnlTxt) pnlTxt.innerHTML = `<i class="fas fa-bolt"></i> Fast Mode: Last ${ADMIN_BOOKING_LIVE_DAYS} Days (${liveCnt} live orders). Click "Load All History" for full All-Time P&amp;L.`;
+    }
+
+    document.querySelectorAll(".js-load-all-history-btn").forEach(btn => {
+        if (adminAllHistoryLoaded) {
+            btn.style.display = "none";
+        } else {
+            btn.style.display = "inline-flex";
+            btn.disabled = adminLoadingAllHistory;
+            btn.innerHTML = adminLoadingAllHistory
+                ? '<i class="fas fa-spinner fa-spin"></i> Loading History...'
+                : '<i class="fas fa-history"></i> Load All History';
+        }
+    });
+}
+
+function rebuildMergedBookingsAndRender() {
+    const allowed = ROLE_PERMISSIONS[currentStaff.role] || [];
+    const merged = new Map();
+    adminArchiveBookingsMap.forEach((val, key) => merged.set(key, val));
+    adminLiveBookingsMap.forEach((val, key) => merged.set(key, val)); // Live snapshot always overrides archive
+    allBookings = Array.from(merged.values()).sort((a, b) => b.tsMillis - a.tsMillis);
+
+    updateBookingHistoryScopeUI();
+    if (allowed.includes("bookings")) renderBookingsTable();
+    if (allowed.includes("camp")) renderCampBookingsTable();
+    if (allowed.includes("support")) renderPatientReviewsTable();
+    if (allowed.includes("pnl")) calculateProfitAndLoss();
+    if (typeof window.renderDailyHandoverReport === "function") window.renderDailyHandoverReport();
+}
+
+window.loadAllBookingHistory = async function () {
+    if (!db || adminLoadingAllHistory || adminAllHistoryLoaded) return;
+    adminLoadingAllHistory = true;
+    updateBookingHistoryScopeUI();
+    try {
+        const snap = await db.collection("bookings").get();
+        adminArchiveBookingsMap.clear();
+        snap.forEach(doc => {
+            adminArchiveBookingsMap.set(doc.id, mapAdminBookingDoc(doc));
+            adminSeenBookingIds.add(doc.id);
+        });
+        adminAllHistoryLoaded = true;
+        adminLoadingAllHistory = false;
+        rebuildMergedBookingsAndRender();
+        showAdminToast(`Full history loaded (${allBookings.length} total bookings).`, "success");
+    } catch (err) {
+        adminLoadingAllHistory = false;
+        updateBookingHistoryScopeUI();
+        showMsg("Could not load full booking history: " + err.message, "History Error");
+    }
+};
 
 // =======================================================
 // 4. LIVE AUTO-REFRESH LISTENERS
 // =======================================================
 function startRealtimeAdminListeners() {
     clearAllRealtimeListeners();
+    adminLiveBookingsMap.clear();
+    adminArchiveBookingsMap.clear();
+    adminAllHistoryLoaded = false;
+    adminLoadingAllHistory = false;
+    adminSeenBookingIds.clear();
+    initialBookingsLoaded = false;
     const allowed = ROLE_PERMISSIONS[currentStaff.role] || [];
 
     if (allowed.includes("bookings") || allowed.includes("camp") || allowed.includes("pnl") || allowed.includes("supersearch")) {
-        const unsub = db.collection("bookings").onSnapshot((snap) => {
-            const prevCount = allBookings.length;
-            allBookings = [];
-            snap.forEach(doc => {
-                const d = doc.data();
-                const ts = getDateObj(d.created_at || d.date);
-                allBookings.push({
-                    docId: doc.id,
-                    ...d,
-                    tsMillis: ts ? ts.getTime() : 0,
-                    isoDate: getIsoDateStr(d.created_at || d.date)
-                });
-            });
-            allBookings.sort((a, b) => b.tsMillis - a.tsMillis);
-            if (allowed.includes("bookings")) renderBookingsTable();
-            if (allowed.includes("camp")) renderCampBookingsTable();
-            if (allowed.includes("support")) renderPatientReviewsTable();
-            if (allowed.includes("pnl")) calculateProfitAndLoss();
+        const cutoffDate = new Date(Date.now() - ADMIN_BOOKING_LIVE_DAYS * 24 * 60 * 60 * 1000);
+        const cutoffTs = (typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.Timestamp)
+            ? firebase.firestore.Timestamp.fromDate(cutoffDate)
+            : cutoffDate;
+        const bookingsQuery = db.collection("bookings")
+            .where("created_at", ">=", cutoffTs)
+            .orderBy("created_at", "desc")
+            .limit(ADMIN_BOOKING_LIVE_LIMIT);
 
-            if (initialBookingsLoaded && allBookings.length > prevCount) {
+        const unsub = bookingsQuery.onSnapshot((snap) => {
+            let hasBrandNew = false;
+            adminLiveBookingsMap.clear();
+            snap.forEach(doc => {
+                if (initialBookingsLoaded && !adminSeenBookingIds.has(doc.id)) {
+                    hasBrandNew = true;
+                }
+                adminSeenBookingIds.add(doc.id);
+                adminLiveBookingsMap.set(doc.id, mapAdminBookingDoc(doc));
+            });
+            rebuildMergedBookingsAndRender();
+            if (hasBrandNew) {
                 showAdminToast("🔔 New Booking Received!", "success");
             }
             initialBookingsLoaded = true;
-        }, (err) => console.error("Bookings listener error:", err));
+        }, (err) => {
+            console.error("Bookings listener error:", err);
+            updateBookingHistoryScopeUI();
+        });
         liveUnsubscribers.push(unsub);
     }
 
@@ -7782,6 +7916,419 @@ return { isPackageCatalogItem, isSingleCoveredByPackage };
                 waBtn.innerHTML = '<i class="fab fa-whatsapp"></i> Send WhatsApp';
             }
         }
+    };
+})();
+
+
+
+// =======================================================
+// PHASE 2: DAILY STAFF CASH / UPI HANDOVER SUMMARY (SUPER ADMIN + BOOKING STAFF)
+// =======================================================
+(function () {
+    const hoState = {
+        dateIso: "",
+        dateMode: "payment",
+        staffFilter: "ALL"
+    };
+
+    function hoToIstIso(val) {
+        if (!val) return "";
+        if (typeof val === "string") {
+            const s = val.trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+        }
+        let d = null;
+        if (typeof getDateObj === "function") {
+            d = getDateObj(val);
+        } else if (val && typeof val.toDate === "function") {
+            d = val.toDate();
+        } else if (val instanceof Date) {
+            d = val;
+        } else if (typeof val === "number") {
+            d = new Date(val);
+        } else if (typeof val === "string") {
+            const parsed = new Date(val);
+            if (!isNaN(parsed.getTime())) d = parsed;
+        }
+        if (!d || isNaN(d.getTime())) return "";
+        try {
+            return new Intl.DateTimeFormat("en-CA", {
+                timeZone: "Asia/Kolkata",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit"
+            }).format(d);
+        } catch (e) {
+            const ist = new Date(d.getTime() + 330 * 60000);
+            return ist.toISOString().slice(0, 10);
+        }
+    }
+
+    function hoTodayIstOffset(daysOffset) {
+        const d = new Date(Date.now() + (daysOffset || 0) * 86400000);
+        return hoToIstIso(d);
+    }
+
+    function hoResolveStaffName(b, isCashfree) {
+        const cleanColl = (typeof getSafeCollectorDisplayName === "function")
+            ? getSafeCollectorDisplayName(b.sample_collected_by)
+            : String(b.sample_collected_by || "").trim();
+        if (isCashfree) return "Online (Cashfree Gateway)";
+        const candidates = [
+            b.paid_marked_by,
+            cleanColl,
+            b.sample_marked_by_name,
+            b.sample_marked_by,
+            b.booked_by_staff,
+            b.booked_by_admin
+        ];
+        for (const c of candidates) {
+            const t = String(c || "").trim();
+            if (t) return t;
+        }
+        return "Centre Desk / Unassigned";
+    }
+
+    function computeDailyHandover(bookings, targetIso, dateMode) {
+        const list = Array.isArray(bookings) ? bookings : [];
+        const mode = dateMode === "booking" ? "booking" : "payment";
+        const staffMap = new Map();
+        const paidRows = [];
+        const dueRows = [];
+        const reviewRows = [];
+
+        let totalCash = 0, cashCount = 0;
+        let totalUpi = 0, upiCount = 0;
+        let totalOnline = 0, onlineCount = 0;
+        let totalDue = 0, dueCount = 0;
+
+        for (const b of list) {
+            if (!b) continue;
+            const stLow = String(b.status || "").toLowerCase();
+            if (stLow.includes("cancel")) continue;
+
+            const amt = Math.max(0, Math.round(Number(b.final_total ?? b.final_payable ?? 0) || 0));
+            const billLabel = (typeof v8mBill === "function") ? String(v8mBill(b) || "") : "";
+            const ps = String(b.payment_status || "").trim().toUpperCase();
+            const isRefundOrReview = !!b.refund_status || !!b.payment_lock || billLabel.startsWith("REFUND") || billLabel === "REVIEW";
+            const isPaid = !isRefundOrReview && (billLabel.startsWith("PAID") || ["PAID", "COMPLETE", "COMPLETED", "VERIFIED"].includes(ps));
+            const isCashfree = !!(b.payment_gateway === "Cashfree" || b.cf_payment_id || b.cf_order_id || b.cashfree_method);
+
+            const bookIso = hoToIstIso(b.created_at || b.date);
+            const payIso = hoToIstIso(b.wa_payment_at || b.cashfree_verified_at || b.paid_at || b.sample_collected_at || b.created_at || b.date);
+            const colIso = hoToIstIso(b.sample_collected_at) || bookIso;
+            const matchIso = mode === "booking" ? bookIso : (isPaid ? payIso : colIso);
+            if (matchIso !== targetIso) continue;
+
+            const staffName = hoResolveStaffName(b, isPaid && isCashfree);
+            const markedBy = String(b.paid_marked_by || b.sample_marked_by_name || b.sample_marked_by || "").trim();
+            const orderId = String(b.order_id || b.docId || "-");
+            const patientName = String(b.patient_name || "Patient");
+            const sourceLabel = String(b.booking_source || "").toLowerCase() === "camp" ? "Camp" : (String(b.booking_source || "").toLowerCase() === "walkin" ? "Walk-in" : "Online");
+
+            if (isRefundOrReview) {
+                reviewRows.push({ orderId, patientName, sourceLabel, amt, staffName, status: billLabel || b.refund_status || "REVIEW" });
+                continue;
+            }
+
+            if (!isPaid) {
+                if (amt > 0) {
+                    totalDue += amt;
+                    dueCount++;
+                    dueRows.push({ orderId, patientName, sourceLabel, amt, staffName, status: b.status || "Pending" });
+                }
+                continue;
+            }
+
+            let channel = "cash";
+            let channelLabel = "Cash";
+            if (isCashfree) {
+                channel = "online";
+                channelLabel = "Online (" + String(b.cashfree_method || "Cashfree") + ")";
+                totalOnline += amt;
+                onlineCount++;
+            } else {
+                const rawMethod = String(b.payment_method || b.wa_payment_mode || b.payment_mode || "").trim();
+                if (/upi|gpay|phonepe|paytm|qr/i.test(rawMethod)) {
+                    channel = "upi";
+                    channelLabel = "Manual UPI";
+                    totalUpi += amt;
+                    upiCount++;
+                } else {
+                    channel = "cash";
+                    channelLabel = "Cash";
+                    totalCash += amt;
+                    cashCount++;
+                }
+            }
+
+            if (!staffMap.has(staffName)) {
+                staffMap.set(staffName, {
+                    staff: staffName,
+                    isGateway: isCashfree,
+                    orders: 0,
+                    cash: 0,
+                    upi: 0,
+                    online: 0,
+                    handoverTotal: 0,
+                    grandTotal: 0
+                });
+            }
+            const agg = staffMap.get(staffName);
+            agg.orders++;
+            if (channel === "cash") agg.cash += amt;
+            else if (channel === "upi") agg.upi += amt;
+            else agg.online += amt;
+            agg.handoverTotal = agg.cash + agg.upi;
+            agg.grandTotal = agg.cash + agg.upi + agg.online;
+
+            paidRows.push({
+                orderId,
+                patientName,
+                mobile: String(b.mobile || ""),
+                sourceLabel,
+                channel,
+                channelLabel,
+                amt,
+                staffName,
+                markedBy,
+                bookIso,
+                payIso
+            });
+        }
+
+        const staffSummary = Array.from(staffMap.values()).sort((a, b) => {
+            if (a.isGateway !== b.isGateway) return a.isGateway ? 1 : -1;
+            return b.handoverTotal - a.handoverTotal || b.grandTotal - a.grandTotal;
+        });
+
+        return {
+            targetIso,
+            dateMode: mode,
+            totals: {
+                cash: totalCash, cashCount,
+                upi: totalUpi, upiCount,
+                online: totalOnline, onlineCount,
+                handover: totalCash + totalUpi,
+                grandPaid: totalCash + totalUpi + totalOnline,
+                paidCount: cashCount + upiCount + onlineCount,
+                due: totalDue, dueCount
+            },
+            staffSummary,
+            paidRows,
+            dueRows,
+            reviewRows
+        };
+    }
+
+    if (typeof window !== "undefined") {
+        window.bhvComputeDailyHandover = computeDailyHandover;
+    }
+
+    function canSeeHandover() {
+        return currentStaff && (currentStaff.role === "super_admin" || currentStaff.role === "booking_staff");
+    }
+
+    function renderDailyHandoverReport() {
+        const modal = document.getElementById("dailyHandoverModal");
+        if (!modal || !modal.classList.contains("active")) return;
+        if (!hoState.dateIso) hoState.dateIso = hoTodayIstOffset(0);
+
+        const dateInp = document.getElementById("hoDateInput");
+        const modeSel = document.getElementById("hoDateModeSelect");
+        if (dateInp && dateInp.value !== hoState.dateIso) dateInp.value = hoState.dateIso;
+        if (modeSel && modeSel.value !== hoState.dateMode) modeSel.value = hoState.dateMode;
+
+        const data = computeDailyHandover(allBookings, hoState.dateIso, hoState.dateMode);
+        const t = data.totals;
+
+        const kpiEl = document.getElementById("hoKpiGrid");
+        if (kpiEl) {
+            kpiEl.innerHTML =
+                '<div class="ho-kpi cash"><small>Cash Handover</small><strong>₹' + t.cash.toLocaleString("en-IN") + '</strong><span>' + t.cashCount + ' orders</span></div>' +
+                '<div class="ho-kpi upi"><small>Manual UPI</small><strong>₹' + t.upi.toLocaleString("en-IN") + '</strong><span>' + t.upiCount + ' orders</span></div>' +
+                '<div class="ho-kpi online"><small>Online (Cashfree)</small><strong>₹' + t.online.toLocaleString("en-IN") + '</strong><span>' + t.onlineCount + ' orders</span></div>' +
+                '<div class="ho-kpi due"><small>Pending / Due</small><strong>₹' + t.due.toLocaleString("en-IN") + '</strong><span>' + t.dueCount + ' orders</span></div>';
+        }
+
+        const staffBody = document.getElementById("hoStaffTableBody");
+        if (staffBody) {
+            if (data.staffSummary.length === 0) {
+                staffBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:18px; color:#64748b; font-weight:600;">No paid collections recorded for ' + escapeHtml(hoState.dateIso) + '.</td></tr>';
+            } else {
+                staffBody.innerHTML = data.staffSummary.map(s => {
+                    const activeCls = hoState.staffFilter === s.staff ? " active" : "";
+                    return '<tr class="ho-staff-row' + activeCls + '" data-ho-staff="' + escapeHtml(s.staff) + '">' +
+                        '<td><strong>' + escapeHtml(s.staff) + '</strong></td>' +
+                        '<td>' + s.orders + '</td>' +
+                        '<td style="color:#065f46; font-weight:800;">₹' + s.cash.toLocaleString("en-IN") + '</td>' +
+                        '<td style="color:#1d4ed8; font-weight:800;">₹' + s.upi.toLocaleString("en-IN") + '</td>' +
+                        '<td style="color:#6d28d9; font-weight:700;">₹' + s.online.toLocaleString("en-IN") + '</td>' +
+                        '<td><strong>₹' + s.handoverTotal.toLocaleString("en-IN") + '</strong></td>' +
+                    '</tr>';
+                }).join("") +
+                '<tr class="ho-total-row">' +
+                    '<td><strong>TOTAL (' + t.paidCount + ' Paid)</strong></td>' +
+                    '<td><strong>' + t.paidCount + '</strong></td>' +
+                    '<td><strong>₹' + t.cash.toLocaleString("en-IN") + '</strong></td>' +
+                    '<td><strong>₹' + t.upi.toLocaleString("en-IN") + '</strong></td>' +
+                    '<td><strong>₹' + t.online.toLocaleString("en-IN") + '</strong></td>' +
+                    '<td><strong>₹' + t.handover.toLocaleString("en-IN") + '</strong></td>' +
+                '</tr>';
+            }
+        }
+
+        const filterLbl = document.getElementById("hoOrderFilterLabel");
+        const visiblePaid = hoState.staffFilter === "ALL"
+            ? data.paidRows
+            : data.paidRows.filter(r => r.staffName === hoState.staffFilter);
+        if (filterLbl) {
+            filterLbl.innerHTML = hoState.staffFilter === "ALL"
+                ? 'Order-wise Paid Ledger (' + visiblePaid.length + ')'
+                : 'Showing: <strong>' + escapeHtml(hoState.staffFilter) + '</strong> (' + visiblePaid.length + ') <button type="button" class="ho-mini-clear" onclick="clearDailyHandoverStaffFilter()">Show All</button>';
+        }
+
+        const ordBody = document.getElementById("hoOrdersTableBody");
+        if (ordBody) {
+            if (visiblePaid.length === 0) {
+                ordBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:14px; color:#64748b;">No orders in this filter.</td></tr>';
+            } else {
+                ordBody.innerHTML = visiblePaid.map(r => {
+                    const pillCls = r.channel === "cash" ? "cash" : (r.channel === "upi" ? "upi" : "online");
+                    return '<tr>' +
+                        '<td><strong>#' + escapeHtml(r.orderId) + '</strong><br><small style="color:#64748b;">' + escapeHtml(r.sourceLabel) + '</small></td>' +
+                        '<td>' + escapeHtml(r.patientName) + '</td>' +
+                        '<td>' + escapeHtml(r.staffName) + (r.markedBy && r.markedBy !== r.staffName ? '<br><small style="color:#64748b;">By: ' + escapeHtml(r.markedBy) + '</small>' : '') + '</td>' +
+                        '<td><span class="ho-pill ' + pillCls + '">' + escapeHtml(r.channelLabel) + '</span></td>' +
+                        '<td style="font-weight:800;">₹' + r.amt.toLocaleString("en-IN") + '</td>' +
+                    '</tr>';
+                }).join("");
+            }
+        }
+
+        const extraBox = document.getElementById("hoExtraNotesBox");
+        if (extraBox) {
+            const notes = [];
+            if (data.dueRows.length > 0) {
+                notes.push('<div class="ho-warn-box"><strong><i class="fas fa-clock"></i> Pending / Due Orders (' + data.dueRows.length + ' · ₹' + t.due.toLocaleString("en-IN") + '):</strong> ' +
+                    data.dueRows.slice(0, 8).map(r => '#' + escapeHtml(r.orderId) + ' ' + escapeHtml(r.patientName) + ' (₹' + r.amt + ')').join(', ') +
+                    (data.dueRows.length > 8 ? ' +' + (data.dueRows.length - 8) + ' more' : '') + '</div>');
+            }
+            if (data.reviewRows.length > 0) {
+                notes.push('<div class="ho-review-box"><strong><i class="fas fa-shield-alt"></i> Excluded Refund / Review Orders (' + data.reviewRows.length + '):</strong> ' +
+                    data.reviewRows.map(r => '#' + escapeHtml(r.orderId) + ' (' + escapeHtml(r.status) + ')').join(', ') + '</div>');
+            }
+            if (!adminAllHistoryLoaded) {
+                const daysDiff = Math.floor((Date.now() - new Date(hoState.dateIso + "T00:00:00+05:30").getTime()) / 86400000);
+                if (daysDiff > ADMIN_BOOKING_LIVE_DAYS - 2) {
+                    notes.push('<div class="ho-warn-box">Selected date is older than the 45-day fast window. <button type="button" class="ho-mini-clear" onclick="loadAllBookingHistory()">Load All History</button></div>');
+                }
+            }
+            extraBox.innerHTML = notes.join("");
+        }
+    }
+
+    window.renderDailyHandoverReport = renderDailyHandoverReport;
+
+    window.openDailyHandoverModal = function () {
+        if (!canSeeHandover()) {
+            return showMsg("Only Super Admin and Booking Staff can view the Daily Handover summary.", "Access Denied");
+        }
+        hoState.dateIso = hoTodayIstOffset(0);
+        hoState.staffFilter = "ALL";
+        const modal = document.getElementById("dailyHandoverModal");
+        if (!modal) return;
+        modal.classList.add("active");
+        if (!modal.dataset.hoBound) {
+            modal.dataset.hoBound = "1";
+            modal.addEventListener("click", (e) => {
+                const tr = e.target.closest("tr.ho-staff-row");
+                if (tr) {
+                    const st = tr.getAttribute("data-ho-staff") || "ALL";
+                    hoState.staffFilter = (hoState.staffFilter === st) ? "ALL" : st;
+                    renderDailyHandoverReport();
+                }
+            });
+        }
+        renderDailyHandoverReport();
+    };
+
+    window.closeDailyHandoverModal = function () {
+        document.getElementById("dailyHandoverModal")?.classList.remove("active");
+    };
+
+    window.setDailyHandoverQuickDate = function (daysOffset) {
+        hoState.dateIso = hoTodayIstOffset(daysOffset);
+        hoState.staffFilter = "ALL";
+        renderDailyHandoverReport();
+    };
+
+    window.onDailyHandoverFilterChange = function () {
+        const d = document.getElementById("hoDateInput")?.value;
+        const m = document.getElementById("hoDateModeSelect")?.value;
+        if (d) hoState.dateIso = d;
+        if (m) hoState.dateMode = m;
+        hoState.staffFilter = "ALL";
+        renderDailyHandoverReport();
+    };
+
+    window.clearDailyHandoverStaffFilter = function () {
+        hoState.staffFilter = "ALL";
+        renderDailyHandoverReport();
+    };
+
+    window.exportDailyHandoverCsv = function () {
+        if (!canSeeHandover()) return;
+        const data = computeDailyHandover(allBookings, hoState.dateIso || hoTodayIstOffset(0), hoState.dateMode);
+        const esc = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+        const lines = [
+            ["Date", "Order ID", "Patient", "Source", "Staff / Collector", "Marked By", "Mode", "Amount (INR)"].map(esc).join(",")
+        ];
+        data.paidRows.forEach(r => {
+            lines.push([data.targetIso, r.orderId, r.patientName, r.sourceLabel, r.staffName, r.markedBy, r.channelLabel, r.amt].map(esc).join(","));
+        });
+        lines.push("");
+        lines.push(["STAFF SUMMARY", "Orders", "Cash", "Manual UPI", "Online Cashfree", "Cash+UPI Handover", "Grand Total"].map(esc).join(","));
+        data.staffSummary.forEach(s => {
+            lines.push([s.staff, s.orders, s.cash, s.upi, s.online, s.handoverTotal, s.grandTotal].map(esc).join(","));
+        });
+        const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "bhavya_handover_" + data.targetIso + ".csv";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+
+    window.printDailyHandoverSlip = function () {
+        if (!canSeeHandover()) return;
+        const data = computeDailyHandover(allBookings, hoState.dateIso || hoTodayIstOffset(0), hoState.dateMode);
+        const t = data.totals;
+        const rowsHtml = data.staffSummary.map(s =>
+            '<tr><td>' + escapeHtml(s.staff) + '</td><td>' + s.orders + '</td><td>₹' + s.cash.toLocaleString("en-IN") + '</td><td>₹' + s.upi.toLocaleString("en-IN") + '</td><td>₹' + s.online.toLocaleString("en-IN") + '</td><td><b>₹' + s.handoverTotal.toLocaleString("en-IN") + '</b></td></tr>'
+        ).join("") || '<tr><td colspan="6" style="text-align:center;">No paid collections</td></tr>';
+        const ordHtml = data.paidRows.map(r =>
+            '<tr><td>#' + escapeHtml(r.orderId) + '</td><td>' + escapeHtml(r.patientName) + '</td><td>' + escapeHtml(r.staffName) + '</td><td>' + escapeHtml(r.channelLabel) + '</td><td>₹' + r.amt.toLocaleString("en-IN") + '</td></tr>'
+        ).join("");
+        const w = window.open("", "_blank", "width=820,height=720");
+        if (!w) return showAdminToast("Popup blocked. Allow popups to print slip.", "error");
+        w.document.write('<!doctype html><html><head><title>Daily Handover - ' + escapeHtml(data.targetIso) + '</title><style>body{font-family:Inter,Arial,sans-serif;padding:20px;color:#0f172a}h2{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12.5px}th,td{border:1px solid #cbd5e1;padding:7px 8px;text-align:left}th{background:#f1f5f9}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}.kpi{border:1px solid #cbd5e1;border-radius:8px;padding:8px}.sigs{display:flex;justify-content:space-between;margin-top:40px;font-size:12.5px}.sigs div{border-top:1px solid #334155;padding-top:6px;width:220px;text-align:center}</style></head><body>' +
+            '<h2>Bhavya Diagnostics — Daily Cash &amp; UPI Handover</h2>' +
+            '<div style="font-size:12px;color:#475569;">Date: <b>' + escapeHtml(data.targetIso) + '</b> | Mode: ' + escapeHtml(data.dateMode === "booking" ? "Booking Date" : "Payment Date") + ' | Prepared by: ' + escapeHtml(currentStaff.name || currentStaff.email || "Admin") + '</div>' +
+            '<div class="kpis">' +
+                '<div class="kpi"><small>Cash Handover</small><br><b>₹' + t.cash.toLocaleString("en-IN") + '</b> (' + t.cashCount + ')</div>' +
+                '<div class="kpi"><small>Manual UPI</small><br><b>₹' + t.upi.toLocaleString("en-IN") + '</b> (' + t.upiCount + ')</div>' +
+                '<div class="kpi"><small>Online Cashfree</small><br><b>₹' + t.online.toLocaleString("en-IN") + '</b> (' + t.onlineCount + ')</div>' +
+                '<div class="kpi"><small>Pending Due</small><br><b>₹' + t.due.toLocaleString("en-IN") + '</b> (' + t.dueCount + ')</div>' +
+            '</div>' +
+            '<h3>Staff-wise Settlement</h3><table><thead><tr><th>Staff / Collector</th><th>Orders</th><th>Cash</th><th>Manual UPI</th><th>Online Cashfree</th><th>Cash+UPI Handover</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
+            (ordHtml ? '<h3>Order-wise Breakdown (' + data.paidRows.length + ')</h3><table><thead><tr><th>Order ID</th><th>Patient</th><th>Staff / Collector</th><th>Mode</th><th>Amount</th></tr></thead><tbody>' + ordHtml + '</tbody></table>' : '') +
+            '<div class="sigs"><div>Collector / Staff Signature</div><div>Admin / Desk Verification</div></div>' +
+            '<script>window.onload=function(){setTimeout(function(){window.print();},250);};<\/script></body></html>');
+        w.document.close();
     };
 })();
 
