@@ -607,7 +607,118 @@ firebase.auth().onAuthStateChanged(async (user) => {
     gate.style.display = 'none';
     appEl.style.display = 'flex';
     await waRefreshAll(false);
+    waHandleDeepLinkPhone();
     await waPollUnreadSignal();
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') { waEnablePushAlerts(true); } else { waUpdatePushBtnUI(false); }
     if (state.pollTimer) clearInterval(state.pollTimer);
     state.pollTimer = setInterval(waPollUnreadSignal, 15000);
 });
+
+
+const WA_DESK_VAPID_KEY = "BB2D0jF63Tawg6qaqG8GkFmTpN2N-o30cGk6tt2-RpZHqL8CkRKT2LbvR_GehaFCRiSDaSNmII5b7Hi4RbFy2Zo";
+
+// =======================================================
+// WA DESK: PUSH ALERTS REGISTER + FOREGROUND LISTENER + DEEP-LINK CHAT
+// =======================================================
+function waUpdatePushBtnUI(enabled) {
+    const btn = document.getElementById('waPushBtn');
+    if (!btn) return;
+    if (enabled) {
+        btn.classList.add('sound-on');
+        btn.innerHTML = '<i class="fas fa-bell"></i> <span>Alerts ON</span>';
+        btn.title = 'Background WhatsApp Push Alerts are ON for this device';
+    } else {
+        btn.classList.remove('sound-on');
+        btn.innerHTML = '<i class="far fa-bell-slash"></i> <span>Enable Alerts</span>';
+        btn.title = 'Turn ON background phone/PC push alerts for new WhatsApp messages';
+    }
+}
+
+let waFgPushBound = false;
+
+window.waEnablePushAlerts = async function (silent = false) {
+    try {
+        if (!state.user || !state.user.email) return false;
+        if (typeof Notification === 'undefined' || !('serviceWorker' in navigator)) {
+            if (!silent) setStatus('Push notifications are not supported on this browser.', true);
+            return false;
+        }
+        if (typeof firebase === 'undefined' || typeof firebase.messaging !== 'function') {
+            if (!silent) setStatus('Messaging SDK not loaded. Refresh and try again.', true);
+            return false;
+        }
+
+        let perm = Notification.permission;
+        if (perm === 'default') {
+            if (silent) { waUpdatePushBtnUI(false); return false; }
+            perm = await Notification.requestPermission();
+        }
+        if (perm !== 'granted') {
+            waUpdatePushBtnUI(false);
+            if (!silent) setStatus('Notifications blocked. Please allow Notifications in browser site settings.', true);
+            return false;
+        }
+
+        const swReg = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+        await navigator.serviceWorker.ready;
+        const messaging = firebase.messaging();
+
+        if (!waFgPushBound) {
+            waFgPushBound = true;
+            messaging.onMessage((payload) => {
+                const d = payload?.data || {};
+                if (d.type === 'whatsapp_incoming') {
+                    playBeep();
+                    setStatus(`${d.title || 'New WhatsApp'}: ${d.body || ''}`);
+                    waRefreshAll(false);
+                    waPollUnreadSignal();
+                }
+            });
+        }
+
+        const token = await messaging.getToken({
+            vapidKey: WA_DESK_VAPID_KEY,
+            serviceWorkerRegistration: swReg
+        });
+
+        if (!token) {
+            waUpdatePushBtnUI(false);
+            return false;
+        }
+
+        const email = String(state.user.email || '').trim().toLowerCase();
+        const safeEmail = email.replace(/[^a-z0-9]/gi, '_');
+        const safeTail = token.slice(-18).replace(/[^a-zA-Z0-9]/g, '');
+        const docId = `${safeEmail}_${safeTail}`;
+        const device = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '') ? 'mobile' : 'desktop';
+
+        await firebase.firestore().collection('admin_fcm_tokens').doc(docId).set({
+            email,
+            name: state.staffName || 'Staff',
+            role: state.staffRole || 'staff',
+            device,
+            status: 'active',
+            token,
+            updated_at: new Date().toISOString()
+        }, { merge: true });
+
+        waUpdatePushBtnUI(true);
+        if (!silent) setStatus('Background WhatsApp Push Alerts enabled on this device!');
+        return true;
+    } catch (err) {
+        waUpdatePushBtnUI(false);
+        if (!silent) setStatus('Could not enable push alerts: ' + (err?.message || 'Error'), true);
+        return false;
+    }
+};
+
+function waHandleDeepLinkPhone() {
+    try {
+        const p = new URLSearchParams(window.location.search).get('phone');
+        const clean = String(p || '').replace(/\D/g, '');
+        if (/^[1-9]\d{6,14}$/.test(clean) && state.selectedPhone !== clean) {
+            waSelectChat(clean);
+        }
+    } catch {}
+}
+
