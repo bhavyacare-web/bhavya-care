@@ -339,7 +339,225 @@ async function storeStatus(s) {
   });
 }
 
-exports.whatsappWebhook = onRequest({ ...base, secrets: [verifyToken, appSecret] }, async (req, res) => {
+
+// =======================================================
+// V9: ENGLISH WELCOME MENU + QUICK REPLIES + AUTO BLUE TICK
+// =======================================================
+const WA_BOT_COOLDOWN_MS = 12 * 60 * 60 * 1000;
+const WA_BOT_STALE_MS = 30 * 60 * 1000;
+const WA_BOT_OPT_OUT_RE = /^(stop|unsubscribe|opt\s*out|optout|cancel\s*updates?)$/i;
+const WA_BOT_BOOK_URL = 'https://bhavyadiagnostics.com/booking/booking.html';
+const WA_BOT_PORTAL_URL = 'https://bhavyadiagnostics.com/patient_dashboard/patient_dashboard.html';
+const WA_BOT_EVENTS = db.collection('whatsapp_bot_events');
+
+const WA_BOT_BUTTONS = Object.freeze([
+  { id: 'wa_btn_book_rates', title: 'Book / Check Rates' },
+  { id: 'wa_btn_upload_rx', title: 'Upload Prescription' },
+  { id: 'wa_btn_talk_lab', title: 'Talk to Lab / Report' },
+]);
+
+const WA_BOT_BUTTON_REPLIES = Object.freeze({
+  wa_btn_book_rates:
+    'You can check live test rates and book online anytime here:\n' +
+    WA_BOT_BOOK_URL +
+    '\n\nOur team will contact you shortly if you need any assistance.',
+  wa_btn_upload_rx:
+    "Please send a clear photo or PDF of your doctor's prescription right here.\n\n" +
+    'Our team will contact you shortly with test rates and details.',
+  wa_btn_talk_lab:
+    'Thank you for reaching out to Bhavya Diagnostics. Our team will contact you shortly.\n\n' +
+    'To view or download your reports anytime, visit:\n' +
+    WA_BOT_PORTAL_URL,
+});
+
+function waBotFlagOn(settingsData, key) {
+  if (!settingsData || typeof settingsData !== 'object') return true;
+  if (settingsData.productionEnabled === false) return false;
+  return settingsData[key] !== false;
+}
+
+async function waBotSendGraph(body) {
+  const version = graphVersion.value();
+  const pId = phoneId.value();
+  const tokenVal = accessToken.value();
+  if (!/^v\d+\.\d+$/.test(version) || !/^\d+$/.test(pId) || !tokenVal) {
+    throw new Error('WA_BOT_CONFIG_MISSING');
+  }
+  const response = await fetch('https://graph.facebook.com/' + version + '/' + pId + '/messages', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + tokenVal,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10000),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error('META_HTTP_' + response.status);
+  return payload;
+}
+
+async function waBotLogOutgoing(phone, messageId, displayText) {
+  const now = Timestamp.now();
+  const ref = conversations.doc(phone);
+  await db.runTransaction(async (tx) => {
+    const c = await tx.get(ref);
+    tx.set(ref.collection('messages').doc(hash(messageId)), {
+      messageId,
+      direction: 'outgoing',
+      type: 'text',
+      text: displayText,
+      status: 'accepted',
+      at: now,
+      operatorUid: 'auto_bot',
+    });
+    // Only bump lastActivityAt; keep unread counters & lastIncomingAt untouched for staff!
+    if (c.exists && now.toMillis() >= (c.get('lastActivityAt')?.toMillis() || 0)) {
+      tx.update(ref, { lastActivityAt: now });
+    }
+  });
+}
+
+async function waBotHandleIncoming(m, contacts) {
+  try {
+    const phone = String(m?.from || '').trim();
+    const msgId = String(m?.id || '').trim();
+    if (!isPhone(phone) || !isMessageId(msgId)) return;
+
+    const msgMs = ts(m?.timestamp);
+    if (msgMs && (Date.now() - msgMs > WA_BOT_STALE_MS)) return;
+
+    const settingsSnap = await waAutoSettings.get().catch(() => null);
+    const settingsData = settingsSnap && settingsSnap.exists ? settingsSnap.data() : {};
+    if (!waBotFlagOn(settingsData, 'welcomeAutoReplyEnabled')) return;
+
+    const mType = String(m?.type || '').toLowerCase();
+    const btnId = mType === 'interactive'
+      ? String(m?.interactive?.button_reply?.id || '').trim()
+      : '';
+    const isKnownBtn = btnId && Object.hasOwn(WA_BOT_BUTTON_REPLIES, btnId);
+    if (mType === 'interactive' && !isKnownBtn) return;
+
+    const rawText = mType === 'text' ? String(m?.text?.body || '').trim() : '';
+    if (rawText && WA_BOT_OPT_OUT_RE.test(rawText)) return;
+
+    const convRef = conversations.doc(phone);
+    const evtRef = WA_BOT_EVENTS.doc(hash(msgId));
+    const claim = await db.runTransaction(async (tx) => {
+      const [evt, conv] = await Promise.all([tx.get(evtRef), tx.get(convRef)]);
+      if (evt.exists) return { send: false };
+      if (!conv.exists || conv.get('optedOut') === true) return { send: false };
+
+      if (!isKnownBtn) {
+        const lastAutoMs = conv.get('waLastAutoReplyAt')?.toMillis() || 0;
+        if (lastAutoMs && (Date.now() - lastAutoMs < WA_BOT_COOLDOWN_MS)) {
+          return { send: false };
+        }
+        tx.update(convRef, { waLastAutoReplyAt: Timestamp.now() });
+      }
+      tx.create(evtRef, {
+        phone,
+        kind: isKnownBtn ? btnId : 'welcome',
+        status: 'pending',
+        at: FieldValue.serverTimestamp(),
+      });
+      return { send: true };
+    });
+
+    if (!claim.send) return;
+
+    let apiBody;
+    let logText;
+    if (isKnownBtn) {
+      logText = WA_BOT_BUTTON_REPLIES[btnId];
+      apiBody = {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: phone,
+        type: 'text',
+        text: { body: logText, preview_url: false },
+      };
+    } else if (mType === 'image' || mType === 'document' || mType === 'audio' || mType === 'video') {
+      logText = 'Welcome to Bhavya Diagnostics! We have received your attachment. Our team will contact you shortly.';
+      apiBody = {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: phone,
+        type: 'text',
+        text: { body: logText, preview_url: false },
+      };
+    } else {
+      const welcomeBody =
+        'Welcome to Bhavya Diagnostics! Our team will contact you shortly.\n\n' +
+        'Meanwhile, choose an option below for quick help:';
+      logText = welcomeBody + '\n[Buttons: ' + WA_BOT_BUTTONS.map((b) => b.title).join(' | ') + ']';
+      apiBody = {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: phone,
+        type: 'interactive',
+        interactive: {
+          type: 'button',
+          body: { text: welcomeBody },
+          footer: { text: 'Bhavya Diagnostics | Bahadurgarh' },
+          action: {
+            buttons: WA_BOT_BUTTONS.map((b) => ({
+              type: 'reply',
+              reply: { id: b.id, title: b.title },
+            })),
+          },
+        },
+      };
+    }
+
+    let sentId = null;
+    try {
+      const res = await waBotSendGraph(apiBody);
+      sentId = res?.messages?.[0]?.id || null;
+      await evtRef.update({ status: 'sent', ...(isMessageId(sentId) ? { messageId: sentId } : {}) });
+    } catch {
+      await evtRef.update({ status: 'failed' }).catch(() => {});
+      safeLog('whatsapp_bot_send_failed');
+      return;
+    }
+
+    if (isMessageId(sentId)) {
+      await waBotLogOutgoing(phone, sentId, logText).catch(() => {
+        safeLog('whatsapp_bot_log_failed');
+      });
+    }
+  } catch {
+    safeLog('whatsapp_bot_failed');
+  }
+}
+
+async function waBotMarkLatestIncomingRead(phone) {
+  try {
+    if (!isPhone(phone)) return;
+    const settingsSnap = await waAutoSettings.get().catch(() => null);
+    const settingsData = settingsSnap && settingsSnap.exists ? settingsSnap.data() : {};
+    if (!waBotFlagOn(settingsData, 'readReceiptEnabled')) return;
+
+    // Single-field ordering on `at` avoids requiring any new composite Firestore index
+    const snap = await conversations.doc(phone).collection('messages')
+      .orderBy('at', 'desc').limit(10).get();
+    const latestIn = snap.docs.find((d) =>
+      d.get('direction') === 'incoming' && isMessageId(d.get('messageId'))
+    );
+    if (!latestIn) return;
+
+    await waBotSendGraph({
+      messaging_product: 'whatsapp',
+      status: 'read',
+      message_id: latestIn.get('messageId'),
+    });
+  } catch {
+    safeLog('whatsapp_read_receipt_failed');
+  }
+}
+
+
+exports.whatsappWebhook = onRequest({ ...base, secrets: [verifyToken, appSecret, accessToken] }, async (req, res) => {
   noCache(res);
   if (req.method === 'GET') {
     const q = req.query;
@@ -365,6 +583,7 @@ exports.whatsappWebhook = onRequest({ ...base, secrets: [verifyToken, appSecret]
         for (const m of (Array.isArray(v.messages) ? v.messages : [])) {
           await storeIncoming(m, contacts);
           await waNotifyActiveStaffIncoming(m, contacts);
+          await waBotHandleIncoming(m, contacts);
         }
         for (const s of (Array.isArray(v.statuses) ? v.statuses : [])) await storeStatus(s);
       }
@@ -420,7 +639,7 @@ exports.whatsappInbox = onRequest(adminOptions, async (req, res) => {
 
 // GET: global unread conversation count, including those outside the latest 50.
 // POST: acknowledge a previously loaded conversation watermark; never sends to Meta.
-exports.whatsappUnread = onRequest(adminOptions, async (req, res) => {
+exports.whatsappUnread = onRequest({ ...adminOptions, secrets: [accessToken] }, async (req, res) => {
   noCache(res);
   if (!['GET', 'POST'].includes(req.method)) return fail(res, 405, 'METHOD_NOT_ALLOWED');
   try {
@@ -455,13 +674,15 @@ exports.whatsappUnread = onRequest(adminOptions, async (req, res) => {
       if (readThrough > state.incoming) return { error: 'INVALID_READ_THROUGH', code: 409 };
       const read = Math.max(state.read, readThrough);
       const unreadCount = state.incoming - read;
-      if (read > state.read || conversation.get('waUnreadCount') !== unreadCount) tx.update(ref, {
+      const didAdvance = read > state.read;
+      if (didAdvance || conversation.get('waUnreadCount') !== unreadCount) tx.update(ref, {
         waReadSeq: read, waUnreadCount: unreadCount,
       });
-      return { unreadCount, readThrough: read };
+      return { unreadCount, readThrough: read, didAdvance };
     });
     if (decision.error) return fail(res, decision.code, decision.error);
-    return res.json(decision);
+    if (decision.didAdvance) await waBotMarkLatestIncomingRead(phone);
+    return res.json({ unreadCount: decision.unreadCount, readThrough: decision.readThrough });
   } catch {
     safeLog('whatsapp_unread_failed');
     return fail(res, 500, 'UNREAD_UNAVAILABLE');
