@@ -1102,6 +1102,7 @@ function startRealtimeAdminListeners() {
             allPayouts = [];
             snap.forEach(d => allPayouts.push({ docId: d.id, ...d.data() }));
             renderWithdrawalsTable();
+            if (allowed.includes("pnl")) calculateProfitAndLoss();
         });
         liveUnsubscribers.push(uKyc, uPay);
     }
@@ -5522,16 +5523,35 @@ function isDateInPnlRange(isoDateStr) {
 function getPnlComputedSnapshot() {
     let bookingRev = 0;
     let bookingLabCost = 0;
+    let pendingDueAmt = 0;
+    let pendingDueCount = 0;
+    let refundedExcludedCount = 0;
+    let refundedExcludedAmt = 0;
 
     allBookings.forEach(b => {
         const st = String(b.status || "").toLowerCase();
         if (st.includes("cancel")) return;
         if (!isDateInPnlRange(b.isoDate)) return;
 
-        const isCompleted = st.includes("complete");
-        const isPaid = v8mBill(b).startsWith("PAID");
+        const amt = Math.max(0, Number(b.final_total ?? b.final_payable ?? 0) || 0);
+        const billState = v8mBill(b);
+        const isRefundOrReview = !!b.refund_status || !!b.payment_lock || billState.startsWith("REFUND") || billState === "REVIEW";
+        if (isRefundOrReview) {
+            refundedExcludedCount++;
+            refundedExcludedAmt += amt;
+            return;
+        }
 
-        if (isCompleted || isPaid) bookingRev += Number(b.final_total || 0);
+        const isCompleted = st.includes("complete");
+        const isPaid = billState.startsWith("PAID");
+
+        if (isPaid) {
+            bookingRev += amt;
+        } else if (amt > 0) {
+            pendingDueAmt += amt;
+            pendingDueCount++;
+        }
+
         if (isCompleted && !isVipBloodBooking(b)) {
             bookingLabCost += Number(b.lab_cost || 0);
         }
@@ -5558,9 +5578,21 @@ function getPnlComputedSnapshot() {
     const filteredExpenses = allExpenses.filter(e => isDateInPnlRange(e.date));
     filteredExpenses.forEach(e => { totalExp += Number(e.amount || 0); });
 
+    let paidPayouts = 0;
+    let paidPayoutsCount = 0;
+    if (Array.isArray(allPayouts)) {
+        allPayouts.forEach(p => {
+            if (String(p.status || "").trim().toLowerCase() !== "paid") return;
+            const pDate = getIsoDateStr(p.paid_at || p.updated_at || p.created_at || p.date);
+            if (!isDateInPnlRange(pDate)) return;
+            paidPayouts += Math.max(0, Number(p.amount || 0) || 0);
+            paidPayoutsCount++;
+        });
+    }
+
     const totalRevenue = bookingRev + vipRev;
     const totalLabCost = bookingLabCost + vipLabCost;
-    const netProfit = totalRevenue - (totalLabCost + totalExp);
+    const netProfit = totalRevenue - (totalLabCost + totalExp + paidPayouts);
 
     return {
         bookingRev,
@@ -5570,6 +5602,12 @@ function getPnlComputedSnapshot() {
         vipLabCost,
         totalLabCost,
         totalExp,
+        paidPayouts,
+        paidPayoutsCount,
+        pendingDueAmt,
+        pendingDueCount,
+        refundedExcludedCount,
+        refundedExcludedAmt,
         netProfit,
         filteredExpenses
     };
@@ -5577,10 +5615,27 @@ function getPnlComputedSnapshot() {
 
 function calculateProfitAndLoss() {
     if (!hasTabAccess("pnl")) return;
+
+    const period = document.getElementById("pnlPeriodFilter")?.value || "month";
+    let needsFullHistory = (period === "all");
+    if (period === "custom") {
+        const sVal = document.getElementById("pnlStartDate")?.value || "";
+        if (sVal) {
+            const cutD = new Date(Date.now() - (ADMIN_BOOKING_LIVE_DAYS - 1) * 86400000);
+            const cutoffIso = `${cutD.getFullYear()}-${String(cutD.getMonth() + 1).padStart(2, "0")}-${String(cutD.getDate()).padStart(2, "0")}`;
+            if (sVal < cutoffIso) needsFullHistory = true;
+        }
+    }
+    if (needsFullHistory && !adminAllHistoryLoaded && !adminLoadingAllHistory && typeof window.loadAllBookingHistory === "function") {
+        const pnlTxt = document.getElementById("pnlScopeText");
+        if (pnlTxt) pnlTxt.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading full booking history for accurate P&amp;L...';
+        void window.loadAllBookingHistory();
+    }
+
     const pnl = getPnlComputedSnapshot();
 
     document.getElementById("pnlRevenue").innerText = pnl.totalRevenue.toLocaleString("en-IN");
-    document.getElementById("pnlRevenueBreakup").innerText = `Bookings: ₹${pnl.bookingRev.toLocaleString("en-IN")} | VIP: ₹${pnl.vipRev.toLocaleString("en-IN")}`;
+    document.getElementById("pnlRevenueBreakup").innerText = `Paid Bookings: ₹${pnl.bookingRev.toLocaleString("en-IN")} | VIP: ₹${pnl.vipRev.toLocaleString("en-IN")}`;
     document.getElementById("pnlLabCost").innerText = pnl.totalLabCost.toLocaleString("en-IN");
 
     const costBreakupEl = document.getElementById("pnlLabCostBreakup");
@@ -5591,6 +5646,21 @@ function calculateProfitAndLoss() {
     document.getElementById("pnlExpenses").innerText = pnl.totalExp.toLocaleString("en-IN");
     document.getElementById("pnlNetProfit").innerText = pnl.netProfit.toLocaleString("en-IN");
 
+    const dueEl = document.getElementById("pnlPendingDue");
+    const dueMetaEl = document.getElementById("pnlPendingDueMeta");
+    if (dueEl) dueEl.innerText = "₹" + pnl.pendingDueAmt.toLocaleString("en-IN");
+    if (dueMetaEl) dueMetaEl.innerText = `${pnl.pendingDueCount} order${pnl.pendingDueCount === 1 ? "" : "s"} awaiting payment`;
+
+    const payEl = document.getElementById("pnlWalletPayouts");
+    const payMetaEl = document.getElementById("pnlWalletPayoutsMeta");
+    if (payEl) payEl.innerText = "₹" + pnl.paidPayouts.toLocaleString("en-IN");
+    if (payMetaEl) payMetaEl.innerText = `${pnl.paidPayoutsCount} payout${pnl.paidPayoutsCount === 1 ? "" : "s"} transferred • Do not re-add in Expenses`;
+
+    const refEl = document.getElementById("pnlRefundedExcluded");
+    const refMetaEl = document.getElementById("pnlRefundedExcludedMeta");
+    if (refEl) refEl.innerText = String(pnl.refundedExcludedCount);
+    if (refMetaEl) refMetaEl.innerText = `₹${pnl.refundedExcludedAmt.toLocaleString("en-IN")} excluded from revenue`;
+
     const netCard = document.getElementById("pnlNetCard");
     const netValEl = document.getElementById("pnlNetProfit").parentElement;
     const netSub = document.getElementById("pnlNetStatus");
@@ -5599,7 +5669,7 @@ function calculateProfitAndLoss() {
         netCard.style.background = "#f0fdf4";
         netCard.style.borderLeftColor = "var(--success)";
         netValEl.style.color = "var(--success)";
-        netSub.innerText = "Net Profit after Booking + VIP B2B & Expenses";
+        netSub.innerText = "Paid Revenue − (B2B + Expenses + Payouts)";
     } else {
         netCard.style.background = "#fef2f2";
         netCard.style.borderLeftColor = "var(--danger)";
