@@ -1,3 +1,33 @@
+
+const WALLET_OPS_ENDPOINT = "https://asia-south1-bhavya-care.cloudfunctions.net/walletOps";
+async function bhavyaCallWalletOps(payload) {
+    const user = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
+    if (!user) throw new Error("Please login to use wallet balance.");
+    const token = await user.getIdToken();
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 15000);
+    try {
+        const res = await fetch(WALLET_OPS_ENDPOINT, {
+            method: "POST",
+            cache: "no-store",
+            credentials: "omit",
+            signal: ctl.signal,
+            headers: {
+                Authorization: "Bearer " + token,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.ok !== true) {
+            throw new Error(data.message || data.error || "Wallet service unavailable.");
+        }
+        return data;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 // =======================================================
 // BHAVYA DIAGNOSTICS - PATIENT DASHBOARD ENGINE
 // Part 1 of 3: Sections 1 to 4
@@ -3876,21 +3906,14 @@ async function submitCancelOrder() {
             const pData = pSnap.data();
             const updates = {};
 
-            const walletUsedAmt = Number(oData.wallet_used ?? oData.wallet_discount ?? 0);
-            if (walletUsedAmt > 0) {
-                const curBal = Number(pData.current_wallet_balance ?? pData.wallet_balance ?? 0);
-                updates.current_wallet_balance = curBal + walletUsedAmt;
-                updates.wallet_balance = curBal + walletUsedAmt;
-
-                await db.collection("wallet_transactions").add({
-                    uid: currentAuthUser.uid,
-                    user_id: pData.user_id || currentAuthUser.uid,
-                    type: "credit",
-                    amount: walletUsedAmt,
-                    description: `Refund: Cancelled Order ${orderId}`,
-                    reference: orderId,
-                    created_at: firebase.firestore.FieldValue.serverTimestamp()
-                });
+            let serverRefundedAmt = 0;
+            if (Number(oData.wallet_used ?? oData.wallet_discount ?? 0) > 0 && !oData.wallet_refunded) {
+                try {
+                    const rfRes = await bhavyaCallWalletOps({ action: "refund_booking", orderId: orderId });
+                    serverRefundedAmt = Number(rfRes.refunded || 0);
+                } catch (rfErr) {
+                    console.warn("Patient cancel refund warning:", rfErr.message);
+                }
             }
 
             const items = Array.isArray(oData.cart_items) ? oData.cart_items : [];
@@ -3929,7 +3952,7 @@ async function submitCancelOrder() {
             html: `<p>Booking <b>#${escapeHtml(orderId)}</b> (${escapeHtml(oData.patient_name || "")}) cancelled by patient.</p><p><b>Reason:</b> ${escapeHtml(reason)}</p>`
         });
 
-        showToast("Order cancelled & wallet refunded.", "success");
+        showToast(Number(oData.wallet_used ?? oData.wallet_discount ?? 0) > 0 ? "Order cancelled & wallet refund processed." : "Order cancelled.", "success");
         document.getElementById("cancel-order-modal").style.display = "none";
     } catch (e) {
         showToast("Error: " + e.message, "error");
