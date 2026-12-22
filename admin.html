@@ -970,6 +970,14 @@ table.responsive-table td small{line-height:1.45}
 
 @media (max-width: 768px) { table.responsive-table { min-width: 0 !important; width: 100% !important; } }
 </style>
+<style id="editBookingPatientStyles">
+    .btn-edit-pat { background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe; }
+    .btn-edit-pat:hover { background: #e0e7ff; }
+    #editBookingPatientModal .modal-box { max-width: 480px; width: 95%; border-radius: 16px; }
+    .ep-age-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .ep-age-grid label { display: block; font-size: 11px; font-weight: 700; color: #475569; margin-bottom: 3px; }
+    .ep-age-grid input { width: 100%; padding: 8px 10px; border: 1.5px solid #cbd5e1; border-radius: 9px; font-size: 13.5px; font-weight: 700; }
+</style>
 </head>
 <body>
 
@@ -2978,6 +2986,65 @@ table.responsive-table td small{line-height:1.45}
     <div class="modal-box rc-info-modal-box">
         <button class="modal-close" type="button" onclick="closeRateCalcInfoModal()">&times;</button>
         <div id="rcInfoModalBody"></div>
+    </div>
+</div>
+<!-- =================================================== -->
+<!-- MODAL: EDIT BOOKING PATIENT DETAILS (STAFF / ADMIN) -->
+<!-- =================================================== -->
+<div class="modal-backdrop" id="editBookingPatientModal" style="z-index:10072;">
+    <div class="modal-box">
+        <button class="modal-close" type="button" onclick="closeAllModals()">&times;</button>
+        <h3 style="margin-top:0; color:#3730a3; font-size:17px;"><i class="fas fa-user-edit"></i> Edit Patient Details</h3>
+        <div id="epOrderMeta" style="background:#eef2ff; border:1px solid #c7d2fe; border-radius:10px; padding:9px 12px; font-size:12px; color:#1e293b; line-height:1.5; margin-bottom:12px;"></div>
+        <input type="hidden" id="epDocId" value="">
+
+        <label class="form-label">Patient Full Name *</label>
+        <input type="text" id="epNameInput" class="full-input" placeholder="Full Name">
+
+        <label class="form-label">Gender *</label>
+        <select id="epGenderSelect" class="full-input">
+            <option value="">Select Gender</option>
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Other">Other</option>
+        </select>
+
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:11px; padding:10px 12px; margin-top:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <span style="font-size:12px; font-weight:800; color:#0f172a;"><i class="fas fa-birthday-cake" style="color:var(--primary);"></i> Date of Birth <u>or</u> Direct Age *</span>
+                <span id="epAgePreviewBadge" class="age-pill" style="display:none;"></span>
+            </div>
+            <label class="form-label" style="margin-top:0;">Date of Birth (Optional)</label>
+            <input type="date" id="epDobInput" class="full-input" style="background:#ffffff;" onchange="onEditPatientDobChanged()">
+
+            <div style="display:flex; align-items:center; gap:8px; margin:9px 0 6px;">
+                <div style="flex:1; height:1px; background:#cbd5e1;"></div>
+                <span style="font-size:10px; font-weight:900; color:#64748b; background:#e2e8f0; padding:2px 8px; border-radius:999px;">OR DIRECT AGE</span>
+                <div style="flex:1; height:1px; background:#cbd5e1;"></div>
+            </div>
+
+            <div class="ep-age-grid">
+                <div>
+                    <label for="epAgeYears">Years</label>
+                    <input type="number" id="epAgeYears" inputmode="numeric" min="0" max="125" placeholder="0" oninput="onEditPatientDirectAgeChanged()">
+                </div>
+                <div>
+                    <label for="epAgeMonths">Months</label>
+                    <input type="number" id="epAgeMonths" inputmode="numeric" min="0" max="11" placeholder="0" oninput="onEditPatientDirectAgeChanged()">
+                </div>
+                <div>
+                    <label for="epAgeDays">Days (&lt;1M)</label>
+                    <input type="number" id="epAgeDays" inputmode="numeric" min="0" max="31" placeholder="0" oninput="onEditPatientDirectAgeChanged()">
+                </div>
+            </div>
+        </div>
+
+        <label class="form-label">Correction Reason (Optional)</label>
+        <input type="text" id="epNoteInput" class="full-input" placeholder="e.g. Name spelling / Age corrected as per ID">
+
+        <button id="btnSaveEditPatient" type="button" onclick="submitEditBookingPatient()" class="btn-act btn-blue" style="width:100%; padding:13px; margin:14px 0 0; font-size:14px;">
+            <i class="fas fa-save"></i> Save Patient Details
+        </button>
     </div>
 </div>
 <!-- MODAL: DAILY STAFF CASH / UPI HANDOVER SUMMARY      -->
