@@ -2070,14 +2070,14 @@ table.responsive-table td small{line-height:1.45}
                         <div id="wkCodeMsg" style="font-size:11.5px; font-weight:700; margin-top:5px;"></div>
                     </div>
 
-                    <!-- WALLET BOX (PAUSED TO MATCH LIVE FIRESTORE RULES) -->
-                    <div id="wkWalletBox" style="display:none; background:#fffbeb; border:1px dashed #fcd34d; border-radius:10px; padding:9px 12px; margin-bottom:10px;">
-                        <label style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:800; color:#64748b; cursor:not-allowed;">
-                            <input type="checkbox" id="wkUseWalletCb" disabled onchange="renderWalkinSelected()" style="width:16px; height:16px;">
-                            <span>Patient Wallet Balance (Available: ₹<span id="wkWalletAvailTxt">0</span>)</span>
-                            <span style="margin-left:auto; background:#fef3c7; color:#92400e; font-size:10px; padding:2px 7px; border-radius:999px;">Temporarily Paused</span>
+                    <!-- WALLET BOX (SERVER-VERIFIED VIA walletOps) -->
+                    <div id="wkWalletBox" style="display:none; background:#f0fdf4; border:1px solid #86efac; border-radius:10px; padding:9px 12px; margin-bottom:10px;">
+                        <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:800; color:#065f46; cursor:pointer;">
+                            <input type="checkbox" id="wkUseWalletCb" onchange="renderWalkinSelected()" style="width:16px; height:16px; accent-color:#059669;">
+                            <span>Apply Patient Wallet Balance (Available: ₹<span id="wkWalletAvailTxt">0</span>)</span>
+                            <span style="margin-left:auto; background:#dcfce7; color:#166534; font-size:10px; padding:2px 7px; border-radius:999px;">Server Verified</span>
                         </label>
-                        <div id="wkWalletLimitNote" style="font-size:11px; font-weight:600; color:#92400e; margin-top:3px;">Wallet redemption is temporarily paused by system rules.</div>
+                        <div id="wkWalletLimitNote" style="font-size:11px; font-weight:700; color:#047857; margin-top:3px;">Daily limit applies (Basic ₹50 / VIP ₹200). Verified atomically on save.</div>
                     </div>
 
                     <!-- PRINTED HARD COPY REQUEST OPTION -->
