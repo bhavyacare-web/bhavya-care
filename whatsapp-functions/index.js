@@ -7,6 +7,7 @@ const { defineSecret, defineString } = require('firebase-functions/params');
 const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue, Timestamp, AggregateField } = require('firebase-admin/firestore');
+const { getMessaging } = require('firebase-admin/messaging');
 const { createHmac, createHash, timingSafeEqual } = require('node:crypto');
 
 const app = initializeApp();
@@ -30,6 +31,103 @@ const adminOptions = {
 };
 const conversations = db.collection('whatsapp_conversations');
 const admins = db.collection('whatsapp_admins');
+
+// =======================================================
+// V8: INSTANT BACKGROUND FCM PUSH TO ALL ACTIVE STAFF
+// =======================================================
+const waPushDefaultDb = getFirestore(app);
+
+function waFormatPushPreview(m) {
+  const type = String(m?.type || 'text').toLowerCase();
+  let txt = '';
+  if (type === 'text') txt = String(m?.text?.body || '').trim();
+  else if (type === 'image') txt = m?.image?.caption ? ('📷 ' + String(m.image.caption).trim()) : '📷 Photo / Prescription received';
+  else if (type === 'document') txt = m?.document?.filename ? ('📄 ' + String(m.document.filename).trim()) : '📄 Document / PDF received';
+  else if (type === 'audio') txt = '🎤 Voice message received';
+  else if (type === 'video') txt = m?.video?.caption ? ('🎥 ' + String(m.video.caption).trim()) : '🎥 Video received';
+  else if (type === 'button') txt = String(m?.button?.text || '').trim();
+  else if (type === 'interactive') txt = String(m?.interactive?.button_reply?.title || m?.interactive?.list_reply?.title || '').trim();
+  if (!txt) txt = 'New WhatsApp message received';
+  return txt.replace(/\s+/g, ' ').slice(0, 140);
+}
+
+function waResolveSenderLabel(phone, contacts) {
+  const arr = Array.isArray(contacts) ? contacts : [];
+  const hit = arr.find(c => String(c?.wa_id || '') === phone);
+  const name = String(hit?.profile?.name || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+  const local10 = phone.startsWith('91') && phone.length === 12 ? phone.slice(2) : phone;
+  return name ? `${name} (${local10})` : `+${phone}`;
+}
+
+async function waNotifyActiveStaffIncoming(m, contacts) {
+  try {
+    const phone = String(m?.from || '').trim();
+    const msgId = String(m?.id || '').trim();
+    if (!isPhone(phone) || !isMessageId(msgId)) return;
+
+    // Atomic deduplication so Meta webhook retries never send duplicate alerts
+    try {
+      await db.collection('whatsapp_push_events').doc(hash(msgId)).create({
+        phone,
+        at: FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      if (e?.code === 6 || /ALREADY_EXISTS/i.test(String(e?.message || ''))) return;
+      throw e;
+    }
+
+    const [tokSnap, roleSnap] = await Promise.all([
+      waPushDefaultDb.collection('admin_fcm_tokens').limit(150).get(),
+      waPushDefaultDb.collection('admin_roles').limit(100).get().catch(() => null),
+    ]);
+
+    const inactiveEmails = new Set();
+    if (roleSnap && Array.isArray(roleSnap.docs)) {
+      for (const d of roleSnap.docs) {
+        const st = String(d.get('status') || 'active').toLowerCase().trim();
+        if (st === 'inactive') inactiveEmails.add(String(d.id || '').toLowerCase().trim());
+      }
+    }
+
+    const tokenSet = new Set();
+    for (const d of (tokSnap?.docs || [])) {
+      const data = d.data() || {};
+      const st = String(data.status || 'active').toLowerCase().trim();
+      const email = String(data.email || '').toLowerCase().trim();
+      const tok = typeof data.token === 'string' ? data.token.trim() : '';
+      if (st !== 'active' || !tok || tok.length < 20) continue;
+      if (email && inactiveEmails.has(email)) continue;
+      tokenSet.add(tok);
+    }
+
+    const tokens = Array.from(tokenSet);
+    if (tokens.length === 0) return;
+
+    const title = 'New WhatsApp: ' + waResolveSenderLabel(phone, contacts);
+    const body = waFormatPushPreview(m);
+    const targetPath = '/wa_desk.html?phone=' + encodeURIComponent(phone);
+
+    // Data-only payload so firebase-messaging-sw.js displays ONE clean notification with tag & click URL
+    await getMessaging(app).sendEachForMulticast({
+      tokens,
+      data: {
+        title,
+        body,
+        url: targetPath,
+        tag: 'wa_' + phone,
+        type: 'whatsapp_incoming',
+        phone,
+      },
+      webpush: {
+        headers: { Urgency: 'high', TTL: '86400' },
+        fcmOptions: { link: 'https://bhavyadiagnostics.com' + targetPath },
+      },
+    });
+  } catch {
+    safeLog('whatsapp_push_notify_failed');
+  }
+}
+
 const hash = (s) => createHash('sha256').update(s).digest('hex');
 const isPhone = (v) => typeof v === 'string' && /^[1-9]\d{6,14}$/.test(v);
 const isMessageId = (v) => typeof v === 'string' && v.length > 0 && v.length <= 512;
@@ -264,7 +362,10 @@ exports.whatsappWebhook = onRequest({ ...base, secrets: [verifyToken, appSecret]
         const v = change.value;
         if (change.field !== 'messages' || String(v?.metadata?.phone_number_id) !== phoneId.value()) continue;
         const contacts = Array.isArray(v.contacts) ? v.contacts : [];
-        for (const m of (Array.isArray(v.messages) ? v.messages : [])) await storeIncoming(m, contacts);
+        for (const m of (Array.isArray(v.messages) ? v.messages : [])) {
+          await storeIncoming(m, contacts);
+          await waNotifyActiveStaffIncoming(m, contacts);
+        }
         for (const s of (Array.isArray(v.statuses) ? v.statuses : [])) await storeStatus(s);
       }
     }
