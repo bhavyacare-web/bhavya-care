@@ -748,6 +748,49 @@ table.responsive-table td small{line-height:1.45}
     .ho-mini-clear { background: #0f172a; color: #fff; border: none; border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 800; cursor: pointer; margin-left: 6px; }
     .ho-actions-bar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 10px; }
 </style>
+<style id="walkinHardcopyStyles">
+    .tab-count-badge.blue { background: #2563eb; color: #fff; }
+    .hc-status-pill { margin-top: 6px; padding: 5px 8px; border-radius: 8px; font-size: 11px; font-weight: 800; line-height: 1.35; }
+    .hc-status-pill.requested { background: #fef3c7; border: 1px solid #fcd34d; color: #92400e; }
+    .hc-status-pill.delivered { background: #ecfdf5; border: 1px solid #86efac; color: #065f46; }
+    .btn-hc-deliver { background: #0f766e; color: #ffffff; border: none; }
+    .btn-hc-deliver.priority { background: linear-gradient(135deg, #d97706 0%, #b45309 100%); color: #ffffff; box-shadow: 0 2px 8px rgba(217, 119, 6, 0.25); }
+
+    /* Redesigned Professional New Booking Modal */
+    #walkinModal .modal-box { max-width: 680px; width: 96%; max-height: 92vh; overflow-y: auto; padding: 0; border-radius: 18px; overflow-x: hidden; }
+    .wk-modal-hero { background: linear-gradient(135deg, #065f46 0%, #0f766e 55%, #0369a1 100%); color: #ffffff; padding: 16px 20px 14px; position: sticky; top: 0; z-index: 6; }
+    .wk-modal-hero h3 { margin: 0 30px 4px 0; font-size: 17px; font-weight: 900; color: #ffffff; }
+    .wk-modal-hero p { margin: 0; font-size: 11.8px; color: #d1fae5; line-height: 1.4; }
+    #walkinModal .wk-modal-hero .modal-close { top: 13px; right: 14px; background: rgba(255,255,255,0.18); color: #ffffff; }
+    .wk-modal-body { padding: 14px 18px 18px; background: #f8fafc; }
+    .wk-mode-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .wk-mode-pill { border: 1.5px solid #cbd5e1; background: #ffffff; color: #334155; border-radius: 11px; padding: 9px 8px; font-size: 12px; font-weight: 800; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; transition: 0.16s; text-align: center; }
+    .wk-mode-pill i { font-size: 15px; }
+    .wk-mode-pill small { font-size: 10px; font-weight: 600; opacity: 0.8; }
+    .wk-mode-pill.active { background: #ecfdf5; border-color: #059669; color: #065f46; box-shadow: 0 3px 10px rgba(5, 150, 105, 0.15); }
+    .wk-mode-pill[data-src="online"].active { background: #eff6ff; border-color: #2563eb; color: #1e40af; }
+    .wk-mode-pill[data-src="camp"].active { background: #fffbeb; border-color: #d97706; color: #92400e; }
+    .wk-sec-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 13px 14px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03); }
+    .wk-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; padding-bottom: 7px; border-bottom: 1px solid #f1f5f9; }
+    .wk-sec-title { font-size: 12.5px; font-weight: 900; color: #0f172a; text-transform: uppercase; letter-spacing: 0.35px; display: flex; align-items: center; gap: 7px; }
+    .wk-sec-num { width: 20px; height: 20px; border-radius: 50%; background: #0f766e; color: #fff; font-size: 11px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; }
+    .wk-search-wrap { position: relative; }
+    .wk-search-wrap i.fa-search { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #64748b; font-size: 13px; }
+    #wkTestSearch { padding-left: 34px; border: 1.5px solid #93c5fd; background: #ffffff; }
+    .wk-res-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 11px; border-bottom: 1px solid #f1f5f9; }
+    .wk-res-item:last-child { border-bottom: none; }
+    .wk-res-item:hover { background: #f8fafc; }
+    .wk-res-title { font-size: 13px; font-weight: 800; color: #0f172a; }
+    .wk-res-meta { font-size: 11px; font-weight: 700; color: #64748b; margin-top: 2px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .wk-pkg-tag { background: #e0f2fe; color: #0369a1; font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 5px; }
+    .wk-fast-tag { background: #fef3c7; color: #92400e; font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 5px; }
+    .wk-fasting-alert { background: #fffbeb; border: 1.5px solid #fcd34d; border-left: 4px solid #d97706; border-radius: 10px; padding: 9px 11px; margin-top: 9px; font-size: 11.5px; color: #92400e; font-weight: 700; line-height: 1.45; }
+    .wk-sel-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 6px; }
+    .wk-sel-row:last-child { margin-bottom: 0; }
+    .wk-hc-card { background: #f0f9ff; border: 1.5px solid #bae6fd; border-radius: 11px; padding: 10px 12px; margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .wk-final-bar { display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border: 1.5px solid #6ee7b7; padding: 12px 15px; border-radius: 12px; margin-top: 10px; }
+    @media (max-width: 540px) { .wk-mode-pills { grid-template-columns: 1fr; } }
+</style>
 </head>
 <body>
 
@@ -830,7 +873,8 @@ table.responsive-table td small{line-height:1.45}
 
         <!-- ROLE-CONTROLLED NAVIGATION TABS -->
         <nav class="main-tabs" id="adminMainTabs">
-            <button class="main-tab-btn active" data-tab="bookings" onclick="switchMainTab('bookings')"><i class="fas fa-microscope"></i> Bookings &amp; Collection</button>
+            <button class="main-tab-btn active" data-tab="bookings" onclick="switchMainTab('bookings')"><i class="fas fa-globe"></i> Online Bookings</button>
+            <button class="main-tab-btn" data-tab="walkin" onclick="switchMainTab('walkin')"><i class="fas fa-store-alt"></i> Desk / Walk-in <span id="walkinCountBadge" class="tab-count-badge blue" style="display:none;">0</span></button>
             <button class="main-tab-btn" data-tab="supersearch" onclick="switchMainTab('supersearch')"><i class="fas fa-search-plus"></i> Super Search (A–Z)</button>
             <button class="main-tab-btn" data-tab="camp" onclick="switchMainTab('camp')"><i class="fas fa-campground"></i> Health Camp <span id="campCountBadge" class="tab-count-badge green">0</span></button>
             <button class="main-tab-btn" data-tab="retests" onclick="switchMainTab('retests')"><i class="fas fa-shield-alt"></i> Re-test Requests <span id="retestCountBadge" class="tab-count-badge">0</span></button>
@@ -850,7 +894,7 @@ table.responsive-table td small{line-height:1.45}
             <!-- =================================================== -->
             <section id="panel-bookings" class="section-panel active">
                 <div class="kpi-grid">
-                    <div class="kpi-card"><div class="kpi-label">Regular Bookings</div><div class="kpi-val" id="kpiTotalOrders">0</div></div>
+                    <div class="kpi-card"><div class="kpi-label">Online Bookings</div><div class="kpi-val" id="kpiTotalOrders">0</div></div>
                     <div class="kpi-card"><div class="kpi-label">Pending / Confirmed</div><div class="kpi-val" style="color:var(--warning);" id="kpiPendingOrders">0</div></div>
                     <div class="kpi-card"><div class="kpi-label">Sample Collected</div><div class="kpi-val" style="color:var(--info);" id="kpiCollectedOrders">0</div></div>
                     <div class="kpi-card"><div class="kpi-label">Completed &amp; Reported</div><div class="kpi-val" style="color:var(--success);" id="kpiCompletedOrders">0</div></div>
@@ -865,6 +909,11 @@ table.responsive-table td small{line-height:1.45}
                         <option value="sample collected">Sample Collected</option>
                         <option value="completed">Completed</option>
                         <option value="cancelled">Cancelled</option>
+                    </select>
+                    <select id="bookingHcFilter" class="input-ctrl" onchange="renderBookingsTable()">
+                        <option value="ALL">Hard Copy: All</option>
+                        <option value="requested">Hard Copy Requested</option>
+                        <option value="delivered">Hard Copy Delivered</option>
                     </select>
                     <div class="filter-date-card">
                         <span class="filter-date-card-label"><i class="far fa-calendar-check"></i> Select Date and Time</span>
@@ -951,6 +1000,67 @@ table.responsive-table td small{line-height:1.45}
             <!-- =================================================== -->
             <!-- TAB 2: HEALTH CAMP CONTROL + SEPARATE CAMP ENTRIES  -->
             <!-- =================================================== -->
+            <!-- =================================================== -->
+            <!-- TAB 2: DESK / WALK-IN BOOKINGS (ADMIN & STAFF CREATED) -->
+            <!-- =================================================== -->
+            <section id="panel-walkin" class="section-panel">
+                <div class="kpi-grid">
+                    <div class="kpi-card"><div class="kpi-label">Desk / Walk-in Bookings</div><div class="kpi-val" id="wkKpiTotal">0</div></div>
+                    <div class="kpi-card"><div class="kpi-label">Pending / Confirmed</div><div class="kpi-val" style="color:var(--warning);" id="wkKpiPending">0</div></div>
+                    <div class="kpi-card"><div class="kpi-label">Sample Collected</div><div class="kpi-val" style="color:var(--info);" id="wkKpiCollected">0</div></div>
+                    <div class="kpi-card"><div class="kpi-label">Completed &amp; Reported</div><div class="kpi-val" style="color:var(--success);" id="wkKpiCompleted">0</div></div>
+                </div>
+
+                <div class="toolbar">
+                    <input type="text" id="walkinSearchInput" class="input-ctrl search-grow" placeholder="🔍 Search Walk-in ID, Patient, Mobile, Referral, Staff or Test..." onkeyup="renderWalkinBookingsTable()">
+                    <select id="walkinStatusFilter" class="input-ctrl" onchange="renderWalkinBookingsTable()">
+                        <option value="ALL">All Status</option>
+                        <option value="pending">Pending</option>
+                        <option value="confirmed">Confirmed</option>
+                        <option value="sample collected">Sample Collected</option>
+                        <option value="completed">Completed</option>
+                        <option value="cancelled">Cancelled</option>
+                    </select>
+                    <select id="walkinHcFilter" class="input-ctrl" onchange="renderWalkinBookingsTable()">
+                        <option value="ALL">Hard Copy: All</option>
+                        <option value="requested">Hard Copy Requested</option>
+                        <option value="delivered">Hard Copy Delivered</option>
+                    </select>
+                    <div class="filter-date-card">
+                        <span class="filter-date-card-label"><i class="far fa-calendar-check"></i> Select Date</span>
+                        <input type="date" id="walkinDateFilter" class="input-ctrl" style="padding:7px 10px;" aria-label="Select Walk-in Date" onchange="renderWalkinBookingsTable()">
+                    </div>
+                    <button class="btn-act btn-gray" onclick="clearWalkinBookingsFilters()">Clear</button>
+                    <div style="margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                        <button id="btnWalkinHandover" type="button" class="btn-act btn-handover-toolbar" onclick="openDailyHandoverModal()"><i class="fas fa-hand-holding-usd"></i> Daily Handover</button>
+                        <button id="btnWalkinRateCalc" type="button" class="btn-act btn-rate-calc-toolbar" onclick="openRateCalculator('basic')"><i class="fas fa-calculator"></i> Rate Calculator</button>
+                        <button id="btnOpenWalkinTab" type="button" class="btn-act btn-green" style="padding:10px 14px;" onclick="openWalkinModal('walkin')"><i class="fas fa-plus-circle"></i> New Desk / Walk-in Booking</button>
+                    </div>
+                </div>
+
+                <div id="walkinScopeBar" class="bhv-scope-bar">
+                    <span id="walkinScopeText"><i class="fas fa-bolt"></i> Fast Mode: Last 45 Days</span>
+                    <button type="button" class="bhv-scope-btn js-load-all-history-btn" onclick="loadAllBookingHistory()"><i class="fas fa-history"></i> Load All History</button>
+                </div>
+
+                <div class="table-card">
+                    <table class="responsive-table">
+                        <thead>
+                            <tr>
+                                <th>Order ID &amp; Date</th>
+                                <th>Patient, DOB/Age &amp; Sector/GPS</th>
+                                <th>Tests &amp; Lab</th>
+                                <th>Slot &amp; Mode</th>
+                                <th>Billing, Referral &amp; B2B Cost</th>
+                                <th>Status, Report &amp; Hard Copy</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="walkinBookingsTableBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
             <section id="panel-camp" class="section-panel">
                 <div class="kpi-card" style="border: 1.5px solid #a7f3d0; margin-bottom: 18px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--border);">
@@ -1687,213 +1797,307 @@ table.responsive-table td small{line-height:1.45}
     </div>
 
     <!-- =================================================== -->
-    <!-- MODAL 3: NEW BOOKING (LOGGED-IN PATIENT / WALK-IN / CAMP) -->
+    <!-- MODAL 3: NEW BOOKING (REDESIGNED REGISTERED / WALK-IN / CAMP) -->
     <!-- =================================================== -->
     <div class="modal-backdrop" id="walkinModal">
         <div class="modal-box">
-            <button class="modal-close" onclick="closeAllModals()">&times;</button>
-            <h3 id="wkModalTitle" style="margin-top:0; color:var(--success); font-size:17px;"><i class="fas fa-plus-circle"></i> New Booking (Registered Patient / Walk-in / Camp)</h3>
-            <p style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Search &amp; link an existing patient to apply VIP rates, Wallet, Promo/Referral &amp; Clubbed Collection just like normal booking — or fill details directly for Walk-in / Camp.</p>
-
-            <!-- REGISTERED PATIENT LOOKUP CARD -->
-            <div class="wk-patient-lookup-card">
-                <label class="form-label" style="margin-top:0; color:var(--primary);"><i class="fas fa-user-check"></i> Select Registered / Logged-in Patient (Optional)</label>
-                <input type="text" id="wkPatientSearchInput" class="full-input" style="background:#ffffff;" placeholder="Search by Mobile, Name or User ID..." onkeyup="searchRegisteredPatientsForBooking()">
-                <div id="wkPatientSearchResults" class="walkin-results"></div>
-
-                <input type="hidden" id="wkLinkedPatientUid" value="">
-                <input type="hidden" id="wkLinkedPatientUserId" value="">
-                <input type="hidden" id="wkLinkedPatientPlan" value="basic">
-
-                <div id="wkLinkedPatientBanner" class="wk-patient-banner"></div>
-
-                <div id="wkLinkedMemberWrap" style="display:none; margin-top:8px;">
-                    <label class="form-label" style="margin-top:0; color:#0f172a;">Select Family Member (Auto VIP / Basic Pricing)</label>
-                    <select id="wkLinkedMemberSelect" class="full-input" style="background:#ffffff;" onchange="onLinkedPatientMemberChanged()"></select>
-                </div>
-
-                <div id="wkLinkedAddressWrap" style="display:none; margin-top:8px;">
-                    <label class="form-label" style="margin-top:0; color:#0f172a;">Select Saved Address</label>
-                    <select id="wkLinkedAddressSelect" class="full-input" style="background:#ffffff;" onchange="onLinkedPatientAddressChanged()"></select>
-                </div>
+            <div class="wk-modal-hero">
+                <button class="modal-close" type="button" onclick="closeAllModals()">&times;</button>
+                <h3 id="wkModalTitle"><i class="fas fa-plus-circle"></i> New Booking (Registered Patient / Walk-in / Camp)</h3>
+                <p>Link an existing patient or enter details directly. Auto-links to Patient Dashboard history via 10-digit mobile number.</p>
             </div>
 
-            <div class="two-col-grid">
-                <div>
-                    <label class="form-label">Patient Name *</label>
-                    <input type="text" id="wkName" class="full-input" placeholder="Full Name">
-                </div>
-                <div>
-                    <label class="form-label">Mobile Number (10 digits)</label>
-                    <input type="tel" inputmode="numeric" id="wkMobile" maxlength="10" class="full-input" placeholder="For WhatsApp & Auto-Link" oninput="onWalkinMobileAutoMatch()">
-                </div>
-            </div>
-
-            <!-- DATE OF BIRTH OR DIRECT AGE (ANY 1 MANDATORY) -->
-            <div class="dob-easy-card">
-                <div class="form-label" style="margin:0;">
-                    <span style="color:#0f172a; font-weight:800;"><i class="fas fa-birthday-cake" style="color:var(--primary);"></i> Date of Birth <u>or</u> Age *</span>
-                    <span id="wkAgeBadge" class="age-pill" style="display:none;">0 Yrs 0 Mos</span>
-                </div>
-                <div style="font-size:11px; color:#64748b; font-weight:600; margin:3px 0 6px;">Enter either Date of Birth or Direct Age (any one is required).</div>
-
-                <div class="dob-visible-bar" onclick="openNativeWalkinDobPicker()">
-                    <span id="wkDobFormattedLabel" class="dob-visible-text empty">
-                        <i class="far fa-calendar-alt" style="color:var(--primary);"></i> Tap to select Date of Birth (Optional)
-                    </span>
-                    <span style="font-size:10.5px; font-weight:800; color:var(--primary); background:#ffffff; padding:3px 8px; border-radius:6px; border:1px solid #bfdbfe;">Calendar</span>
-                </div>
-                <input type="date" id="wkDob" class="full-input" style="margin-top:6px; background:#ffffff;" onclick="openNativeWalkinDobPicker()" onchange="onWalkinDobFieldUpdated()">
-                <input type="hidden" id="wkAge" value="">
-                <div class="dob-quick-selects">
-                    <select id="wkDobDay" onchange="syncWalkinDobFromDropdowns()"><option value="">Day</option></select>
-                    <select id="wkDobMonth" onchange="syncWalkinDobFromDropdowns()">
-                        <option value="">Month</option>
-                        <option value="01">01 - Jan</option><option value="02">02 - Feb</option><option value="03">03 - Mar</option>
-                        <option value="04">04 - Apr</option><option value="05">05 - May</option><option value="06">06 - Jun</option>
-                        <option value="07">07 - Jul</option><option value="08">08 - Aug</option><option value="09">09 - Sep</option>
-                        <option value="10">10 - Oct</option><option value="11">11 - Nov</option><option value="12">12 - Dec</option>
-                    </select>
-                    <select id="wkDobYear" onchange="syncWalkinDobFromDropdowns()"><option value="">Year</option></select>
+            <div class="wk-modal-body">
+                <!-- MODE SWITCHER PILLS -->
+                <div id="wkModePills" class="wk-mode-pills">
+                    <button type="button" class="wk-mode-pill active" data-src="walkin" onclick="setWalkinModePill('walkin')">
+                        <i class="fas fa-store-alt"></i>
+                        <span>Walk-in / Desk</span>
+                        <small>Counter or Home Visit</small>
+                    </button>
+                    <button type="button" class="wk-mode-pill" data-src="online" onclick="setWalkinModePill('online')">
+                        <i class="fas fa-user-check"></i>
+                        <span>Registered Patient</span>
+                        <small>Scheduled Desk Booking</small>
+                    </button>
+                    <button type="button" class="wk-mode-pill" data-src="camp" onclick="setWalkinModePill('camp')">
+                        <i class="fas fa-campground"></i>
+                        <span>Health Camp</span>
+                        <small>Camp Rates Only</small>
+                    </button>
                 </div>
 
-                <div style="display:flex; align-items:center; gap:8px; margin:9px 0 6px;">
-                    <div style="flex:1; height:1px; background:#cbd5e1;"></div>
-                    <span style="font-size:10px; font-weight:900; color:#64748b; background:#e2e8f0; padding:2px 8px; border-radius:999px;">OR DIRECT AGE</span>
-                    <div style="flex:1; height:1px; background:#cbd5e1;"></div>
-                </div>
-
-                <div class="direct-age-grid">
-                    <div class="direct-age-field">
-                        <label for="wkAgeYears">Years</label>
-                        <input type="number" id="wkAgeYears" inputmode="numeric" min="0" max="120" placeholder="0" oninput="onWalkinDirectAgeUpdated()">
+                <!-- SECTION 1: PATIENT LOOKUP & DETAILS -->
+                <div class="wk-sec-card">
+                    <div class="wk-sec-head">
+                        <span class="wk-sec-title"><span class="wk-sec-num">1</span> Patient Details</span>
+                        <span style="font-size:11px; color:#64748b; font-weight:700;">Auto-matches on 10-digit mobile</span>
                     </div>
-                    <div class="direct-age-field">
-                        <label for="wkAgeMonths">Months</label>
-                        <input type="number" id="wkAgeMonths" inputmode="numeric" min="0" max="11" placeholder="0" oninput="onWalkinDirectAgeUpdated()">
+
+                    <div class="wk-patient-lookup-card" style="margin-bottom:10px;">
+                        <label class="form-label" style="margin-top:0; color:var(--primary);"><i class="fas fa-search"></i> Link Existing Registered Patient (Optional)</label>
+                        <input type="text" id="wkPatientSearchInput" class="full-input" style="background:#ffffff;" placeholder="Search by Mobile, Name or User ID..." oninput="searchRegisteredPatientsForBooking()">
+                        <div id="wkPatientSearchResults" class="walkin-results"></div>
+
+                        <input type="hidden" id="wkLinkedPatientUid" value="">
+                        <input type="hidden" id="wkLinkedPatientUserId" value="">
+                        <input type="hidden" id="wkLinkedPatientPlan" value="basic">
+
+                        <div id="wkLinkedPatientBanner" class="wk-patient-banner"></div>
+
+                        <div id="wkLinkedMemberWrap" style="display:none; margin-top:8px;">
+                            <label class="form-label" style="margin-top:0; color:#0f172a;">Select Family Member (Auto VIP / Basic Pricing)</label>
+                            <select id="wkLinkedMemberSelect" class="full-input" style="background:#ffffff;" onchange="onLinkedPatientMemberChanged()"></select>
+                        </div>
+
+                        <div id="wkLinkedAddressWrap" style="display:none; margin-top:8px;">
+                            <label class="form-label" style="margin-top:0; color:#0f172a;">Select Saved Address</label>
+                            <select id="wkLinkedAddressSelect" class="full-input" style="background:#ffffff;" onchange="onLinkedPatientAddressChanged()"></select>
+                        </div>
                     </div>
-                    <div class="direct-age-field">
-                        <label for="wkAgeDays">Days (&lt;1M)</label>
-                        <input type="number" id="wkAgeDays" inputmode="numeric" min="0" max="30" placeholder="0" oninput="onWalkinDirectAgeUpdated()">
+
+                    <div class="two-col-grid">
+                        <div>
+                            <label class="form-label">Patient Name *</label>
+                            <input type="text" id="wkName" class="full-input" placeholder="Full Name">
+                        </div>
+                        <div>
+                            <label class="form-label">Mobile Number (10 digits)</label>
+                            <input type="tel" inputmode="numeric" id="wkMobile" maxlength="10" class="full-input" placeholder="For WhatsApp & Auto-Link" oninput="onWalkinMobileAutoMatch()">
+                        </div>
+                    </div>
+
+                    <!-- DATE OF BIRTH OR DIRECT AGE -->
+                    <div class="dob-easy-card">
+                        <div class="form-label" style="margin:0;">
+                            <span style="color:#0f172a; font-weight:800;"><i class="fas fa-birthday-cake" style="color:var(--primary);"></i> Date of Birth <u>or</u> Age *</span>
+                            <span id="wkAgeBadge" class="age-pill" style="display:none;">0 Yrs 0 Mos</span>
+                        </div>
+                        <div style="font-size:11px; color:#64748b; font-weight:600; margin:3px 0 6px;">Enter either Date of Birth or Direct Age (any one is required).</div>
+
+                        <div class="dob-visible-bar" onclick="openNativeWalkinDobPicker()">
+                            <span id="wkDobFormattedLabel" class="dob-visible-text empty">
+                                <i class="far fa-calendar-alt" style="color:var(--primary);"></i> Tap to select Date of Birth (Optional)
+                            </span>
+                            <span style="font-size:10.5px; font-weight:800; color:var(--primary); background:#ffffff; padding:3px 8px; border-radius:6px; border:1px solid #bfdbfe;">Calendar</span>
+                        </div>
+                        <input type="date" id="wkDob" class="full-input" style="margin-top:6px; background:#ffffff;" onclick="openNativeWalkinDobPicker()" onchange="onWalkinDobFieldUpdated()">
+                        <input type="hidden" id="wkAge" value="">
+                        <div class="dob-quick-selects">
+                            <select id="wkDobDay" onchange="syncWalkinDobFromDropdowns()"><option value="">Day</option></select>
+                            <select id="wkDobMonth" onchange="syncWalkinDobFromDropdowns()">
+                                <option value="">Month</option>
+                                <option value="01">01 - Jan</option><option value="02">02 - Feb</option><option value="03">03 - Mar</option>
+                                <option value="04">04 - Apr</option><option value="05">05 - May</option><option value="06">06 - Jun</option>
+                                <option value="07">07 - Jul</option><option value="08">08 - Aug</option><option value="09">09 - Sep</option>
+                                <option value="10">10 - Oct</option><option value="11">11 - Nov</option><option value="12">12 - Dec</option>
+                            </select>
+                            <select id="wkDobYear" onchange="syncWalkinDobFromDropdowns()"><option value="">Year</option></select>
+                        </div>
+
+                        <div style="display:flex; align-items:center; gap:8px; margin:9px 0 6px;">
+                            <div style="flex:1; height:1px; background:#cbd5e1;"></div>
+                            <span style="font-size:10px; font-weight:900; color:#64748b; background:#e2e8f0; padding:2px 8px; border-radius:999px;">OR DIRECT AGE</span>
+                            <div style="flex:1; height:1px; background:#cbd5e1;"></div>
+                        </div>
+
+                        <div class="direct-age-grid">
+                            <div class="direct-age-field">
+                                <label for="wkAgeYears">Years</label>
+                                <input type="number" id="wkAgeYears" inputmode="numeric" min="0" max="120" placeholder="0" oninput="onWalkinDirectAgeUpdated()">
+                            </div>
+                            <div class="direct-age-field">
+                                <label for="wkAgeMonths">Months</label>
+                                <input type="number" id="wkAgeMonths" inputmode="numeric" min="0" max="11" placeholder="0" oninput="onWalkinDirectAgeUpdated()">
+                            </div>
+                            <div class="direct-age-field">
+                                <label for="wkAgeDays">Days (&lt;1M)</label>
+                                <input type="number" id="wkAgeDays" inputmode="numeric" min="0" max="30" placeholder="0" oninput="onWalkinDirectAgeUpdated()">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="two-col-grid">
+                        <div>
+                            <label class="form-label">Gender *</label>
+                            <select id="wkGender" class="full-input">
+                                <option value="">Select Gender</option>
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label">Email (Optional — for Report &amp; Hard Copy Alerts)</label>
+                            <input type="email" id="wkEmail" class="full-input" placeholder="patient@gmail.com">
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            <div class="two-col-grid">
-                <div>
-                    <label class="form-label">Gender *</label>
-                    <select id="wkGender" class="full-input">
-                        <option value="">Select Gender</option>
-                        <option value="Male">Male</option>
-                        <option value="Female">Female</option>
-                        <option value="Other">Other</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="form-label">Booking Type / Source</label>
-                    <select id="wkSource" class="full-input" onchange="onWalkinSourceOrModeChanged()">
-                        <option value="online">Normal Booking (For Patient)</option>
-                        <option value="walkin">Walk-in Center</option>
-                        <option value="camp">Health Camp</option>
-                    </select>
-                </div>
-            </div>
+                <!-- SECTION 2: VISIT MODE, ADDRESS & SLOT -->
+                <div class="wk-sec-card">
+                    <div class="wk-sec-head">
+                        <span class="wk-sec-title"><span class="wk-sec-num">2</span> Visit Mode, Address &amp; Slot</span>
+                    </div>
 
-            <div class="two-col-grid">
-                <div>
-                    <label class="form-label">Collection Mode</label>
-                    <select id="wkFulfillmentMode" class="full-input" onchange="onWalkinSourceOrModeChanged()">
-                        <option value="center">Centre Visit</option>
-                        <option value="home">Home Sample Collection</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="form-label">Pincode</label>
-                    <input type="tel" id="wkPincode" inputmode="numeric" maxlength="6" class="full-input" value="124507" placeholder="124507" oninput="renderWalkinSelected()">
-                </div>
-            </div>
+                    <div class="two-col-grid">
+                        <div>
+                            <label class="form-label" style="margin-top:0;">Booking Source</label>
+                            <select id="wkSource" class="full-input" onchange="syncWalkinModePillsUI(); onWalkinSourceOrModeChanged();">
+                                <option value="walkin">Walk-in / Desk</option>
+                                <option value="online">Normal Booking (For Patient)</option>
+                                <option value="camp">Health Camp</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label" style="margin-top:0;">Collection Mode</label>
+                            <select id="wkFulfillmentMode" class="full-input" onchange="onWalkinSourceOrModeChanged()">
+                                <option value="center">Centre Visit</option>
+                                <option value="home">Home Sample Collection</option>
+                            </select>
+                        </div>
+                    </div>
 
-            <div class="two-col-grid">
-                <div>
-                    <label class="form-label">Sector / Local Area</label>
-                    <input type="text" id="wkArea" class="full-input" placeholder="e.g. Sector-6, Model Town" oninput="renderWalkinSelected()">
-                </div>
-                <div>
-                    <label class="form-label">Email (Optional)</label>
-                    <input type="email" id="wkEmail" class="full-input" placeholder="For PDF Report">
-                </div>
-            </div>
+                    <div class="two-col-grid">
+                        <div>
+                            <label class="form-label">Sector / Local Area</label>
+                            <input type="text" id="wkArea" class="full-input" placeholder="e.g. Sector-6, Model Town" oninput="renderWalkinSelected()">
+                        </div>
+                        <div>
+                            <label class="form-label">Pincode</label>
+                            <input type="tel" id="wkPincode" inputmode="numeric" maxlength="6" class="full-input" value="124507" placeholder="124507" oninput="renderWalkinSelected()">
+                        </div>
+                    </div>
 
-            <div>
-                <label class="form-label">Complete Address (Required for Home Collection)</label>
-                <input type="text" id="wkAddressLine" class="full-input" placeholder="House No, Street, Landmark" oninput="renderWalkinSelected()">
-            </div>
-
-            <!-- SELECT DATE AND TIME CARD -->
-            <div class="dob-easy-card" style="border-color:#93c5fd; background:#eff6ff;">
-                <div style="font-size:12.5px; font-weight:900; color:var(--primary); margin-bottom:6px;">
-                    <i class="far fa-calendar-check"></i> Select Date and Time
-                </div>
-                <div class="two-col-grid">
                     <div>
-                        <label class="form-label" style="margin-top:0;">Collection Date</label>
-                        <input type="date" id="wkDateInput" class="full-input" style="background:#ffffff;" onchange="renderWalkinSelected()">
+                        <label class="form-label">Complete Address (Required for Home Collection)</label>
+                        <input type="text" id="wkAddressLine" class="full-input" placeholder="House No, Street, Landmark" oninput="renderWalkinSelected()">
                     </div>
-                    <div>
-                        <label class="form-label" style="margin-top:0;">Collection Time Slot</label>
-                        <select id="wkTimeSelect" class="full-input" style="background:#ffffff;" onchange="renderWalkinSelected()"></select>
+
+                    <div class="two-col-grid" style="margin-top:4px;">
+                        <div>
+                            <label class="form-label">Collection Date</label>
+                            <input type="date" id="wkDateInput" class="full-input" onchange="renderWalkinSelected()">
+                        </div>
+                        <div>
+                            <label class="form-label">Collection Time Slot</label>
+                            <select id="wkTimeSelect" class="full-input" onchange="renderWalkinSelected()"></select>
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            <label class="form-label">Search &amp; Add Tests / Packages *</label>
-            <input type="text" id="wkTestSearch" class="full-input" placeholder="Type CBC, Thyroid, Package..." onkeyup="searchWalkinServices()">
-            <div id="wkSearchResults" class="walkin-results"></div>
+                <!-- SECTION 3: SMART TEST & PACKAGE SEARCH -->
+                <div class="wk-sec-card">
+                    <div class="wk-sec-head">
+                        <span class="wk-sec-title"><span class="wk-sec-num">3</span> Tests &amp; Health Packages *</span>
+                        <span style="font-size:11px; color:#0f766e; font-weight:700;">Search by Name, Short Code (CBC, LFT), or Package</span>
+                    </div>
 
-            <div class="walkin-selected-box" id="wkSelectedList">
-                <span style="color:#64748b;">No tests added yet.</span>
-            </div>
+                    <div class="wk-search-wrap">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="wkTestSearch" class="full-input" placeholder="Search CBC, LFT, Thyroid, HbA1c, Vitamin D3, Full Body..." oninput="searchWalkinServices()" onfocus="searchWalkinServices()">
+                    </div>
+                    <div id="wkSearchResults" class="walkin-results" style="margin-top:6px;"></div>
 
-            <!-- WALLET & PROMO/REFERRAL (ACTIVE WHEN LINKED TO REGISTERED PATIENT) -->
-            <div id="wkWalletBox" style="display:none; background:#f0fdf4; border:1px solid #86efac; border-radius:10px; padding:10px 12px; margin-top:10px;">
-                <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:800; color:#065f46; cursor:pointer;">
-                    <input type="checkbox" id="wkUseWalletCb" onchange="renderWalkinSelected()" style="width:16px; height:16px;">
-                    Apply Patient Wallet Balance (Available: ₹<span id="wkWalletAvailTxt">0</span>)
-                </label>
-                <div id="wkWalletLimitNote" style="font-size:11px; font-weight:700; color:#047857; margin-top:4px;"></div>
-
-                <div style="display:flex; gap:6px; margin-top:8px;">
-                    <input type="text" id="wkPromoCodeInput" class="full-input" style="padding:8px 10px; font-size:12.5px; background:#ffffff; text-transform:uppercase;" placeholder="Promo or Referral Code" oninput="this.value=this.value.toUpperCase()">
-                    <button type="button" id="wkApplyCodeBtn" class="btn-act btn-blue" style="margin:0; white-space:nowrap;" onclick="applyWalkinPromoOrRef()">Apply</button>
-                    <button type="button" id="wkRemoveCodeBtn" class="btn-act btn-red" style="display:none; margin:0;" onclick="clearWalkinPromoOrRef()">Remove</button>
+                    <div class="walkin-selected-box" id="wkSelectedList" style="margin-top:10px;">
+                        <span style="color:#64748b;">No tests added yet.</span>
+                    </div>
+                    <div id="wkFastingAlertBox" class="wk-fasting-alert" style="display:none;"></div>
                 </div>
-                <div id="wkCodeMsg" style="font-size:11px; font-weight:700; margin-top:4px;"></div>
-            </div>
 
-            <div class="two-col-grid" style="margin-top:4px;">
-                <div>
-                    <label class="form-label">Extra Manual / Camp Discount (₹)</label>
-                    <input type="number" id="wkDiscount" class="full-input" value="0" oninput="renderWalkinSelected()">
+                <!-- SECTION 4: PROMO / REFERRAL, HARD COPY & BILLING -->
+                <div class="wk-sec-card" style="margin-bottom:0;">
+                    <div class="wk-sec-head">
+                        <span class="wk-sec-title"><span class="wk-sec-num">4</span> Referral / Promo, Hard Copy &amp; Payment</span>
+                    </div>
+
+                    <!-- ALWAYS AVAILABLE PROMO / REFERRAL BOX (FOLLOWS NORMAL BOOKING RULES) -->
+                    <div id="wkPromoRefBox" style="background:#f5f3ff; border:1px solid #ddd6fe; border-radius:11px; padding:10px 12px; margin-bottom:10px;">
+                        <label class="form-label" style="margin:0 0 6px; color:#5b21b6;"><i class="fas fa-gift"></i> Promo or Referral Code (Same Rules as Online Booking)</label>
+                        <div id="wkPromoCampNote" style="display:none; font-size:11px; font-weight:700; color:#b45309; margin-bottom:6px;">
+                            <i class="fas fa-info-circle"></i> Promo &amp; Referral codes are disabled when Health Camp rates are active.
+                        </div>
+                        <div id="wkPromoInputRow" style="display:flex; gap:6px;">
+                            <input type="text" id="wkPromoCodeInput" class="full-input" style="padding:8px 10px; font-size:12.5px; background:#ffffff; text-transform:uppercase;" placeholder="Enter Staff / Friend Referral or Promo Code" oninput="this.value=this.value.toUpperCase()">
+                            <button type="button" id="wkApplyCodeBtn" class="btn-act btn-blue" style="margin:0; white-space:nowrap;" onclick="applyWalkinPromoOrRef()">Apply</button>
+                            <button type="button" id="wkRemoveCodeBtn" class="btn-act btn-red" style="display:none; margin:0;" onclick="clearWalkinPromoOrRef()">Remove</button>
+                        </div>
+                        <div id="wkCodeMsg" style="font-size:11.5px; font-weight:700; margin-top:5px;"></div>
+                    </div>
+
+                    <!-- WALLET BOX (PAUSED TO MATCH LIVE FIRESTORE RULES) -->
+                    <div id="wkWalletBox" style="display:none; background:#fffbeb; border:1px dashed #fcd34d; border-radius:10px; padding:9px 12px; margin-bottom:10px;">
+                        <label style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:800; color:#64748b; cursor:not-allowed;">
+                            <input type="checkbox" id="wkUseWalletCb" disabled onchange="renderWalkinSelected()" style="width:16px; height:16px;">
+                            <span>Patient Wallet Balance (Available: ₹<span id="wkWalletAvailTxt">0</span>)</span>
+                            <span style="margin-left:auto; background:#fef3c7; color:#92400e; font-size:10px; padding:2px 7px; border-radius:999px;">Temporarily Paused</span>
+                        </label>
+                        <div id="wkWalletLimitNote" style="font-size:11px; font-weight:600; color:#92400e; margin-top:3px;">Wallet redemption is temporarily paused by system rules.</div>
+                    </div>
+
+                    <!-- PRINTED HARD COPY REQUEST OPTION -->
+                    <div class="wk-hc-card">
+                        <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:800; color:#0c4a6e; cursor:pointer;">
+                            <input type="checkbox" id="wkHardCopyCb" onchange="syncWalkinModePillsUI()" style="width:17px; height:17px; accent-color:#0284c7;">
+                            <span><i class="fas fa-print"></i> Request Printed Hard Copy Report</span>
+                        </label>
+                        <select id="wkHardCopyMode" class="input-ctrl" style="display:none; padding:6px 9px; font-size:12px; background:#ffffff;">
+                            <option value="home">Home Delivery</option>
+                            <option value="center">Centre Pickup</option>
+                        </select>
+                    </div>
+
+                    <div class="two-col-grid" style="margin-top:8px;">
+                        <div>
+                            <label class="form-label">Extra Manual Discount (₹)</label>
+                            <input type="number" id="wkDiscount" class="full-input" value="0" min="0" oninput="renderWalkinSelected()">
+                        </div>
+                        <div>
+                            <label class="form-label">Payment Mode</label>
+                            <select id="wkPayStatus" class="full-input">
+                                <option value="DUE">Cash / UPI on Collection (DUE)</option>
+                                <option value="PAID_CASH">Paid (Cash)</option>
+                                <option value="PAID_UPI">Paid (UPI)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="wkBillBreakupBox" style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; padding:10px 12px; margin-top:10px; font-size:12px; line-height:1.65;"></div>
+
+                    <div class="wk-final-bar">
+                        <span style="font-weight:800; color:#166534; font-size:14px;">Final Payable Amount</span>
+                        <strong style="font-size:22px; color:#059669;">₹<span id="wkFinalTotal">0</span></strong>
+                    </div>
+
+                    <button id="btnSaveWalkin" onclick="submitWalkinBooking()" class="btn-act btn-green" style="width:100%; padding:13px; margin:12px 0 0; font-size:14.5px;">
+                        <i class="fas fa-check-circle"></i> Confirm &amp; Save Booking
+                    </button>
                 </div>
-                <div>
-                    <label class="form-label">Payment Mode</label>
-                    <select id="wkPayStatus" class="full-input">
-                        <option value="DUE">Cash / UPI on Collection (DUE)</option>
-                        <option value="PAID_CASH">Paid (Cash)</option>
-                        <option value="PAID_UPI">Paid (UPI)</option>
-                    </select>
-                </div>
             </div>
+        </div>
+    </div>
 
-            <div id="wkBillBreakupBox" style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; padding:10px 12px; margin-top:10px; font-size:12px; line-height:1.65;"></div>
+    <!-- =================================================== -->
+    <!-- MODAL: CONFIRM PRINTED HARD COPY REPORT DELIVERY    -->
+    <!-- =================================================== -->
+    <div class="modal-backdrop" id="hardCopyDeliveryModal" style="z-index:10068;">
+        <div class="modal-box" style="max-width:460px;">
+            <button class="modal-close" type="button" onclick="closeAllModals()">&times;</button>
+            <h3 style="margin-top:0; color:#0f766e; font-size:17px;"><i class="fas fa-print"></i> Confirm Hard Copy Report Delivery</h3>
+            <div id="hcModalOrderMeta" style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; padding:10px 12px; font-size:12px; color:#0f172a; line-height:1.5; margin-bottom:12px;"></div>
+            <input type="hidden" id="hcModalDocId" value="">
 
-            <div style="display:flex; justify-content:space-between; align-items:center; background:#f0fdf4; border:1px solid #bbf7d0; padding:11px 14px; border-radius:10px; margin-top:10px;">
-                <span style="font-weight:800; color:#166534;">Final Payable Amount</span>
-                <strong style="font-size:20px; color:#059669;">₹<span id="wkFinalTotal">0</span></strong>
-            </div>
+            <label class="form-label">Delivered By (Staff / Collector Name) *</label>
+            <input type="text" id="hcDeliveredByInput" class="full-input" placeholder="e.g. Rohit / Desk Staff">
 
-            <button id="btnSaveWalkin" onclick="submitWalkinBooking()" class="btn-act btn-green" style="width:100%; padding:13px; margin:14px 0 0; font-size:14.5px;">
-                <i class="fas fa-check"></i> Confirm &amp; Save Booking
+            <label class="form-label">Handed Over To (Patient / Family Member)</label>
+            <input type="text" id="hcReceiverInput" class="full-input" placeholder="e.g. Patient Self / Son">
+
+            <label class="form-label">Delivery Remarks (Optional)</label>
+            <input type="text" id="hcNoteInput" class="full-input" placeholder="e.g. Handed over at Home / Collected at Centre">
+
+            <button id="btnConfirmHardCopy" type="button" onclick="submitHardCopyDelivery()" class="btn-act btn-green" style="width:100%; padding:13px; margin:14px 0 0; font-size:14px;">
+                <i class="fas fa-check-circle"></i> Confirm Hard Copy Delivered
             </button>
         </div>
     </div>
