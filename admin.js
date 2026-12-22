@@ -152,7 +152,7 @@ const ROLE_PERMISSIONS = {
 };
 
 // Global State
-let currentStaff = { email: "", name: "", role: "" };
+let currentStaff = { email: "", name: "", role: "", whatsapp_manage: false };
 let sheetRules = {};
 let allCatalogServices = [];
 let allBookings = [];
@@ -670,6 +670,9 @@ firebase.auth().onAuthStateChanged(async (user) => {
 
     if (!user || !user.email) {
         clearAllRealtimeListeners();
+        window.__bhvWaManageUid = null;
+        window.__bhvWaManageAllowed = false;
+        if (typeof window.bhvSyncWhatsappInboxAccess === "function") window.bhvSyncWhatsappInboxAccess(null, false);
         if (gate) gate.style.display = "flex";
         if (app) app.style.display = "none";
         return;
@@ -678,6 +681,7 @@ firebase.auth().onAuthStateChanged(async (user) => {
     const emailLower = user.email.toLowerCase().trim();
     let role = "";
     let staffName = emailLower.split("@")[0];
+    let staffWaManage = false;
 
     try {
         const roleDoc = await db.collection("admin_roles").doc(emailLower).get();
@@ -690,9 +694,11 @@ firebase.auth().onAuthStateChanged(async (user) => {
             }
             role = String(rd.role || "report_staff").trim();
             staffName = rd.name || staffName;
+            staffWaManage = (role === "super_admin") || (rd.whatsapp_manage === true);
         } else if (FALLBACK_SUPER_ADMIN_EMAILS.includes(emailLower)) {
             role = "super_admin";
             staffName = "Super Admin";
+            staffWaManage = true;
         } else {
             await showMsg("Access Denied: Your email is not authorized for the Admin Panel.", "Unauthorized");
             await firebase.auth().signOut();
@@ -702,6 +708,7 @@ firebase.auth().onAuthStateChanged(async (user) => {
         if (FALLBACK_SUPER_ADMIN_EMAILS.includes(emailLower)) {
             role = "super_admin";
             staffName = "Super Admin";
+            staffWaManage = true;
         } else {
             await showMsg("Unable to verify staff role. Please try again.", "Auth Error");
             await firebase.auth().signOut();
@@ -710,8 +717,12 @@ firebase.auth().onAuthStateChanged(async (user) => {
     }
 
     if (!ROLE_PERMISSIONS[role]) role = "report_staff";
+    if (role === "super_admin") staffWaManage = true;
 
-    currentStaff = { email: emailLower, name: staffName, role: role };
+    currentStaff = { email: emailLower, name: staffName, role: role, whatsapp_manage: staffWaManage };
+    window.__bhvWaManageUid = user.uid;
+    window.__bhvWaManageAllowed = staffWaManage;
+    if (typeof window.bhvSyncWhatsappInboxAccess === "function") window.bhvSyncWhatsappInboxAccess(user.uid, staffWaManage);
     const roleLabelMap = {
         super_admin: "SUPER ADMIN",
         booking_staff: "BOOKING ADMIN",
@@ -5635,12 +5646,17 @@ function renderStaffTable() {
     if (!tbody) return;
 
     if (allStaffList.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="empty-row-cell" style="text-align:center; padding:24px; color:#64748b;">No staff accounts created yet.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-row-cell" style="text-align:center; padding:24px; color:#64748b;">No staff accounts created yet.</td></tr>`;
         return;
     }
 
     tbody.innerHTML = allStaffList.map(s => {
         const st = String(s.status || "active").toLowerCase();
+        const isSuper = s.role === "super_admin";
+        const waOn = isSuper || s.whatsapp_manage === true;
+        const waCellHtml = isSuper
+            ? `<span class="badge b-completed"><i class="fab fa-whatsapp"></i> Always ON</span>`
+            : `<button class="btn-act ${waOn ? "btn-green" : "btn-gray"}" onclick="toggleStaffWhatsappManage('${escapeHtml(s.email)}', ${waOn ? "true" : "false"})"><i class="fab fa-whatsapp"></i> ${waOn ? "ON ✓" : "OFF"}</button>`;
         return `
         <tr>
             <td data-label="Name"><strong>${escapeHtml(s.name || "-")}</strong></td>
@@ -5654,6 +5670,7 @@ function renderStaffTable() {
                     <option value="super_admin" ${s.role === "super_admin" ? "selected" : ""}>Super Admin</option>
                 </select>
             </td>
+            <td data-label="WhatsApp Inbox">${waCellHtml}</td>
             <td data-label="Status"><span class="badge ${st === "active" ? "b-completed" : "b-cancelled"}">${escapeHtml(st)}</span></td>
             <td data-label="Action">
                 <button class="btn-act ${st === "active" ? "btn-red" : "btn-green"}" onclick="toggleStaffStatus('${escapeHtml(s.email)}', '${st}')">
@@ -5666,9 +5683,19 @@ function renderStaffTable() {
 
 async function changeStaffRole(email, newRole) {
     if (currentStaff.role !== "super_admin") return;
-    await db.collection("admin_roles").doc(email).update({ role: newRole });
+    const upd = { role: newRole };
+    if (newRole === "super_admin") upd.whatsapp_manage = true;
+    await db.collection("admin_roles").doc(email).update(upd);
     await syncStaffFcmTokenMetadata(email, { role: newRole });
     showAdminToast(`Role & push permissions updated for ${email}`, "success");
+}
+
+async function toggleStaffWhatsappManage(email, curAllowed) {
+    if (currentStaff.role !== "super_admin") return;
+    const next = !curAllowed;
+    if (!confirm(`${next ? "ENABLE" : "DISABLE"} WhatsApp Inbox Manage (Chats, Replies, Media & Templates) for ${email}?`)) return;
+    await db.collection("admin_roles").doc(email).update({ whatsapp_manage: next });
+    showAdminToast(`WhatsApp Inbox ${next ? "ENABLED" : "DISABLED"} for ${email}`, "success");
 }
 
 async function createStaffAccount() {
@@ -5678,6 +5705,7 @@ async function createStaffAccount() {
     const email = document.getElementById("newStaffEmail").value.trim().toLowerCase();
     const pass = document.getElementById("newStaffPass").value.trim();
     const role = document.getElementById("newStaffRole").value;
+    const waManage = (role === "super_admin") || !!document.getElementById("newStaffWaManage")?.checked;
 
     if (!name || !email || pass.length < 6) {
         return showMsg("Enter Staff Name, valid Email, and Password (minimum 6 characters).", "Invalid Input");
@@ -5697,6 +5725,7 @@ async function createStaffAccount() {
             name: name,
             email: email,
             role: role,
+            whatsapp_manage: waManage,
             status: "active",
             created_by: currentStaff.email,
             created_at: firebase.firestore.FieldValue.serverTimestamp()
@@ -5705,18 +5734,21 @@ async function createStaffAccount() {
         document.getElementById("newStaffName").value = "";
         document.getElementById("newStaffEmail").value = "";
         document.getElementById("newStaffPass").value = "";
+        const waCb = document.getElementById("newStaffWaManage");
+        if (waCb) waCb.checked = false;
 
-        showMsg(`Staff Account Created!\n\nEmail: ${email}\nPassword: ${pass}\nRole: ${role}`, "✅ Staff Created");
+        showMsg(`Staff Account Created!\n\nEmail: ${email}\nPassword: ${pass}\nRole: ${role}\nWhatsApp Inbox: ${waManage ? "Allowed" : "OFF"}`, "✅ Staff Created");
     } catch (err) {
         if (err.code === "auth/email-already-in-use") {
             await db.collection("admin_roles").doc(email).set({
                 name: name,
                 email: email,
                 role: role,
+                whatsapp_manage: waManage,
                 status: "active"
             }, { merge: true });
             await syncStaffFcmTokenMetadata(email, { role: role, status: "active" });
-            showMsg(`Existing user's role has been updated to: ${role}`, "✅ Role Updated");
+            showMsg(`Existing user updated!\nRole: ${role}\nWhatsApp Inbox: ${waManage ? "Allowed" : "OFF"}`, "✅ Role Updated");
         } else {
             showMsg("Error creating staff account: " + err.message, "Error");
         }
