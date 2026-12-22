@@ -32,7 +32,7 @@
         h2 { color: var(--primary); font-size: 20px; margin-top: 0; margin-bottom: 12px; }
         p { color: var(--text-muted); font-size: 14.5px; margin: 0 0 14px; }
 
-        .features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-top: 18px; }
+        .features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; margin-top: 18px; }
         .feat-item { background: #f8fafc; border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
         .feat-item i { font-size: 26px; color: var(--primary); margin-bottom: 10px; }
         .feat-item h3 { margin: 0 0 6px; font-size: 16px; font-weight: 800; color: var(--text-main); }
@@ -93,6 +93,49 @@ button:disabled{cursor:not-allowed}
 .feat-item{border:1px solid var(--bd-rule);border-radius:12px;box-shadow:none}
 .address-banner{background:#eaf6f6;border:1px solid #b9e2d9;flex-wrap:wrap}
 @media(max-width:480px){.features-grid{grid-template-columns:minmax(0,1fr)}.card{padding:18px}}
+</style>
+<style id="bhvGlobalMobileFit">
+    *, *::before, *::after { box-sizing: border-box; }
+    html {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: clip;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+    }
+    body {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: clip;
+    }
+    img, video, iframe, canvas { max-width: 100%; }
+    input, select, textarea, button { max-width: 100%; }
+    .container, main, section, header, footer { max-width: 100%; }
+    pre, code { overflow-x: auto; max-width: 100%; }
+    @media (max-width: 768px) {
+        .dropdown-content { max-width: calc(100vw - 24px); }
+        .modal-box, .modal-content, .modal-overlay { max-width: calc(100vw - 18px); }
+        .table-card, .ho-table-wrap, .slider-wrapper, .horizontal-slider,
+        .home-cat-nav, .sub-cat-nav, .dash-cat-nav, .rec-slider {
+            max-width: 100%;
+            -webkit-overflow-scrolling: touch;
+        }
+        p, h1, h2, h3, h4, h5, li, td, .service-name, .info-value {
+            overflow-wrap: break-word;
+        }
+        .two-col-grid, .three-col-grid, .grid-2, .grid-3 { min-width: 0; }
+        .two-col-grid > *, .three-col-grid > *, .grid-2 > *, .grid-3 > * { min-width: 0; }
+    }
+    @media (max-width: 480px) {
+        .slider-wrapper .pkg-card, .horizontal-slider .pkg-card {
+            min-width: min(84vw, 310px) !important;
+            max-width: min(88vw, 330px) !important;
+        }
+        .rec-slider .rec-card {
+            min-width: min(76vw, 240px) !important;
+            max-width: min(84vw, 260px) !important;
+        }
+    }
 </style>
 </head>
 <body>
