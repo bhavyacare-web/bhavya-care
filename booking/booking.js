@@ -474,7 +474,37 @@ let bookingData = {
     lat: "", lng: "", map_link: "", isVip: false, bookedForOther: false
 };
 let appRules = {};
-const WALLET_REDEMPTION_PAUSED = true; // Synced with V8M.10B.2H Firestore Rules
+const WALLET_REDEMPTION_PAUSED = false; // Enabled securely via walletOps Gen2 Cloud Function
+
+const WALLET_OPS_ENDPOINT = "https://asia-south1-bhavya-care.cloudfunctions.net/walletOps";
+async function bhavyaCallWalletOps(payload) {
+    const user = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
+    if (!user) throw new Error("Please login to use wallet balance.");
+    const token = await user.getIdToken();
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 15000);
+    try {
+        const res = await fetch(WALLET_OPS_ENDPOINT, {
+            method: "POST",
+            cache: "no-store",
+            credentials: "omit",
+            signal: ctl.signal,
+            headers: {
+                Authorization: "Bearer " + token,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.ok !== true) {
+            throw new Error(data.message || data.error || "Wallet service unavailable.");
+        }
+        return data;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 let userWalletBalance = 0;
 let finalBill = {
     subtotal: 0, totalMrp: 0, totalBasic: 0, collectionCharge: 0,
@@ -5024,6 +5054,7 @@ function calculateFinalBill() {
         const dailyHintEl = document.getElementById("dailyWalletLimitHint");
         if (dailyHintEl) dailyHintEl.style.display = "none";
     } else {
+        if (walletCb) walletCb.disabled = campActive;
         const dailyWalletCap = orderIsVip ? Number(appRules.vip_max_wallet_use || 200) : Number(appRules.basic_max_wallet_use || 50);
         const remainingDailyWallet = Math.max(0, dailyWalletCap - walletUsedToday);
         updateDailyWalletHintNote(dailyWalletCap, remainingDailyWallet);
@@ -5069,6 +5100,7 @@ function calculateFinalBill() {
 
     const extraDiscount = walletUsed + actualRefDiscount + promoDiscount;
     const totalPayable = Math.max(0, Math.round(subtotal + collectionCharge - extraDiscount));
+    const preWalletPayable = Math.max(0, Math.round(subtotal + collectionCharge - (actualRefDiscount + promoDiscount)));
 
     finalBill.subtotal = subtotal;
     finalBill.totalMrp = totalMrp;
@@ -5082,6 +5114,7 @@ function calculateFinalBill() {
     finalBill.promoDiscount = promoDiscount;
     finalBill.promoCode = promoCode;
     finalBill.totalPayable = totalPayable;
+    finalBill.preWalletPayable = preWalletPayable;
     finalBill.isClubbedVisit = !!matchedClubbedOrder;
     finalBill.clubbedOrderId = matchedClubbedOrder ? String(matchedClubbedOrder.order_id || "") : "";
 
@@ -5418,7 +5451,10 @@ async function v8mSaveBooking() {
 
         const totalLabCost = enrichedCart.reduce((sum, item) => sum + (Number(item.lab_cost) || 0), 0);
         const effectivePricingTier = campActive ? "camp" : (isBookingForOtherPatient ? "basic" : userPlanStatus);
-        const finalNetPayable = finalBill.totalPayable;
+        const requestedWalletAmt = Math.max(0, Math.round(Number(finalBill.walletUsed || 0)));
+        const preWalletNetTotal = Math.max(0, Math.round(Number(finalBill.preWalletPayable ?? (finalBill.totalPayable + requestedWalletAmt))));
+        let appliedWalletAmt = 0;
+        let finalNetPayable = preWalletNetTotal;
 
         syncLabSlotsMap();
 
@@ -5482,12 +5518,12 @@ async function v8mSaveBooking() {
             mrp_discount: finalBill.mrpDiscount,
             vip_discount: finalBill.vipDiscount,
             free_collection_discount: finalBill.freeCollectionDiscount,
-            wallet_used: finalBill.walletUsed,
-            wallet_discount: finalBill.walletUsed,
+            wallet_used: 0,
+            wallet_discount: 0,
             referral_discount: appliedRefDiscount,
             promo_code: finalBill.promoCode || "",
             promo_discount: finalBill.promoDiscount || 0,
-            total_discount: (finalBill.mrpDiscount + finalBill.vipDiscount + finalBill.freeCollectionDiscount + finalBill.walletUsed + appliedRefDiscount + (finalBill.promoDiscount || 0)),
+            total_discount: (finalBill.mrpDiscount + finalBill.vipDiscount + finalBill.freeCollectionDiscount + appliedRefDiscount + (finalBill.promoDiscount || 0)),
             referral_code: appliedRefCode,
             referral_code_used: appliedRefCode,
             referrer_uid: refUidForCompletion,
@@ -5539,20 +5575,28 @@ async function v8mSaveBooking() {
             }
         }
 
-        if (finalBill.walletUsed > 0) {
-            const newOwnBal = Math.max(0, userWalletBalance - finalBill.walletUsed);
-            patientUpdateObj.current_wallet_balance = newOwnBal;
-            patientUpdateObj.wallet_balance = newOwnBal;
-
-            db.collection("wallet_transactions").add({
-                uid: authUser.uid,
-                user_id: customUserId,
-                type: "debit",
-                amount: finalBill.walletUsed,
-                description: `Used in Booking (${orderId})`,
-                reference: orderId,
-                created_at: firebase.firestore.FieldValue.serverTimestamp()
-            }).catch(() => {});
+        if (requestedWalletAmt > 0) {
+            try {
+                const wRes = await bhavyaCallWalletOps({
+                    action: "apply_booking_wallet",
+                    orderId,
+                    requestedAmount: requestedWalletAmt
+                });
+                appliedWalletAmt = Math.max(0, Math.round(Number(wRes.walletUsed || 0)));
+                finalNetPayable = Math.max(0, Math.round(Number(wRes.finalTotal ?? (preWalletNetTotal - appliedWalletAmt))));
+                if (typeof wRes.remainingBalance === "number") {
+                    userWalletBalance = wRes.remainingBalance;
+                    const wTxt = document.getElementById("walletBalTxt");
+                    if (wTxt) wTxt.innerText = userWalletBalance;
+                }
+            } catch (wErr) {
+                console.warn("Wallet apply skipped:", wErr.message);
+                appliedWalletAmt = 0;
+                finalNetPayable = preWalletNetTotal;
+                showToast("Booking saved! Wallet discount could not be applied (" + (wErr.message || "retry later") + "). Payable: ₹" + finalNetPayable, "error");
+            }
+            finalBill.walletUsed = appliedWalletAmt;
+            finalBill.totalPayable = finalNetPayable;
         }
 
         if (finalBill.promoCode) {
