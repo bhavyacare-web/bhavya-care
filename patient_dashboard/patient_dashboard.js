@@ -997,7 +997,15 @@ function handleDashLiveSearch() {
             .slice(0, 6);
 
         if (tests.length === 0 && pkgs.length === 0) {
-            box.innerHTML = `<div style="padding:14px; text-align:center; color:#64748b; font-size:13px; font-weight:600;">No tests or packages found for "${escapeHtml(query)}".</div>`;
+            const waHref = "https://wa.me/918950112467?text=" + encodeURIComponent(`Hi Bhavya Diagnostics, I could not find "${query}" online. I want to share my prescription for booking.`);
+            box.innerHTML = `<div class="bhv-search-miss-box">
+                <div class="bhv-search-miss-title">No tests or packages found for "${escapeHtml(query)}".</div>
+                <div class="bhv-search-miss-sub">Share your doctor's prescription and our team will book the exact tests for you.</div>
+                <div class="bhv-search-miss-actions">
+                    <a href="../prescription.html" class="bhv-miss-btn rx"><i class="fas fa-file-upload"></i> Upload Prescription</a>
+                    <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="bhv-miss-btn wa"><i class="fab fa-whatsapp"></i> WhatsApp Prescription</a>
+                </div>
+            </div>`;
             box.style.display = "block";
             return;
         }
@@ -2375,7 +2383,8 @@ function mergeAndRenderAllBookings() {
         const hasPdf = parseReportUrls(bk.report_pdf).length > 0 || parseReportUrls(bk.hand_reports).length > 0;
         return bk.status.includes("complete") || hasPdf;
     });
-    renderFilteredReports(globalCompletedReports);
+    renderReportMemberFilterChips();
+    filterPatientReports();
     updateRecentActivity();
     if (typeof renderV8m8PaymentHistory === "function") renderV8m8PaymentHistory();
 }
@@ -3923,27 +3932,83 @@ async function submitCancelOrder() {
     }
 }
 
+let selectedReportMemberFilter = "ALL";
+
+function getReportMemberKey(bk) {
+    return String(bk?.patient_name || bk?.member_name || "Self").trim().replace(/\s+/g, " ");
+}
+
+function renderReportMemberFilterChips() {
+    const bar = document.getElementById("reportMemberChipsBar");
+    if (!bar) return;
+    const reportsWithFiles = globalCompletedReports.filter(bk =>
+        parseReportUrls(bk.report_pdf).length > 0 || parseReportUrls(bk.hand_reports).length > 0
+    );
+    const counts = new Map();
+    reportsWithFiles.forEach(bk => {
+        const key = getReportMemberKey(bk);
+        const norm = key.toLowerCase();
+        if (!counts.has(norm)) counts.set(norm, { label: key, count: 0 });
+        counts.get(norm).count++;
+    });
+
+    if (counts.size === 0) {
+        selectedReportMemberFilter = "ALL";
+        bar.style.display = "none";
+        bar.innerHTML = "";
+        return;
+    }
+
+    if (selectedReportMemberFilter !== "ALL" && !counts.has(selectedReportMemberFilter)) {
+        selectedReportMemberFilter = "ALL";
+    }
+
+    let html = `<span class="report-member-label"><i class="fas fa-users"></i> Member:</span>`;
+    html += `<button type="button" class="report-member-chip ${selectedReportMemberFilter === "ALL" ? "active" : ""}" onclick="selectReportMemberFilter('ALL')">All Members (${reportsWithFiles.length})</button>`;
+    Array.from(counts.entries()).forEach(([norm, info]) => {
+        const safeNorm = escapeHtml(norm).replace(/'/g, "\\'");
+        html += `<button type="button" class="report-member-chip ${selectedReportMemberFilter === norm ? "active" : ""}" onclick="selectReportMemberFilter('${safeNorm}')">${escapeHtml(info.label)} (${info.count})</button>`;
+    });
+    bar.innerHTML = html;
+    bar.style.display = "flex";
+}
+
+function selectReportMemberFilter(memberNorm) {
+    selectedReportMemberFilter = memberNorm || "ALL";
+    renderReportMemberFilterChips();
+    filterPatientReports();
+}
+
 function clearReportFilters() {
-    document.getElementById("searchReportText").value = "";
-    document.getElementById("searchReportDate").value = "";
+    const tEl = document.getElementById("searchReportText");
+    const dEl = document.getElementById("searchReportDate");
+    if (tEl) tEl.value = "";
+    if (dEl) dEl.value = "";
+    selectedReportMemberFilter = "ALL";
+    renderReportMemberFilterChips();
     renderFilteredReports(globalCompletedReports);
 }
 
 function filterPatientReports() {
-    const searchText = document.getElementById("searchReportText").value.toLowerCase().trim();
-    const searchDate = document.getElementById("searchReportDate").value;
+    const searchText = (document.getElementById("searchReportText")?.value || "").toLowerCase().trim();
+    const searchDate = document.getElementById("searchReportDate")?.value || "";
     const filtered = globalCompletedReports.filter(bk => {
+        let matchMember = true;
+        if (selectedReportMemberFilter !== "ALL") {
+            matchMember = getReportMemberKey(bk).toLowerCase() === selectedReportMemberFilter;
+        }
         let matchText = true;
         if (searchText !== "") {
             const testNames = (bk.cart_items || []).map(i => typeof i === "object" ? (i.service_name || i.test_name || "") : String(i)).join(" ").toLowerCase();
-            matchText = (bk.lab_id || "").toLowerCase().includes(searchText) || testNames.includes(searchText) || (bk.order_id || "").toLowerCase().includes(searchText);
+            const memberName = getReportMemberKey(bk).toLowerCase();
+            matchText = (bk.lab_id || "").toLowerCase().includes(searchText) || testNames.includes(searchText) || (bk.order_id || "").toLowerCase().includes(searchText) || memberName.includes(searchText);
         }
         let matchDate = true;
         if (searchDate !== "") {
             const [y, m, d] = searchDate.split("-");
             matchDate = (bk.date || "").includes(`${d}-${m}-${y}`) || (bk.collection_date || "").includes(searchDate);
         }
-        return matchText && matchDate;
+        return matchMember && matchText && matchDate;
     });
     renderFilteredReports(filtered);
 }
