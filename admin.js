@@ -9252,6 +9252,7 @@ window.openEditBookingPatientModal = function (docId) {
         epUpdateAgePreviewUI(calc ? calc.ageDisplay : (b.patient_age_display || ""));
     }
 
+    if (typeof populateAdminFullBookingProfileFields === "function") populateAdminFullBookingProfileFields(b);
     document.getElementById("epNoteInput").value = "";
     document.getElementById("editBookingPatientModal").classList.add("active");
 };
@@ -9321,6 +9322,10 @@ window.submitEditBookingPatient = async function () {
             }];
         }
 
+        if (typeof applyAdminFullBookingProfilePayload === "function") {
+            const profErr = applyAdminFullBookingProfilePayload(order, payload);
+            if (profErr) { showMsg(profErr, "Invalid Booking Field"); return; }
+        }
         await db.collection("bookings").doc(docId).update(payload);
         closeAllModals();
         showAdminToast(`Patient details updated for #${order.order_id || docId}`, "success");
@@ -10061,3 +10066,153 @@ window.closeMobFilterSheet = function () {
     const s = document.getElementById("mobFilterSheet");
     if (s) s.classList.remove("active");
 };
+
+
+// =======================================================
+// FIX #5: COMPLETE BOOKING PROFILE EDITOR (LABS, DATE/TIME, MODE, ADDRESS)
+// =======================================================
+function epBuildStandardTimeSlots(currentVal) {
+    const slots = [];
+    for (let mins = 6 * 60 + 30; mins <= 20 * 60; mins += 30) {
+        let h = Math.floor(mins / 60), m = mins % 60;
+        const ap = h >= 12 ? "PM" : "AM";
+        const h12 = h % 12 === 0 ? 12 : (h % 12);
+        slots.push(`${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ap}`);
+    }
+    const cur = String(currentVal || "").trim();
+    if (cur && !slots.includes(cur)) slots.unshift(cur);
+    return slots;
+}
+
+function epCollectAllKnownLabs(order) {
+    const set = new Map();
+    const addRaw = (raw) => {
+        String(raw || "").split(",").map(s => s.trim()).filter(Boolean).forEach(lbl => {
+            const k = lbl.toLowerCase();
+            if (!set.has(k)) set.set(k, lbl);
+        });
+    };
+    ["VED DIAGNOSTICS (Sponsored)", "WDPL DIAGNOSTICS (NABL/NABH)", "CRL DIAGNOSTICS (NABL)", "MEDCOM PATH LAB (NABL)"].forEach(addRaw);
+    const cat = (typeof liveServicesCatalog !== "undefined" && Array.isArray(liveServicesCatalog)) ? liveServicesCatalog
+        : ((typeof allServices !== "undefined" && Array.isArray(allServices)) ? allServices : []);
+    cat.forEach(s => addRaw(s && s.labs));
+    if (order && Array.isArray(order.cart_items)) order.cart_items.forEach(it => addRaw(it && (it.selected_lab_name || it.lab_name)));
+    if (order && order.lab_id) addRaw(order.lab_id);
+    return Array.from(set.values());
+}
+
+function epToLabId(rawLabel) {
+    const clean = String(rawLabel || "").replace(/\([^)]*\)/g, "").trim();
+    return clean.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "") || "BHAVYA_DIAGNOSTICS";
+}
+
+window.onEpBulkLabChange = function (val) {
+    if (!val) return;
+    document.querySelectorAll(".ep-item-lab-sel").forEach(sel => {
+        if (!Array.from(sel.options).some(o => o.value === val)) {
+            const opt = document.createElement("option"); opt.value = val; opt.textContent = val; sel.appendChild(opt);
+        }
+        sel.value = val;
+    });
+};
+
+function populateAdminFullBookingProfileFields(b) {
+    const sec = document.getElementById("epFullBookingSection");
+    if (!sec) return;
+    const role = String(currentStaff?.role || "").trim();
+    const canFull = (role === "super_admin" || role === "booking_staff");
+    sec.style.display = canFull ? "block" : "none";
+    if (!canFull) return;
+
+    const dtEl = document.getElementById("epCollDateInput");
+    const tmEl = document.getElementById("epCollTimeSelect");
+    const mdEl = document.getElementById("epFulfillmentSelect");
+    if (dtEl) dtEl.value = /^\d{4}-\d{2}-\d{2}$/.test(String(b.collection_date || "")) ? b.collection_date : "";
+    if (tmEl) {
+        const curT = String(b.collection_time || "").trim();
+        tmEl.innerHTML = `<option value="">Keep Existing</option>` + epBuildStandardTimeSlots(curT).map(s => `<option value="${escapeHtml(s)}" ${s === curT ? "selected" : ""}>${escapeHtml(s)}</option>`).join("");
+    }
+    if (mdEl) mdEl.value = String(b.fulfillment || "home").toLowerCase().includes("cent") ? "center" : "home";
+    const setV = (id, v) => { const e = document.getElementById(id); if (e) e.value = String(v || "").trim(); };
+    setV("epAddressInput", b.address);
+    setV("epAreaInput", b.area);
+    setV("epCityInput", b.city);
+    setV("epPincodeInput", b.pincode);
+
+    const labs = epCollectAllKnownLabs(b);
+    const bulkSel = document.getElementById("epBulkLabSelect");
+    if (bulkSel) {
+        bulkSel.innerHTML = `<option value="">Apply 1 Lab to All Tests...</option>` + labs.map(l => `<option value="${escapeHtml(l)}">${escapeHtml(l)}</option>`).join("");
+    }
+    const listEl = document.getElementById("epTestLabsList");
+    if (listEl) {
+        const items = Array.isArray(b.cart_items) ? b.cart_items : [];
+        if (items.length === 0) {
+            listEl.innerHTML = `<select id="epFallbackLabSel" class="full-input" style="background:#fff; margin-top:0;">${labs.map(l => `<option value="${escapeHtml(l)}" ${l === b.lab_id ? "selected" : ""}>${escapeHtml(l)}</option>`).join("")}</select>`;
+        } else {
+            listEl.innerHTML = items.map((it, idx) => {
+                const curLab = String(it.selected_lab_name || it.lab_name || b.lab_id || "").trim();
+                const opts = labs.includes(curLab) || !curLab ? labs : [curLab, ...labs];
+                return `<div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:6px 8px;">
+                    <div style="font-size:11.5px; font-weight:800; color:#0f172a; margin-bottom:4px;">${escapeHtml(it.service_name || it.test_name || ("Test #" + (idx + 1)))}</div>
+                    <select class="full-input ep-item-lab-sel" data-idx="${idx}" style="margin-top:0; padding:6px 8px; font-size:12px; background:#f8fafc;">
+                        ${opts.map(l => `<option value="${escapeHtml(l)}" ${l === curLab ? "selected" : ""}>${escapeHtml(l)}</option>`).join("")}
+                    </select>
+                </div>`;
+            }).join("");
+        }
+    }
+}
+
+function applyAdminFullBookingProfilePayload(order, payload) {
+    const role = String(currentStaff?.role || "").trim();
+    if (role !== "super_admin" && role !== "booking_staff") return null;
+
+    const cDate = String(document.getElementById("epCollDateInput")?.value || "").trim();
+    const cTime = String(document.getElementById("epCollTimeSelect")?.value || "").trim();
+    const cMode = String(document.getElementById("epFulfillmentSelect")?.value || "").trim();
+    const addr = String(document.getElementById("epAddressInput")?.value || "").trim();
+    const area = String(document.getElementById("epAreaInput")?.value || "").trim();
+    const city = String(document.getElementById("epCityInput")?.value || "").trim();
+    const pin = String(document.getElementById("epPincodeInput")?.value || "").trim();
+
+    if (cDate && !/^\d{4}-\d{2}-\d{2}$/.test(cDate)) return "Please enter a valid Collection Date.";
+    if (cDate) payload.collection_date = cDate;
+    if (cTime) payload.collection_time = cTime;
+    const effDate = cDate || order.collection_date || "";
+    const effTime = cTime || order.collection_time || "";
+    if (effDate || effTime) payload.slot = `${effDate} ${effTime}`.trim();
+    if (cMode === "home" || cMode === "center") payload.fulfillment = cMode;
+    payload.address = addr;
+    payload.area = area;
+    payload.city = city;
+    payload.pincode = pin;
+
+    const items = Array.isArray(order.cart_items) ? order.cart_items : [];
+    const sels = Array.from(document.querySelectorAll(".ep-item-lab-sel"));
+    if (items.length > 0 && sels.length === items.length) {
+        const nextItems = items.map((it, idx) => {
+            const chosen = String(sels[idx].value || it.selected_lab_name || "").trim();
+            return Object.assign({}, it, {
+                selected_lab_name: chosen,
+                selected_lab_id: epToLabId(chosen)
+            });
+        });
+        payload.cart_items = nextItems;
+        const uniqLabs = [...new Set(nextItems.map(i => i.selected_lab_name).filter(Boolean))];
+        if (uniqLabs.length > 0) payload.lab_id = uniqLabs.join(", ");
+    } else {
+        const fb = document.getElementById("epFallbackLabSel");
+        if (fb && fb.value) payload.lab_id = fb.value;
+    }
+
+    if (order.lab_slots && typeof order.lab_slots === "object") {
+        const nextSlots = {};
+        Object.entries(order.lab_slots).forEach(([k, v]) => {
+            if (k === "VIP_ECG_PFT_CENTRE") nextSlots[k] = v;
+            else nextSlots[k] = Object.assign({}, v || {}, { date: effDate || (v && v.date) || "", time: effTime || (v && v.time) || "" });
+        });
+        payload.lab_slots = nextSlots;
+    }
+    return null;
+}

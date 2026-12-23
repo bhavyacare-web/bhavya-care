@@ -989,7 +989,7 @@ table.responsive-table td small{line-height:1.45}
 <style id="editBookingPatientStyles">
     .btn-edit-pat { background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe; }
     .btn-edit-pat:hover { background: #e0e7ff; }
-    #editBookingPatientModal .modal-box { max-width: 480px; width: 95%; border-radius: 16px; }
+    #editBookingPatientModal .modal-box { max-width: 580px; width: 96%; max-height: 90vh; overflow-y: auto; border-radius: 16px; }
     .ep-age-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
     .ep-age-grid label { display: block; font-size: 11px; font-weight: 700; color: #475569; margin-bottom: 3px; }
     .ep-age-grid input { width: 100%; padding: 8px 10px; border: 1.5px solid #cbd5e1; border-radius: 9px; font-size: 13.5px; font-weight: 700; }
@@ -3038,7 +3038,7 @@ table.responsive-table td small{line-height:1.45}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="custom-alert.js"></script>
     <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
-    <script src="admin.js?v=adm2"></script>
+    <script src="admin.js?v=fix5"></script>
     <script src="admin-whatsapp.js?v=7"></script>
 
     <!-- WALK-IN DOB/DIRECT AGE (YRS/MOS/DAYS) & PUSH BANNER PREVIEW HELPERS -->
@@ -3328,7 +3328,7 @@ table.responsive-table td small{line-height:1.45}
 <div class="modal-backdrop" id="editBookingPatientModal" style="z-index:10072;">
     <div class="modal-box">
         <button class="modal-close" type="button" onclick="closeAllModals()">&times;</button>
-        <h3 style="margin-top:0; color:#3730a3; font-size:17px;"><i class="fas fa-user-edit"></i> Edit Patient Details</h3>
+        <h3 style="margin-top:0; color:#3730a3; font-size:17px;"><i class="fas fa-user-edit"></i> Edit Booking &amp; Patient Profile</h3>
         <div id="epOrderMeta" style="background:#eef2ff; border:1px solid #c7d2fe; border-radius:10px; padding:9px 12px; font-size:12px; color:#1e293b; line-height:1.5; margin-bottom:12px;"></div>
         <input type="hidden" id="epDocId" value="">
 
@@ -3370,6 +3370,39 @@ table.responsive-table td small{line-height:1.45}
                     <label for="epAgeDays">Days (&lt;1M)</label>
                     <input type="number" id="epAgeDays" inputmode="numeric" min="0" max="31" placeholder="0" oninput="onEditPatientDirectAgeChanged()">
                 </div>
+            </div>
+        </div>
+
+        <div id="epFullBookingSection" style="display:none; background:#f0f9ff; border:1.5px solid #bae6fd; border-radius:12px; padding:11px 12px; margin-top:12px;">
+            <div style="font-size:12.5px; font-weight:900; color:#075985; margin-bottom:8px;"><i class="fas fa-sliders-h"></i> Booking Schedule, Lab &amp; Collection Profile (Admin)</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <div>
+                    <label class="form-label" style="margin-top:0;">Collection Date</label>
+                    <input type="date" id="epCollDateInput" class="full-input" style="background:#fff;">
+                </div>
+                <div>
+                    <label class="form-label" style="margin-top:0;">Collection Time</label>
+                    <select id="epCollTimeSelect" class="full-input" style="background:#fff;"></select>
+                </div>
+            </div>
+            <label class="form-label">Collection Mode</label>
+            <select id="epFulfillmentSelect" class="full-input" style="background:#fff;">
+                <option value="home">Home Collection</option>
+                <option value="center">Centre Visit</option>
+            </select>
+            <label class="form-label">Address / Location</label>
+            <input type="text" id="epAddressInput" class="full-input" style="background:#fff;" placeholder="House / Street / Landmark">
+            <div style="display:grid; grid-template-columns:1fr 1fr 100px; gap:7px; margin-top:6px;">
+                <input type="text" id="epAreaInput" class="full-input" style="background:#fff; margin-top:0;" placeholder="Area / Sector">
+                <input type="text" id="epCityInput" class="full-input" style="background:#fff; margin-top:0;" placeholder="City">
+                <input type="text" id="epPincodeInput" class="full-input" style="background:#fff; margin-top:0;" placeholder="Pincode" maxlength="6">
+            </div>
+            <div style="margin-top:10px; padding-top:8px; border-top:1px dashed #7dd3fc;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
+                    <span style="font-size:12px; font-weight:800; color:#0c4a6e;"><i class="fas fa-flask"></i> Processing Lab(s)</span>
+                    <select id="epBulkLabSelect" onchange="onEpBulkLabChange(this.value)" style="font-size:11.5px; font-weight:700; padding:4px 8px; border-radius:7px; border:1px solid #93c5fd; background:#fff; max-width:240px;"></select>
+                </div>
+                <div id="epTestLabsList" style="display:flex; flex-direction:column; gap:6px;"></div>
             </div>
         </div>
 
