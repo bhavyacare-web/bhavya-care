@@ -61,8 +61,8 @@ function waResolveSenderLabel(phone, contacts) {
 
 async function waNotifyActiveStaffIncoming(m, contacts) {
   try {
-    const phone = String(m?.from || '').trim();
-    const msgId = String(m?.id || '').trim();
+    const phone = String(m && m.from ? m.from : '').trim();
+    const msgId = String(m && m.id ? m.id : '').trim();
     if (!isPhone(phone) || !isMessageId(msgId)) return;
 
     // Atomic deduplication so Meta webhook retries never send duplicate alerts
@@ -72,42 +72,87 @@ async function waNotifyActiveStaffIncoming(m, contacts) {
         at: FieldValue.serverTimestamp(),
       });
     } catch (e) {
-      if (e?.code === 6 || /ALREADY_EXISTS/i.test(String(e?.message || ''))) return;
+      if ((e && e.code === 6) || /ALREADY_EXISTS/i.test(String((e && e.message) || ''))) return;
       throw e;
     }
 
-    const [tokSnap, roleSnap] = await Promise.all([
+    const [tokSnap, roleSnap, waAdmSnap, setSnap] = await Promise.all([
       waPushDefaultDb.collection('admin_fcm_tokens').limit(150).get(),
       waPushDefaultDb.collection('admin_roles').limit(100).get().catch(() => null),
+      admins.limit(100).get().catch(() => null),
+      waPushDefaultDb.collection('settings').doc('admin_alert_settings').get().catch(() => null),
     ]);
 
+    const cfg = (setSnap && setSnap.exists) ? (setSnap.data() || {}) : {};
+    if (cfg.enabled === false) return;
+    if (cfg.actors && cfg.actors.patient === false) return;
+    if (cfg.activities && cfg.activities.whatsapp_incoming === false) return;
+
+    const superEmails = new Set([
+      'admin@bhavyadiagnostics.com',
+      'contact@bhavyadiagnostics.com',
+      'diagnosticsbhavya@gmail.com',
+    ]);
+    const allowedEmails = new Set(superEmails);
     const inactiveEmails = new Set();
+
     if (roleSnap && Array.isArray(roleSnap.docs)) {
       for (const d of roleSnap.docs) {
+        const em = String(d.id || d.get('email') || '').toLowerCase().trim();
+        if (!em) continue;
         const st = String(d.get('status') || 'active').toLowerCase().trim();
-        if (st === 'inactive') inactiveEmails.add(String(d.id || '').toLowerCase().trim());
+        const role = String(d.get('role') || '').toLowerCase().trim();
+        const waOk = role === 'super_admin' || d.get('whatsapp_manage') === true;
+        if (st === 'inactive') {
+          if (!superEmails.has(em)) {
+            inactiveEmails.add(em);
+            allowedEmails.delete(em);
+          }
+        } else if (waOk) {
+          allowedEmails.add(em);
+        }
       }
     }
 
+    const waAdminUids = [];
+    if (waAdmSnap && Array.isArray(waAdmSnap.docs)) {
+      for (const d of waAdmSnap.docs) {
+        if (d.get('enabled') !== true) continue;
+        const em = String(d.get('email') || '').toLowerCase().trim();
+        if (em) allowedEmails.add(em);
+        else if (d.id) waAdminUids.push(String(d.id));
+      }
+    }
+    if (waAdminUids.length > 0) {
+      try {
+        const resp = await getAuth(app).getUsers(waAdminUids.slice(0, 100).map((uid) => ({ uid })));
+        for (const u of (resp.users || [])) {
+          const em = String(u.email || '').toLowerCase().trim();
+          if (em && !inactiveEmails.has(em)) allowedEmails.add(em);
+        }
+      } catch {}
+    }
+
     const tokenSet = new Set();
-    for (const d of (tokSnap?.docs || [])) {
+    for (const d of ((tokSnap && tokSnap.docs) || [])) {
       const data = d.data() || {};
       const st = String(data.status || 'active').toLowerCase().trim();
       const email = String(data.email || '').toLowerCase().trim();
+      const role = String(data.role || '').toLowerCase().trim();
       const tok = typeof data.token === 'string' ? data.token.trim() : '';
       if (st !== 'active' || !tok || tok.length < 20) continue;
       if (email && inactiveEmails.has(email)) continue;
+      if (email ? !allowedEmails.has(email) : role !== 'super_admin') continue;
       tokenSet.add(tok);
     }
 
     const tokens = Array.from(tokenSet);
     if (tokens.length === 0) return;
 
-    const title = 'New WhatsApp: ' + waResolveSenderLabel(phone, contacts);
+    const title = 'By Patient: WhatsApp from ' + waResolveSenderLabel(phone, contacts);
     const body = waFormatPushPreview(m);
     const targetPath = '/wa_desk.html?phone=' + encodeURIComponent(phone);
 
-    // Data-only payload so firebase-messaging-sw.js displays ONE clean notification with tag & click URL
     await getMessaging(app).sendEachForMulticast({
       tokens,
       data: {
@@ -116,6 +161,8 @@ async function waNotifyActiveStaffIncoming(m, contacts) {
         url: targetPath,
         tag: 'wa_' + phone,
         type: 'whatsapp_incoming',
+        audience: 'admin',
+        actor: 'patient',
         phone,
       },
       webpush: {
