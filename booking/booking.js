@@ -729,7 +729,12 @@ function analyzeCartLabs(itemsList) {
     for (const it of list) {
         if (!it) continue;
         if (typeof isVipEcgPftItem === "function" && isVipEcgPftItem(it)) continue;
-        if (isVedDiagnosticLab(it.selected_lab_name, it.selected_lab_id)) vedCount++;
+        let ln = it.selected_lab_name || "", lid = it.selected_lab_id || "";
+        if (!ln && !lid && typeof getLabsForService === "function") {
+            const defL = getLabsForService(it)[0];
+            if (defL) { ln = defL.raw_label || defL.lab_name || ""; lid = defL.lab_id || ""; }
+        }
+        if (isVedDiagnosticLab(ln, lid)) vedCount++;
         else partnerCount++;
     }
     return {
@@ -4462,6 +4467,11 @@ window.applyLabChangeForCartItem = function (cartIdx, labId, rawLabel) {
     if (!cart[cartIdx]) return;
     cart[cartIdx].selected_lab_id = labId;
     cart[cartIdx].selected_lab_name = rawLabel;
+    setTimeout(() => {
+        if (typeof syncStep4After4PmWarning === "function") syncStep4After4PmWarning();
+        if (typeof renderCartPreparationGuide === "function") renderCartPreparationGuide();
+        if (typeof syncBkStage4TrustLine === "function") syncBkStage4TrustLine();
+    }, 30);
 
     syncLabSlotsMap();
     saveCartState();
@@ -5773,7 +5783,8 @@ async function v8mSaveBooking() {
             if (prepForModal) {
                 bsPrepBox.className = "bhv-prep-guide-card" + (prepForModal.fastingLevel === "required" ? " fasting-required" : "");
                 const modalSlot = (typeof selectedCollectionTime !== "undefined" && selectedCollectionTime) ? String(selectedCollectionTime) : (prepForModal.slotTime || "");
-                bsPrepBox.className = "bhv-prep-guide-card" + ((prepForModal.fastingLevel === "required" || isAfter4PmCollectionSlot(modalSlot)) ? " fasting-required" : "");
+                const modalLate = !!(typeof getEffectiveReportCutoffNote === "function" ? getEffectiveReportCutoffNote(modalSlot, prepForModal.labAnalysis || analyzeCartLabs(cart)).isLate : isAfter4PmCollectionSlot(modalSlot));
+                bsPrepBox.className = "bhv-prep-guide-card" + ((prepForModal.fastingLevel === "required" || modalLate) ? " fasting-required" : "");
                 bsPrepBox.innerHTML = buildPrepGuideInnerHtml(prepForModal, modalSlot);
                 bsPrepBox.style.display = "block";
             } else {
@@ -5784,8 +5795,16 @@ async function v8mSaveBooking() {
         if (campWarnBox) campWarnBox.style.display = campActive ? "block" : "none";
 
         const pushBtn = document.getElementById("bsEnablePushBtn");
-        if (pushBtn && typeof Notification !== "undefined" && Notification.permission === "granted") {
-            pushBtn.style.display = "none";
+        if (pushBtn) {
+            const granted = (typeof Notification !== "undefined" && Notification.permission === "granted");
+            pushBtn.style.display = "flex";
+            if (granted) {
+                pushBtn.innerHTML = '<i class="fas fa-check-circle" style="color:#059669;"></i> Phone Push Report Alerts Enabled';
+                pushBtn.style.background = "#ecfdf5"; pushBtn.style.color = "#065f46"; pushBtn.style.borderColor = "#86efac";
+            } else {
+                pushBtn.innerHTML = '<i class="fas fa-bell"></i> Tick / Tap to Enable Phone Push Alerts for Reports';
+                pushBtn.style.background = "#eff6ff"; pushBtn.style.color = "var(--primary)"; pushBtn.style.borderColor = "#bfdbfe";
+            }
         }
 
         if (typeof renderBookingSuccessWaConsentCard === "function") {
@@ -6861,3 +6880,53 @@ calculateFinalBill = function () {
     syncBkStage4TrustLine();
     return r;
 };
+
+
+// =======================================================
+// FIX #2 & #4: PUSH CHECKBOX BESIDE WHATSAPP + LIVE 4PM SYNC
+// =======================================================
+(function initBhvPushAndCutoffSync() {
+    function syncAll4PmUI() {
+        if (typeof syncStep4After4PmWarning === "function") syncStep4After4PmWarning();
+        if (typeof renderCartPreparationGuide === "function") renderCartPreparationGuide();
+        if (typeof syncBkStage4TrustLine === "function") syncBkStage4TrustLine();
+    }
+    if (typeof window.removeFromCart === "function" && !window.removeFromCart.__bhv4pmWrap) {
+        const origRm = window.removeFromCart;
+        window.removeFromCart = function () { const r = origRm.apply(this, arguments); setTimeout(syncAll4PmUI, 30); return r; };
+        window.removeFromCart.__bhv4pmWrap = true;
+    }
+    function mountPushConsentBesideWhatsApp() {
+        const waBox = document.getElementById("waV7AConsentBox");
+        if (!waBox || document.getElementById("bkPushConsentBox")) return;
+        const box = document.createElement("label");
+        box.id = "bkPushConsentBox";
+        box.className = "bk-push-consent-box";
+        const granted = (typeof Notification !== "undefined" && Notification.permission === "granted");
+        const postEl = document.getElementById("postLoginNotifToggle");
+        const checked = granted || (postEl ? postEl.checked : true);
+        box.innerHTML = `<input type="checkbox" id="bkPushConsentCb" ${checked ? "checked" : ""}>
+            <div>
+                <div style="font-weight:800;"><i class="fas fa-bell" style="color:#d97706;"></i> Instant Phone Push Notifications</div>
+                <div id="bkPushConsentStatus" class="bk-push-consent-sub">${granted ? "Active — Instant sample & report alerts enabled on this device." : "Tick to get instant browser/app alerts when your report is ready."}</div>
+            </div>`;
+        waBox.insertAdjacentElement("afterend", box);
+        const cb = document.getElementById("bkPushConsentCb");
+        const st = document.getElementById("bkPushConsentStatus");
+        if (cb) {
+            cb.addEventListener("change", async () => {
+                if (postEl) postEl.checked = cb.checked;
+                if (cb.checked && typeof window.bhavyaEnablePushNotifications === "function") {
+                    try { await window.bhavyaEnablePushNotifications(false); } catch (e) {}
+                }
+                const nowGranted = (typeof Notification !== "undefined" && Notification.permission === "granted");
+                if (st) st.textContent = nowGranted
+                    ? "Active — Instant sample & report alerts enabled on this device."
+                    : (cb.checked ? "Permission requested — tap Allow in browser popup to activate." : "Turned off for this booking.");
+            });
+        }
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { mountPushConsentBesideWhatsApp(); syncAll4PmUI(); });
+    else { mountPushConsentBesideWhatsApp(); syncAll4PmUI(); }
+    setTimeout(() => { mountPushConsentBesideWhatsApp(); syncAll4PmUI(); }, 900);
+})();
