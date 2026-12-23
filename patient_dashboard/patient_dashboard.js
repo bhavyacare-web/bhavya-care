@@ -2333,11 +2333,17 @@ function startRealtimeDashboard(user) {
         });
         history.sort((a, b) => b.ts - a.ts);
 
+        if (history.length === 0 && Array.isArray(globalBookingsData)) {
+            globalBookingsData.forEach(bk => {
+                const wu = Number(bk.wallet_used || 0);
+                if (wu > 0) history.push({ type: "debit", amount: wu, description: "Wallet used on Booking #" + (bk.order_id || ""), date: bk.date || "-", ts: bk.timestamp || 0 });
+            });
+            history.sort((a, b) => b.ts - a.ts);
+        }
         if (history.length === 0) {
             container.innerHTML = `<div style="text-align: center; padding: 36px; color: #94a3b8; font-weight:600;"><i class="fas fa-receipt" style="font-size: 32px; margin-bottom: 10px;"></i><p>No wallet transactions yet.</p></div>`;
             return;
         }
-
         container.innerHTML = history.map(txn => {
             const isCredit = String(txn.type).toLowerCase() === "credit";
             const color = isCredit ? "#10b981" : "#ef4444";
@@ -2347,7 +2353,7 @@ function startRealtimeDashboard(user) {
                         <div style="font-weight:800; color:${color}; font-size:15.5px;">${sign}₹${txn.amount}</div>
                     </div>`;
         }).join("");
-    });
+    }, (err) => console.warn("Wallet history listener:", err && err.message));
 
     unsubBookingsUid = db.collection("bookings").where("uid", "==", user.uid).onSnapshot((snap) => {
         bookingsByUidMap.clear();
