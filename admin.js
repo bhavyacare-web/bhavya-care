@@ -10069,7 +10069,7 @@ window.closeMobFilterSheet = function () {
 
 
 // =======================================================
-// FIX #5: COMPLETE BOOKING PROFILE EDITOR (LABS, DATE/TIME, MODE, ADDRESS)
+// FIX #5: COMPLETE BOOKING PROFILE EDITOR (REAL GOOGLE SHEET LABS + SAFE DIFF)
 // =======================================================
 function epBuildStandardTimeSlots(currentVal) {
     const slots = [];
@@ -10084,21 +10084,54 @@ function epBuildStandardTimeSlots(currentVal) {
     return slots;
 }
 
-function epCollectAllKnownLabs(order) {
-    const set = new Map();
-    const addRaw = (raw) => {
-        String(raw || "").split(",").map(s => s.trim()).filter(Boolean).forEach(lbl => {
-            const k = lbl.toLowerCase();
-            if (!set.has(k)) set.set(k, lbl);
-        });
-    };
-    ["VED DIAGNOSTICS (Sponsored)", "WDPL DIAGNOSTICS (NABL/NABH)", "CRL DIAGNOSTICS (NABL)", "MEDCOM PATH LAB (NABL)"].forEach(addRaw);
-    const cat = (typeof liveServicesCatalog !== "undefined" && Array.isArray(liveServicesCatalog)) ? liveServicesCatalog
-        : ((typeof allServices !== "undefined" && Array.isArray(allServices)) ? allServices : []);
-    cat.forEach(s => addRaw(s && s.labs));
-    if (order && Array.isArray(order.cart_items)) order.cart_items.forEach(it => addRaw(it && (it.selected_lab_name || it.lab_name)));
-    if (order && order.lab_id) addRaw(order.lab_id);
-    return Array.from(set.values());
+function epSplitLabList(rawStr) {
+    const seen = new Set(), out = [];
+    String(rawStr || "").split(",").map(s => s.trim()).filter(Boolean).forEach(lbl => {
+        const k = lbl.toLowerCase();
+        if (!seen.has(k)) { seen.add(k); out.push(lbl); }
+    });
+    return out;
+}
+
+function epGetSheetCatalog() {
+    if (typeof allCatalogServices !== "undefined" && Array.isArray(allCatalogServices)) return allCatalogServices;
+    try {
+        const cached = JSON.parse(localStorage.getItem("bhavya_services_cache") || "[]");
+        if (Array.isArray(cached)) return cached;
+    } catch (e) {}
+    return [];
+}
+
+function epFindSheetServiceForItem(item) {
+    const cat = epGetSheetCatalog();
+    if (!item || !cat.length) return null;
+    const rawId = String(item.service_id || "").trim().toUpperCase();
+    const baseId = rawId.replace(/^SURP-/i, "");
+    if (rawId) {
+        const byId = cat.find(s => String(s?.service_id || "").trim().toUpperCase() === rawId)
+            || cat.find(s => String(s?.service_id || "").trim().toUpperCase() === baseId);
+        if (byId) return byId;
+    }
+    const nm = String(item.service_name || item.test_name || "").replace(/^🎁\s*Surprise:\s*/i, "").trim().toLowerCase();
+    if (nm) return cat.find(s => String(s?.service_name || "").trim().toLowerCase() === nm) || null;
+    return null;
+}
+
+function epGetLabsForOrderItem(item, fallbackOrderLab) {
+    const sid = String(item?.service_id || "").trim().toUpperCase();
+    if (sid === "VIP-FREE-002") return { labs: ["Bhavya Diagnostics (ECG + PFT + 50+ BCA)"], fromSheet: true };
+    const svc = epFindSheetServiceForItem(item);
+    let sheetLabs = epSplitLabList((svc && svc.labs) || (item && item.labs) || "");
+    const fromSheet = sheetLabs.length > 0;
+    if (!fromSheet) {
+        const allSet = new Map();
+        epGetSheetCatalog().forEach(s => epSplitLabList(s && s.labs).forEach(l => { if (!allSet.has(l.toLowerCase())) allSet.set(l.toLowerCase(), l); }));
+        sheetLabs = Array.from(allSet.values());
+    }
+    const curLab = String(item?.selected_lab_name || item?.lab_name || fallbackOrderLab || "").trim();
+    if (curLab && !sheetLabs.some(l => l.toLowerCase() === curLab.toLowerCase())) sheetLabs = [curLab, ...sheetLabs];
+    if (!sheetLabs.length) sheetLabs = ["Bhavya Diagnostics (NABL)"];
+    return { labs: sheetLabs, fromSheet };
 }
 
 function epToLabId(rawLabel) {
@@ -10109,10 +10142,8 @@ function epToLabId(rawLabel) {
 window.onEpBulkLabChange = function (val) {
     if (!val) return;
     document.querySelectorAll(".ep-item-lab-sel").forEach(sel => {
-        if (!Array.from(sel.options).some(o => o.value === val)) {
-            const opt = document.createElement("option"); opt.value = val; opt.textContent = val; sel.appendChild(opt);
-        }
-        sel.value = val;
+        const match = Array.from(sel.options).find(o => o.value.toLowerCase() === val.toLowerCase());
+        if (match) sel.value = match.value;
     });
 };
 
@@ -10139,28 +10170,43 @@ function populateAdminFullBookingProfileFields(b) {
     setV("epCityInput", b.city);
     setV("epPincodeInput", b.pincode);
 
-    const labs = epCollectAllKnownLabs(b);
-    const bulkSel = document.getElementById("epBulkLabSelect");
-    if (bulkSel) {
-        bulkSel.innerHTML = `<option value="">Apply 1 Lab to All Tests...</option>` + labs.map(l => `<option value="${escapeHtml(l)}">${escapeHtml(l)}</option>`).join("");
-    }
-    const listEl = document.getElementById("epTestLabsList");
-    if (listEl) {
+    const renderLabsUI = () => {
+        const listEl = document.getElementById("epTestLabsList");
+        const bulkSel = document.getElementById("epBulkLabSelect");
+        if (!listEl) return;
         const items = Array.isArray(b.cart_items) ? b.cart_items : [];
+        const bulkMap = new Map();
         if (items.length === 0) {
-            listEl.innerHTML = `<select id="epFallbackLabSel" class="full-input" style="background:#fff; margin-top:0;">${labs.map(l => `<option value="${escapeHtml(l)}" ${l === b.lab_id ? "selected" : ""}>${escapeHtml(l)}</option>`).join("")}</select>`;
+            const allLabs = epGetLabsForOrderItem({}, b.lab_id).labs;
+            allLabs.forEach(l => bulkMap.set(l.toLowerCase(), l));
+            listEl.innerHTML = `<select id="epFallbackLabSel" class="full-input" style="background:#fff; margin-top:0;">${allLabs.map(l => `<option value="${escapeHtml(l)}" ${l === b.lab_id ? "selected" : ""}>${escapeHtml(l)}</option>`).join("")}</select>`;
         } else {
             listEl.innerHTML = items.map((it, idx) => {
+                const info = epGetLabsForOrderItem(it, b.lab_id);
+                info.labs.forEach(l => { if (!bulkMap.has(l.toLowerCase())) bulkMap.set(l.toLowerCase(), l); });
                 const curLab = String(it.selected_lab_name || it.lab_name || b.lab_id || "").trim();
-                const opts = labs.includes(curLab) || !curLab ? labs : [curLab, ...labs];
+                const tag = info.fromSheet
+                    ? `<span style="font-size:10px;font-weight:700;color:#047857;background:#ecfdf5;border:1px solid #a7f3d0;padding:1px 6px;border-radius:999px;">Sheet Labs (${info.labs.length})</span>`
+                    : `<span style="font-size:10px;font-weight:700;color:#92400e;background:#fffbeb;border:1px solid #fde68a;padding:1px 6px;border-radius:999px;">All Catalog Labs</span>`;
                 return `<div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:6px 8px;">
-                    <div style="font-size:11.5px; font-weight:800; color:#0f172a; margin-bottom:4px;">${escapeHtml(it.service_name || it.test_name || ("Test #" + (idx + 1)))}</div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
+                        <span style="font-size:11.5px; font-weight:800; color:#0f172a;">${escapeHtml(it.service_name || it.test_name || ("Test #" + (idx + 1)))}</span>${tag}
+                    </div>
                     <select class="full-input ep-item-lab-sel" data-idx="${idx}" style="margin-top:0; padding:6px 8px; font-size:12px; background:#f8fafc;">
-                        ${opts.map(l => `<option value="${escapeHtml(l)}" ${l === curLab ? "selected" : ""}>${escapeHtml(l)}</option>`).join("")}
+                        ${info.labs.map(l => `<option value="${escapeHtml(l)}" ${l.toLowerCase() === curLab.toLowerCase() ? "selected" : ""}>${escapeHtml(l)}</option>`).join("")}
                     </select>
                 </div>`;
             }).join("");
         }
+        if (bulkSel) {
+            const bLabs = Array.from(bulkMap.values());
+            bulkSel.innerHTML = `<option value="">Apply 1 Lab to Eligible Tests...</option>` + bLabs.map(l => `<option value="${escapeHtml(l)}">${escapeHtml(l)}</option>`).join("");
+        }
+    };
+
+    renderLabsUI();
+    if (epGetSheetCatalog().length === 0 && typeof loadSheetRulesAndCatalog === "function") {
+        loadSheetRulesAndCatalog(false).then(() => renderLabsUI()).catch(() => {});
     }
 }
 
@@ -10177,36 +10223,41 @@ function applyAdminFullBookingProfilePayload(order, payload) {
     const pin = String(document.getElementById("epPincodeInput")?.value || "").trim();
 
     if (cDate && !/^\d{4}-\d{2}-\d{2}$/.test(cDate)) return "Please enter a valid Collection Date.";
-    if (cDate) payload.collection_date = cDate;
-    if (cTime) payload.collection_time = cTime;
+    if (cDate && cDate !== String(order.collection_date || "")) payload.collection_date = cDate;
+    if (cTime && cTime !== String(order.collection_time || "")) payload.collection_time = cTime;
     const effDate = cDate || order.collection_date || "";
     const effTime = cTime || order.collection_time || "";
-    if (effDate || effTime) payload.slot = `${effDate} ${effTime}`.trim();
-    if (cMode === "home" || cMode === "center") payload.fulfillment = cMode;
-    payload.address = addr;
-    payload.area = area;
-    payload.city = city;
-    payload.pincode = pin;
+    const nextSlot = `${effDate} ${effTime}`.trim();
+    if (nextSlot && nextSlot !== String(order.slot || "").trim()) payload.slot = nextSlot;
+
+    const prevMode = String(order.fulfillment || "home").toLowerCase().includes("cent") ? "center" : "home";
+    if ((cMode === "home" || cMode === "center") && cMode !== prevMode) payload.fulfillment = cMode;
+    if (addr !== String(order.address || "").trim()) payload.address = addr;
+    if (area !== String(order.area || "").trim()) payload.area = area;
+    if (city !== String(order.city || "").trim()) payload.city = city;
+    if (pin !== String(order.pincode || "").trim()) payload.pincode = pin;
 
     const items = Array.isArray(order.cart_items) ? order.cart_items : [];
     const sels = Array.from(document.querySelectorAll(".ep-item-lab-sel"));
     if (items.length > 0 && sels.length === items.length) {
+        let anyLabChanged = false;
         const nextItems = items.map((it, idx) => {
-            const chosen = String(sels[idx].value || it.selected_lab_name || "").trim();
-            return Object.assign({}, it, {
-                selected_lab_name: chosen,
-                selected_lab_id: epToLabId(chosen)
-            });
+            const prevName = String(it.selected_lab_name || it.lab_name || "").trim();
+            const chosen = String(sels[idx].value || prevName).trim();
+            if (chosen !== prevName) anyLabChanged = true;
+            return Object.assign({}, it, { selected_lab_name: chosen, selected_lab_id: epToLabId(chosen) });
         });
-        payload.cart_items = nextItems;
-        const uniqLabs = [...new Set(nextItems.map(i => i.selected_lab_name).filter(Boolean))];
-        if (uniqLabs.length > 0) payload.lab_id = uniqLabs.join(", ");
+        if (anyLabChanged) {
+            payload.cart_items = nextItems;
+            const uniqLabs = [...new Set(nextItems.map(i => i.selected_lab_name).filter(Boolean))];
+            if (uniqLabs.length > 0) payload.lab_id = uniqLabs.join(", ");
+        }
     } else {
         const fb = document.getElementById("epFallbackLabSel");
-        if (fb && fb.value) payload.lab_id = fb.value;
+        if (fb && fb.value && fb.value !== String(order.lab_id || "")) payload.lab_id = fb.value;
     }
 
-    if (order.lab_slots && typeof order.lab_slots === "object") {
+    if ((payload.collection_date || payload.collection_time) && order.lab_slots && typeof order.lab_slots === "object") {
         const nextSlots = {};
         Object.entries(order.lab_slots).forEach(([k, v]) => {
             if (k === "VIP_ECG_PFT_CENTRE") nextSlots[k] = v;
