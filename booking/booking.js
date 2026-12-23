@@ -5346,9 +5346,12 @@ function v8mReview(camp,centre) {
     if (revWaBox && revWaCb) {
         const mainWaCb = document.getElementById("waV7AConsent");
         const curUser = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
-        const phoneMatch = !!(curUser && curUser.phoneNumber && typeof waV7APhone === "function" && waV7APhone(bookingData.mobile) === waV7APhone(curUser.phoneNumber));
+        const d10 = v => String(v || "").replace(/\D/g, "").slice(-10);
+        const authMob = d10(curUser && curUser.phoneNumber);
+        const bookMob = d10((typeof bookingData === "object" && bookingData && bookingData.mobile) || document.getElementById("mobileInput")?.value || document.getElementById("otpMobileInput")?.value || authMob);
+        const phoneMatch = !!(authMob && authMob.length === 10 && (!bookMob || bookMob === authMob));
         const alreadyTicked = !!(mainWaCb && mainWaCb.checked === true);
-        const isStopped = !!(mainWaCb && mainWaCb.disabled === true);
+        const isStopped = !!(mainWaCb && mainWaCb.disabled === true && !alreadyTicked && typeof waV7AState === "object" && waV7AState && waV7AState.ready);
         const showRevWa = phoneMatch && !alreadyTicked && !isStopped;
         revWaBox.style.display = showRevWa ? "block" : "none";
         revWaCb.checked = false;
