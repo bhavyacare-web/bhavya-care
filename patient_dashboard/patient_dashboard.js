@@ -3476,7 +3476,10 @@ function renderBookingCards(bookings) {
                         <div class="bk-pro-lab-row">${labBadgesHtml}</div>
                     </div>
                     <div class="bk-pro-st-col">
-                        <span class="status-badge ${badgeClass}">${statusText}</span>
+                        <div class="bk-pro-st-row">
+                            <span class="status-badge ${badgeClass}">${statusText}</span>
+                            ${(statusKey === "confirmed" && !payUp.startsWith("PAID") && Number(bk.final_payable || 0) > 0 && (bk.m5Eligible || bk.m5Lock)) ? `<button type="button" class="pd-tr-paynow-btn" onclick="event.stopPropagation(); focusOrderPayBox('${safeOrderIdEsc}')"><i class="fas fa-bolt"></i> Pay Now</button>` : ""}
+                        </div>
                         <span class="bk-pro-date">${escapeHtml(bk.date || "")}</span>
                     </div>
                 </div>
@@ -3507,7 +3510,7 @@ function renderBookingCards(bookings) {
                 </div>
             </div>
 
-            ${m5Html ? `<div style="padding:0 13px 10px; background:#f8fafc;">${m5Html}</div>` : ""}
+            ${m5Html ? `<div class="bk-pro-m5-outer">${m5Html}</div>` : ""}
 
             <div class="bk-pro-details">
                 ${clubbedBadge}${cancelReasonNote}${revertedNote}
@@ -3549,6 +3552,7 @@ function renderBookingCards(bookings) {
                         <span>₹${Number(bk.final_payable || 0).toLocaleString("en-IN")}</span>
                     </div>
                     ${v8mBalance(payStatus, bk.final_payable, bk.m5Lock)}
+                    ${m5Html ? `<div class="bk-pro-m5-inner">${m5Html}</div>` : ""}
                 </div>
 
                 <div class="bk-actions-area">
@@ -5345,16 +5349,19 @@ function renderTopRecentBookingsCards() {
     box.style.display = "block";
 }
 
+window.focusOrderPayBox = function (orderId) {
+    const boxes = Array.from(document.querySelectorAll('[data-m5="' + orderId + '"]'));
+    const target = boxes.find(el => el.offsetParent !== null) || boxes[0];
+    if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+        target.classList.add("bk-m5-pulse");
+        setTimeout(() => target.classList.remove("bk-m5-pulse"), 2800);
+    }
+};
+
 window.triggerRecentBookingPayNow = function (orderId) {
     jumpToMainBookingCard(orderId);
-    setTimeout(() => {
-        const payBox = document.querySelector('[data-m5="' + orderId + '"]');
-        if (payBox) {
-            payBox.scrollIntoView({ behavior: "smooth", block: "center" });
-            payBox.classList.add("bk-m5-pulse");
-            setTimeout(() => payBox.classList.remove("bk-m5-pulse"), 2800);
-        }
-    }, 260);
+    setTimeout(() => focusOrderPayBox(orderId), 260);
 };
 
 window.jumpToMainBookingCard = function (orderId) {
