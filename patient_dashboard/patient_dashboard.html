@@ -1118,6 +1118,51 @@
 .pd-wa-btn:disabled { opacity:0.6; cursor:not-allowed; }
 </style>
 
+
+<style id="bhvPatientDashV3">
+#floatingCartBtn, .dash-mobile-lang-strip { display:none !important; }
+.pd-mob-lang-chip {
+  height:32px; min-width:34px; padding:0 8px; border-radius:9px;
+  border:1px solid #bfdbfe; background:#eff6ff; color:#0759b8;
+  font-size:11.5px; font-weight:850; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;
+}
+.dash-bottom-cart-bar {
+  position:fixed; left:10px; right:10px; bottom:calc(68px + env(safe-area-inset-bottom));
+  z-index:960; background:linear-gradient(135deg, #047857 0%, #059669 100%);
+  color:#ffffff; border-radius:13px; padding:11px 14px;
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  box-shadow:0 8px 24px rgba(4,120,87,0.34); cursor:pointer;
+  border:1px solid rgba(255,255,255,0.2);
+}
+.dbc-left { display:flex; align-items:center; gap:9px; min-width:0; }
+.dbc-ico { width:30px; height:30px; border-radius:8px; background:rgba(255,255,255,0.18); display:inline-flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0; }
+.dbc-summary { font-size:13.5px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums; }
+.dbc-action { font-size:12.5px; font-weight:850; background:#ffffff; color:#047857; padding:6px 11px; border-radius:9px; white-space:nowrap; flex-shrink:0; display:inline-flex; align-items:center; gap:5px; }
+@media (min-width: 769px) { .dash-bottom-cart-bar { left:auto; right:22px; bottom:20px; min-width:320px; max-width:420px; } }
+@media (max-width: 768px) { body.has-dash-cart-bar .main-content { padding-bottom:138px !important; } }
+.pd-lab-group { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
+.pd-lab-item { display:inline-flex; align-items:center; flex-wrap:wrap; gap:4px; background:#f1f5f9; border:1px solid #dbe5f0; border-radius:999px; padding:2.5px 8px; font-size:11px; font-weight:700; color:#1e293b; }
+.pd-lab-item.mini { padding:1.5px 6px; font-size:10.5px; background:#ffffff; }
+.pd-lab-tag { font-size:9px; font-weight:850; padding:1.5px 6px; border-radius:999px; text-transform:uppercase; letter-spacing:0.15px; line-height:1.25; }
+.pd-lab-tag.nabl { background:#dcfce7; color:#166534; border:1px solid #86efac; }
+.pd-lab-tag.sponsored { background:#fef3c7; color:#92400e; border:1px solid #fde68a; }
+.pd-lab-tag.certified { background:#e0f2fe; color:#075985; border:1px solid #bae6fd; }
+.bk-test-lab-line { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-top:3px; font-size:10.5px; color:#475569; font-weight:700; }
+.pd-tr-amt-wrap { display:inline-flex; align-items:center; gap:5px; flex-shrink:0; }
+.pd-tr-pay-pill { font-size:9px; font-weight:850; padding:1.5px 6px; border-radius:999px; text-transform:uppercase; letter-spacing:0.2px; }
+.pd-tr-pay-pill.paid { background:#dcfce7; color:#166534; border:1px solid #86efac; }
+.pd-tr-pay-pill.due { background:#fee2e2; color:#991b1b; border:1px solid #fecaca; }
+.pd-tr-pay-pill.rev { background:#fef3c7; color:#92400e; border:1px solid #fde68a; }
+.pd-tr-paynow-btn { font-size:10px; font-weight:850; padding:2.5px 8px; border-radius:999px; border:none; background:#059669; color:#ffffff; cursor:pointer; display:inline-flex; align-items:center; gap:3px; text-transform:uppercase; box-shadow:0 2px 6px rgba(5,150,105,0.28); line-height:1.25; }
+.pd-tr-paynow-btn:hover, .pd-tr-paynow-btn:active { background:#047857; }
+.pd-tr-r3 { flex-wrap:wrap; row-gap:4px; }
+.pd-tr-meta-wrap { display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0; flex:1; }
+.pd-tr-slot-txt { font-size:10.5px; color:#475569; font-weight:600; }
+.bk-m5-pulse { animation: bhvM5Pulse 1.4s ease 2; border-radius:10px; }
+@keyframes bhvM5Pulse { 0%, 100% { box-shadow:0 0 0 0 rgba(5,150,105,0); } 50% { box-shadow:0 0 0 4px rgba(5,150,105,0.35); } }
+</style>
+
 </head>
 <body>
 
@@ -1236,6 +1281,15 @@
         <span id="globalCartBadge">0</span>
     </div>
 
+    <!-- BOTTOM STICKY CART BAR (SHOWN ONLY WHEN 1+ ITEMS IN CART) -->
+    <div id="dashBottomCartBar" class="dash-bottom-cart-bar" style="display:none;" onclick="goToGlobalCart()" role="button" tabindex="0" aria-label="Proceed to Cart" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goToGlobalCart();}">
+        <div class="dbc-left">
+            <span class="dbc-ico"><i class="fas fa-shopping-cart"></i></span>
+            <span class="dbc-summary" id="dashBottomCartText">0 Items &bull; ₹0</span>
+        </div>
+        <div class="dbc-action">Proceed to Cart <i class="fas fa-arrow-right"></i></div>
+    </div>
+
     <main class="main-content">
 
         <!-- SINGLE-LINE DESIGNER MOBILE HEADER (WITH NOTIFICATION BELL) -->
@@ -1245,6 +1299,7 @@
                 <h2 class="brand-designer-title">Bhavya <span>Diagnostics</span></h2>
             </a>
             <div class="header-right-cluster">
+                <button type="button" id="mobileHeaderLangBtn" class="pd-mob-lang-chip dash-lang-btn-mini notranslate" onclick="bhavyaToggleLanguage()" title="Switch Language (English / Hindi)" aria-label="Switch Language">हिं</button>
                 <button type="button" id="mobileNotifBellBtn" class="btn-notif-bell" onclick="openNotificationsModal()" title="Recent Notifications" aria-label="Recent Notifications">
                     <i class="fas fa-bell"></i>
                     <span id="mobileNotifBadge" class="notif-bell-badge">0</span>
@@ -1383,6 +1438,22 @@
                 </button>
             </div>
 
+            <div class="compact-cards-row">
+                <div class="compact-card card-wallet" onclick="switchTab('wallet')" style="cursor: pointer;">
+                    <i class="fas fa-wallet cc-icon"></i>
+                    <div class="cc-title">Wallet Balance <i class="fas fa-arrow-right" style="opacity:0.85;"></i></div>
+                    <div class="cc-value">₹<span id="walletBal">0.00</span></div>
+                    <button id="btn-withdraw" class="cc-action" style="display: inline-flex; align-items: center; gap: 5px;" onclick="event.stopPropagation(); window.location.href='../withdraw.html'"><i class="fas fa-university"></i> Withdraw / KYC</button>
+                </div>
+
+                <div class="compact-card card-vip" onclick="handleVipCardClick()">
+                    <i class="fas fa-crown cc-icon"></i>
+                    <div class="cc-title">Current Plan <i class="fas fa-arrow-right" style="opacity:0.8;"></i></div>
+                    <div class="cc-value" id="vipStatus" style="font-size: 19px;">BASIC</div>
+                    <button class="cc-action" id="btn-vip-action" style="display: none;" onclick="event.stopPropagation(); try{sessionStorage.removeItem('bhavya_vip_camp_mode');}catch(e){} window.location.href='../vip/vip_member.html'">Upgrade Now</button>
+                </div>
+            </div>
+
             <!-- ADD/EDIT MEMBER & ADD/EDIT ADDRESS BUTTONS -->
             <div class="fam-addr-dual-btns">
                 <button type="button" class="fa-dual-btn members" onclick="openDashManagerSection('members')">
@@ -1449,21 +1520,7 @@
                 </div>
             </div>
 
-            <div class="compact-cards-row">
-                <div class="compact-card card-wallet" onclick="switchTab('wallet')" style="cursor: pointer;">
-                    <i class="fas fa-wallet cc-icon"></i>
-                    <div class="cc-title">Wallet Balance <i class="fas fa-arrow-right" style="opacity:0.85;"></i></div>
-                    <div class="cc-value">₹<span id="walletBal">0.00</span></div>
-                    <button id="btn-withdraw" class="cc-action" style="display: inline-flex; align-items: center; gap: 5px;" onclick="event.stopPropagation(); window.location.href='../withdraw.html'"><i class="fas fa-university"></i> Withdraw / KYC</button>
-                </div>
-
-                <div class="compact-card card-vip" onclick="handleVipCardClick()">
-                    <i class="fas fa-crown cc-icon"></i>
-                    <div class="cc-title">Current Plan <i class="fas fa-arrow-right" style="opacity:0.8;"></i></div>
-                    <div class="cc-value" id="vipStatus" style="font-size: 19px;">BASIC</div>
-                    <button class="cc-action" id="btn-vip-action" style="display: none;" onclick="event.stopPropagation(); try{sessionStorage.removeItem('bhavya_vip_camp_mode');}catch(e){} window.location.href='../vip/vip_member.html'">Upgrade Now</button>
-                </div>
-            </div>
+            
 
             <div class="data-box" style="background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%); padding: 14px 16px; border-color: #bfdbfe; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
                 <div>
@@ -1477,7 +1534,7 @@
                 </div>
             </div>
 
-            <div class="data-box">
+            <div class="data-box" id="legacyBottomRecentBox" style="display:none !important;">
                 <div class="section-title">
                     <span>Recent Bookings &amp; Updates</span>
                     <span style="font-size:12px; color:var(--primary); cursor:pointer; font-weight:700;" onclick="switchTab('tickets')">Support History <i class="fas fa-chevron-right"></i></span>
@@ -2134,7 +2191,7 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="../custom-alert.js"></script>
     <script src="../bhavya-utils.js"></script>
-    <script src="patient_dashboard.js?v=10"></script>
+    <script src="patient_dashboard.js?v=11"></script>
 
     <!-- DASHBOARD MENU SYNC, DOB/DIRECT AGE (YRS/MOS/DAYS) & BELL HELPERS -->
     <script>
@@ -2331,6 +2388,9 @@
             const isHindi = document.cookie.includes("googtrans=") && decodeURIComponent(document.cookie).includes("/hi");
             document.querySelectorAll(".dash-lang-btn").forEach((btn) => {
                 btn.innerText = isHindi ? "🇬🇧 English" : "🇮🇳 हिंदी";
+            });
+            document.querySelectorAll(".dash-lang-btn-mini").forEach((btn) => {
+                btn.innerText = isHindi ? "EN" : "हिं";
             });
 
             const curScale = localStorage.getItem("bhavya_font_scale") || "normal";

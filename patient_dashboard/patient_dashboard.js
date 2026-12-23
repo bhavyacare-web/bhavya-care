@@ -805,19 +805,38 @@ function openNotificationsModal() {
     refreshDashNotificationBellVisibility();
 }
 
+function computeDashCartTotal(items) {
+    if (!Array.isArray(items) || items.length === 0) return 0;
+    return items.reduce((sum, it) => {
+        if (!it || typeof it !== "object") return sum;
+        const sid = String(it.service_id || "").toUpperCase();
+        if (typeof isVipFreeServiceId === "function" && isVipFreeServiceId(sid)) return sum;
+        if (it.is_duplicate_covered) return sum;
+        const p = Number(it.price ?? it.basic_price ?? it.service_price ?? 0);
+        const q = Math.max(1, Number(it.qty || 1));
+        return sum + (Number.isFinite(p) && p > 0 ? p * q : 0);
+    }, 0);
+}
+
 function updateGlobalCartBadge() {
     try {
         dashPageCart = JSON.parse(localStorage.getItem("bhavyaCart")) || [];
-        let totalItems = dashPageCart.length;
-        let badge = document.getElementById("globalCartBadge");
-        if (badge) {
+        if (!Array.isArray(dashPageCart)) dashPageCart = [];
+        const totalItems = dashPageCart.length;
+        const totalAmt = Math.round(computeDashCartTotal(dashPageCart));
+        const badge = document.getElementById("globalCartBadge");
+        if (badge) { badge.innerText = String(totalItems); badge.style.display = totalItems > 0 ? "flex" : "none"; }
+        const bar = document.getElementById("dashBottomCartBar");
+        const txt = document.getElementById("dashBottomCartText");
+        if (bar) {
             if (totalItems > 0) {
-                badge.innerText = totalItems;
-                badge.style.display = "flex";
+                if (txt) txt.innerHTML = (totalItems === 1 ? "1 Item" : (totalItems + " Items")) + " &bull; ₹" + totalAmt.toLocaleString("en-IN");
+                bar.style.display = "flex";
             } else {
-                badge.style.display = "none";
+                bar.style.display = "none";
             }
         }
+        if (document.body) document.body.classList.toggle("has-dash-cart-bar", totalItems > 0);
     } catch (e) {}
 }
 
@@ -3272,8 +3291,10 @@ function renderBookingCards(bookings) {
                   } else if (isObj && item.price !== undefined) {
                       priceHtml = `<span class="bk-test-price">₹${(Number(item.price) * qtyNum).toLocaleString("en-IN")}</span>`;
                   }
+                  const itemLabRaw = isObj ? (item.selected_lab_name || item.lab_name || "") : "";
+                  const itemLabHtml = itemLabRaw ? `<div class="bk-test-lab-line">${buildDashLabBadgesHtml(itemLabRaw, true)}</div>` : "";
                   return `<div class="bk-test-row">
-                            <div class="bk-test-name-wrap"><strong>${escapeHtml(tName)}${qtyStr}</strong>${tagHtml}</div>
+                            <div class="bk-test-name-wrap"><strong>${escapeHtml(tName)}${qtyStr}</strong>${itemLabHtml}${tagHtml}</div>
                             ${priceHtml}
                           </div>`;
               }).join("") + `</div>`
@@ -3435,7 +3456,7 @@ function renderBookingCards(bookings) {
 
         const cardDomKey = sanitizeOrderDomKey(bk.order_id);
         const cardPdfs = parseReportUrls(bk.report_pdf);
-        const labChipInfo = formatDashLabChip(bk.lab_id);
+        const labBadgesHtml = buildDashLabBadgesHtml(bk.lab_id, false);
         const shortTestsTxt = bhvDashShortTestsLine(items);
         const payUp = String(payStatus || "DUE").toUpperCase();
         const payCls = payUp.startsWith("PAID") ? "paid" : (payUp === "REVIEW" ? "rev" : "due");
@@ -3452,9 +3473,7 @@ function renderBookingCards(bookings) {
                 <div class="bk-pro-h1">
                     <div class="bk-pro-id-col">
                         <div class="bk-pro-order notranslate">#${safeOrderIdEsc} ${sourceTagHtml}</div>
-                        <div class="bk-pro-lab-row">
-                            <span class="bk-pro-lab ${labChipInfo.isVed ? "is-ved" : ""}"><i class="fas fa-flask"></i> ${escapeHtml(labChipInfo.label)}</span>
-                        </div>
+                        <div class="bk-pro-lab-row">${labBadgesHtml}</div>
                     </div>
                     <div class="bk-pro-st-col">
                         <span class="status-badge ${badgeClass}">${statusText}</span>
@@ -5165,14 +5184,33 @@ function sanitizeDeliveredByName(raw) {
         .trim();
 }
 
-function formatDashLabChip(labDisplay) {
-    const raw = String(labDisplay || "Bhavya Diagnostics").trim();
-    const isVed = /\bved\b|ved[\s_-]*(diag|lab|path|hosp)/i.test(raw);
-    if (isVed) {
-        const clean = raw.replace(/\(\s*nabl[^)]*\)/gi, "").trim() || "Ved Diagnostics";
-        return { isVed: true, label: clean + " • Certified Lab" };
+function parseDashLabEntries(rawLabStr) {
+    const raw = String(rawLabStr || "").trim();
+    if (!raw) return [{ name: "Bhavya Diagnostics", tags: [] }];
+    const parts = raw.split(",").map(p => p.trim()).filter(Boolean);
+    const seen = new Set(), out = [];
+    for (const entry of parts) {
+        const key = entry.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const tags = [...entry.matchAll(/\(([^)]+)\)/g)].map(m => m[1].trim()).filter(Boolean);
+        const cleanName = entry.replace(/\([^)]*\)/g, "").replace(/\s{2,}/g, " ").trim() || entry;
+        out.push({ name: cleanName, tags: tags });
     }
-    return { isVed: false, label: raw || "Bhavya Diagnostics" };
+    return out.length ? out : [{ name: "Bhavya Diagnostics", tags: [] }];
+}
+function classifyDashLabTag(t) {
+    if (/nabl|nabh/i.test(t)) return "nabl";
+    if (/certif|iso|cap/i.test(t)) return "certified";
+    return "sponsored";
+}
+function buildDashLabBadgesHtml(rawLabStr, isMini) {
+    const cls = isMini ? "pd-lab-item mini" : "pd-lab-item";
+    const h = parseDashLabEntries(rawLabStr).map(ent => {
+        const tagsHtml = ent.tags.map(t => `<span class="pd-lab-tag ${classifyDashLabTag(t)}">${escapeHtml(t)}</span>`).join("");
+        return `<span class="${cls}"><i class="fas fa-flask" style="color:var(--primary); font-size:9.5px;"></i><span>${escapeHtml(ent.name)}</span>${tagsHtml}</span>`;
+    }).join("");
+    return `<span class="pd-lab-group">${h}</span>`;
 }
 
 function sanitizeOrderDomKey(orderId) {
@@ -5259,13 +5297,8 @@ function renderTopRecentBookingsCards() {
     const box = document.getElementById("topRecentBookingsBox");
     const listEl = document.getElementById("topRecentBookingsList");
     if (!box || !listEl) return;
-
     const list = Array.isArray(globalBookingsData) ? globalBookingsData.slice(0, 3) : [];
-    if (list.length === 0) {
-        box.style.display = "none";
-        listEl.innerHTML = "";
-        return;
-    }
+    if (list.length === 0) { box.style.display = "none"; listEl.innerHTML = ""; return; }
 
     listEl.innerHTML = list.map(bk => {
         const st = String(bk.status || "pending").toLowerCase();
@@ -5275,32 +5308,54 @@ function renderTopRecentBookingsCards() {
         else if (st.includes("sample")) { stKey = "sample"; stLbl = "Collected"; }
         else if (st.includes("confirm")) { stKey = "confirmed"; stLbl = "Confirmed"; }
 
+        const payUp = String(bk.billLabel || bk.payment_status || "DUE").toUpperCase();
+        const isPaid = payUp.startsWith("PAID");
+        const isRev = payUp === "REVIEW";
+        const payCls = isPaid ? "paid" : (isRev ? "rev" : "due");
+        const payLbl = isPaid ? "PAID" : (isRev ? "REVIEW" : "DUE");
+        const showPayNow = (stKey === "confirmed") && !isPaid && Number(bk.final_payable || 0) > 0 && (bk.m5Eligible || bk.m5Lock);
         const hasPdf = parseReportUrls(bk.report_pdf).length > 0;
         const shortTests = bhvDashShortTestsLine(bk.cart_items);
-        const labInfo = formatDashLabChip(bk.lab_id);
+        const labMini = buildDashLabBadgesHtml(bk.lab_id, true);
         const slotTxt = typeof formatCleanCollectionSlot === "function" ? formatCleanCollectionSlot(bk) : (bk.slot || bk.date || "");
         const safeOrd = escapeHtml(bk.order_id);
 
-        return `<button type="button" class="pd-tr-card st-${stKey}" onclick="jumpToMainBookingCard('${safeOrd}')">
+        return `<div role="button" tabindex="0" class="pd-tr-card st-${stKey}" onclick="jumpToMainBookingCard('${safeOrd}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();jumpToMainBookingCard('${safeOrd}');}">
             <div class="pd-tr-r1">
                 <span class="pd-tr-id notranslate">#${safeOrd}</span>
                 <span class="pd-tr-r1-right">
                     <span class="pd-tr-st st-${stKey}">${stLbl}</span>
+                    ${showPayNow ? `<button type="button" class="pd-tr-paynow-btn" onclick="event.stopPropagation(); triggerRecentBookingPayNow('${safeOrd}')"><i class="fas fa-bolt"></i> Pay Now</button>` : ""}
                     <i class="fas fa-chevron-right" style="font-size:11px; color:#64748b;"></i>
                 </span>
             </div>
             <div class="pd-tr-r2">
                 <span class="pd-tr-tests">${escapeHtml(shortTests)}</span>
-                <span class="pd-tr-amt">₹${Number(bk.final_payable || 0).toLocaleString("en-IN")}</span>
+                <span class="pd-tr-amt-wrap">
+                    <span class="pd-tr-amt">₹${Number(bk.final_payable || 0).toLocaleString("en-IN")}</span>
+                    <span class="pd-tr-pay-pill ${payCls}">${payLbl}</span>
+                </span>
             </div>
             <div class="pd-tr-r3">
-                <span class="pd-tr-meta">${escapeHtml(labInfo.label)} &bull; ${escapeHtml(slotTxt)}</span>
+                <span class="pd-tr-meta-wrap">${labMini}<span class="pd-tr-slot-txt">&bull; ${escapeHtml(slotTxt)}</span></span>
                 ${hasPdf ? '<span class="pd-tr-pdf"><i class="fas fa-file-pdf"></i> PDF Ready</span>' : ""}
             </div>
-        </button>`;
+        </div>`;
     }).join("");
     box.style.display = "block";
 }
+
+window.triggerRecentBookingPayNow = function (orderId) {
+    jumpToMainBookingCard(orderId);
+    setTimeout(() => {
+        const payBox = document.querySelector('[data-m5="' + orderId + '"]');
+        if (payBox) {
+            payBox.scrollIntoView({ behavior: "smooth", block: "center" });
+            payBox.classList.add("bk-m5-pulse");
+            setTimeout(() => payBox.classList.remove("bk-m5-pulse"), 2800);
+        }
+    }, 260);
+};
 
 window.jumpToMainBookingCard = function (orderId) {
     const txtEl = document.getElementById("searchBookingText");
@@ -5433,3 +5488,6 @@ window.toggleDashWhatsAppConsent = async function () {
 };
 
 initDashWhatsAppConsent();
+
+window.addEventListener("storage", e => { if (e && e.key === "bhavyaCart") updateGlobalCartBadge(); });
+window.addEventListener("pageshow", () => { if (typeof updateGlobalCartBadge === "function") updateGlobalCartBadge(); });
