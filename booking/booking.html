@@ -1289,6 +1289,131 @@ button:disabled{cursor:not-allowed}
 }
 </style>
 
+
+<style id="bhvBookingDesignV3">
+/* CLEARER MOBILE STICKY BAR + ATTACHED "YOUR TESTS" DRAWER */
+#cartCheckoutProcess .checkout-container { padding-bottom:148px !important; }
+#bkCheckoutBottomBar.bk-v3-bot-bar {
+  display:flex !important; flex-direction:column !important; align-items:stretch !important;
+  flex-wrap:nowrap !important; gap:0 !important; padding:0 !important;
+  background:#ffffff !important; border-top:1.5px solid #cbd5e1;
+  box-shadow:0 -8px 26px rgba(15,23,42,0.12) !important; z-index:950;
+}
+.bk-bot-tests-drawer { border-bottom:1px solid #dbe5f0; background:#f8fbff; }
+.bk-bot-tests-head {
+  width:100%; border:none; background:transparent; padding:8px 13px;
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  cursor:pointer; text-align:left; font-family:inherit;
+}
+.bk-bt-left { display:flex; align-items:center; gap:7px; min-width:0; flex:1; }
+.bk-bt-badge {
+  background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd;
+  font-size:11px; font-weight:800; padding:2.5px 8px; border-radius:999px;
+  white-space:nowrap; flex-shrink:0; display:inline-flex; align-items:center; gap:4px;
+}
+.bk-bt-preview {
+  font-size:12px; font-weight:700; color:#1e293b;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.bk-bt-arrow {
+  font-size:11px; font-weight:800; color:#0759b8; background:#eff6ff;
+  border:1px solid #bfdbfe; padding:3px 8px; border-radius:7px;
+  white-space:nowrap; flex-shrink:0;
+}
+.bk-bot-tests-body {
+  border-top:1px dashed #cbd5e1; background:#ffffff;
+  max-height:36vh; overflow-y:auto; padding:8px 12px 10px;
+}
+.bk-bt-item-card {
+  display:flex; align-items:flex-start; justify-content:space-between; gap:8px;
+  padding:7px 9px; border:1px solid #e2e8f0; border-radius:9px;
+  background:#f8fafc; margin-bottom:6px;
+}
+.bk-bt-item-card:last-child { margin-bottom:0; }
+.bk-bt-item-name { font-size:12.5px; font-weight:800; color:#0f172a; line-height:1.3; }
+.bk-bt-item-meta { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-top:3px; font-size:10.5px; color:#475569; font-weight:700; }
+.bk-bt-item-price { text-align:right; flex-shrink:0; font-size:12.5px; font-weight:900; color:#065f46; white-space:nowrap; }
+.bk-bt-item-price del { display:block; font-size:10px; color:#94a3b8; font-weight:600; }
+.bk-bt-foot-row { display:flex; justify-content:flex-end; margin-top:6px; }
+.bk-bt-edit-btn { border:none; background:#eff6ff; color:#0759b8; font-size:11px; font-weight:800; padding:4px 9px; border-radius:6px; cursor:pointer; }
+
+/* MAIN STICKY ACTION ROW (HIGH-CLARITY MOBILE NEXT BUTTON) */
+.bk-bot-main-row {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding:10px 13px max(11px, env(safe-area-inset-bottom));
+}
+.bk-bot-left { display:flex; flex-direction:column; line-height:1.15; flex-shrink:0; min-width:76px; }
+.bk-bot-total-lbl { font-size:10px; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.3px; }
+.bk-bot-total-val { font-size:21px; font-weight:900; color:#0f172a; letter-spacing:-0.02em; }
+.bk-bot-actions { display:flex; align-items:center; gap:7px; flex:1; justify-content:flex-end; min-width:0; }
+.bk-back-step-btn {
+  background:#f1f5f9 !important; color:#1e293b !important; border:1.5px solid #cbd5e1 !important;
+  padding:0 11px !important; height:46px !important; min-height:46px !important;
+  border-radius:11px !important; font-size:13px !important; font-weight:800 !important;
+  display:inline-flex; align-items:center; justify-content:center; gap:4px;
+  white-space:nowrap; flex-shrink:0; cursor:pointer;
+}
+.bk-next-step-btn, .bk-confirm-step-btn {
+  flex:1; max-width:250px; height:46px !important; min-height:46px !important;
+  padding:0 14px !important; border-radius:12px !important; border:none !important;
+  background:linear-gradient(135deg, #047857 0%, #059669 100%) !important;
+  color:#ffffff !important; font-size:14.5px !important; font-weight:850 !important;
+  letter-spacing:0.15px; text-shadow:0 1px 1px rgba(0,0,0,0.16);
+  box-shadow:0 4px 12px rgba(4,120,87,0.34) !important;
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  white-space:nowrap !important; cursor:pointer;
+}
+.bk-confirm-step-btn:disabled {
+  background:#cbd5e1 !important; color:#475569 !important; text-shadow:none !important; box-shadow:none !important;
+}
+
+/* LAB ACCREDITATION PILLS (VED CERTIFIED VS NABL PARTNER) */
+.bk-lab-pill { font-size:9.5px; font-weight:800; padding:1.5px 6px; border-radius:999px; display:inline-flex; align-items:center; gap:3px; }
+.bk-lab-pill.is-ved { background:#ecfdf5; color:#065f46; border:1px solid #6ee7b7; }
+.bk-lab-pill.is-nabl { background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; }
+.bk-tag-pill { font-size:9.5px; font-weight:800; padding:1.5px 5px; border-radius:5px; }
+.bk-tag-pill.vip { background:#fef3c7; color:#92400e; }
+.bk-tag-pill.camp { background:#d1fae5; color:#065f46; }
+.bk-tag-pill.surp { background:#f3e8ff; color:#7e22ce; }
+.bk-tag-pill.free { background:#dcfce7; color:#166534; }
+
+/* RATE & DISCOUNT SUMMARY MINI CARDS & POLISHED BREAKUP */
+.bk-sum-mini-tests { display:flex; flex-direction:column; gap:7px; margin:10px 0 12px; padding-bottom:11px; border-bottom:1.5px dashed #cbd5e1; }
+.bk-sum-mini-card {
+  display:flex; align-items:flex-start; justify-content:space-between; gap:10px;
+  background:#f8fafc; border:1px solid #dbe5f0; border-left:3.5px solid #0759b8;
+  border-radius:10px; padding:9px 10px;
+}
+.bk-sum-mini-card.is-ved-card { border-left-color:#059669; }
+.bk-sum-mini-name { font-size:13px; font-weight:800; color:#0f172a; line-height:1.35; }
+.bk-sum-mini-meta { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin-top:4px; font-size:11px; color:#475569; font-weight:700; }
+.bk-sum-mini-prices { text-align:right; flex-shrink:0; }
+.bk-sum-mini-now { font-size:14px; font-weight:900; color:#0f172a; }
+.bk-sum-mini-mrp { font-size:11px; color:#94a3b8; text-decoration:line-through; display:block; font-weight:700; }
+.bk-sum-mini-save { font-size:10px; font-weight:800; color:#059669; background:#ecfdf5; padding:1px 5px; border-radius:4px; display:inline-block; margin-top:2px; }
+#rateDiscountSummaryCard { border:1.5px solid #cbd5e1 !important; background:#ffffff !important; }
+#rateDiscountSummaryCard .bill-row { padding:5px 0; font-size:13.5px; }
+#rateDiscountSummaryCard .bill-row.discount { color:#047857; font-weight:700; }
+#rateDiscountSummaryCard .bill-row.vip-disc { color:#b45309; font-weight:800; }
+
+/* VED FAST LAB NOTE INSIDE 4 PM SLOT AREA */
+.bk-after4pm-warn.is-ved-fast { background:#ecfdf5; border-color:#34d399; color:#065f46; }
+.bk-after4pm-warn.is-ved-fast i { color:#059669; }
+
+/* WHATSAPP CONSENT INSIDE REVIEW YOUR BOOKING DIALOG */
+.v8m-wa-review-box { margin:0 0 12px; padding:10px 11px; border:1.5px solid #86efac; border-radius:11px; background:#f0fdf4; text-align:left; }
+.v8m-wa-review-lbl { display:flex; align-items:flex-start; gap:8px; cursor:pointer; font-size:12px; line-height:1.4; color:#065f46; }
+.v8m-wa-review-lbl input { width:18px; height:18px; margin-top:2px; accent-color:#059669; flex-shrink:0; cursor:pointer; }
+.v8m-wa-review-lbl small { display:block; color:#047857; font-weight:500; font-size:11px; margin-top:2px; }
+
+@media (max-width: 420px) {
+  .bk-bot-main-row { padding:9px 10px max(10px, env(safe-area-inset-bottom)); gap:7px; }
+  .bk-bot-total-val { font-size:19px; }
+  .bk-back-step-btn { padding:0 9px !important; font-size:12px !important; }
+  .bk-next-step-btn, .bk-confirm-step-btn { font-size:13.5px !important; padding:0 11px !important; }
+}
+</style>
+
 </head>
 <body>
 
@@ -1946,6 +2071,9 @@ button:disabled{cursor:not-allowed}
               <span style="font-size:11px; background:#ecfdf5; color:#059669; padding:3px 9px; border-radius:999px; font-weight:800; border:1px solid #a7f3d0;">Best Price Applied</span>
             </div>
 
+            <!-- ITEMIZED MINI TEST CARDS INSIDE RATE & DISCOUNT SUMMARY -->
+            <div id="summaryMiniTestsList" class="bk-sum-mini-tests"></div>
+
             <div class="bill-row" style="font-size:14px; font-weight:800; color:var(--text-main);">
               <span>Package / Test Rate (<span id="summaryItemCount">0</span> Item)</span>
               <span>₹<span id="summaryMrpAmt">0</span></span>
@@ -2006,15 +2134,29 @@ button:disabled{cursor:not-allowed}
           </div>
         </div>
 
-        <div class="checkout-bottom-bar" id="bkCheckoutBottomBar">
-          <div class="bk-bot-left">
-            <span style="font-size: 10.5px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Total Payable</span><br>
-            <strong style="font-size: 20px; color: var(--text-main); font-weight: 900;">₹<span id="totalAmt">0</span></strong>
+        <div class="checkout-bottom-bar bk-v3-bot-bar" id="bkCheckoutBottomBar">
+          <!-- YOUR TESTS COLLAPSIBLE BOX (SHOWN ON STAGES 2, 3, 4 RIGHT ABOVE TOTAL BAR) -->
+          <div id="bkBotTestsDrawer" class="bk-bot-tests-drawer" style="display:none;">
+            <button type="button" class="bk-bot-tests-head" id="bkBotTestsToggle" onclick="toggleBkYourTestsDrawer()" aria-expanded="false">
+              <span class="bk-bt-left">
+                <span class="bk-bt-badge"><i class="fas fa-vials"></i> Your Tests (<span id="bkBotTestsCount">0</span>)</span>
+                <span class="bk-bt-preview" id="bkBotTestsPreview"></span>
+              </span>
+              <span class="bk-bt-arrow" id="bkBotTestsArrow">Details &#9662;</span>
+            </button>
+            <div id="bkBotTestsBody" class="bk-bot-tests-body" style="display:none;"></div>
           </div>
-          <div class="bk-bot-actions">
-            <button type="button" class="bk-back-step-btn" id="bkStickyBackBtn" style="display:none;" onclick="bkWizardPrev()"><i class="fas fa-arrow-left"></i> Back</button>
-            <button type="button" class="proceed-btn bk-next-step-btn" id="bkWizardNextBtn" onclick="bkWizardNext()">Continue <i class="fas fa-arrow-right"></i></button>
-            <button class="proceed-btn" id="confirmBtn" disabled onclick="finalizeBooking()" style="display:none;">Review Booking</button>
+
+          <div class="bk-bot-main-row">
+            <div class="bk-bot-left">
+              <span class="bk-bot-total-lbl">Total Payable</span>
+              <strong class="bk-bot-total-val">₹<span id="totalAmt">0</span></strong>
+            </div>
+            <div class="bk-bot-actions">
+              <button type="button" class="bk-back-step-btn" id="bkStickyBackBtn" style="display:none;" onclick="bkWizardPrev()"><i class="fas fa-arrow-left"></i> Back</button>
+              <button type="button" class="proceed-btn bk-next-step-btn" id="bkWizardNextBtn" onclick="bkWizardNext()">Next: Patient <i class="fas fa-arrow-right"></i></button>
+              <button class="proceed-btn bk-confirm-step-btn" id="confirmBtn" disabled onclick="finalizeBooking()" style="display:none;">Review Booking <i class="fas fa-arrow-right"></i></button>
+            </div>
           </div>
         </div>
       </div>
@@ -2087,6 +2229,16 @@ button:disabled{cursor:not-allowed}
         <div id="v8mTotal" style="padding-top:9px;border-top:1px solid #d2dfea;margin-top:9px;font-weight:800;color:#064e78"></div>
       </div>
       <p id="v8mDue" style="font-size:14px;line-height:1.5"></p>
+      <div id="v8mWaConsentBox" class="v8m-wa-review-box" style="display:none;">
+        <label class="v8m-wa-review-lbl">
+          <input type="checkbox" id="v8mWaConsentCb">
+          <span>
+            <i class="fab fa-whatsapp" style="color:#059669;"></i>
+            <strong>Get Booking &amp; PDF Report updates on WhatsApp</strong>
+            <small>Optional — skip if you prefer not to receive WhatsApp alerts. You can also send STOP anytime.</small>
+          </span>
+        </label>
+      </div>
       <div style="display:grid;gap:9px">
         <button type="submit" value="send">Submit booking request</button>
         <button type="submit" value="edit">Review visit details</button>
@@ -2199,7 +2351,7 @@ button:disabled{cursor:not-allowed}
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
   <script src="../custom-alert.js"></script>
   <script src="../bhavya-utils.js"></script>
-  <script src="booking.js?v=bk2"></script>
+  <script src="booking.js?v=bk3"></script>
 
   <!-- DOB / DIRECT AGE (YRS & MOS, <1M IN DAYS), COLLECTION DATE & TOP-SEARCH HELPERS -->
   <script>

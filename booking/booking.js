@@ -717,18 +717,59 @@ function isAfter4PmCollectionSlot(slotStr) {
     return mins !== null && mins >= 16 * 60;
 }
 
-function getEffectiveReportCutoffNote(slotStr) {
-    if (isAfter4PmCollectionSlot(slotStr)) {
+function isVedDiagnosticLab(labName, labId) {
+    const s = (String(labName || "") + " " + String(labId || "")).toLowerCase();
+    return /\bved\b|ved[\s_-]*(diag|lab|path|hosp)/i.test(s);
+}
+
+function analyzeCartLabs(itemsList) {
+    const list = Array.isArray(itemsList) ? itemsList : (typeof cart !== "undefined" && Array.isArray(cart) ? cart : []);
+    let vedCount = 0;
+    let partnerCount = 0;
+    for (const it of list) {
+        if (!it) continue;
+        if (typeof isVipEcgPftItem === "function" && isVipEcgPftItem(it)) continue;
+        if (isVedDiagnosticLab(it.selected_lab_name, it.selected_lab_id)) vedCount++;
+        else partnerCount++;
+    }
+    return {
+        vedCount: vedCount,
+        partnerCount: partnerCount,
+        allVed: vedCount > 0 && partnerCount === 0,
+        hasVed: vedCount > 0,
+        hasPartner: partnerCount > 0
+    };
+}
+
+function getEffectiveReportCutoffNote(slotStr, labAnalysis) {
+    if (!isAfter4PmCollectionSlot(slotStr)) {
+        return { isLate: false, allVed: false, mixed: false, badge: "", text: "" };
+    }
+    const la = labAnalysis || analyzeCartLabs();
+    if (la.allVed) {
+        return {
+            isLate: false,
+            allVed: true,
+            mixed: false,
+            badge: "No 4:00 PM Cutoff (Ved Diagnostics)",
+            text: "Ved Diagnostics is our Certified In-House Lab. Urgent & standard reporting continue without the 4:00 PM partner pickup cutoff."
+        };
+    }
+    if (la.hasVed && la.hasPartner) {
         return {
             isLate: true,
-            badge: "+1 Working Day (After 4:00 PM Slot)",
-            text: "Your selected sample collection slot is 4:00 PM or later. Since partner lab pickups close by 4:00 PM, report delivery shifts by +1 working day."
+            allVed: false,
+            mixed: true,
+            badge: "+1 Working Day (Partner Lab Tests Only)",
+            text: "Selected slot is 4:00 PM or later. Partner lab pickups close by 4:00 PM (+1 working day), while Ved Diagnostics tests process without cutoff."
         };
     }
     return {
-        isLate: false,
-        badge: "4:00 PM Cutoff",
-        text: "Standard reporting times apply to samples collected before 4:00 PM. For samples collected at or after 4:00 PM, report delivery shifts by +1 working day."
+        isLate: true,
+        allVed: false,
+        mixed: false,
+        badge: "+1 Working Day (After 4:00 PM Slot)",
+        text: "Your selected sample collection slot is 4:00 PM or later. Since partner lab pickups close by 4:00 PM, report delivery shifts by +1 working day."
     };
 }
 
@@ -757,7 +798,7 @@ function buildPrepGuideInnerHtml(prep, collectionSlot = "") {
             ${specialHtml}
             <li><i class="fas fa-file-medical-alt" style="color:#059669;"></i><span><strong>Estimated Report Time:</strong> ${escapeHtml(prep.reportTimeSummary)}</span></li>
             ${(() => {
-                const cNote = getEffectiveReportCutoffNote(collectionSlot || prep.slotTime || "");
+                const cNote = getEffectiveReportCutoffNote(collectionSlot || prep.slotTime || "", prep.labAnalysis || null);
                 if (!cNote || !cNote.isLate) return "";
                 const boxStyle = "background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:7px 9px; border-radius:8px; margin-top:2px;";
                 return `<li style="${boxStyle}"><i class="fas fa-business-time" style="color:#d97706;"></i><span><strong>${escapeHtml(cNote.badge)}:</strong> ${escapeHtml(cNote.text)}</span></li>`;
@@ -771,6 +812,7 @@ function renderCartPreparationGuide() {
     const prep = computeCartPreparationSummary(cart, allServices);
     if (prep) {
         prep.slotTime = activeSlot;
+        prep.labAnalysis = analyzeCartLabs(cart);
         lastComputedCartPrepSummary = prep;
     }
     if (!box) return;
@@ -780,7 +822,7 @@ function renderCartPreparationGuide() {
         if (box.dataset) box.dataset.lastPrepHtml = "";
         return;
     }
-    const isLate = isAfter4PmCollectionSlot(activeSlot);
+    const isLate = !!(getEffectiveReportCutoffNote(activeSlot, prep.labAnalysis).isLate);
     const nextCls = "bhv-prep-guide-card" + ((prep.fastingLevel === "required" || isLate) ? " fasting-required" : "");
     const nextHtml = buildPrepGuideInnerHtml(prep, activeSlot);
     if (box.className !== nextCls) box.className = nextCls;
@@ -3137,7 +3179,7 @@ function ensureReportNameLockNoteInStep2() {
     const note = document.createElement("div");
     note.id = "reportNameLockNote";
     note.style.cssText = "margin-top:10px; background:#fffbeb; border:1px solid #fde68a; color:#92400e; border-radius:10px; padding:8px 10px; font-size:11px; font-weight:700; line-height:1.45;";
-    note.innerHTML = `<i class="fas fa-shield-alt" style="color:#d97706;"></i> <b>Report Name Policy:</b> Lab report will be issued strictly in the selected member's Name, Age &amp; Gender. For another family member, book separately after confirming (same address &amp; slot gets <b>Free Clubbed Collection</b>).`;
+    note.innerHTML = `<i class="fas fa-shield-alt" style="color:#d97706;"></i> <b>Report Name Policy:</b> Lab report will be issued strictly in the selected member's Name, Age &amp; Gender. For another family member, book separately after confirming (same address &amp; slot gets <b>Free Clubbed Collection</b>).<div style="margin-top:6px; padding-top:5px; border-top:1px dashed #fcd34d; color:#78350f; font-size:11.5px;"><b>ध्यान दें:</b> कृपया जिस मरीज़ का टेस्ट होना है, उसी का सही नाम और जहाँ सैंपल कलेक्शन होना है, वही सही पता दर्ज करें।</div>`;
 
     const continueBtn = body2.querySelector("button.btn-orange");
     if (continueBtn && continueBtn.parentNode === body2) {
@@ -5295,9 +5337,28 @@ function v8mReview(camp,centre) {
     const box = document.getElementById("v8mVisitDialog");
     if (!box || typeof box.showModal!=="function") return window.confirm(details.join("\n")+"\nSubmit booking request?");
     ["Visit","Fee","Total","Due"].forEach((k,i)=>document.getElementById("v8m"+k).textContent=details[i]);
+    const revWaBox = document.getElementById("v8mWaConsentBox");
+    const revWaCb = document.getElementById("v8mWaConsentCb");
+    if (revWaBox && revWaCb) {
+        const mainWaCb = document.getElementById("waV7AConsent");
+        const curUser = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
+        const phoneMatch = !!(curUser && curUser.phoneNumber && typeof waV7APhone === "function" && waV7APhone(bookingData.mobile) === waV7APhone(curUser.phoneNumber));
+        const alreadyTicked = !!(mainWaCb && mainWaCb.checked === true);
+        const isStopped = !!(mainWaCb && mainWaCb.disabled === true);
+        const showRevWa = phoneMatch && !alreadyTicked && !isStopped;
+        revWaBox.style.display = showRevWa ? "block" : "none";
+        revWaCb.checked = false;
+    }
     box.returnValue="";
     return new Promise(resolve=>{
         box.addEventListener("close",()=>{
+            if (box.returnValue === "send" && revWaBox && revWaBox.style.display !== "none" && revWaCb && revWaCb.checked === true) {
+                const mainWaCb = document.getElementById("waV7AConsent");
+                if (mainWaCb && !mainWaCb.disabled) {
+                    mainWaCb.checked = true;
+                    if (typeof waV7AState === "object" && waV7AState) waV7AState.dirty = true;
+                }
+            }
             if(box.returnValue==="edit") setActiveAccordionStep(3);
             resolve(box.returnValue==="send");
         },{once:true});
@@ -6581,4 +6642,210 @@ window.enableWhatsAppConsentFromPopup = async function () {
         }
         showToast("Could not enable right now. You can turn it ON anytime in Patient Dashboard.", "error");
     }
+};
+
+
+// =======================================================
+// BOOKING HTML DESIGN V3: YOUR TESTS DRAWER, SUMMARY MINI
+// CARDS, VED 4PM BYPASS & CERTIFIED VS NABL BADGES
+// =======================================================
+let bkYourTestsOpen = false;
+
+function getLabAccreditationInfo(labName, labId) {
+    const raw = String(labName || "").trim();
+    if (isVedDiagnosticLab(raw, labId)) {
+        return {
+            isVed: true,
+            cls: "is-ved",
+            labLabel: raw || "Ved Diagnostics",
+            badgeText: "Certified In-House Lab • Urgent"
+        };
+    }
+    const low = raw.toLowerCase();
+    const badge = low.includes("nabh") ? "NABL / NABH Partner" : "NABL Partner Lab";
+    return {
+        isVed: false,
+        cls: "is-nabl",
+        labLabel: raw || "Partner Lab",
+        badgeText: badge
+    };
+}
+
+function getShortBookingTestLabel(name) {
+    const s = String(name || "Test").replace(/^🎁\s*Surprise:\s*/i, "").trim();
+    const rules = [
+        [/complete\s+blood\s+count|\bcbc\b/i, "CBC"],
+        [/liver\s+function|\blft\b/i, "LFT"],
+        [/kidney\s+function|renal\s+function|\bkft\b|\brft\b/i, "KFT"],
+        [/lipid\s+profile|\blipid\b/i, "Lipid"],
+        [/thyroid\s+profile|thyroid\s+function|\btft\b/i, "Thyroid"],
+        [/\bhba1c\b/i, "HbA1c"],
+        [/vitamin\s*d|25\s*oh/i, "Vit D3"],
+        [/vitamin\s*b\s*12|\bb12\b/i, "Vit B12"]
+    ];
+    for (const [re, lbl] of rules) {
+        if (re.test(s)) return lbl;
+    }
+    const clean = s.replace(/\s*\([^)]*\)/g, "").trim();
+    return clean.length <= 16 ? clean : (clean.slice(0, 15).trim() + "…");
+}
+
+function syncStep4After4PmWarning() {
+    const box = document.getElementById("step4After4PmWarning");
+    if (!box) return;
+    const slot = (typeof selectedCollectionTime !== "undefined" && selectedCollectionTime) ? String(selectedCollectionTime) : "";
+    const note = getEffectiveReportCutoffNote(slot, analyzeCartLabs(cart));
+    if (!note || (!note.isLate && !note.allVed)) {
+        box.style.display = "none";
+        return;
+    }
+    if (note.allVed) {
+        box.className = "bk-after4pm-warn is-ved-fast";
+        box.innerHTML = `<i class="fas fa-bolt"></i><div><strong>${escapeHtml(note.badge)}:</strong> ${escapeHtml(note.text)}</div>`;
+        box.style.display = "flex";
+    } else {
+        box.className = "bk-after4pm-warn";
+        box.innerHTML = `<i class="fas fa-business-time"></i><div><strong>${escapeHtml(note.badge)}:</strong> ${escapeHtml(note.text)}</div>`;
+        box.style.display = "flex";
+    }
+}
+
+function syncBkStage4TrustLine() {
+    const el = document.getElementById("bkStage4TrustLine");
+    if (!el) return;
+    const la = analyzeCartLabs(cart);
+    const labTxt = la.allVed
+        ? '<i class="fas fa-check-circle"></i> Certified In-House Lab (Fast Reporting)'
+        : (la.hasVed && la.hasPartner
+            ? '<i class="fas fa-shield-alt"></i> Certified In-House &amp; NABL Partner Labs'
+            : '<i class="fas fa-shield-alt"></i> NABL Accredited Partner Labs');
+    el.innerHTML = `<span>${labTxt}</span><span>&bull;</span><span><i class="far fa-calendar-check"></i> Free Reschedule</span><span>&bull;</span><span><i class="fab fa-whatsapp"></i> Reports on WhatsApp &amp; Portal</span>`;
+}
+
+function renderBkYourTestsDrawer() {
+    const drawer = document.getElementById("bkBotTestsDrawer");
+    const cntEl = document.getElementById("bkBotTestsCount");
+    const prevEl = document.getElementById("bkBotTestsPreview");
+    const bodyEl = document.getElementById("bkBotTestsBody");
+    const arrowEl = document.getElementById("bkBotTestsArrow");
+    const toggleBtn = document.getElementById("bkBotTestsToggle");
+    if (!drawer || !bodyEl) return;
+
+    const showDrawer = bkCurrentWizardStage >= 2 && Array.isArray(cart) && cart.length > 0;
+    drawer.style.display = showDrawer ? "block" : "none";
+    if (!showDrawer) {
+        bkYourTestsOpen = false;
+        bodyEl.style.display = "none";
+        return;
+    }
+
+    if (cntEl) cntEl.innerText = String(cart.length);
+    const shortNames = cart.map(it => getShortBookingTestLabel(it.service_name));
+    const previewTxt = shortNames.slice(0, 2).join(", ") + (shortNames.length > 2 ? (" +" + (shortNames.length - 2)) : "");
+    if (prevEl) prevEl.innerText = previewTxt;
+
+    const cardsHtml = cart.map(it => {
+        const pSum = typeof getCartItemPricingSummary === "function" ? getCartItemPricingSummary(it) : { lineTotal: Number(it.price || 0), lineMrp: Number(it.mrp || 0) };
+        const labInfo = getLabAccreditationInfo(it.selected_lab_name, it.selected_lab_id);
+        const isFree = pSum.lineTotal <= 0;
+        const mrpHtml = (!isFree && pSum.lineMrp > pSum.lineTotal) ? `<del>₹${pSum.lineMrp}</del>` : "";
+        const priceHtml = isFree ? '<span style="color:#059669;">FREE</span>' : ("₹" + pSum.lineTotal);
+        return `<div class="bk-bt-item-card">
+            <div style="min-width:0; flex:1;">
+                <div class="bk-bt-item-name">${escapeHtml(it.service_name || "Test")}</div>
+                <div class="bk-bt-item-meta">
+                    <span>${escapeHtml(labInfo.labLabel)}</span>
+                    <span class="bk-lab-pill ${labInfo.cls}">${escapeHtml(labInfo.badgeText)}</span>
+                </div>
+            </div>
+            <div class="bk-bt-item-price">${mrpHtml}${priceHtml}</div>
+        </div>`;
+    }).join("");
+
+    bodyEl.innerHTML = cardsHtml + `<div class="bk-bt-foot-row"><button type="button" class="bk-bt-edit-btn" onclick="bkYourTestsOpen=false; goBkWizardStage(1);"><i class="fas fa-edit"></i> Edit Tests in Cart</button></div>`;
+    bodyEl.style.display = bkYourTestsOpen ? "block" : "none";
+    if (arrowEl) arrowEl.innerHTML = bkYourTestsOpen ? "Hide &#9652;" : "Details &#9662;";
+    if (toggleBtn) toggleBtn.setAttribute("aria-expanded", bkYourTestsOpen ? "true" : "false");
+}
+
+window.toggleBkYourTestsDrawer = function () {
+    bkYourTestsOpen = !bkYourTestsOpen;
+    renderBkYourTestsDrawer();
+};
+
+function renderBkSummaryMiniCards() {
+    const wrap = document.getElementById("summaryMiniTestsList");
+    if (!wrap) return;
+    if (!Array.isArray(cart) || cart.length === 0) {
+        wrap.innerHTML = "";
+        wrap.style.display = "none";
+        return;
+    }
+    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const html = cart.map(it => {
+        const pSum = typeof getCartItemPricingSummary === "function" ? getCartItemPricingSummary(it) : { lineTotal: Number(it.price || 0), lineMrp: Number(it.mrp || 0), vipDiscount: 0, isDuplicateCovered: false };
+        const labInfo = getLabAccreditationInfo(it.selected_lab_name, it.selected_lab_id);
+        const isSurp = typeof isSurpriseItem === "function" && isSurpriseItem(it);
+        const isFreeVip = typeof isVipFreePackage === "function" && isVipFreePackage(it.service_id);
+        const saved = Math.max(0, Number(pSum.lineMrp || 0) - Number(pSum.lineTotal || 0));
+
+        let tagHtml = "";
+        if (pSum.isDuplicateCovered) tagHtml = '<span class="bk-tag-pill free">₹0 Included in Pkg</span>';
+        else if (isFreeVip) tagHtml = '<span class="bk-tag-pill vip">VIP Complimentary</span>';
+        else if (isSurp) tagHtml = '<span class="bk-tag-pill surp">Surprise ₹100</span>';
+        else if (campActive) tagHtml = '<span class="bk-tag-pill camp">Camp Rate</span>';
+        else if (pSum.vipDiscount > 0) tagHtml = '<span class="bk-tag-pill vip">VIP Rate</span>';
+
+        return `<div class="bk-sum-mini-card ${labInfo.isVed ? "is-ved-card" : ""}">
+            <div style="min-width:0; flex:1;">
+                <div class="bk-sum-mini-name">${escapeHtml(it.service_name || "Test")}</div>
+                <div class="bk-sum-mini-meta">
+                    <span><i class="fas fa-flask" style="color:${labInfo.isVed ? "#059669" : "#0759b8"};"></i> ${escapeHtml(labInfo.labLabel)}</span>
+                    <span class="bk-lab-pill ${labInfo.cls}">${escapeHtml(labInfo.badgeText)}</span>
+                    ${tagHtml}
+                </div>
+            </div>
+            <div class="bk-sum-mini-prices">
+                ${pSum.lineMrp > pSum.lineTotal ? `<span class="bk-sum-mini-mrp">₹${pSum.lineMrp}</span>` : ""}
+                <span class="bk-sum-mini-now">${pSum.lineTotal <= 0 ? '<span style="color:#059669;">FREE</span>' : ("₹" + pSum.lineTotal)}</span>
+                ${saved > 0 ? `<span class="bk-sum-mini-save">Save ₹${saved}</span>` : ""}
+            </div>
+        </div>`;
+    }).join("");
+    wrap.innerHTML = html;
+    wrap.style.display = "flex";
+}
+
+// Enhance sticky bottom bar labels & keep Your Tests drawer synced
+const __origSyncBkWizardBottomBarV3 = syncBkWizardBottomBar;
+syncBkWizardBottomBar = function () {
+    __origSyncBkWizardBottomBarV3();
+    const nextBtn = document.getElementById("bkWizardNextBtn");
+    const loggedIn = bkIsUserLoggedInNow();
+    if (nextBtn && bkCurrentWizardStage !== 4) {
+        if (bkCurrentWizardStage === 1) nextBtn.innerHTML = 'Next: Patient <i class="fas fa-arrow-right"></i>';
+        else if (bkCurrentWizardStage === 2) nextBtn.innerHTML = loggedIn ? 'Next: Slot <i class="fas fa-arrow-right"></i>' : 'Verify OTP <i class="fas fa-arrow-right"></i>';
+        else if (bkCurrentWizardStage === 3) nextBtn.innerHTML = activeAccordionStep === 3 ? 'Next: Date &amp; Time <i class="fas fa-arrow-right"></i>' : 'Next: Payment <i class="fas fa-arrow-right"></i>';
+    }
+    renderBkYourTestsDrawer();
+    syncBkStage4TrustLine();
+};
+
+const __origSetBkWizardStageV3 = setBkWizardStage;
+setBkWizardStage = function (stageNum, skipScroll = false) {
+    bkYourTestsOpen = false;
+    __origSetBkWizardStageV3(stageNum, skipScroll);
+    renderBkSummaryMiniCards();
+    renderBkYourTestsDrawer();
+    syncBkStage4TrustLine();
+};
+
+const __origCalculateFinalBillV3 = calculateFinalBill;
+calculateFinalBill = function () {
+    const r = __origCalculateFinalBillV3.apply(this, arguments);
+    renderBkSummaryMiniCards();
+    renderBkYourTestsDrawer();
+    syncStep4After4PmWarning();
+    syncBkStage4TrustLine();
+    return r;
 };
