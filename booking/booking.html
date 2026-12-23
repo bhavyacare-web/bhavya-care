@@ -1414,6 +1414,21 @@ button:disabled{cursor:not-allowed}
 }
 </style>
 
+
+<style id="bhvBookingDesignV4">
+#stage4AddMoreCard { order:17; margin:0 !important; }
+#bkStage4TrustLine { order:18 !important; }
+#cartCheckoutProcess:not([data-stage="4"]) #stage4AddMoreCard { display:none !important; }
+.bk-sum-mini-right { display:flex; align-items:center; gap:8px; flex-shrink:0; }
+.bk-sum-del-btn {
+  width:28px; height:28px; border-radius:999px; border:1px solid #fecaca;
+  background:#fef2f2; color:#dc2626; font-size:17px; font-weight:800; line-height:1;
+  display:inline-flex; align-items:center; justify-content:center;
+  cursor:pointer; flex-shrink:0; padding:0; transition:background 0.15s;
+}
+.bk-sum-del-btn:hover, .bk-sum-del-btn:active { background:#fee2e2; border-color:#f87171; }
+</style>
+
 </head>
 <body>
 
@@ -2114,6 +2129,26 @@ button:disabled{cursor:not-allowed}
             <div id="billSavingsBox" style="display:none; margin-top:10px; background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:9px 11px; border-radius:9px; font-size:12.5px; font-weight:800; text-align:center;"></div>
           </div>
 
+          <!-- STAGE 4 (PAY PAGE): ADD MORE PATHOLOGY TESTS & PACKAGES -->
+          <div class="add-more-teal-card bk-s4-add-more" id="stage4AddMoreCard">
+            <div class="add-more-header">
+              <div style="display:flex; align-items:center; gap:10px;">
+                <span class="add-more-plus-circle">+</span>
+                <div>
+                  <div style="font-size:14px; font-weight:800;">Add More</div>
+                  <div style="font-size:12px; opacity:0.92; font-weight:600;">Pathology Tests &amp; Packages</div>
+                </div>
+              </div>
+              <button type="button" onclick="toggleView('booking')" style="background:rgba(255,255,255,0.18); color:#fff; border:1px solid rgba(255,255,255,0.4); padding:6px 11px; border-radius:8px; font-size:11.5px; font-weight:800; cursor:pointer;">
+                Full Catalog <i class="fas fa-chevron-right"></i>
+              </button>
+            </div>
+            <div class="cart-end-search-wrap" onclick="openCartTopSearchOverlay()">
+              <i class="fas fa-search"></i>
+              <input type="search" id="stage4AddMoreSearchInput" class="notranslate" readonly placeholder="Tap to search CBC, Thyroid, Vitamin D3, Full Body..." onclick="openCartTopSearchOverlay()" onfocus="openCartTopSearchOverlay()">
+            </div>
+          </div>
+
           <div id="bkStage4TrustLine" class="bk-s4-trust-line">
             <span><i class="fas fa-shield-alt"></i> NABL Partner Labs</span>
             <span>&bull;</span>
@@ -2351,7 +2386,7 @@ button:disabled{cursor:not-allowed}
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
   <script src="../custom-alert.js"></script>
   <script src="../bhavya-utils.js"></script>
-  <script src="booking.js?v=bk3"></script>
+  <script src="booking.js?v=bk4"></script>
 
   <!-- DOB / DIRECT AGE (YRS & MOS, <1M IN DAYS), COLLECTION DATE & TOP-SEARCH HELPERS -->
   <script>

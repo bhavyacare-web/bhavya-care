@@ -747,13 +747,7 @@ function getEffectiveReportCutoffNote(slotStr, labAnalysis) {
     }
     const la = labAnalysis || analyzeCartLabs();
     if (la.allVed) {
-        return {
-            isLate: false,
-            allVed: true,
-            mixed: false,
-            badge: "No 4:00 PM Cutoff (Ved Diagnostics)",
-            text: "Ved Diagnostics is our Certified In-House Lab. Urgent & standard reporting continue without the 4:00 PM partner pickup cutoff."
-        };
+        return { isLate: false, allVed: true, mixed: false, badge: "", text: "" };
     }
     if (la.hasVed && la.hasPartner) {
         return {
@@ -6695,19 +6689,14 @@ function syncStep4After4PmWarning() {
     if (!box) return;
     const slot = (typeof selectedCollectionTime !== "undefined" && selectedCollectionTime) ? String(selectedCollectionTime) : "";
     const note = getEffectiveReportCutoffNote(slot, analyzeCartLabs(cart));
-    if (!note || (!note.isLate && !note.allVed)) {
+    if (!note || !note.isLate) {
         box.style.display = "none";
+        box.innerHTML = "";
         return;
     }
-    if (note.allVed) {
-        box.className = "bk-after4pm-warn is-ved-fast";
-        box.innerHTML = `<i class="fas fa-bolt"></i><div><strong>${escapeHtml(note.badge)}:</strong> ${escapeHtml(note.text)}</div>`;
-        box.style.display = "flex";
-    } else {
-        box.className = "bk-after4pm-warn";
-        box.innerHTML = `<i class="fas fa-business-time"></i><div><strong>${escapeHtml(note.badge)}:</strong> ${escapeHtml(note.text)}</div>`;
-        box.style.display = "flex";
-    }
+    box.className = "bk-after4pm-warn";
+    box.innerHTML = `<i class="fas fa-business-time"></i><div><strong>${escapeHtml(note.badge)}:</strong> ${escapeHtml(note.text)}</div>`;
+    box.style.display = "flex";
 }
 
 function syncBkStage4TrustLine() {
@@ -6782,7 +6771,7 @@ function renderBkSummaryMiniCards() {
         return;
     }
     const campActive = isCampBookingMode && campConfig && campConfig.active;
-    const html = cart.map(it => {
+    const html = cart.map((it, idx) => {
         const pSum = typeof getCartItemPricingSummary === "function" ? getCartItemPricingSummary(it) : { lineTotal: Number(it.price || 0), lineMrp: Number(it.mrp || 0), vipDiscount: 0, isDuplicateCovered: false };
         const labInfo = getLabAccreditationInfo(it.selected_lab_name, it.selected_lab_id);
         const isSurp = typeof isSurpriseItem === "function" && isSurpriseItem(it);
@@ -6805,16 +6794,39 @@ function renderBkSummaryMiniCards() {
                     ${tagHtml}
                 </div>
             </div>
-            <div class="bk-sum-mini-prices">
-                ${pSum.lineMrp > pSum.lineTotal ? `<span class="bk-sum-mini-mrp">₹${pSum.lineMrp}</span>` : ""}
-                <span class="bk-sum-mini-now">${pSum.lineTotal <= 0 ? '<span style="color:#059669;">FREE</span>' : ("₹" + pSum.lineTotal)}</span>
-                ${saved > 0 ? `<span class="bk-sum-mini-save">Save ₹${saved}</span>` : ""}
+            <div class="bk-sum-mini-right">
+                <div class="bk-sum-mini-prices">
+                    ${pSum.lineMrp > pSum.lineTotal ? `<span class="bk-sum-mini-mrp">₹${pSum.lineMrp}</span>` : ""}
+                    <span class="bk-sum-mini-now">${pSum.lineTotal <= 0 ? '<span style="color:#059669;">FREE</span>' : ("₹" + pSum.lineTotal)}</span>
+                    ${saved > 0 ? `<span class="bk-sum-mini-save">Save ₹${saved}</span>` : ""}
+                </div>
+                <button type="button" class="bk-sum-del-btn" onclick="removeTestFromPaySummary(${idx})" title="Remove ${escapeHtml(it.service_name || "Test")}" aria-label="Remove ${escapeHtml(it.service_name || "Test")}">&times;</button>
             </div>
         </div>`;
     }).join("");
     wrap.innerHTML = html;
     wrap.style.display = "flex";
 }
+
+window.removeTestFromPaySummary = function (idx) {
+    if (typeof removeCartItem === "function") {
+        removeCartItem(idx);
+    } else if (Array.isArray(cart) && idx >= 0 && idx < cart.length) {
+        cart.splice(idx, 1);
+        if (typeof saveCartState === "function") saveCartState();
+        if (typeof updateCartUI === "function") updateCartUI();
+    }
+    if (!Array.isArray(cart) || cart.length === 0) {
+        if (typeof showEmptyCartState === "function") showEmptyCartState();
+        return;
+    }
+    if (typeof calculateFinalBill === "function") calculateFinalBill();
+    if (typeof validateCheckout === "function") validateCheckout();
+    if (typeof renderBkSummaryMiniCards === "function") renderBkSummaryMiniCards();
+    if (typeof renderBkYourTestsDrawer === "function") renderBkYourTestsDrawer();
+    if (typeof syncStep4After4PmWarning === "function") syncStep4After4PmWarning();
+    if (typeof syncBkStage4TrustLine === "function") syncBkStage4TrustLine();
+};
 
 // Enhance sticky bottom bar labels & keep Your Tests drawer synced
 const __origSyncBkWizardBottomBarV3 = syncBkWizardBottomBar;
