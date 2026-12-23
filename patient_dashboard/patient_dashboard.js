@@ -2174,7 +2174,9 @@ function startRealtimeDashboard(user) {
 
             syncPublicReferralCode(pRefCode, user.uid, pUserId);
 
-            const pWallet = Number(patient.current_wallet_balance ?? patient.wallet_balance ?? 0);
+            window.__bhvDashPatientDoc = patient;
+        const pWallet = Number(patient.current_wallet_balance ?? patient.wallet_balance ?? 0);
+        if (typeof window.__bhvRenderDashWalletHistory === "function") window.__bhvRenderDashWalletHistory();
             const planRaw = String(patient.current_plan_status || patient.plan || "basic").toLowerCase().trim();
             currentPlanStatus = planRaw;
             isUserVip = (planRaw === "vip");
@@ -2317,29 +2319,36 @@ function startRealtimeDashboard(user) {
         renderDashProfileMembersAndAddresses();
     }, (err) => console.warn("VIP edit requests listener:", err.message));
 
-    unsubWallet = db.collection("wallet_transactions").where("uid", "==", user.uid).onSnapshot((snap) => {
+    window.__bhvWalletTxnsCache = [];
+    window.__bhvRenderDashWalletHistory = function () {
         const container = document.getElementById("walletHistoryContainer");
         if (!container) return;
-        let history = [];
-        snap.forEach(doc => {
-            const d = doc.data();
-            history.push({
-                type: d.type || "credit",
-                amount: Number(d.amount || 0),
-                description: d.description || "-",
-                date: formatFirestoreDate(d.created_at || d.date),
-                ts: getTimestampMillis(d.created_at || d.date)
-            });
-        });
-        history.sort((a, b) => b.ts - a.ts);
-
-        if (history.length === 0 && Array.isArray(globalBookingsData)) {
+        const history = Array.isArray(window.__bhvWalletTxnsCache) ? window.__bhvWalletTxnsCache.slice() : [];
+        const hasWelcome = history.some(t => /welcome|first login|sign[- ]?up/i.test(String(t.description || "")) || String(t.reference || "").toUpperCase() === "WELCOME-100");
+        const pat = window.__bhvDashPatientDoc || null;
+        if (!hasWelcome && pat) {
+            const bal = Number(pat.current_wallet_balance ?? pat.wallet_balance ?? 0);
+            const hasDebit = history.some(t => String(t.type).toLowerCase() === "debit") || (Array.isArray(globalBookingsData) && globalBookingsData.some(b => Number(b.wallet_used || 0) > 0));
+            if (pat.welcome_bonus_credited === true || bal > 0 || hasDebit) {
+                history.push({
+                    type: "credit",
+                    amount: 100,
+                    description: "Welcome Bonus on Login (Sign-up Credit)",
+                    date: pat.created_at ? formatFirestoreDate(pat.created_at) : "Account Created",
+                    ts: pat.created_at ? getTimestampMillis(pat.created_at) : 1
+                });
+            }
+        }
+        if (Array.isArray(globalBookingsData)) {
             globalBookingsData.forEach(bk => {
                 const wu = Number(bk.wallet_used || 0);
-                if (wu > 0) history.push({ type: "debit", amount: wu, description: "Wallet used on Booking #" + (bk.order_id || ""), date: bk.date || "-", ts: bk.timestamp || 0 });
+                if (wu <= 0) return;
+                const oid = String(bk.order_id || "");
+                const already = history.some(t => String(t.type).toLowerCase() === "debit" && oid && String(t.description || "").includes(oid));
+                if (!already) history.push({ type: "debit", amount: wu, description: "Wallet used on Booking #" + oid, date: bk.date || "-", ts: bk.timestamp || 0 });
             });
-            history.sort((a, b) => b.ts - a.ts);
         }
+        history.sort((a, b) => b.ts - a.ts);
         if (history.length === 0) {
             container.innerHTML = `<div style="text-align: center; padding: 36px; color: #94a3b8; font-weight:600;"><i class="fas fa-receipt" style="font-size: 32px; margin-bottom: 10px;"></i><p>No wallet transactions yet.</p></div>`;
             return;
@@ -2353,7 +2362,24 @@ function startRealtimeDashboard(user) {
                         <div style="font-weight:800; color:${color}; font-size:15.5px;">${sign}₹${txn.amount}</div>
                     </div>`;
         }).join("");
-    }, (err) => console.warn("Wallet history listener:", err && err.message));
+    };
+
+    unsubWallet = db.collection("wallet_transactions").where("uid", "==", user.uid).onSnapshot((snap) => {
+        const list = [];
+        snap.forEach(doc => {
+            const d = doc.data();
+            list.push({
+                type: d.type || "credit",
+                amount: Number(d.amount || 0),
+                description: d.description || "-",
+                reference: d.reference || "",
+                date: formatFirestoreDate(d.created_at || d.date),
+                ts: getTimestampMillis(d.created_at || d.date)
+            });
+        });
+        window.__bhvWalletTxnsCache = list;
+        window.__bhvRenderDashWalletHistory();
+    }, (err) => { console.warn("Wallet history listener:", err && err.message); window.__bhvRenderDashWalletHistory(); });
 
     unsubBookingsUid = db.collection("bookings").where("uid", "==", user.uid).onSnapshot((snap) => {
         bookingsByUidMap.clear();
@@ -2440,6 +2466,8 @@ function mergeAndRenderAllBookings() {
     renderReportMemberFilterChips();
     filterPatientReports();
     if (typeof renderTopRecentBookingsCards === "function") renderTopRecentBookingsCards();
+    if (typeof window.__bhvPrewarmM5 === 'function') window.__bhvPrewarmM5();
+    if (typeof window.__bhvRenderDashWalletHistory === 'function') window.__bhvRenderDashWalletHistory();
     updateRecentActivity();
     if (typeof renderV8m8PaymentHistory === "function") renderV8m8PaymentHistory();
 }
@@ -4972,7 +5000,7 @@ function renderV8m8PaymentHistory() {
             paying=true;
         }
         s.busy=true;s.ready=false;
-        s.text=action==='review'?'':(action==='start'||action==='resume')?'Opening secure Cashfree checkout…':'Checking payment status…';
+        s.text=action==='review'?'Checking online payment…':(action==='start'||action==='resume')?'Opening secure Cashfree checkout…':'Checking payment status…';
         draw(id,s);
         try{
             if(action==='start'){
@@ -5054,11 +5082,17 @@ function renderV8m8PaymentHistory() {
     function scan(el){
         if(el.nodeType!==1)return;
         const boxes=el.matches(root)?[el]:el.querySelectorAll(root);
-        for(const box of boxes)observer?observer.observe(box):mount(box);
+        for(const box of boxes)mount(box);
     }
     new MutationObserver(changes=>{
         for(const c of changes)for(const el of c.addedNodes)scan(el);
     }).observe(document.documentElement,{childList:true,subtree:true});
+    window.__bhvPrewarmM5 = function () {
+        if (!Array.isArray(globalBookingsData)) return;
+        globalBookingsData.filter(b => b && b.m5Eligible && !b.m5Lock && /^ORD-\d{6}$/.test(b.order_id || "")).slice(0, 5).forEach(b => {
+            mount({ dataset: { m5: b.order_id } });
+        });
+    };
     scan(document.documentElement);
 })();
 

@@ -1197,6 +1197,37 @@
 }
 </style>
 
+
+<style id="bhvProCallCss">
+.bhv-expert-call-bar {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  background:linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%);
+  border:1.5px solid #bfdbfe; border-radius:14px; padding:11px 13px;
+  margin-bottom:14px; text-decoration:none; color:#0f172a;
+  box-shadow:0 3px 12px rgba(7,89,184,0.07); transition:transform 0.15s ease, box-shadow 0.15s ease;
+}
+.bhv-expert-call-bar:hover { transform:translateY(-1px); box-shadow:0 6px 16px rgba(7,89,184,0.12); }
+.bhv-ecb-left { display:flex; align-items:center; gap:10px; min-width:0; }
+.bhv-ecb-ico {
+  width:38px; height:38px; border-radius:11px; flex-shrink:0;
+  background:#0759b8; color:#ffffff; display:inline-flex; align-items:center; justify-content:center; font-size:15px;
+}
+.bhv-ecb-title { font-size:13.5px; font-weight:850; color:#0f172a; line-height:1.25; }
+.bhv-ecb-sub { font-size:11.5px; font-weight:600; color:#475569; margin-top:2px; line-height:1.3; }
+.bhv-ecb-cta {
+  background:#0759b8; color:#ffffff; border-radius:10px; padding:8px 12px;
+  font-size:12px; font-weight:850; white-space:nowrap; flex-shrink:0;
+  display:inline-flex; align-items:center; gap:6px;
+}
+@media (max-width: 440px) {
+  .bhv-expert-call-bar { padding:10px 11px; gap:8px; }
+  .bhv-ecb-ico { width:34px; height:34px; font-size:13.5px; }
+  .bhv-ecb-title { font-size:12.5px; }
+  .bhv-ecb-sub { font-size:10.8px; }
+  .bhv-ecb-cta { padding:7px 10px; font-size:11.5px; }
+}
+</style>
+
 </head>
 <body>
 
@@ -1471,6 +1502,18 @@
                     <div class="icon-circle" style="background:#dcfce7; color:#25D366;"><i class="fab fa-whatsapp"></i></div><span>WhatsApp</span>
                 </button>
             </div>
+
+            
+            <a href="tel:+918950112467" class="bhv-expert-call-bar" aria-label="Talk to a Lab Professional on 89501 12467">
+                <span class="bhv-ecb-left">
+                    <span class="bhv-ecb-ico"><i class="fas fa-phone-volume"></i></span>
+                    <span>
+                        <span class="bhv-ecb-title" style="display:block;">Talk to a Lab Professional</span>
+                        <span class="bhv-ecb-sub" style="display:block;">Need test guidance or booking help? Speak directly with our staff</span>
+                    </span>
+                </span>
+                <span class="bhv-ecb-cta notranslate"><i class="fas fa-phone-alt"></i> 89501 12467</span>
+            </a>
 
             <div class="compact-cards-row">
                 <div class="compact-card card-wallet" onclick="switchTab('wallet')" style="cursor: pointer;">
@@ -2225,7 +2268,7 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="../custom-alert.js"></script>
     <script src="../bhavya-utils.js"></script>
-    <script src="patient_dashboard.js?v=12"></script>
+    <script src="patient_dashboard.js?v=14"></script>
 
     <!-- DASHBOARD MENU SYNC, DOB/DIRECT AGE (YRS/MOS/DAYS) & BELL HELPERS -->
     <script>
