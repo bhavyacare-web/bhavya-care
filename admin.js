@@ -174,11 +174,11 @@ async function runAdminVipAutoExpirySweep(patientsList) {
 }
 
 const ROLE_PERMISSIONS = {
-    super_admin: ["bookings", "walkin", "supersearch", "camp", "retests", "patients", "promos", "push", "withdrawals", "support", "pnl", "staff"],
-    booking_staff: ["bookings", "walkin", "supersearch", "camp", "retests", "support"],
+    super_admin: ["bookings", "walkin", "camp", "supersearch", "patients", "retests", "support", "push", "promos", "withdrawals", "pnl", "staff"],
+    booking_staff: ["bookings", "walkin", "camp", "supersearch", "retests", "support"],
     report_staff: ["bookings", "walkin", "retests"],
     phlebo_staff: ["bookings", "walkin", "camp"],
-    vip_staff: ["patients", "supersearch"]
+    vip_staff: ["supersearch", "patients"]
 };
 
 // Global State
@@ -955,20 +955,29 @@ function mapAdminBookingDoc(doc) {
 function updateBookingHistoryScopeUI() {
     const liveCnt = adminLiveBookingsMap.size;
     const totalCnt = allBookings.length;
+    const onlineCnt = allBookings.filter(b => !isCampBookingRecord(b) && !isDeskWalkinBookingRecord(b)).length;
+    const walkinCnt = allBookings.filter(b => isDeskWalkinBookingRecord(b)).length;
+    const campCnt = allBookings.filter(b => isCampBookingRecord(b)).length;
     const bkBar = document.getElementById("bookingsScopeBar");
     const bkTxt = document.getElementById("bookingsScopeText");
+    const wkBar = document.getElementById("walkinScopeBar");
+    const wkTxt = document.getElementById("walkinScopeText");
+    const cpBar = document.getElementById("campScopeBar");
+    const cpTxt = document.getElementById("campScopeText");
     const pnlBar = document.getElementById("pnlScopeBar");
     const pnlTxt = document.getElementById("pnlScopeText");
 
     if (adminAllHistoryLoaded) {
-        if (bkBar) bkBar.classList.add("full");
-        if (pnlBar) pnlBar.classList.add("full");
-        if (bkTxt) bkTxt.innerHTML = `<i class="fas fa-check-circle"></i> Full History Loaded: <strong>${totalCnt}</strong> total bookings (live updates remain capped at ${ADMIN_BOOKING_LIVE_LIMIT})`;
+        [bkBar, wkBar, cpBar, pnlBar].forEach(el => { if (el) el.classList.add("full"); });
+        if (bkTxt) bkTxt.innerHTML = `<i class="fas fa-check-circle"></i> Full History Loaded: <strong>${onlineCnt}</strong> Online bookings`;
+        if (wkTxt) wkTxt.innerHTML = `<i class="fas fa-check-circle"></i> Full History Loaded: <strong>${walkinCnt}</strong> Walk-in &amp; Self bookings`;
+        if (cpTxt) cpTxt.innerHTML = `<i class="fas fa-check-circle"></i> Full History Loaded: <strong>${campCnt}</strong> Health Camp bookings`;
         if (pnlTxt) pnlTxt.innerHTML = `<i class="fas fa-check-circle"></i> Full History Loaded: <strong>${totalCnt}</strong> total bookings included in P&amp;L`;
     } else {
-        if (bkBar) bkBar.classList.remove("full");
-        if (pnlBar) pnlBar.classList.remove("full");
-        if (bkTxt) bkTxt.innerHTML = `<i class="fas fa-bolt"></i> Fast Mode: Last ${ADMIN_BOOKING_LIVE_DAYS} Days (max ${ADMIN_BOOKING_LIVE_LIMIT} live orders) &bull; <strong>${liveCnt}</strong> loaded`;
+        [bkBar, wkBar, cpBar, pnlBar].forEach(el => { if (el) el.classList.remove("full"); });
+        if (bkTxt) bkTxt.innerHTML = `<i class="fas fa-bolt"></i> Fast Mode (Last ${ADMIN_BOOKING_LIVE_DAYS} Days) &bull; <strong>${onlineCnt}</strong> Online bookings`;
+        if (wkTxt) wkTxt.innerHTML = `<i class="fas fa-bolt"></i> Fast Mode (Last ${ADMIN_BOOKING_LIVE_DAYS} Days) &bull; <strong>${walkinCnt}</strong> Walk-in &amp; Self bookings`;
+        if (cpTxt) cpTxt.innerHTML = `<i class="fas fa-bolt"></i> Fast Mode (Last ${ADMIN_BOOKING_LIVE_DAYS} Days) &bull; <strong>${campCnt}</strong> Health Camp bookings`;
         if (pnlTxt) pnlTxt.innerHTML = `<i class="fas fa-bolt"></i> Fast Mode: Last ${ADMIN_BOOKING_LIVE_DAYS} Days (${liveCnt} live orders). Click "Load All History" for full All-Time P&amp;L.`;
     }
 
@@ -1308,9 +1317,13 @@ function renderCampBookingsTable() {
     const search = (document.getElementById("campSearchInput")?.value || "").toLowerCase().trim();
     const statusFilter = (document.getElementById("campStatusFilter")?.value || "ALL").toLowerCase();
 
+    if (typeof updateAllAdminPendingBadges === "function") updateAllAdminPendingBadges();
+    if (typeof syncMobFilterCountsUI === "function") syncMobFilterCountsUI("camp", campBookings);
+
     const filtered = campBookings.filter(b => {
         const st = String(b.status || "pending").toLowerCase();
         if (statusFilter !== "all" && !st.includes(statusFilter)) return false;
+        if (typeof matchesMobExtraFilter === "function" && !matchesMobExtraFilter("camp", b)) return false;
         if (search) {
             const itemsStr = (Array.isArray(b.cart_items) ? b.cart_items : []).map(i => i.service_name || "").join(" ").toLowerCase();
             const hay = `${b.order_id || ""} ${b.patient_name || ""} ${b.mobile || ""} ${b.camp_area || ""} ${b.area || ""} ${itemsStr}`.toLowerCase();
@@ -1383,6 +1396,7 @@ function clearBookingFilters() {
     document.getElementById("bookingDateFilter").value = "";
     const hcEl = document.getElementById("bookingHcFilter");
     if (hcEl) hcEl.value = "ALL";
+    if (typeof resetMobExtraState === "function") resetMobExtraState("bookings");
     renderBookingsTable();
 }
 
@@ -1416,10 +1430,14 @@ function renderBookingsTable() {
     document.getElementById("kpiCollectedOrders").innerText = collectedCnt;
     document.getElementById("kpiCompletedOrders").innerText = completedCnt;
 
+    if (typeof updateAllAdminPendingBadges === "function") updateAllAdminPendingBadges();
+    if (typeof syncMobFilterCountsUI === "function") syncMobFilterCountsUI("bookings", regularBookings);
+
     const filtered = regularBookings.filter(b => {
         const st = String(b.status || "pending").toLowerCase();
         if (statusFilter !== "all" && !st.includes(statusFilter)) return false;
         if (dateFilter && b.isoDate !== dateFilter && String(b.collection_date || "") !== dateFilter) return false;
+        if (typeof matchesMobExtraFilter === "function" && !matchesMobExtraFilter("bookings", b)) return false;
         if (search) {
             const itemsStr = (Array.isArray(b.cart_items) ? b.cart_items : []).map(i => i.service_name || "").join(" ").toLowerCase();
             const hay = `${b.order_id || ""} ${b.patient_name || ""} ${b.mobile || ""} ${b.area || ""} ${b.patient_dob || ""} ${itemsStr}`.toLowerCase();
@@ -1705,6 +1723,7 @@ function buildBookingRowHtml(b, isCampView = false) {
         <td data-label="Actions">
             <div class="actions-wrap">${actionBtns.join("")}</div>
         </td>
+        <td colspan="7" class="mob-card-td">${typeof buildCompactMobileBookingCardHtml === "function" ? buildCompactMobileBookingCardHtml(b, { isCampView, orderNum, pNameSafe, ageStr, badgeCls, paySt, slotTxt, isPending, isConfirmed, isSampleCollected, isCompleted, isCancelled, reportUrls, canCollectSample, canUploadReport, actionBtnsHtml: actionBtns.join("") }) : ""}</td>
     </tr>`;
 
     const hasReview = Number(b.rating) > 0 || (b.feedback && String(b.feedback).trim() !== "");
@@ -2612,8 +2631,10 @@ function openWalkinModal(defaultSource = "walkin", preselectUid = "") {
     setVal("wkAddressLine", "");
     setVal("wkPincode", "124507");
     setVal("wkEmail", "");
-    setVal("wkSource", defaultSource === "camp" ? "camp" : (preselectUid ? "online" : "walkin"));
-    setVal("wkFulfillmentMode", defaultSource === "camp" ? "center" : (preselectUid ? "home" : "center"));
+    const normOpenSrc = defaultSource === "camp" ? "camp" : (defaultSource === "online" ? "online" : "walkin");
+    setVal("wkSource", normOpenSrc);
+    setVal("wkFulfillmentMode", normOpenSrc === "camp" ? "center" : ((normOpenSrc === "online" || preselectUid) ? "home" : "center"));
+    if (typeof applyWalkinModalSourceLock === "function") applyWalkinModalSourceLock(normOpenSrc);
     setVal("wkDateInput", todayIso);
     setVal("wkTestSearch", "");
     setVal("wkDiscount", "0");
@@ -8571,7 +8592,10 @@ function isCampBookingRecord(b) {
 
 function isDeskWalkinBookingRecord(b) {
     if (isCampBookingRecord(b)) return false;
-    return String(b?.booking_source || "").toLowerCase() === "walkin" || b?.booked_by_admin === true;
+    const src = String(b?.booking_source || "").toLowerCase().trim();
+    if (src === "walkin" || src === "self" || src === "desk") return true;
+    if (src === "online") return false;
+    return b?.booked_by_admin === true;
 }
 
 function isHardCopyDelivered(b) {
@@ -8716,6 +8740,7 @@ function clearWalkinBookingsFilters() {
     if (st) st.value = "ALL";
     if (dt) dt.value = "";
     if (hc) hc.value = "ALL";
+    if (typeof resetMobExtraState === "function") resetMobExtraState("walkin");
     renderWalkinBookingsTable();
 }
 
@@ -8766,12 +8791,16 @@ function renderWalkinBookingsTable() {
     setTxt("wkKpiCollected", collectedCnt);
     setTxt("wkKpiCompleted", completedCnt);
 
+    if (typeof updateAllAdminPendingBadges === "function") updateAllAdminPendingBadges();
+    if (typeof syncMobFilterCountsUI === "function") syncMobFilterCountsUI("walkin", deskBookings);
+
     const filtered = deskBookings.filter(b => {
         if (hcFilter === "requested" && !isHardCopyRequestedPending(b)) return false;
         if (hcFilter === "delivered" && !isHardCopyDelivered(b)) return false;
         const st = String(b.status || "pending").toLowerCase();
         if (statusFilter !== "all" && !st.includes(statusFilter)) return false;
         if (dateFilter && b.isoDate !== dateFilter && String(b.collection_date || "") !== dateFilter) return false;
+        if (typeof matchesMobExtraFilter === "function" && !matchesMobExtraFilter("walkin", b)) return false;
         if (search) {
             const hay = `${b.order_id || b.docId} ${b.patient_name || ""} ${b.mobile || ""} ${b.area || ""} ${b.booked_by_staff || ""} ${b.referral_code || ""} ${(b.cart_items || []).map(i => i.service_name || "").join(" ")}`.toLowerCase();
             if (!hay.includes(search)) return false;
@@ -9427,3 +9456,608 @@ function applyAdminAlertDeepLink(allowedTabs) {
         if (tab === "withdrawals" && sub && typeof switchWithdrawSubTab === "function") switchWithdrawSubTab(sub);
     }, 150);
 }
+
+
+// =======================================================
+// ADMIN PAGE DESIGN V2: LIVE BADGES, SHORT TEST NAMES,
+// MOBILE COMPACT CARDS, 2-LINE FILTERS & SOURCE LOCK
+// =======================================================
+window.__bhvRowActionMap = {};
+window.__bhvMobFilterState = {
+    bookings: { datePreset: "ALL", customDate: "", mode: "ALL", plan: "ALL", pay: "ALL", hc: "ALL", quickUnpaid: false },
+    walkin:   { datePreset: "ALL", customDate: "", mode: "ALL", plan: "ALL", pay: "ALL", hc: "ALL", quickUnpaid: false },
+    camp:     { datePreset: "ALL", customDate: "", mode: "ALL", plan: "ALL", pay: "ALL", hc: "ALL", quickUnpaid: false }
+};
+let activeMobFilterScope = "bookings";
+let mobFilterDraft = null;
+
+function isBookingUnprocessedPending(b) {
+    const st = String((b && b.status) || "pending").toLowerCase().trim();
+    return !st.includes("complete") && !st.includes("cancel");
+}
+
+function bhvComputeAllPendingCounts(data) {
+    const bks = Array.isArray(data.bookings) ? data.bookings : [];
+    const retests = Array.isArray(data.retests) ? data.retests : [];
+    const vipReqs = Array.isArray(data.vipReqs) ? data.vipReqs : [];
+    const vipEdits = Array.isArray(data.vipEdits) ? data.vipEdits : [];
+    const rxs = Array.isArray(data.rxs) ? data.rxs : [];
+    const tickets = Array.isArray(data.tickets) ? data.tickets : [];
+    const kycs = Array.isArray(data.kycs) ? data.kycs : [];
+    const payouts = Array.isArray(data.payouts) ? data.payouts : [];
+
+    let online = 0, walkin = 0, camp = 0;
+    for (const b of bks) {
+        if (!isBookingUnprocessedPending(b)) continue;
+        if (isCampBookingRecord(b)) camp++;
+        else if (isDeskWalkinBookingRecord(b)) walkin++;
+        else online++;
+    }
+    const retestPending = retests.filter(r => {
+        const st = String((r && r.status) || "pending").toLowerCase().trim();
+        return !st || st === "pending";
+    }).length;
+    const vipAppPending = vipReqs.filter(v => String((v && v.status) || "").toLowerCase().trim() === "pending").length;
+    const vipEditPending = vipEdits.filter(v => {
+        const st = String((v && v.status) || "pending").toLowerCase().trim();
+        return !st || st === "pending";
+    }).length;
+    const rxPending = rxs.filter(r => {
+        const st = String((r && r.status) || "pending").toLowerCase().trim();
+        return !st.includes("complete") && !st.includes("closed") && !st.includes("cancel") && !st.includes("reject") && !st.includes("booked");
+    }).length;
+    const ticketPending = tickets.filter(t => {
+        const st = String((t && t.status) || "open").toLowerCase().trim();
+        return !st.includes("resolv") && !st.includes("closed") && !st.includes("complete");
+    }).length;
+    const kycPending = kycs.filter(k => {
+        const st = String((k && k.status) || "pending").toLowerCase().trim();
+        return !st || st === "pending";
+    }).length;
+    const payoutPending = payouts.filter(p => {
+        const st = String((p && p.status) || "pending").toLowerCase().trim();
+        return !st || st === "pending";
+    }).length;
+
+    return {
+        online, walkin, camp,
+        retest: retestPending,
+        vipApp: vipAppPending,
+        vipEdit: vipEditPending,
+        vipTotal: vipAppPending + vipEditPending,
+        rx: rxPending,
+        ticket: ticketPending,
+        supportTotal: rxPending + ticketPending,
+        kyc: kycPending,
+        payout: payoutPending,
+        withdrawTotal: kycPending + payoutPending
+    };
+}
+
+function setAdminBadgeCount(elId, count) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    const n = Number(count || 0);
+    el.innerText = n > 99 ? "99+" : String(n);
+    el.style.display = n > 0 ? "inline-block" : "none";
+}
+
+function syncMainTabDividers() {
+    const tabs = Array.from(document.querySelectorAll("#adminMainTabs .main-tab-btn"));
+    const isVis = (tabName) => {
+        const btn = tabs.find(b => b.getAttribute("data-tab") === tabName);
+        return !!(btn && btn.style.display !== "none");
+    };
+    const g1 = ["bookings", "walkin", "camp"].some(isVis);
+    const g2 = ["supersearch", "patients", "retests", "support"].some(isVis);
+    const g3 = ["push", "promos", "withdrawals", "pnl", "staff"].some(isVis);
+    const d1 = document.getElementById("tabDivGroup1");
+    const d2 = document.getElementById("tabDivGroup2");
+    if (d1) d1.style.display = (g1 && (g2 || g3)) ? "" : "none";
+    if (d2) d2.style.display = (g2 && g3) ? "" : "none";
+
+    const canAdd = typeof canManageSampleCollection === "function" && canManageSampleCollection();
+    document.querySelectorAll(".js-mob-add-btn").forEach(btn => {
+        btn.style.display = canAdd ? "inline-flex" : "none";
+    });
+}
+
+function updateAllAdminPendingBadges() {
+    const c = bhvComputeAllPendingCounts({
+        bookings: allBookings,
+        retests: allRetestRequests,
+        vipReqs: allVipRequests,
+        vipEdits: allVipEditRequests,
+        rxs: allPrescriptions,
+        tickets: allSupportQueries,
+        kycs: allKycProfiles,
+        payouts: allPayouts
+    });
+    setAdminBadgeCount("onlineCountBadge", c.online);
+    setAdminBadgeCount("walkinCountBadge", c.walkin);
+    setAdminBadgeCount("campCountBadge", c.camp);
+    setAdminBadgeCount("retestCountBadge", c.retest);
+    setAdminBadgeCount("vipAppCountBadge", c.vipApp);
+    setAdminBadgeCount("vipEditCountBadge", c.vipEdit);
+    setAdminBadgeCount("vipEditMainBadge", c.vipTotal);
+    setAdminBadgeCount("rxCountBadge", c.rx);
+    setAdminBadgeCount("supportTicketCountBadge", c.ticket);
+    setAdminBadgeCount("supportMainBadge", c.supportTotal);
+    setAdminBadgeCount("kycCountBadge", c.kyc);
+    setAdminBadgeCount("payoutCountBadge", c.payout);
+    setAdminBadgeCount("withdrawMainBadge", c.withdrawTotal);
+    syncMainTabDividers();
+}
+
+// Wrap existing sub-module renderers so badges NEVER get clobbered
+[
+    "renderRetestsTable",
+    "renderVipTable",
+    "renderVipEditRequestsTable",
+    "renderWithdrawalsTable",
+    "renderRxAndSupportTables",
+    "switchMainTab"
+].forEach(fnName => {
+    if (typeof window[fnName] === "function") {
+        const orig = window[fnName];
+        window[fnName] = function () {
+            const res = orig.apply(this, arguments);
+            if (typeof updateAllAdminPendingBadges === "function") updateAllAdminPendingBadges();
+            return res;
+        };
+    }
+});
+
+// Strict Modal Source Lock (Online vs Walk-in & Self vs Camp)
+function applyWalkinModalSourceLock(sourceVal) {
+    const src = sourceVal === "camp" ? "camp" : (sourceVal === "online" ? "online" : "walkin");
+    const pills = document.getElementById("wkModePills");
+    const srcWrap = document.getElementById("wkSourceFieldWrap");
+    const banner = document.getElementById("wkLockedSourceBanner");
+    const titleEl = document.getElementById("wkModalTitle");
+
+    if (pills) pills.style.display = "none";
+    if (srcWrap) srcWrap.style.display = "none";
+    if (banner) {
+        banner.style.display = "flex";
+        banner.className = "wk-locked-banner" + (src === "walkin" ? " is-walkin" : (src === "camp" ? " is-camp" : ""));
+        if (src === "online") {
+            banner.innerHTML = '<i class="fas fa-globe"></i> Online Booking Mode Only (Saves under Online Bookings tab)';
+        } else if (src === "camp") {
+            banner.innerHTML = '<i class="fas fa-campground"></i> Health Camp Mode Only (Camp Rates • Saves under Health Camp tab)';
+        } else {
+            banner.innerHTML = '<i class="fas fa-store-alt"></i> Walk-in &amp; Self Mode Only (Centre Desk / Collection Boy Visit)';
+        }
+    }
+    if (titleEl) {
+        if (src === "online") titleEl.innerHTML = '<i class="fas fa-globe"></i> New Online Booking';
+        else if (src === "camp") titleEl.innerHTML = '<i class="fas fa-campground"></i> New Health Camp Booking';
+        else titleEl.innerHTML = '<i class="fas fa-store-alt"></i> New Walk-in &amp; Self Booking';
+    }
+}
+
+// Smart Test Short Names for Mobile Cards
+const BHV_SHORT_NAME_RULES = [
+    [/complete\s+blood\s+count|\bcbc\b/i, "CBC"],
+    [/liver\s+function|\blft\b/i, "LFT"],
+    [/kidney\s+function|renal\s+function|\bkft\b|\brft\b/i, "KFT"],
+    [/lipid\s+profile|\blipid\b/i, "Lipid"],
+    [/thyroid\s+profile|thyroid\s+function|\btft\b/i, "Thyroid"],
+    [/\btsh\b/i, "TSH"],
+    [/\bhba1c\b|glycosylated/i, "HbA1c"],
+    [/vitamin\s*d|25\s*oh/i, "Vit D3"],
+    [/vitamin\s*b\s*12|\bb12\b/i, "Vit B12"],
+    [/fasting\s+blood\s+(sugar|glucose)|\bfbs\b/i, "FBS"],
+    [/post\s+prandial|\bppbs\b/i, "PPBS"],
+    [/random\s+blood\s+(sugar|glucose)|\brbs\b/i, "RBS"],
+    [/urine\s+routine|urine\s+r\/m/i, "Urine R/M"],
+    [/iron\s+(profile|studies)/i, "Iron"],
+    [/\besr\b/i, "ESR"],
+    [/\bcrp\b|c-reactive/i, "CRP"],
+    [/\becg\b/i, "ECG"],
+    [/\bpft\b|pulmonary\s+function/i, "PFT"],
+    [/platinum/i, "Platinum Pkg"],
+    [/gold\s+(package|pkg|health|checkup)/i, "Gold Pkg"],
+    [/arogya/i, "Arogya Pkg"],
+    [/full\s+body/i, "Full Body"]
+];
+
+function bhvShortTestName(item, catalog) {
+    const raw = String((item && (item.short_name || item.service_name)) || "Test").trim();
+    for (const [re, lbl] of BHV_SHORT_NAME_RULES) {
+        if (re.test(raw)) return lbl;
+    }
+    const br = raw.match(/\(([A-Za-z0-9+\/\-\s]{2,14})\)/);
+    if (br && br[1]) return br[1].trim();
+    if (Array.isArray(catalog) && item && item.service_id) {
+        const hit = catalog.find(s => String(s.service_id) === String(item.service_id));
+        const sec = String((hit && hit.second_name) || "").trim();
+        if (sec && sec.length >= 2 && sec.length <= 14) return sec;
+    }
+    const clean = raw.replace(/\s*\([^)]*\)/g, "").trim();
+    return clean.length <= 16 ? clean : (clean.slice(0, 15).trim() + "…");
+}
+
+function bhvBuildShortTestsLine(items, catalog) {
+    const list = Array.isArray(items) ? items : [];
+    if (list.length === 0) return "Diagnostic Order";
+    const names = [];
+    for (const it of list) {
+        const sn = bhvShortTestName(it, catalog);
+        if (sn && !names.includes(sn)) names.push(sn);
+    }
+    const shown = names.slice(0, 3).join(", ");
+    const extra = list.length > 3 ? (" +" + (list.length - 3)) : "";
+    return shown + extra;
+}
+
+function buildCompactMobileBookingCardHtml(b, ctx) {
+    window.__bhvRowActionMap[b.docId] = ctx.actionBtnsHtml || "";
+
+    const isVip = String(b.pricing_tier || "").toLowerCase() === "vip" || Number(b.vip_discount || 0) > 0;
+    const isCamp = ctx.isCampView || isCampBookingRecord(b);
+    const modeLbl = isCamp ? "Camp" : (String(b.fulfillment || "home").toLowerCase() === "home" ? "Home" : "Centre");
+    const payUp = String(ctx.paySt || "DUE").toUpperCase();
+    const payCls = payUp.startsWith("PAID") ? "paid" : (payUp === "REVIEW" ? "rev" : "due");
+    const payLbl = payUp.startsWith("PAID") ? "PAID" : (payUp === "REVIEW" ? "REV" : "DUE");
+    const shortTests = bhvBuildShortTestsLine(b.cart_items, allCatalogServices);
+    const loc = isCamp ? (b.camp_area || "Health Camp") : (b.area || "");
+    const metaLine = [ctx.slotTxt, loc].filter(Boolean).join(" • ");
+    const hasCh = !!allClinicalNotes[b.docId];
+    const hcPending = typeof isHardCopyRequestedPending === "function" && isHardCopyRequestedPending(b);
+    const mobDigits = String(b.mobile || "").replace(/\D/g, "").slice(-10);
+    const safeId = escapeHtml(b.docId);
+
+    // Primary workflow button
+    let mainBtn = `<button type="button" class="mbc-act-main slate" onclick="openAdminBillPreview('${safeId}')"><i class="fas fa-file-invoice"></i> View Bill</button>`;
+    if (ctx.canCollectSample && ctx.isPending) {
+        mainBtn = `<button type="button" class="mbc-act-main" onclick="updateOrderStatus('${safeId}', 'Confirmed')"><i class="fas fa-check"></i> Confirm</button>`;
+    } else if (ctx.canCollectSample && ctx.isConfirmed) {
+        mainBtn = `<button type="button" class="mbc-act-main sky" onclick="openSampleCollectModal('${safeId}')"><i class="fas fa-vial"></i> Mark Sample</button>`;
+    } else if (ctx.canUploadReport && (ctx.isSampleCollected || ctx.isCompleted)) {
+        mainBtn = `<button type="button" class="mbc-act-main green" onclick="openReportUploadModal('${safeId}')"><i class="fas fa-upload"></i> ${ctx.reportUrls.length > 0 ? "Reports" : "Upload PDF"}</button>`;
+    }
+
+    const histBtn = (ctx.canCollectSample && !ctx.isCancelled)
+        ? `<button type="button" class="mbc-act-ico hist ${hasCh ? "done" : ""}" onclick="openClinicalHistoryModal('${safeId}')" title="Clinical History"><i class="fas fa-notes-medical"></i>${hasCh ? "✓" : ""}</button>`
+        : "";
+    const callBtn = mobDigits.length === 10
+        ? `<a class="mbc-act-ico call" href="tel:+91${mobDigits}" title="Call Patient"><i class="fas fa-phone-alt"></i></a>`
+        : "";
+
+    return `<div class="mbc-card">
+        <div class="mbc-r1">
+            <div class="mbc-id-wrap">
+                <span>#${escapeHtml(ctx.orderNum)}</span>
+                ${isVip ? '<span class="mbc-pill vip">VIP</span>' : ""}
+                ${isCamp ? '<span class="mbc-pill camp">Camp</span>' : `<span class="mbc-pill mode">${escapeHtml(modeLbl)}</span>`}
+                ${hcPending ? '<span class="mbc-pill hc">HC</span>' : ""}
+            </div>
+            <span class="badge ${ctx.badgeCls}">${escapeHtml(b.status || "Pending")}</span>
+        </div>
+        <div class="mbc-r2">
+            <div class="mbc-name">${escapeHtml(ctx.pNameSafe)}${ctx.ageStr ? `<span class="mbc-age">(${escapeHtml(ctx.ageStr)}${b.patient_gender ? " " + escapeHtml(String(b.patient_gender).charAt(0)) : ""})</span>` : ""}</div>
+            <div class="mbc-amt-wrap"><span>₹${Number(b.final_total || 0)}</span><span class="mbc-pay-tag ${payCls}">${payLbl}</span></div>
+        </div>
+        <div class="mbc-r3" onclick="openMobBookingSheet('${safeId}')">🧪 ${escapeHtml(shortTests)}</div>
+        <div class="mbc-r4" onclick="openMobBookingSheet('${safeId}')">
+            <span class="mbc-meta">${escapeHtml(metaLine || formatDateDisplay(b.created_at))}</span>
+        </div>
+        <div class="mbc-r5">
+            ${mainBtn}
+            ${histBtn}
+            ${callBtn}
+            <button type="button" class="mbc-act-ico det" onclick="openMobBookingSheet('${safeId}')">Details ▾</button>
+        </div>
+    </div>`;
+}
+
+window.openMobBookingSheet = function (docId) {
+    const b = allBookings.find(x => x.docId === docId);
+    if (!b) return;
+    const sheet = document.getElementById("mobBookingSheet");
+    const titleEl = document.getElementById("mobSheetTitle");
+    const bodyEl = document.getElementById("mobSheetBody");
+    if (!sheet || !bodyEl) return;
+
+    const orderNum = b.order_id || b.docId;
+    const items = Array.isArray(b.cart_items) ? b.cart_items : [];
+    const itemsListHtml = items.map(i => {
+        const lab = i.selected_lab_name ? ` <small style="color:#0759b8;">[${escapeHtml(i.selected_lab_name)}]</small>` : "";
+        return `<div style="margin-bottom:3px;">• <strong>${escapeHtml(i.service_name || "Test")}</strong>${Number(i.qty || 1) > 1 ? " (x" + i.qty + ")" : ""}${lab}</div>`;
+    }).join("") || "Diagnostic Order";
+
+    const addrFull = [b.address, b.area, b.pincode].filter(Boolean).join(", ");
+    const mapHtml = b.map_link ? `<div style="margin-top:5px;"><a href="${escapeHtml(b.map_link)}" target="_blank" rel="noopener noreferrer" style="color:#0759b8; font-weight:800;"><i class="fas fa-map-marked-alt"></i> Open GPS Location</a></div>` : "";
+    const reportUrls = typeof getOrderReportUrls === "function" ? getOrderReportUrls(b) : [];
+    const repHtml = reportUrls.length > 0
+        ? reportUrls.map((u, idx) => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer" class="btn-act btn-outline" style="margin:3px 4px 0 0; padding:5px 9px; font-size:11.5px;"><i class="fas fa-file-pdf"></i> Report ${idx + 1}</a>`).join("")
+        : '<span style="color:#64748b; font-size:12px;">No digital report uploaded yet.</span>';
+
+    const paySt = typeof v8mBill === "function" ? v8mBill(b) : String(b.payment_status || "DUE");
+    const auditParts = [];
+    if (b.confirmed_by) auditParts.push("Confirmed by: " + b.confirmed_by);
+    if (b.sample_marked_by_name || b.sample_marked_by) auditParts.push("Sample by: " + (b.sample_marked_by_name || b.sample_marked_by));
+    if (b.paid_marked_by) auditParts.push("Paid marked by: " + b.paid_marked_by);
+    if (b.report_uploaded_by_name || b.report_uploaded_by) auditParts.push("Report by: " + (b.report_uploaded_by_name || b.report_uploaded_by));
+    if (b.cancel_reason) auditParts.push("Cancel Reason: " + b.cancel_reason);
+
+    const actionsHtml = window.__bhvRowActionMap[docId] || "";
+    if (titleEl) titleEl.innerHTML = `#${escapeHtml(orderNum)} &bull; ${escapeHtml(b.status || "Pending")}`;
+
+    bodyEl.innerHTML = `
+        <div class="mob-sheet-sec">
+            <span class="mob-sheet-lbl">Patient &amp; Contact</span>
+            <div style="font-weight:800; font-size:14.5px;">${escapeHtml(b.patient_name || "Patient")} ${b.patient_gender ? "(" + escapeHtml(b.patient_gender) + ")" : ""}</div>
+            <div style="margin-top:3px; font-size:12.5px;">📞 ${escapeHtml(b.mobile || "-")} ${b.patient_dob ? "&bull; DOB: " + escapeHtml(formatShortDob(b.patient_dob)) : ""}</div>
+            ${addrFull ? `<div style="margin-top:4px; font-size:12px; color:#475569;"><i class="fas fa-map-marker-alt"></i> ${escapeHtml(addrFull)}</div>` : ""}
+            ${mapHtml}
+        </div>
+        <div class="mob-sheet-sec">
+            <span class="mob-sheet-lbl">Tests &amp; Packages (${items.length})</span>
+            ${itemsListHtml}
+        </div>
+        <div class="mob-sheet-sec">
+            <span class="mob-sheet-lbl">Billing &amp; Reports</span>
+            <div style="font-weight:800; font-size:14px;">Total: ₹${Number(b.final_total || 0)} <span style="font-size:11.5px; color:#0759b8;">(${escapeHtml(paySt)})</span></div>
+            <div style="font-size:12px; color:#475569; margin-top:2px;">Booked: ${escapeHtml(formatDateDisplay(b.created_at))} &bull; Mode: ${escapeHtml(String(b.fulfillment || "home").toUpperCase())}</div>
+            <div style="margin-top:6px;">${repHtml}</div>
+            ${auditParts.length ? `<div style="margin-top:7px; font-size:11.5px; color:#475569; background:#f8fafc; padding:6px 8px; border-radius:8px;">${auditParts.map(x => escapeHtml(x)).join("<br>")}</div>` : ""}
+        </div>
+        <div class="mob-sheet-sec">
+            <span class="mob-sheet-lbl">All Actions</span>
+            <div class="mob-sheet-actions" onclick="if(event.target.closest('button')) closeMobBookingSheet()">${actionsHtml}</div>
+        </div>
+    `;
+    sheet.classList.add("active");
+};
+
+window.closeMobBookingSheet = function () {
+    const s = document.getElementById("mobBookingSheet");
+    if (s) s.classList.remove("active");
+};
+
+// Mobile Compact Filter Engine
+function getIsoOffsetDate(daysOffset) {
+    const d = new Date();
+    d.setDate(d.getDate() + daysOffset);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+function getBookingDateCandidate(b) {
+    return String(b.collection_date || b.isoDate || "").slice(0, 10);
+}
+
+function matchesMobExtraFilter(scope, b) {
+    const st = window.__bhvMobFilterState[scope];
+    if (!st) return true;
+
+    const payRaw = (typeof v8mBill === "function" ? v8mBill(b) : String(b.payment_status || "DUE")).toUpperCase();
+    const isPaid = payRaw.startsWith("PAID");
+    if (st.quickUnpaid && isPaid) return false;
+    if (st.pay === "PAID" && !isPaid) return false;
+    if (st.pay === "UNPAID" && isPaid) return false;
+    if (st.pay === "ONLINE_UPI") {
+        const gw = String(b.payment_gateway || b.payment_method || b.payment_mode || "").toLowerCase();
+        if (!gw.includes("cashfree") && !gw.includes("upi") && !gw.includes("online")) return false;
+    }
+    if (st.mode !== "ALL") {
+        const ful = String(b.fulfillment || "home").toLowerCase();
+        if (st.mode === "home" && ful !== "home") return false;
+        if (st.mode === "center" && ful === "home") return false;
+    }
+    if (st.plan !== "ALL") {
+        const isVip = String(b.pricing_tier || "").toLowerCase() === "vip" || Number(b.vip_discount || 0) > 0;
+        if (st.plan === "vip" && !isVip) return false;
+        if (st.plan === "basic" && isVip) return false;
+    }
+    if (st.hc === "requested" && typeof isHardCopyRequestedPending === "function" && !isHardCopyRequestedPending(b)) return false;
+    if (st.hc === "delivered" && typeof isHardCopyDelivered === "function" && !isHardCopyDelivered(b)) return false;
+
+    const dVal = getBookingDateCandidate(b);
+    if (st.customDate) {
+        if (b.isoDate !== st.customDate && String(b.collection_date || "") !== st.customDate) return false;
+    } else if (st.datePreset === "TODAY") {
+        const td = getIsoOffsetDate(0);
+        if (b.isoDate !== td && dVal !== td) return false;
+    } else if (st.datePreset === "TOMORROW") {
+        const tm = getIsoOffsetDate(1);
+        if (dVal !== tm) return false;
+    } else if (st.datePreset === "WEEK") {
+        const start = getIsoOffsetDate(-6);
+        const end = getIsoOffsetDate(7);
+        if (!dVal || dVal < start || dVal > end) return false;
+    }
+    return true;
+}
+
+function triggerScopeRender(scope) {
+    if (scope === "walkin" && typeof renderWalkinBookingsTable === "function") renderWalkinBookingsTable();
+    else if (scope === "camp" && typeof renderCampBookingsTable === "function") renderCampBookingsTable();
+    else if (typeof renderBookingsTable === "function") renderBookingsTable();
+}
+
+function getDesktopFilterIds(scope) {
+    if (scope === "walkin") return { search: "walkinSearchInput", status: "walkinStatusFilter", date: "walkinDateFilter", hc: "walkinHcFilter" };
+    if (scope === "camp") return { search: "campSearchInput", status: "campStatusFilter", date: "", hc: "" };
+    return { search: "bookingSearchInput", status: "bookingStatusFilter", date: "bookingDateFilter", hc: "bookingHcFilter" };
+}
+
+window.onMobSearchInput = function (scope, val) {
+    const ids = getDesktopFilterIds(scope);
+    const deskEl = document.getElementById(ids.search);
+    const mobEl = document.getElementById("mobSearch_" + scope);
+    const clrEl = document.getElementById("mobSearchClr_" + scope);
+    if (deskEl && deskEl.value !== val) deskEl.value = val;
+    if (mobEl && mobEl.value !== val) mobEl.value = val;
+    if (clrEl) clrEl.style.display = val ? "inline-block" : "none";
+    triggerScopeRender(scope);
+};
+
+window.onMobQuickChip = function (scope, val) {
+    const ids = getDesktopFilterIds(scope);
+    const stEl = document.getElementById(ids.status);
+    const extra = window.__bhvMobFilterState[scope];
+    if (val === "UNPAID") {
+        extra.quickUnpaid = !extra.quickUnpaid;
+        if (stEl) stEl.value = "ALL";
+    } else {
+        extra.quickUnpaid = false;
+        if (stEl) stEl.value = val;
+    }
+    triggerScopeRender(scope);
+};
+
+function resetMobExtraState(scope) {
+    window.__bhvMobFilterState[scope] = { datePreset: "ALL", customDate: "", mode: "ALL", plan: "ALL", pay: "ALL", hc: "ALL", quickUnpaid: false };
+    const mobEl = document.getElementById("mobSearch_" + scope);
+    const clrEl = document.getElementById("mobSearchClr_" + scope);
+    if (mobEl) mobEl.value = "";
+    if (clrEl) clrEl.style.display = "none";
+}
+
+function syncMobFilterCountsUI(scope, baseList) {
+    const chipsWrap = document.getElementById("mobChips_" + scope);
+    if (!chipsWrap) return;
+    const ids = getDesktopFilterIds(scope);
+    const curStatus = String(document.getElementById(ids.status)?.value || "ALL");
+    const extra = window.__bhvMobFilterState[scope];
+
+    const cnts = { ALL: baseList.length, pending: 0, confirmed: 0, "sample collected": 0, completed: 0, cancelled: 0, UNPAID: 0 };
+    for (const b of baseList) {
+        const st = String(b.status || "pending").toLowerCase();
+        if (st.includes("complete")) cnts.completed++;
+        else if (st.includes("cancel")) cnts.cancelled++;
+        else if (st.includes("sample")) cnts["sample collected"]++;
+        else if (st.includes("confirm")) cnts.confirmed++;
+        else cnts.pending++;
+        const payRaw = (typeof v8mBill === "function" ? v8mBill(b) : String(b.payment_status || "DUE")).toUpperCase();
+        if (!payRaw.startsWith("PAID") && !st.includes("cancel")) cnts.UNPAID++;
+    }
+    chipsWrap.querySelectorAll(".mob-chip").forEach(btn => {
+        const v = btn.getAttribute("data-val");
+        const sp = btn.querySelector(".mc-n");
+        if (sp) sp.innerText = String(cnts[v] ?? 0);
+        const active = v === "UNPAID" ? extra.quickUnpaid : (!extra.quickUnpaid && curStatus.toLowerCase() === v.toLowerCase());
+        btn.classList.toggle("active", active);
+    });
+
+    // Active sheet filter pills + count badge
+    const pills = [];
+    if (extra.customDate) pills.push({ k: "customDate", lbl: extra.customDate });
+    else if (extra.datePreset !== "ALL") pills.push({ k: "datePreset", lbl: extra.datePreset });
+    if (extra.mode !== "ALL") pills.push({ k: "mode", lbl: extra.mode === "home" ? "Home" : "Centre" });
+    if (extra.plan !== "ALL") pills.push({ k: "plan", lbl: extra.plan.toUpperCase() });
+    if (extra.pay !== "ALL") pills.push({ k: "pay", lbl: extra.pay === "ONLINE_UPI" ? "Cashfree/UPI" : extra.pay });
+    if (extra.hc !== "ALL") pills.push({ k: "hc", lbl: "HC: " + extra.hc });
+
+    const btnF = document.getElementById("mobFilterBtn_" + scope);
+    const cntF = document.getElementById("mobFilterCnt_" + scope);
+    const pillsEl = document.getElementById("mobActivePills_" + scope);
+    if (btnF) btnF.classList.toggle("has-filters", pills.length > 0);
+    if (cntF) {
+        cntF.innerText = String(pills.length);
+        cntF.style.display = pills.length > 0 ? "inline-block" : "none";
+    }
+    if (pillsEl) {
+        if (pills.length === 0) {
+            pillsEl.style.display = "none";
+            pillsEl.innerHTML = "";
+        } else {
+            pillsEl.style.display = "flex";
+            pillsEl.innerHTML = pills.map(p => `<button type="button" class="mob-apill" onclick="removeMobFilterPill('${scope}','${p.k}')">${escapeHtml(p.lbl)} &times;</button>`).join("");
+        }
+    }
+}
+
+window.removeMobFilterPill = function (scope, key) {
+    const extra = window.__bhvMobFilterState[scope];
+    if (!extra) return;
+    extra[key] = key === "customDate" ? "" : "ALL";
+    const ids = getDesktopFilterIds(scope);
+    if (key === "customDate" && ids.date) { const el = document.getElementById(ids.date); if (el) el.value = ""; }
+    if (key === "hc" && ids.hc) { const el = document.getElementById(ids.hc); if (el) el.value = "ALL"; }
+    triggerScopeRender(scope);
+};
+
+window.openMobFilterSheet = function (scope) {
+    activeMobFilterScope = scope;
+    mobFilterDraft = Object.assign({}, window.__bhvMobFilterState[scope]);
+    const sheet = document.getElementById("mobFilterSheet");
+    const titleEl = document.getElementById("mobFilterSheetTitle");
+    if (titleEl) {
+        const lbl = scope === "walkin" ? "Walk-in & Self Filters" : (scope === "camp" ? "Health Camp Filters" : "Online Booking Filters");
+        titleEl.innerHTML = '<i class="fas fa-sliders-h"></i> ' + lbl;
+    }
+    const modeSec = document.getElementById("mfsModeSec");
+    const hcSec = document.getElementById("mfsHcSec");
+    if (modeSec) modeSec.style.display = scope === "camp" ? "none" : "block";
+    if (hcSec) hcSec.style.display = scope === "camp" ? "none" : "block";
+
+    const toolsEl = document.getElementById("mfsQuickTools");
+    if (toolsEl) {
+        const expType = scope === "camp" ? "camp" : "bookings";
+        const rcMode = scope === "camp" ? "camp" : "basic";
+        const canHo = currentStaff && (currentStaff.role === "super_admin" || currentStaff.role === "booking_staff");
+        toolsEl.innerHTML = `
+            ${canHo && scope !== "camp" ? `<button type="button" class="ms-chip" onclick="closeMobFilterSheet(); openDailyHandoverModal()"><i class="fas fa-hand-holding-usd"></i> Daily Handover</button>` : ""}
+            <button type="button" class="ms-chip" onclick="closeMobFilterSheet(); openRateCalculator('${rcMode}')"><i class="fas fa-calculator"></i> Rates</button>
+            <button type="button" class="ms-chip" onclick="closeMobFilterSheet(); exportAdminDataToExcel('${expType}')"><i class="fas fa-file-excel"></i> Excel</button>
+            <button type="button" class="ms-chip" onclick="closeMobFilterSheet(); exportAdminDataToPDF('${expType}')"><i class="fas fa-file-pdf"></i> PDF</button>
+        `;
+    }
+    syncMobFilterSheetDraftUI();
+    if (sheet) sheet.classList.add("active");
+};
+
+function syncMobFilterSheetDraftUI() {
+    if (!mobFilterDraft) return;
+    document.querySelectorAll("#mobFilterSheet .ms-chip[data-k]").forEach(btn => {
+        const k = btn.getAttribute("data-k");
+        const v = btn.getAttribute("data-v");
+        const active = k === "datePreset" ? (!mobFilterDraft.customDate && mobFilterDraft.datePreset === v) : (mobFilterDraft[k] === v);
+        btn.classList.toggle("active", active);
+    });
+    const dEl = document.getElementById("mfsCustomDate");
+    if (dEl) dEl.value = mobFilterDraft.customDate || "";
+}
+
+window.pickMobFilterOpt = function (key, val) {
+    if (!mobFilterDraft) return;
+    mobFilterDraft[key] = val;
+    if (key === "datePreset") mobFilterDraft.customDate = "";
+    syncMobFilterSheetDraftUI();
+};
+
+window.onMobCustomDatePick = function (val) {
+    if (!mobFilterDraft) return;
+    mobFilterDraft.customDate = val || "";
+    mobFilterDraft.datePreset = "ALL";
+    syncMobFilterSheetDraftUI();
+};
+
+window.clearMobFilterSheet = function () {
+    mobFilterDraft = { datePreset: "ALL", customDate: "", mode: "ALL", plan: "ALL", pay: "ALL", hc: "ALL", quickUnpaid: false };
+    window.__bhvMobFilterState[activeMobFilterScope] = Object.assign({}, mobFilterDraft);
+    const ids = getDesktopFilterIds(activeMobFilterScope);
+    if (ids.date) { const el = document.getElementById(ids.date); if (el) el.value = ""; }
+    if (ids.hc) { const el = document.getElementById(ids.hc); if (el) el.value = "ALL"; }
+    if (ids.status) { const el = document.getElementById(ids.status); if (el) el.value = "ALL"; }
+    closeMobFilterSheet();
+    triggerScopeRender(activeMobFilterScope);
+};
+
+window.applyMobFilterSheet = function () {
+    if (!mobFilterDraft) return;
+    window.__bhvMobFilterState[activeMobFilterScope] = Object.assign({}, mobFilterDraft);
+    const ids = getDesktopFilterIds(activeMobFilterScope);
+    if (ids.date) { const el = document.getElementById(ids.date); if (el) el.value = mobFilterDraft.customDate || ""; }
+    if (ids.hc) { const el = document.getElementById(ids.hc); if (el) el.value = mobFilterDraft.hc || "ALL"; }
+    closeMobFilterSheet();
+    triggerScopeRender(activeMobFilterScope);
+};
+
+window.closeMobFilterSheet = function () {
+    const s = document.getElementById("mobFilterSheet");
+    if (s) s.classList.remove("active");
+};

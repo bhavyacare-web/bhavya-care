@@ -1046,6 +1046,126 @@ table.responsive-table td small{line-height:1.45}
         #bhvWaMobileFab.show-fab { display: inline-flex; }
     }
 </style>
+
+<style id="bhvAdminDesignV2">
+/* GROUPED TABS & SOURCE DOTS (PC + MOBILE) */
+.tab-src-dot { width:8px; height:8px; border-radius:999px; display:inline-block; flex-shrink:0; }
+.tab-src-dot.dot-online { background:#2563eb; box-shadow:0 0 0 2px rgba(37,99,235,0.2); }
+.tab-src-dot.dot-walkin { background:#059669; box-shadow:0 0 0 2px rgba(5,150,105,0.2); }
+.tab-src-dot.dot-camp { background:#d97706; box-shadow:0 0 0 2px rgba(217,119,6,0.2); }
+#adminMainTabs .main-tab-btn.active .tab-src-dot { background:#ffffff; box-shadow:0 0 0 2px rgba(255,255,255,0.35); }
+.tab-group-divider { width:1.5px; height:24px; background:#cbd5e1; align-self:center; flex-shrink:0; margin:0 3px; border-radius:2px; }
+@media (min-width: 1280px) {
+  #adminMainTabs .tab-group-divider { width:100%; height:1px; margin:5px 0; background:#dce6f0; }
+}
+.tab-count-badge { margin-left:4px; vertical-align:middle; }
+.sub-tab .tab-count-badge { margin-left:5px; }
+
+/* SEPARATE SOURCE VIEWING STRIPS */
+.bhv-source-strip { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 12px; border-radius:10px; font-size:12px; font-weight:600; margin-bottom:10px; border:1px solid transparent; }
+.bhv-source-strip.strip-online { background:#eff6ff; color:#1e40af; border-color:#bfdbfe; }
+.bhv-source-strip.strip-walkin { background:#ecfdf5; color:#065f46; border-color:#a7f3d0; }
+.bhv-source-strip.strip-camp { background:#fffbeb; color:#92400e; border-color:#fde68a; }
+
+/* UPGRADED HISTORY SCOPE BAR (ALL 3 TABS) */
+.bhv-scope-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:linear-gradient(90deg,#f8fafc,#eff6ff); border:1px solid #cbd5e1; border-radius:11px; padding:8px 12px; margin-bottom:11px; font-size:12px; color:#334155; font-weight:600; }
+.bhv-scope-bar.full { background:linear-gradient(90deg,#ecfdf5,#f0fdf4); border-color:#86efac; color:#065f46; }
+.bhv-scope-btn { background:#0759b8; color:#fff; border:none; border-radius:8px; padding:6px 11px; font-size:11.5px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:5px; }
+.bhv-scope-btn:disabled { opacity:0.65; }
+
+/* LOCKED MODAL SOURCE BANNER */
+.wk-locked-banner { display:flex; align-items:center; gap:8px; padding:9px 12px; border-radius:10px; font-size:12.5px; font-weight:800; margin-bottom:12px; border:1.5px solid #bfdbfe; background:#eff6ff; color:#1e40af; }
+.wk-locked-banner.is-walkin { background:#ecfdf5; border-color:#6ee7b7; color:#065f46; }
+.wk-locked-banner.is-camp { background:#fffbeb; border-color:#fcd34d; color:#92400e; }
+
+/* DESKTOP PROTECTION: HIDE MOBILE-ONLY ELEMENTS ABOVE 768px */
+.mob-filter-wrap, .mob-card-td { display:none !important; }
+
+/* MOBILE-ONLY COMPACT BOOKING CARDS & 2-LINE FILTERS (<= 768px) */
+@media (max-width: 768px) {
+  .bhv-source-strip { font-size:11px; padding:6px 10px; margin-bottom:8px; }
+  .bhv-bk-toolbar { display:none !important; }
+  .mob-filter-wrap { display:block !important; background:#fff; border:1px solid #d7e3ed; border-radius:12px; padding:8px; margin-bottom:9px; box-shadow:0 2px 8px rgba(15,23,42,0.04); }
+  .mob-f-row1 { display:flex; align-items:center; gap:6px; }
+  .mob-f-search-box { flex:1; min-width:0; display:flex; align-items:center; gap:6px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:9px; padding:0 8px; height:38px; }
+  .mob-f-search-box i { color:#64748b; font-size:12px; flex-shrink:0; }
+  .mob-f-search-box input { flex:1; min-width:0; border:none; background:transparent; outline:none; font-size:13.5px; color:#0f172a; padding:0; min-height:0 !important; }
+  .mob-f-clr-x { border:none; background:#e2e8f0; color:#334155; width:20px; height:20px; border-radius:999px; font-size:13px; line-height:1; cursor:pointer; flex-shrink:0; }
+  .mob-f-btn { height:38px; padding:0 10px; border-radius:9px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; font-size:12px; font-weight:800; display:inline-flex; align-items:center; gap:5px; cursor:pointer; flex-shrink:0; }
+  .mob-f-btn.has-filters { background:#eff6ff; border-color:#3b82f6; color:#1d4ed8; }
+  .mob-f-cnt { background:#2563eb; color:#fff; font-size:10px; font-weight:800; padding:1px 5px; border-radius:999px; }
+  .mob-f-add-btn { width:38px; height:38px; border-radius:9px; border:none; background:#059669; color:#fff; font-size:14px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; }
+  .mob-f-chips { display:flex; gap:6px; overflow-x:auto; padding-top:7px; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .mob-f-chips::-webkit-scrollbar { display:none; }
+  .mob-chip { flex:0 0 auto; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; border-radius:999px; padding:4px 10px; font-size:11.5px; font-weight:700; display:inline-flex; align-items:center; gap:4px; cursor:pointer; white-space:nowrap; }
+  .mob-chip .mc-n { font-size:10.5px; opacity:0.8; font-weight:800; }
+  .mob-chip.active { background:#0759b8; border-color:#0759b8; color:#fff; }
+  .mob-active-pills { display:flex; flex-wrap:wrap; gap:5px; padding-top:6px; }
+  .mob-apill { display:inline-flex; align-items:center; gap:4px; background:#eff6ff; color:#1e40af; border:1px solid #93c5fd; border-radius:999px; padding:2px 8px; font-size:10.5px; font-weight:800; cursor:pointer; }
+
+  .bhv-scope-bar { padding:6px 9px; font-size:11px; margin-bottom:8px; }
+  .bhv-scope-btn { padding:5px 9px; font-size:11px; }
+
+  /* COMPACT MOBILE BOOKING CARDS ONLY ON THE 3 BOOKING TABLES */
+  table.responsive-table.bhv-bk-table tbody { gap:9px; }
+  table.responsive-table.bhv-bk-table tr:not(.booking-review-subrow) { padding:10px 11px; border-radius:13px; border:1px solid #dbe5f0; box-shadow:0 2px 8px rgba(15,23,42,0.05); }
+  table.responsive-table.bhv-bk-table td:not(.mob-card-td):not(.empty-row-cell) { display:none !important; }
+  table.responsive-table.bhv-bk-table tr.booking-review-subrow { display:none !important; }
+  table.responsive-table.bhv-bk-table td.mob-card-td { display:block !important; padding:0 !important; border:none !important; }
+  table.responsive-table.bhv-bk-table td.mob-card-td::before { display:none !important; }
+
+  .mbc-card { display:flex; flex-direction:column; gap:5px; }
+  .mbc-r1 { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; }
+  .mbc-id-wrap { display:flex; align-items:center; gap:4px; flex-wrap:wrap; font-size:12px; font-weight:800; color:#0f172a; }
+  .mbc-pill { font-size:9.5px; font-weight:800; padding:1.5px 6px; border-radius:5px; text-transform:uppercase; }
+  .mbc-pill.vip { background:#fef3c7; color:#92400e; }
+  .mbc-pill.camp { background:#d1fae5; color:#065f46; }
+  .mbc-pill.mode { background:#e0f2fe; color:#075985; }
+  .mbc-pill.hc { background:#fce7f3; color:#9d174d; }
+  .mbc-r1 .badge { font-size:10px !important; padding:2.5px 7px !important; }
+  .mbc-r2 { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+  .mbc-name { font-size:14px; font-weight:800; color:#0f172a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mbc-age { font-size:11px; font-weight:700; color:#475569; margin-left:3px; }
+  .mbc-amt-wrap { display:flex; align-items:center; gap:4px; flex-shrink:0; font-size:13.5px; font-weight:800; color:#0f172a; }
+  .mbc-pay-tag { font-size:9.5px; font-weight:800; padding:1.5px 5px; border-radius:4px; }
+  .mbc-pay-tag.paid { background:#dcfce7; color:#166534; }
+  .mbc-pay-tag.due { background:#fee2e2; color:#991b1b; }
+  .mbc-pay-tag.rev { background:#fef3c7; color:#92400e; }
+  .mbc-r3 { font-size:12px; font-weight:700; color:#1e3a5f; background:#f8fafc; border:1px solid #e2e8f0; border-radius:7px; padding:4px 7px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mbc-r4 { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:11px; color:#475569; font-weight:600; }
+  .mbc-meta { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mbc-r5 { display:flex; align-items:center; gap:5px; padding-top:4px; border-top:1px dashed #e2e8f0; }
+  .mbc-act-main { flex:1; min-width:0; height:32px; border:none; border-radius:8px; font-size:11.5px; font-weight:800; color:#fff; background:#0759b8; display:inline-flex; align-items:center; justify-content:center; gap:4px; cursor:pointer; padding:0 8px; }
+  .mbc-act-main.sky { background:#0284c7; }
+  .mbc-act-main.green { background:#059669; }
+  .mbc-act-main.slate { background:#334155; }
+  .mbc-act-ico { height:32px; min-width:34px; padding:0 8px; border-radius:8px; border:1px solid #cbd5e1; background:#fff; color:#0f172a; font-size:11.5px; font-weight:800; display:inline-flex; align-items:center; justify-content:center; gap:3px; text-decoration:none; cursor:pointer; flex-shrink:0; }
+  .mbc-act-ico.hist { background:#f5f3ff; color:#5b21b6; border-color:#c4b5fd; }
+  .mbc-act-ico.hist.done { background:#5b21b6; color:#fff; border-color:#5b21b6; }
+  .mbc-act-ico.call { background:#ecfdf5; color:#047857; border-color:#a7f3d0; }
+  .mbc-act-ico.det { background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe; }
+}
+
+/* SLIDE-UP BOTTOM SHEETS (DETAILS + FILTERS) */
+.mob-sheet-backdrop { display:none; position:fixed; inset:0; background:rgba(15,23,42,0.58); z-index:1900; align-items:flex-end; justify-content:center; }
+.mob-sheet-backdrop.active { display:flex; }
+.mob-sheet-box { width:100%; max-width:540px; max-height:88vh; background:#fff; border-radius:18px 18px 0 0; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 -12px 35px rgba(15,23,42,0.28); }
+.mob-sheet-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:13px 15px; border-bottom:1px solid #e2e8f0; background:#f8fafc; }
+.mob-sheet-head h4 { margin:0; font-size:15px; color:#0f172a; font-weight:800; }
+.mob-sheet-close { width:32px; height:32px; border-radius:999px; border:none; background:#e2e8f0; color:#0f172a; font-size:18px; cursor:pointer; line-height:1; }
+.mob-sheet-body { padding:13px 15px; overflow-y:auto; flex:1; font-size:13px; color:#1e293b; }
+.mob-sheet-sec { margin-bottom:12px; padding-bottom:10px; border-bottom:1px dashed #e2e8f0; }
+.mob-sheet-sec:last-child { border-bottom:none; margin-bottom:0; }
+.mob-sheet-lbl { font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; color:#64748b; margin-bottom:6px; display:block; }
+.mob-sheet-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.ms-chip { border:1px solid #cbd5e1; background:#f8fafc; color:#334155; border-radius:8px; padding:6px 11px; font-size:12px; font-weight:700; cursor:pointer; }
+.ms-chip.active { background:#0759b8; border-color:#0759b8; color:#fff; }
+.mob-sheet-foot { display:flex; gap:8px; padding:11px 15px; border-top:1px solid #e2e8f0; background:#fff; }
+.mob-sheet-foot button { flex:1; height:40px; border-radius:10px; font-size:13px; font-weight:800; cursor:pointer; border:1px solid #cbd5e1; }
+.mob-sheet-actions { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.mob-sheet-actions .btn-act { width:100%; margin:0; justify-content:center; padding:9px 8px; font-size:12px; }
+</style>
+
 </head>
 <body>
 
@@ -1126,18 +1246,20 @@ table.responsive-table td small{line-height:1.45}
             </div>
         </header>
 
-        <!-- ROLE-CONTROLLED NAVIGATION TABS -->
+        <!-- ROLE-CONTROLLED NAVIGATION TABS (GROUPED: SOURCES -> OPS -> SETTINGS) -->
         <nav class="main-tabs" id="adminMainTabs">
-            <button class="main-tab-btn active" data-tab="bookings" onclick="switchMainTab('bookings')"><i class="fas fa-globe"></i> Online Bookings</button>
-            <button class="main-tab-btn" data-tab="walkin" onclick="switchMainTab('walkin')"><i class="fas fa-store-alt"></i> Desk / Walk-in <span id="walkinCountBadge" class="tab-count-badge blue" style="display:none;">0</span></button>
+            <button class="main-tab-btn active tab-src-online" data-tab="bookings" onclick="switchMainTab('bookings')"><span class="tab-src-dot dot-online"></span><i class="fas fa-globe"></i> Online Bookings <span id="onlineCountBadge" class="tab-count-badge blue" style="display:none;">0</span></button>
+            <button class="main-tab-btn tab-src-walkin" data-tab="walkin" onclick="switchMainTab('walkin')"><span class="tab-src-dot dot-walkin"></span><i class="fas fa-store-alt"></i> Walk-in &amp; Self <span id="walkinCountBadge" class="tab-count-badge green" style="display:none;">0</span></button>
+            <button class="main-tab-btn tab-src-camp" data-tab="camp" onclick="switchMainTab('camp')"><span class="tab-src-dot dot-camp"></span><i class="fas fa-campground"></i> Health Camp <span id="campCountBadge" class="tab-count-badge amber" style="display:none;">0</span></button>
+            <span class="tab-group-divider" id="tabDivGroup1" aria-hidden="true"></span>
             <button class="main-tab-btn" data-tab="supersearch" onclick="switchMainTab('supersearch')"><i class="fas fa-search-plus"></i> Super Search (A–Z)</button>
-            <button class="main-tab-btn" data-tab="camp" onclick="switchMainTab('camp')"><i class="fas fa-campground"></i> Health Camp <span id="campCountBadge" class="tab-count-badge green">0</span></button>
-            <button class="main-tab-btn" data-tab="retests" onclick="switchMainTab('retests')"><i class="fas fa-shield-alt"></i> Re-test Requests <span id="retestCountBadge" class="tab-count-badge">0</span></button>
-            <button class="main-tab-btn" data-tab="patients" onclick="switchMainTab('patients')"><i class="fas fa-crown"></i> Patients &amp; VIP <span id="vipEditMainBadge" class="tab-count-badge amber">0</span></button>
-            <button class="main-tab-btn" data-tab="promos" onclick="switchMainTab('promos')"><i class="fas fa-tags"></i> Promo Codes</button>
+            <button class="main-tab-btn" data-tab="patients" onclick="switchMainTab('patients')"><i class="fas fa-crown"></i> Patients &amp; VIP <span id="vipEditMainBadge" class="tab-count-badge amber" style="display:none;">0</span></button>
+            <button class="main-tab-btn" data-tab="retests" onclick="switchMainTab('retests')"><i class="fas fa-shield-alt"></i> Re-test Requests <span id="retestCountBadge" class="tab-count-badge" style="display:none;">0</span></button>
+            <button class="main-tab-btn" data-tab="support" onclick="switchMainTab('support')"><i class="fas fa-file-prescription"></i> Prescriptions, Support &amp; Reviews <span id="supportMainBadge" class="tab-count-badge" style="display:none;">0</span></button>
+            <span class="tab-group-divider" id="tabDivGroup2" aria-hidden="true"></span>
             <button class="main-tab-btn" data-tab="push" onclick="switchMainTab('push')"><i class="fas fa-bell"></i> Push Alerts</button>
-            <button class="main-tab-btn" data-tab="withdrawals" onclick="switchMainTab('withdrawals')"><i class="fas fa-wallet"></i> Wallet &amp; Withdrawals</button>
-            <button class="main-tab-btn" data-tab="support" onclick="switchMainTab('support')"><i class="fas fa-file-prescription"></i> Prescriptions, Support &amp; Reviews</button>
+            <button class="main-tab-btn" data-tab="promos" onclick="switchMainTab('promos')"><i class="fas fa-tags"></i> Promo Codes</button>
+            <button class="main-tab-btn" data-tab="withdrawals" onclick="switchMainTab('withdrawals')"><i class="fas fa-wallet"></i> Wallet &amp; Withdrawals <span id="withdrawMainBadge" class="tab-count-badge amber" style="display:none;">0</span></button>
             <button class="main-tab-btn" data-tab="pnl" onclick="switchMainTab('pnl')"><i class="fas fa-chart-line"></i> Profit &amp; Loss</button>
             <button class="main-tab-btn" data-tab="staff" onclick="switchMainTab('staff')"><i class="fas fa-user-lock"></i> Staff &amp; Cleanup</button>
         </nav>
@@ -1148,6 +1270,9 @@ table.responsive-table td small{line-height:1.45}
             <!-- TAB 1: REGULAR BOOKINGS & PATIENT / WALK-IN BOOKING -->
             <!-- =================================================== -->
             <section id="panel-bookings" class="section-panel active">
+                <div class="bhv-source-strip strip-online">
+                    <span><i class="fas fa-globe"></i> <strong>Viewing: Online Bookings Only</strong> &bull; Website &amp; Patient Portal Orders</span>
+                </div>
                 <div class="kpi-grid">
                     <div class="kpi-card"><div class="kpi-label">Online Bookings</div><div class="kpi-val" id="kpiTotalOrders">0</div></div>
                     <div class="kpi-card"><div class="kpi-label">Pending / Confirmed</div><div class="kpi-val" style="color:var(--warning);" id="kpiPendingOrders">0</div></div>
@@ -1155,7 +1280,32 @@ table.responsive-table td small{line-height:1.45}
                     <div class="kpi-card"><div class="kpi-label">Completed &amp; Reported</div><div class="kpi-val" style="color:var(--success);" id="kpiCompletedOrders">0</div></div>
                 </div>
 
-                <div class="toolbar">
+                <div class="mob-filter-wrap" data-mob-scope="bookings">
+                    <div class="mob-f-row1">
+                        <div class="mob-f-search-box">
+                            <i class="fas fa-search"></i>
+                            <input type="text" id="mobSearch_bookings" placeholder="Name / Phone / #ORD..." oninput="onMobSearchInput('bookings', this.value)">
+                            <button type="button" class="mob-f-clr-x" id="mobSearchClr_bookings" onclick="onMobSearchInput('bookings', '')" style="display:none;" aria-label="Clear search">&times;</button>
+                        </div>
+                        <button type="button" class="mob-f-btn" id="mobFilterBtn_bookings" onclick="openMobFilterSheet('bookings')">
+                            <i class="fas fa-sliders-h"></i><span>Filter</span><span class="mob-f-cnt" id="mobFilterCnt_bookings" style="display:none;">0</span>
+                        </button>
+                        <button type="button" class="mob-f-add-btn js-mob-add-btn" id="mobAddBtn_bookings" onclick="openWalkinModal('online')" title="New Online Booking" aria-label="New Online Booking">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    </div>
+                    <div class="mob-f-chips" id="mobChips_bookings">
+                        <button type="button" class="mob-chip active" data-val="ALL" onclick="onMobQuickChip('bookings','ALL')">All <span class="mc-n" data-c="ALL">0</span></button>
+                        <button type="button" class="mob-chip" data-val="pending" onclick="onMobQuickChip('bookings','pending')">Pending <span class="mc-n" data-c="pending">0</span></button>
+                        <button type="button" class="mob-chip" data-val="confirmed" onclick="onMobQuickChip('bookings','confirmed')">Confirmed <span class="mc-n" data-c="confirmed">0</span></button>
+                        <button type="button" class="mob-chip" data-val="sample collected" onclick="onMobQuickChip('bookings','sample collected')">Collected <span class="mc-n" data-c="sample collected">0</span></button>
+                        <button type="button" class="mob-chip" data-val="completed" onclick="onMobQuickChip('bookings','completed')">Completed <span class="mc-n" data-c="completed">0</span></button>
+                        <button type="button" class="mob-chip" data-val="UNPAID" onclick="onMobQuickChip('bookings','UNPAID')">Unpaid <span class="mc-n" data-c="UNPAID">0</span></button>
+                        <button type="button" class="mob-chip" data-val="cancelled" onclick="onMobQuickChip('bookings','cancelled')">Cancelled <span class="mc-n" data-c="cancelled">0</span></button>
+                    </div>
+                    <div class="mob-active-pills" id="mobActivePills_bookings" style="display:none;"></div>
+                </div>
+                <div class="toolbar bhv-bk-toolbar">
                     <input type="text" id="bookingSearchInput" class="input-ctrl search-grow" placeholder="🔍 Search Order ID, Patient, Mobile, Area, or Test..." onkeyup="renderBookingsTable()">
                     <select id="bookingStatusFilter" class="input-ctrl" onchange="renderBookingsTable()">
                         <option value="ALL">All Status</option>
@@ -1180,7 +1330,7 @@ table.responsive-table td small{line-height:1.45}
                     <div style="margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                         <button id="btnDailyHandover" type="button" class="btn-act btn-handover-toolbar" onclick="openDailyHandoverModal()"><i class="fas fa-hand-holding-usd"></i> Daily Handover</button>
                         <button id="btnToolbarRateCalc" type="button" class="btn-act btn-rate-calc-toolbar" onclick="openRateCalculator('basic')"><i class="fas fa-calculator"></i> Rate Calculator</button>
-                        <button id="btnOpenWalkin" class="btn-act btn-green" style="padding:10px 14px;" onclick="openWalkinModal('walkin')"><i class="fas fa-plus-circle"></i> New Booking (Patient / Walk-in)</button>
+                        <button id="btnOpenWalkin" class="btn-act btn-blue" style="padding:10px 14px;" onclick="openWalkinModal('online')"><i class="fas fa-plus-circle"></i> New Online Booking</button>
                     </div>
                 </div>
 
@@ -1189,8 +1339,8 @@ table.responsive-table td small{line-height:1.45}
                     <button type="button" class="bhv-scope-btn js-load-all-history-btn" onclick="loadAllBookingHistory()"><i class="fas fa-history"></i> Load All History</button>
                 </div>
 
-                <div class="table-card">
-                    <table class="responsive-table">
+                <div class="table-card bhv-bk-table-card">
+                    <table class="responsive-table bhv-bk-table">
                         <thead>
                             <tr>
                                 <th>Order ID &amp; Date</th>
@@ -1259,14 +1409,42 @@ table.responsive-table td small{line-height:1.45}
             <!-- TAB 2: DESK / WALK-IN BOOKINGS (ADMIN & STAFF CREATED) -->
             <!-- =================================================== -->
             <section id="panel-walkin" class="section-panel">
+                <div class="bhv-source-strip strip-walkin">
+                    <span><i class="fas fa-store-alt"></i> <strong>Viewing: Walk-in &amp; Self Bookings Only</strong> &bull; Centre Desk &amp; Collection Boy Home Visits</span>
+                </div>
                 <div class="kpi-grid">
-                    <div class="kpi-card"><div class="kpi-label">Desk / Walk-in Bookings</div><div class="kpi-val" id="wkKpiTotal">0</div></div>
+                    <div class="kpi-card"><div class="kpi-label">Walk-in &amp; Self Bookings</div><div class="kpi-val" id="wkKpiTotal">0</div></div>
                     <div class="kpi-card"><div class="kpi-label">Pending / Confirmed</div><div class="kpi-val" style="color:var(--warning);" id="wkKpiPending">0</div></div>
                     <div class="kpi-card"><div class="kpi-label">Sample Collected</div><div class="kpi-val" style="color:var(--info);" id="wkKpiCollected">0</div></div>
                     <div class="kpi-card"><div class="kpi-label">Completed &amp; Reported</div><div class="kpi-val" style="color:var(--success);" id="wkKpiCompleted">0</div></div>
                 </div>
 
-                <div class="toolbar">
+                <div class="mob-filter-wrap" data-mob-scope="walkin">
+                    <div class="mob-f-row1">
+                        <div class="mob-f-search-box">
+                            <i class="fas fa-search"></i>
+                            <input type="text" id="mobSearch_walkin" placeholder="Walk-in / Self / Phone..." oninput="onMobSearchInput('walkin', this.value)">
+                            <button type="button" class="mob-f-clr-x" id="mobSearchClr_walkin" onclick="onMobSearchInput('walkin', '')" style="display:none;" aria-label="Clear search">&times;</button>
+                        </div>
+                        <button type="button" class="mob-f-btn" id="mobFilterBtn_walkin" onclick="openMobFilterSheet('walkin')">
+                            <i class="fas fa-sliders-h"></i><span>Filter</span><span class="mob-f-cnt" id="mobFilterCnt_walkin" style="display:none;">0</span>
+                        </button>
+                        <button type="button" class="mob-f-add-btn js-mob-add-btn" id="mobAddBtn_walkin" onclick="openWalkinModal('walkin')" title="New Walk-in & Self Booking" aria-label="New Walk-in & Self Booking">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    </div>
+                    <div class="mob-f-chips" id="mobChips_walkin">
+                        <button type="button" class="mob-chip active" data-val="ALL" onclick="onMobQuickChip('walkin','ALL')">All <span class="mc-n" data-c="ALL">0</span></button>
+                        <button type="button" class="mob-chip" data-val="pending" onclick="onMobQuickChip('walkin','pending')">Pending <span class="mc-n" data-c="pending">0</span></button>
+                        <button type="button" class="mob-chip" data-val="confirmed" onclick="onMobQuickChip('walkin','confirmed')">Confirmed <span class="mc-n" data-c="confirmed">0</span></button>
+                        <button type="button" class="mob-chip" data-val="sample collected" onclick="onMobQuickChip('walkin','sample collected')">Collected <span class="mc-n" data-c="sample collected">0</span></button>
+                        <button type="button" class="mob-chip" data-val="completed" onclick="onMobQuickChip('walkin','completed')">Completed <span class="mc-n" data-c="completed">0</span></button>
+                        <button type="button" class="mob-chip" data-val="UNPAID" onclick="onMobQuickChip('walkin','UNPAID')">Unpaid <span class="mc-n" data-c="UNPAID">0</span></button>
+                        <button type="button" class="mob-chip" data-val="cancelled" onclick="onMobQuickChip('walkin','cancelled')">Cancelled <span class="mc-n" data-c="cancelled">0</span></button>
+                    </div>
+                    <div class="mob-active-pills" id="mobActivePills_walkin" style="display:none;"></div>
+                </div>
+                <div class="toolbar bhv-bk-toolbar">
                     <input type="text" id="walkinSearchInput" class="input-ctrl search-grow" placeholder="🔍 Search Walk-in ID, Patient, Mobile, Referral, Staff or Test..." onkeyup="renderWalkinBookingsTable()">
                     <select id="walkinStatusFilter" class="input-ctrl" onchange="renderWalkinBookingsTable()">
                         <option value="ALL">All Status</option>
@@ -1289,7 +1467,7 @@ table.responsive-table td small{line-height:1.45}
                     <div style="margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                         <button id="btnWalkinHandover" type="button" class="btn-act btn-handover-toolbar" onclick="openDailyHandoverModal()"><i class="fas fa-hand-holding-usd"></i> Daily Handover</button>
                         <button id="btnWalkinRateCalc" type="button" class="btn-act btn-rate-calc-toolbar" onclick="openRateCalculator('basic')"><i class="fas fa-calculator"></i> Rate Calculator</button>
-                        <button id="btnOpenWalkinTab" type="button" class="btn-act btn-green" style="padding:10px 14px;" onclick="openWalkinModal('walkin')"><i class="fas fa-plus-circle"></i> New Desk / Walk-in Booking</button>
+                        <button id="btnOpenWalkinTab" type="button" class="btn-act btn-green" style="padding:10px 14px;" onclick="openWalkinModal('walkin')"><i class="fas fa-plus-circle"></i> New Walk-in / Self Booking</button>
                     </div>
                 </div>
 
@@ -1298,8 +1476,8 @@ table.responsive-table td small{line-height:1.45}
                     <button type="button" class="bhv-scope-btn js-load-all-history-btn" onclick="loadAllBookingHistory()"><i class="fas fa-history"></i> Load All History</button>
                 </div>
 
-                <div class="table-card">
-                    <table class="responsive-table">
+                <div class="table-card bhv-bk-table-card">
+                    <table class="responsive-table bhv-bk-table">
                         <thead>
                             <tr>
                                 <th>Order ID &amp; Date</th>
@@ -1317,6 +1495,9 @@ table.responsive-table td small{line-height:1.45}
             </section>
 
             <section id="panel-camp" class="section-panel">
+                <div class="bhv-source-strip strip-camp">
+                    <span><i class="fas fa-campground"></i> <strong>Viewing: Health Camp Bookings Only</strong> &bull; Camp Rate Orders &amp; Entries</span>
+                </div>
                 <div class="kpi-card" style="border: 1.5px solid #a7f3d0; margin-bottom: 18px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--border);">
                         <div>
@@ -1363,8 +1544,33 @@ table.responsive-table td small{line-height:1.45}
                 </div>
 
                 <!-- DEDICATED HEALTH CAMP ENTRIES TABLE -->
-                <div class="toolbar">
-                    <strong style="font-size:14px; color:#065f46;"><i class="fas fa-clipboard-list"></i> Health Camp Bookings &amp; Walk-in Entries</strong>
+                <div class="mob-filter-wrap" data-mob-scope="camp">
+                    <div class="mob-f-row1">
+                        <div class="mob-f-search-box">
+                            <i class="fas fa-search"></i>
+                            <input type="text" id="mobSearch_camp" placeholder="Camp ID / Patient / Area..." oninput="onMobSearchInput('camp', this.value)">
+                            <button type="button" class="mob-f-clr-x" id="mobSearchClr_camp" onclick="onMobSearchInput('camp', '')" style="display:none;" aria-label="Clear search">&times;</button>
+                        </div>
+                        <button type="button" class="mob-f-btn" id="mobFilterBtn_camp" onclick="openMobFilterSheet('camp')">
+                            <i class="fas fa-sliders-h"></i><span>Filter</span><span class="mob-f-cnt" id="mobFilterCnt_camp" style="display:none;">0</span>
+                        </button>
+                        <button type="button" class="mob-f-add-btn js-mob-add-btn" id="mobAddBtn_camp" onclick="openWalkinModal('camp')" title="Add Health Camp Patient" aria-label="Add Health Camp Patient">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    </div>
+                    <div class="mob-f-chips" id="mobChips_camp">
+                        <button type="button" class="mob-chip active" data-val="ALL" onclick="onMobQuickChip('camp','ALL')">All <span class="mc-n" data-c="ALL">0</span></button>
+                        <button type="button" class="mob-chip" data-val="pending" onclick="onMobQuickChip('camp','pending')">Pending <span class="mc-n" data-c="pending">0</span></button>
+                        <button type="button" class="mob-chip" data-val="confirmed" onclick="onMobQuickChip('camp','confirmed')">Confirmed <span class="mc-n" data-c="confirmed">0</span></button>
+                        <button type="button" class="mob-chip" data-val="sample collected" onclick="onMobQuickChip('camp','sample collected')">Collected <span class="mc-n" data-c="sample collected">0</span></button>
+                        <button type="button" class="mob-chip" data-val="completed" onclick="onMobQuickChip('camp','completed')">Completed <span class="mc-n" data-c="completed">0</span></button>
+                        <button type="button" class="mob-chip" data-val="UNPAID" onclick="onMobQuickChip('camp','UNPAID')">Unpaid <span class="mc-n" data-c="UNPAID">0</span></button>
+                        <button type="button" class="mob-chip" data-val="cancelled" onclick="onMobQuickChip('camp','cancelled')">Cancelled <span class="mc-n" data-c="cancelled">0</span></button>
+                    </div>
+                    <div class="mob-active-pills" id="mobActivePills_camp" style="display:none;"></div>
+                </div>
+                <div class="toolbar bhv-bk-toolbar">
+                    <strong style="font-size:14px; color:#065f46;"><i class="fas fa-clipboard-list"></i> Health Camp Bookings Only</strong>
                     <input type="text" id="campSearchInput" class="input-ctrl search-grow" placeholder="🔍 Search Camp Order, Patient, Mobile, Area..." onkeyup="renderCampBookingsTable()">
                     <select id="campStatusFilter" class="input-ctrl" onchange="renderCampBookingsTable()">
                         <option value="ALL">All Status</option>
@@ -1382,8 +1588,13 @@ table.responsive-table td small{line-height:1.45}
                     </div>
                 </div>
 
-                <div class="table-card">
-                    <table class="responsive-table">
+                <div id="campScopeBar" class="bhv-scope-bar">
+                    <span id="campScopeText"><i class="fas fa-bolt"></i> Fast Mode: Last 45 Days</span>
+                    <button type="button" class="bhv-scope-btn js-load-all-history-btn" onclick="loadAllBookingHistory()"><i class="fas fa-history"></i> Load All History</button>
+                </div>
+
+                <div class="table-card bhv-bk-table-card">
+                    <table class="responsive-table bhv-bk-table">
                         <thead>
                             <tr>
                                 <th>Camp ID &amp; Date</th>
@@ -1438,7 +1649,7 @@ table.responsive-table td small{line-height:1.45}
             <!-- =================================================== -->
             <section id="panel-patients" class="section-panel">
                 <div class="sub-tabs">
-                    <button class="sub-tab active" id="subtab-vip" onclick="switchPatientSubTab('vip')">👑 VIP Applications (6M)</button>
+                    <button class="sub-tab active" id="subtab-vip" onclick="switchPatientSubTab('vip')">👑 VIP Applications (6M) <span id="vipAppCountBadge" class="tab-count-badge amber" style="display:none;">0</span></button>
                     <button class="sub-tab" id="subtab-vipedits" onclick="switchPatientSubTab('vipedits')">✏️ VIP Edit / Add Member Requests <span id="vipEditCountBadge" class="tab-count-badge">0</span></button>
                     <button class="sub-tab" id="subtab-allpatients" onclick="switchPatientSubTab('allpatients')">👥 All Patients &amp; Direct VIP</button>
                 </div>
@@ -1714,8 +1925,8 @@ table.responsive-table td small{line-height:1.45}
             <!-- =================================================== -->
             <section id="panel-withdrawals" class="section-panel">
                 <div class="sub-tabs">
-                    <button class="sub-tab active" id="subtab-kyc" onclick="switchWithdrawSubTab('kyc')">1. KYC Approvals</button>
-                    <button class="sub-tab" id="subtab-payouts" onclick="switchWithdrawSubTab('payouts')">2. Payout Requests</button>
+                    <button class="sub-tab active" id="subtab-kyc" onclick="switchWithdrawSubTab('kyc')">1. KYC Approvals <span id="kycCountBadge" class="tab-count-badge amber" style="display:none;">0</span></button>
+                    <button class="sub-tab" id="subtab-payouts" onclick="switchWithdrawSubTab('payouts')">2. Payout Requests <span id="payoutCountBadge" class="tab-count-badge" style="display:none;">0</span></button>
                 </div>
 
                 <div class="toolbar">
@@ -1739,8 +1950,8 @@ table.responsive-table td small{line-height:1.45}
             <!-- =================================================== -->
             <section id="panel-support" class="section-panel">
                 <div class="sub-tabs">
-                    <button class="sub-tab active" id="subtab-rx" onclick="switchSupportSubTab('rx')">📄 Prescriptions</button>
-                    <button class="sub-tab" id="subtab-tickets" onclick="switchSupportSubTab('tickets')">🎧 Support Queries</button>
+                    <button class="sub-tab active" id="subtab-rx" onclick="switchSupportSubTab('rx')">📄 Prescriptions <span id="rxCountBadge" class="tab-count-badge" style="display:none;">0</span></button>
+                    <button class="sub-tab" id="subtab-tickets" onclick="switchSupportSubTab('tickets')">🎧 Support Queries <span id="supportTicketCountBadge" class="tab-count-badge amber" style="display:none;">0</span></button>
                     <button class="sub-tab" id="subtab-reviews" onclick="switchSupportSubTab('reviews')">⭐ Patient Reviews</button>
                 </div>
 
@@ -2136,6 +2347,7 @@ table.responsive-table td small{line-height:1.45}
 
             <div class="wk-modal-body">
                 <!-- MODE SWITCHER PILLS -->
+                <div id="wkLockedSourceBanner" class="wk-locked-banner" style="display:none;"></div>
                 <div id="wkModePills" class="wk-mode-pills">
                     <button type="button" class="wk-mode-pill active" data-src="walkin" onclick="setWalkinModePill('walkin')">
                         <i class="fas fa-store-alt"></i>
@@ -2267,13 +2479,13 @@ table.responsive-table td small{line-height:1.45}
                         <span class="wk-sec-title"><span class="wk-sec-num">2</span> Visit Mode, Address &amp; Slot</span>
                     </div>
 
-                    <div class="two-col-grid">
-                        <div>
+                    <div class="two-col-grid" id="wkModeRowGrid">
+                        <div id="wkSourceFieldWrap">
                             <label class="form-label" style="margin-top:0;">Booking Source</label>
                             <select id="wkSource" class="full-input" onchange="syncWalkinModePillsUI(); onWalkinSourceOrModeChanged();">
-                                <option value="walkin">Walk-in / Desk</option>
-                                <option value="online">Normal Booking (For Patient)</option>
-                                <option value="camp">Health Camp</option>
+                                <option value="walkin">Walk-in &amp; Self (Desk / Home Visit)</option>
+                                <option value="online">Online Booking Only</option>
+                                <option value="camp">Health Camp Only</option>
                             </select>
                         </div>
                         <div>
@@ -2826,7 +3038,7 @@ table.responsive-table td small{line-height:1.45}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="custom-alert.js"></script>
     <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
-    <script src="admin.js?v=fn2"></script>
+    <script src="admin.js?v=adm2"></script>
     <script src="admin-whatsapp.js?v=7"></script>
 
     <!-- WALK-IN DOB/DIRECT AGE (YRS/MOS/DAYS) & PUSH BANNER PREVIEW HELPERS -->
@@ -3229,5 +3441,82 @@ table.responsive-table td small{line-height:1.45}
         </div>
     </div>
 </div>
+
+    <!-- MOBILE BOOKING DETAILS SLIDE-UP SHEET -->
+    <div class="mob-sheet-backdrop" id="mobBookingSheet" onclick="if(event.target===this) closeMobBookingSheet()">
+        <div class="mob-sheet-box">
+            <div class="mob-sheet-head">
+                <h4 id="mobSheetTitle">Booking Details</h4>
+                <button type="button" class="mob-sheet-close" onclick="closeMobBookingSheet()">&times;</button>
+            </div>
+            <div class="mob-sheet-body" id="mobSheetBody"></div>
+        </div>
+    </div>
+
+    <!-- MOBILE FILTER SLIDE-UP SHEET -->
+    <div class="mob-sheet-backdrop" id="mobFilterSheet" onclick="if(event.target===this) closeMobFilterSheet()">
+        <div class="mob-sheet-box">
+            <div class="mob-sheet-head">
+                <h4 id="mobFilterSheetTitle"><i class="fas fa-sliders-h"></i> Filter Bookings</h4>
+                <button type="button" class="mob-sheet-close" onclick="closeMobFilterSheet()">&times;</button>
+            </div>
+            <div class="mob-sheet-body">
+                <div class="mob-sheet-sec">
+                    <span class="mob-sheet-lbl">Collection / Booking Date</span>
+                    <div class="mob-sheet-chips" id="mfsDateChips">
+                        <button type="button" class="ms-chip" data-k="datePreset" data-v="ALL" onclick="pickMobFilterOpt('datePreset','ALL')">All Dates</button>
+                        <button type="button" class="ms-chip" data-k="datePreset" data-v="TODAY" onclick="pickMobFilterOpt('datePreset','TODAY')">Today</button>
+                        <button type="button" class="ms-chip" data-k="datePreset" data-v="TOMORROW" onclick="pickMobFilterOpt('datePreset','TOMORROW')">Tomorrow</button>
+                        <button type="button" class="ms-chip" data-k="datePreset" data-v="WEEK" onclick="pickMobFilterOpt('datePreset','WEEK')">This Week</button>
+                    </div>
+                    <div style="margin-top:8px;">
+                        <input type="date" id="mfsCustomDate" class="full-input" style="min-height:38px; padding:6px 10px;" onchange="onMobCustomDatePick(this.value)">
+                    </div>
+                </div>
+                <div class="mob-sheet-sec" id="mfsModeSec">
+                    <span class="mob-sheet-lbl">Collection Mode</span>
+                    <div class="mob-sheet-chips">
+                        <button type="button" class="ms-chip" data-k="mode" data-v="ALL" onclick="pickMobFilterOpt('mode','ALL')">All</button>
+                        <button type="button" class="ms-chip" data-k="mode" data-v="home" onclick="pickMobFilterOpt('mode','home')">Home Collection</button>
+                        <button type="button" class="ms-chip" data-k="mode" data-v="center" onclick="pickMobFilterOpt('mode','center')">Centre Visit</button>
+                    </div>
+                </div>
+                <div class="mob-sheet-sec">
+                    <span class="mob-sheet-lbl">Plan / Pricing Tier</span>
+                    <div class="mob-sheet-chips">
+                        <button type="button" class="ms-chip" data-k="plan" data-v="ALL" onclick="pickMobFilterOpt('plan','ALL')">All</button>
+                        <button type="button" class="ms-chip" data-k="plan" data-v="basic" onclick="pickMobFilterOpt('plan','basic')">Basic</button>
+                        <button type="button" class="ms-chip" data-k="plan" data-v="vip" onclick="pickMobFilterOpt('plan','vip')">VIP</button>
+                    </div>
+                </div>
+                <div class="mob-sheet-sec">
+                    <span class="mob-sheet-lbl">Payment Status</span>
+                    <div class="mob-sheet-chips">
+                        <button type="button" class="ms-chip" data-k="pay" data-v="ALL" onclick="pickMobFilterOpt('pay','ALL')">All</button>
+                        <button type="button" class="ms-chip" data-k="pay" data-v="PAID" onclick="pickMobFilterOpt('pay','PAID')">Paid</button>
+                        <button type="button" class="ms-chip" data-k="pay" data-v="UNPAID" onclick="pickMobFilterOpt('pay','UNPAID')">Unpaid / Due</button>
+                        <button type="button" class="ms-chip" data-k="pay" data-v="ONLINE_UPI" onclick="pickMobFilterOpt('pay','ONLINE_UPI')">Cashfree / UPI</button>
+                    </div>
+                </div>
+                <div class="mob-sheet-sec" id="mfsHcSec">
+                    <span class="mob-sheet-lbl">Hard Copy</span>
+                    <div class="mob-sheet-chips">
+                        <button type="button" class="ms-chip" data-k="hc" data-v="ALL" onclick="pickMobFilterOpt('hc','ALL')">All</button>
+                        <button type="button" class="ms-chip" data-k="hc" data-v="requested" onclick="pickMobFilterOpt('hc','requested')">Requested</button>
+                        <button type="button" class="ms-chip" data-k="hc" data-v="delivered" onclick="pickMobFilterOpt('hc','delivered')">Delivered</button>
+                    </div>
+                </div>
+                <div class="mob-sheet-sec">
+                    <span class="mob-sheet-lbl">Quick Tools</span>
+                    <div style="display:flex; flex-wrap:wrap; gap:6px;" id="mfsQuickTools"></div>
+                </div>
+            </div>
+            <div class="mob-sheet-foot">
+                <button type="button" style="background:#f8fafc; color:#334155;" onclick="clearMobFilterSheet()">Clear All</button>
+                <button type="button" style="background:#0759b8; color:#fff; border-color:#0759b8;" onclick="applyMobFilterSheet()">Apply Filters</button>
+            </div>
+        </div>
+    </div>
+
 </body>
 </html>
