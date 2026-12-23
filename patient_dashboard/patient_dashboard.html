@@ -967,6 +967,157 @@
 
 @supports (height: 100dvh) { @media (max-width: 768px) { body { height: 100dvh; } } }
 </style>
+
+<style id="bhvPatientDashV2">
+/* TOP RECENT BOOKINGS (2-3 STACKED COMPACT CARDS) */
+.pd-top-recent-box {
+  background:#ffffff; border:1px solid #d7e3ed; border-radius:15px;
+  padding:11px 12px; margin-bottom:13px; box-shadow:0 3px 12px rgba(15,52,80,0.055);
+}
+.pd-tr-head {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  margin-bottom:9px; font-size:13.5px; font-weight:800; color:#0f172a;
+}
+.pd-tr-all-btn {
+  border:none; background:#eff6ff; color:#0759b8; border-radius:8px;
+  padding:4px 9px; font-size:11.5px; font-weight:800; cursor:pointer;
+}
+.pd-tr-list { display:flex; flex-direction:column; gap:8px; }
+.pd-tr-card {
+  width:100%; text-align:left; font-family:inherit; cursor:pointer;
+  background:#f8fbff; border:1px solid #dbe5f0; border-left:4px solid #0759b8;
+  border-radius:11px; padding:9px 11px; display:flex; flex-direction:column; gap:4px;
+  transition:transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+.pd-tr-card:hover, .pd-tr-card:active { background:#eff6ff; box-shadow:0 3px 10px rgba(7,89,184,0.1); }
+.pd-tr-card.st-pending { border-left-color:#d97706; }
+.pd-tr-card.st-confirmed { border-left-color:#2563eb; }
+.pd-tr-card.st-sample { border-left-color:#0284c7; }
+.pd-tr-card.st-completed { border-left-color:#059669; }
+.pd-tr-card.st-cancelled { border-left-color:#dc2626; }
+.pd-tr-r1 { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+.pd-tr-id { font-size:12px; font-weight:900; color:#0f172a; display:inline-flex; align-items:center; gap:5px; }
+.pd-tr-r1-right { display:flex; align-items:center; gap:6px; flex-shrink:0; }
+.pd-tr-st { font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px; text-transform:uppercase; }
+.pd-tr-st.st-pending { background:#fef3c7; color:#92400e; }
+.pd-tr-st.st-confirmed { background:#dbeafe; color:#1d4ed8; }
+.pd-tr-st.st-sample { background:#e0f2fe; color:#0369a1; }
+.pd-tr-st.st-completed { background:#dcfce7; color:#166534; }
+.pd-tr-st.st-cancelled { background:#fee2e2; color:#991b1b; }
+.pd-tr-r2 { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.pd-tr-tests { font-size:12.5px; font-weight:800; color:#1e293b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pd-tr-amt { font-size:12.5px; font-weight:900; color:#0f172a; flex-shrink:0; }
+.pd-tr-r3 { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:11px; color:#475569; font-weight:600; }
+.pd-tr-meta { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pd-tr-pdf { background:#dcfce7; color:#065f46; border:1px solid #86efac; font-size:9.5px; font-weight:800; padding:1.5px 6px; border-radius:999px; flex-shrink:0; }
+
+/* PROFESSIONAL COMPACT BOOKING CARDS IN MY BOOKINGS */
+.bk-card.bk-pro-card {
+  background:#ffffff !important; border:1px solid #d5e2ee !important;
+  border-left:4px solid #0759b8 !important; border-radius:15px !important;
+  padding:0 !important; overflow:hidden; margin-bottom:13px;
+  box-shadow:0 4px 14px rgba(15,42,74,0.06) !important;
+  transition:box-shadow 0.25s ease, border-color 0.25s ease;
+}
+.bk-card.bk-pro-card.bk-status-pending { border-left-color:#d97706 !important; }
+.bk-card.bk-pro-card.bk-status-confirmed { border-left-color:#2563eb !important; }
+.bk-card.bk-pro-card.bk-status-sample { border-left-color:#0284c7 !important; }
+.bk-card.bk-pro-card.bk-status-completed { border-left-color:#059669 !important; }
+.bk-card.bk-pro-card.bk-status-cancelled { border-left-color:#dc2626 !important; }
+.bk-card.bk-pro-card.bk-jump-highlight {
+  box-shadow:0 0 0 3px #3b82f6, 0 10px 26px rgba(37,99,235,0.22) !important;
+  border-color:#2563eb !important;
+}
+
+.bk-pro-top { padding:12px 13px 10px; background:#ffffff; }
+.bk-pro-h1 { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+.bk-pro-id-col { min-width:0; }
+.bk-pro-order { font-size:14.5px; font-weight:900; color:#0f172a; display:inline-flex; align-items:center; gap:5px; flex-wrap:wrap; }
+.bk-pro-lab-row { display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-top:4px; }
+.bk-pro-lab { font-size:11px; font-weight:700; color:#334155; background:#f1f5f9; border:1px solid #e2e8f0; padding:2px 7px; border-radius:999px; display:inline-flex; align-items:center; gap:4px; }
+.bk-pro-lab.is-ved { background:#ecfdf5; color:#065f46; border-color:#a7f3d0; }
+.bk-pro-st-col { text-align:right; flex-shrink:0; display:flex; flex-direction:column; align-items:flex-end; gap:3px; }
+.bk-pro-st-col .status-badge { font-size:10.5px !important; padding:3px 9px !important; }
+.bk-pro-date { font-size:10.5px; color:#64748b; font-weight:700; }
+
+/* SLIM 4-STEP ORDER TRACKER */
+.bk-pro-track {
+  display:grid; grid-template-columns:repeat(4, 1fr); gap:4px;
+  margin:9px 0 8px; padding:7px 8px; background:#f8fafc;
+  border:1px solid #e2e8f0; border-radius:10px;
+}
+.bk-pt-step { display:flex; flex-direction:column; align-items:center; gap:3px; text-align:center; font-size:9.5px; font-weight:700; color:#94a3b8; position:relative; }
+.bk-pt-dot { width:16px; height:16px; border-radius:999px; background:#e2e8f0; color:#64748b; font-size:8.5px; font-weight:900; display:inline-flex; align-items:center; justify-content:center; }
+.bk-pt-step.done { color:#065f46; }
+.bk-pt-step.done .bk-pt-dot { background:#059669; color:#ffffff; }
+.bk-pt-step.curr { color:#0759b8; }
+.bk-pt-step.curr .bk-pt-dot { background:#0759b8; color:#ffffff; box-shadow:0 0 0 3px rgba(7,89,184,0.16); }
+
+/* COMPACT SUMMARY ROWS */
+.bk-pro-tests-bar {
+  background:#f8fbff; border:1px solid #e0ecf7; border-radius:9px;
+  padding:7px 9px; font-size:12.5px; font-weight:800; color:#152f49;
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+}
+.bk-pro-tests-txt { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.bk-pro-tests-cnt { font-size:10.5px; font-weight:800; color:#0759b8; background:#e0f2fe; padding:1.5px 7px; border-radius:999px; flex-shrink:0; }
+.bk-pro-meta-row {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  gap:6px; margin-top:7px; font-size:11.5px; color:#475569; font-weight:600;
+}
+
+/* BILL + QUICK ACTIONS FOOTER ON COMPACT CARD */
+.bk-pro-foot {
+  display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
+  padding:9px 13px; background:#f8fafc; border-top:1px solid #e2e8f0;
+}
+.bk-pro-amt-box { display:flex; align-items:center; gap:6px; }
+.bk-pro-amt { font-size:16px; font-weight:900; color:#0f172a; font-variant-numeric:tabular-nums; }
+.bk-pro-pay { font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px; text-transform:uppercase; }
+.bk-pro-pay.paid { background:#dcfce7; color:#166534; }
+.bk-pro-pay.due { background:#fee2e2; color:#991b1b; }
+.bk-pro-pay.rev { background:#fef3c7; color:#92400e; }
+.bk-pro-quick-btns { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.bk-pro-qbtn {
+  border-radius:8px; padding:6px 10px; font-size:11.5px; font-weight:800;
+  display:inline-flex; align-items:center; gap:4px; text-decoration:none; cursor:pointer;
+}
+.bk-pro-qbtn.pdf { background:#059669; color:#ffffff; border:none; }
+.bk-pro-qbtn.det { background:#ffffff; color:#0759b8; border:1.5px solid #bfdbfe; }
+.bk-pro-card.is-expanded .bk-pro-qbtn.det { background:#eff6ff; border-color:#3b82f6; }
+
+/* COLLAPSIBLE FULL DETAILS DRAWER */
+.bk-pro-details {
+  display:none; padding:11px 13px 13px; border-top:1px dashed #cbd5e1; background:#ffffff;
+}
+.bk-pro-card.is-expanded .bk-pro-details { display:block; }
+.bk-pro-details .bk-section { margin-bottom:10px; padding:9px 10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; }
+.bk-pro-details .bk-bill-box { margin-bottom:10px; padding:10px; border-radius:10px; }
+.bk-pro-details .bk-info-grid { gap:7px; }
+.bk-pro-details .bk-info-cell { padding:6px 8px; border-radius:8px; }
+@media (min-width: 769px) {
+  .bk-pro-card:not(.is-user-collapsed) .bk-pro-details { display:block; }
+}
+@media (max-width: 768px) {
+  .bk-pro-top { padding:11px 11px 9px; }
+  .bk-pro-foot { padding:8px 11px; }
+  .bk-pro-details { padding:10px 11px 12px; }
+  .bk-pro-order { font-size:13.5px; }
+  .bk-pro-amt { font-size:15px; }
+}
+
+/* PROFILE WHATSAPP PREFERENCE CARD */
+.pd-wa-pref-card { border:1.5px solid #86efac !important; background:linear-gradient(135deg,#f0fdf4 0%,#ffffff 100%) !important; padding:13px 14px !important; }
+.pd-wa-pref-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.pd-wa-pref-left { display:flex; align-items:center; gap:10px; flex:1; min-width:200px; }
+.pd-wa-ico { width:38px; height:38px; border-radius:10px; background:#dcfce7; color:#059669; font-size:20px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.pd-wa-title { font-size:13.5px; font-weight:800; color:#064e3b; }
+.pd-wa-sub { font-size:11.5px; color:#047857; font-weight:600; margin-top:2px; line-height:1.35; }
+.pd-wa-btn { border:none; border-radius:9px; padding:8px 13px; font-size:12px; font-weight:800; cursor:pointer; background:#059669; color:#ffffff; white-space:nowrap; }
+.pd-wa-btn.is-on { background:#ffffff; color:#065f46; border:1.5px solid #34d399; }
+.pd-wa-btn:disabled { opacity:0.6; cursor:not-allowed; }
+</style>
+
 </head>
 <body>
 
@@ -1008,6 +1159,9 @@
             <button type="button" class="dash-alert-toggle-btn" onclick="triggerDashPushAlerts()" style="width:100%; background:#fffbeb; color:#b45309; border:1px solid #fde68a; padding:7px 10px; border-radius:8px; font-size:11.5px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">
                 <i class="fas fa-bell"></i> <span class="dash-alert-label">Enable Report Alerts</span>
             </button>
+            <button type="button" id="pdSidebarWaBtn" class="dash-wa-toggle-btn" onclick="toggleDashWhatsAppConsent()" style="width:100%; background:#f0fdf4; color:#065f46; border:1px solid #86efac; padding:7px 10px; border-radius:8px; font-size:11.5px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">
+                <i class="fab fa-whatsapp"></i> <span class="dash-wa-label">WhatsApp Alerts</span>
+            </button>
         </div>
 
         <a class="nav-item desktop-only" style="color: var(--danger); margin-top: auto;" onclick="promptLogoutConfirm()"><i class="fas fa-sign-out-alt"></i> <span>Logout</span></a>
@@ -1043,6 +1197,10 @@
             <button type="button" class="q-btn dash-alert-toggle-btn" style="border-color:#fde68a; background:#fffbeb; flex-direction:row; padding:12px; justify-content: flex-start;" onclick="triggerDashPushAlerts()">
                 <div class="icon-circle" style="background:#fef3c7; color:#d97706; width: 34px; height: 34px;"><i class="fas fa-bell"></i></div>
                 <span class="dash-alert-label" style="font-size: 13.5px; color:#92400e;">Enable Report &amp; Offer Alerts</span>
+            </button>
+            <button type="button" id="pdMenuWaBtn" class="q-btn dash-wa-toggle-btn" style="border-color:#86efac; background:#f0fdf4; flex-direction:row; padding:12px; justify-content: flex-start;" onclick="toggleDashWhatsAppConsent()">
+                <div class="icon-circle" style="background:#dcfce7; color:#059669; width: 34px; height: 34px;"><i class="fab fa-whatsapp"></i></div>
+                <span class="dash-wa-label" style="font-size: 13.5px; color:#065f46;">WhatsApp Booking &amp; Report Alerts</span>
             </button>
             <button class="q-btn" style="border-color:#bbf7d0; background:#f0fdf4; flex-direction:row; padding:12px; justify-content: flex-start;" onclick="toggleMobileMenu(); window.location.href='../withdraw.html'">
                 <div class="icon-circle" style="background:#d1fae5; color:#059669; width: 34px; height: 34px;"><i class="fas fa-university"></i></div>
@@ -1191,6 +1349,15 @@
                     <div id="dashVipRejectionText"></div>
                 </div>
                 <button type="button" class="dash-vip-rej-close" onclick="dismissDashVipNotice()" title="Dismiss" aria-label="Dismiss Notice">✖</button>
+            </div>
+
+            <!-- TOP RECENT BOOKINGS (2-3 STACKED QUICK-JUMP CARDS) -->
+            <div id="topRecentBookingsBox" class="pd-top-recent-box" style="display:none;">
+                <div class="pd-tr-head">
+                    <span><i class="fas fa-clock" style="color:var(--primary);"></i> Your Recent Bookings</span>
+                    <button type="button" class="pd-tr-all-btn" onclick="switchTab('bookings')">View All <i class="fas fa-chevron-right"></i></button>
+                </div>
+                <div id="topRecentBookingsList" class="pd-tr-list"></div>
             </div>
 
             <!-- DISTINCT HIGHLIGHTED SEARCH BAR -->
@@ -1459,6 +1626,19 @@
             </div>
 
             <!-- 2. SAVED FAMILY MEMBERS MANAGER (DOB OR AGE — ANY ONE MANDATORY) -->
+            <div class="data-box pd-wa-pref-card" id="pdWaConsentProfileCard">
+                <div class="pd-wa-pref-row">
+                    <div class="pd-wa-pref-left">
+                        <div class="pd-wa-ico"><i class="fab fa-whatsapp"></i></div>
+                        <div>
+                            <div class="pd-wa-title">WhatsApp Booking &amp; Report Alerts</div>
+                            <div id="pdWaConsentStatusTxt" class="pd-wa-sub">Checking your WhatsApp alert preference...</div>
+                        </div>
+                    </div>
+                    <button type="button" id="pdWaProfileToggleBtn" class="pd-wa-btn" onclick="toggleDashWhatsAppConsent()" disabled>Loading...</button>
+                </div>
+            </div>
+
             <div class="data-box" id="dashSavedMembersSection">
                 <div class="section-title">
                     <span><i class="fas fa-users" style="color:var(--primary); margin-right:6px;"></i> Family Members</span>
@@ -1954,7 +2134,7 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="../custom-alert.js"></script>
     <script src="../bhavya-utils.js"></script>
-    <script src="patient_dashboard.js?v=9"></script>
+    <script src="patient_dashboard.js?v=10"></script>
 
     <!-- DASHBOARD MENU SYNC, DOB/DIRECT AGE (YRS/MOS/DAYS) & BELL HELPERS -->
     <script>

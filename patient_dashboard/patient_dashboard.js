@@ -2107,7 +2107,6 @@ function startRealtimeDashboard(user) {
                 const customId = generateCustomUserId(fallbackName, user.phoneNumber);
                 patient = {
                     uid: user.uid,
-                    udi: user.uid,
                     user_id: customId,
                     name: fallbackName,
                     patient_name: fallbackName,
@@ -2415,6 +2414,7 @@ function mergeAndRenderAllBookings() {
     });
     renderReportMemberFilterChips();
     filterPatientReports();
+    if (typeof renderTopRecentBookingsCards === "function") renderTopRecentBookingsCards();
     updateRecentActivity();
     if (typeof renderV8m8PaymentHistory === "function") renderV8m8PaymentHistory();
 }
@@ -2746,7 +2746,7 @@ function isV8m8CancelBlocked(row) {
 function normalizeBookingDoc(docId, d) {
     const items = Array.isArray(d.cart_items) ? d.cart_items : [];
     const labNames = [...new Set(items.map(i => i.selected_lab_name || i.lab_name).filter(Boolean))];
-    const labDisplay = d.lab_id || (labNames.length > 0 ? labNames.join(", ") : "Bhavya Diagnostics (NABL)");
+    const labDisplay = d.lab_id || (labNames.length > 0 ? labNames.join(", ") : "Bhavya Diagnostics");
 
     let collDate = String(d.collection_date || "").trim();
     let collTime = String(d.collection_time || "").trim();
@@ -2776,7 +2776,7 @@ function normalizeBookingDoc(docId, d) {
     const createdTs = getTimestampMillis(d.created_at || d.date);
 
     // Support all possible discount field names saved by booking.js / admin.js
-    const walletUsed = Number(d.wallet_used ?? d.wallet_discount ?? d.wallet_deducted ?? d.wallet_amount ?? 0) || 0;
+    const walletUsed = resolvePositiveWalletUsed(d);
     const referralDiscount = Number(d.referral_discount ?? d.ref_discount ?? d.referral_bonus_discount ?? 0) || 0;
     const referralCode = String(d.referral_code_used || d.referral_code || d.applied_referral_code || "").trim().toUpperCase();
     const promoDiscount = Number(d.promo_discount ?? d.coupon_discount ?? 0) || 0;
@@ -2840,14 +2840,14 @@ function normalizeBookingDoc(docId, d) {
         ...m5Fields(docId,d),
         sample_collected_by: getCleanPatientCollectorName(d.sample_collected_by),
         reverted_to_basic: !!d.reverted_to_basic,
-        report_pdf: d.report_pdf || d.report_urls || d.report_url || "",
+        report_pdf: mergeBookingReportUrls(d),
         retest_report_url: d.retest_report_url || "",
         retest_status: d.retest_status || "",
         hand_reports: d.hand_reports || "",
         hard_copy_requested: !!d.hard_copy_requested,
         hard_copy_status: String(d.hard_copy_status || "").trim(),
         hard_copy_mode: String(d.hard_copy_mode || "").trim(),
-        hard_copy_delivered_by: String(d.hard_copy_delivered_by || "").trim(),
+        hard_copy_delivered_by: sanitizeDeliveredByName(d.hard_copy_delivered_by),
         hard_copy_receiver: String(d.hard_copy_receiver || "").trim(),
         hard_copy_note: String(d.hard_copy_note || "").trim(),
         hard_copy_delivered_at: d.hard_copy_delivered_at ? formatFirestoreDate(d.hard_copy_delivered_at) : "",
@@ -3433,64 +3433,108 @@ function renderBookingCards(bookings) {
             reportSectionHtml += buildHardCopyStatusOrBtnHtml(bk) + buildRetestStatusOrBtnHtml(bk) + `</div>`;
         }
 
+        const cardDomKey = sanitizeOrderDomKey(bk.order_id);
+        const cardPdfs = parseReportUrls(bk.report_pdf);
+        const labChipInfo = formatDashLabChip(bk.lab_id);
+        const shortTestsTxt = bhvDashShortTestsLine(items);
+        const payUp = String(payStatus || "DUE").toUpperCase();
+        const payCls = payUp.startsWith("PAID") ? "paid" : (payUp === "REVIEW" ? "rev" : "due");
+        const payLbl = payUp.startsWith("PAID") ? "PAID" : (payUp === "REVIEW" ? "REVIEW" : "DUE");
+        const m5Html = m5Panel(bk);
+        const trackHtml = buildBkMiniProgressHtml(statusKey, cardPdfs.length > 0);
+        const quickPdfHtml = cardPdfs.length > 0
+            ? `<a href="${escapeHtml(cardPdfs[0])}" target="_blank" rel="noopener noreferrer" class="bk-pro-qbtn pdf" onclick="event.stopPropagation()"><i class="fas fa-file-pdf"></i> Report PDF</a>`
+            : "";
+
         cardsHtml += `
-        <article class="bk-card bk-status-${statusKey}">
-            <div class="bk-card-header">
-                <div class="bk-id-block">
-                    <span class="bk-order-label">Order ID ${sourceTagHtml}</span>
-                    <strong class="bk-order-num notranslate">#${safeOrderIdEsc}</strong>
-                    <div class="bk-lab-chip"><i class="fas fa-flask"></i> ${escapeHtml(bk.lab_id || "Bhavya Diagnostics")}</div>
+        <article id="bkCard_${cardDomKey}" data-order-id="${safeOrderIdEsc}" class="bk-card bk-pro-card bk-status-${statusKey}">
+            <div class="bk-pro-top" onclick="toggleProBookingCard('${cardDomKey}')" style="cursor:pointer;">
+                <div class="bk-pro-h1">
+                    <div class="bk-pro-id-col">
+                        <div class="bk-pro-order notranslate">#${safeOrderIdEsc} ${sourceTagHtml}</div>
+                        <div class="bk-pro-lab-row">
+                            <span class="bk-pro-lab ${labChipInfo.isVed ? "is-ved" : ""}"><i class="fas fa-flask"></i> ${escapeHtml(labChipInfo.label)}</span>
+                        </div>
+                    </div>
+                    <div class="bk-pro-st-col">
+                        <span class="status-badge ${badgeClass}">${statusText}</span>
+                        <span class="bk-pro-date">${escapeHtml(bk.date || "")}</span>
+                    </div>
                 </div>
-                <div class="bk-status-block">
-                    <span class="status-badge ${badgeClass}">${statusText}</span>
-                    <span class="bk-slot-mini"><i class="far fa-calendar-alt"></i> ${escapeHtml(formatCleanCollectionSlot(bk))}</span>
+
+                ${trackHtml}
+
+                <div class="bk-pro-tests-bar">
+                    <span class="bk-pro-tests-txt"><i class="fas fa-vials" style="color:var(--primary); margin-right:5px;"></i>${escapeHtml(shortTestsTxt)}</span>
+                    <span class="bk-pro-tests-cnt">${items.length} ${items.length === 1 ? "Test" : "Tests"}</span>
                 </div>
-            </div>
 
-            ${clubbedBadge}${cancelReasonNote}${revertedNote}
-
-            <div class="bk-section">
-                <div class="bk-section-label"><i class="fas fa-vials"></i> Booked Tests &amp; Packages (${items.length})</div>
-                ${testsListHtml}
-            </div>
-
-            <div class="bk-section">
-                <div class="bk-section-label"><i class="fas fa-user-clock"></i> Patient &amp; Collection Details</div>
-                <div class="bk-info-grid">
-                    <div class="bk-info-cell">
-                        <span class="bk-cell-label">Patient</span>
-                        <span class="bk-cell-value">${escapeHtml(patientDisplay)}</span>
-                    </div>
-                    <div class="bk-info-cell">
-                        <span class="bk-cell-label">Collection Mode</span>
-                        <span class="bk-cell-value">${escapeHtml(modeDisplay)}</span>
-                    </div>
-                    <div class="bk-info-cell">
-                        <span class="bk-cell-label">Scheduled Slot</span>
-                        <span class="bk-cell-value">${escapeHtml(formatCleanCollectionSlot(bk))}</span>
-                    </div>
-                    ${vipEcgCell}
-                    ${collectorCell}
-                    <div class="bk-info-cell full">
-                        <span class="bk-cell-label">Address</span>
-                        <span class="bk-cell-value">${escapeHtml(bk.address || "Centre Visit")}</span>
-                    </div>
+                <div class="bk-pro-meta-row">
+                    <span><i class="fas fa-user" style="color:#64748b;"></i> ${escapeHtml(bk.patient_name || "Patient")} &bull; ${escapeHtml(modeDisplay)}</span>
+                    <span><i class="far fa-clock" style="color:#0759b8;"></i> ${escapeHtml(formatCleanCollectionSlot(bk))}</span>
                 </div>
             </div>
 
-            <div class="bk-bill-box">
-                <div class="bk-section-label" style="margin-bottom:6px;"><i class="fas fa-receipt"></i> Billing &amp; Payment Summary</div>
-                ${billDiscountLinesHtml}
-                <div class="bk-bill-total ${billDiscountLinesHtml ? "with-divider" : ""}">
-                    <span>Total Bill</span>
-                    <span>₹${Number(bk.final_payable || 0).toLocaleString("en-IN")}</span>
+            <div class="bk-pro-foot">
+                <div class="bk-pro-amt-box">
+                    <span class="bk-pro-amt">₹${Number(bk.final_payable || 0).toLocaleString("en-IN")}</span>
+                    <span class="bk-pro-pay ${payCls}">${payLbl}</span>
                 </div>
-                ${v8mBalance(payStatus, bk.final_payable, bk.m5Lock)}
-                ${m5Panel(bk)}
+                <div class="bk-pro-quick-btns">
+                    ${quickPdfHtml}
+                    <button type="button" class="bk-pro-qbtn det" id="bkDetBtn_${cardDomKey}" onclick="toggleProBookingCard('${cardDomKey}')">
+                        <span>Details</span> <i class="fas fa-chevron-down"></i>
+                    </button>
+                </div>
             </div>
 
-            <div class="bk-actions-area">
-                ${utilityRowHtml}${manageBookingHtml}${reportSectionHtml}${rateBtnHtml}
+            ${m5Html ? `<div style="padding:0 13px 10px; background:#f8fafc;">${m5Html}</div>` : ""}
+
+            <div class="bk-pro-details">
+                ${clubbedBadge}${cancelReasonNote}${revertedNote}
+
+                <div class="bk-section">
+                    <div class="bk-section-label"><i class="fas fa-vials"></i> Booked Tests &amp; Packages (${items.length})</div>
+                    ${testsListHtml}
+                </div>
+
+                <div class="bk-section">
+                    <div class="bk-section-label"><i class="fas fa-user-clock"></i> Patient &amp; Collection Details</div>
+                    <div class="bk-info-grid">
+                        <div class="bk-info-cell">
+                            <span class="bk-cell-label">Patient</span>
+                            <span class="bk-cell-value">${escapeHtml(patientDisplay)}</span>
+                        </div>
+                        <div class="bk-info-cell">
+                            <span class="bk-cell-label">Collection Mode</span>
+                            <span class="bk-cell-value">${escapeHtml(modeDisplay)}</span>
+                        </div>
+                        <div class="bk-info-cell">
+                            <span class="bk-cell-label">Scheduled Slot</span>
+                            <span class="bk-cell-value">${escapeHtml(formatCleanCollectionSlot(bk))}</span>
+                        </div>
+                        ${vipEcgCell}
+                        ${collectorCell}
+                        <div class="bk-info-cell full">
+                            <span class="bk-cell-label">Address</span>
+                            <span class="bk-cell-value">${escapeHtml(bk.address || "Centre Visit")}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bk-bill-box">
+                    <div class="bk-section-label" style="margin-bottom:6px;"><i class="fas fa-receipt"></i> Billing &amp; Payment Summary</div>
+                    ${billDiscountLinesHtml}
+                    <div class="bk-bill-total ${billDiscountLinesHtml ? "with-divider" : ""}">
+                        <span>Total Bill</span>
+                        <span>₹${Number(bk.final_payable || 0).toLocaleString("en-IN")}</span>
+                    </div>
+                    ${v8mBalance(payStatus, bk.final_payable, bk.m5Lock)}
+                </div>
+
+                <div class="bk-actions-area">
+                    ${utilityRowHtml}${manageBookingHtml}${reportSectionHtml}${rateBtnHtml}
+                </div>
             </div>
         </article>`;
     });
@@ -5075,3 +5119,317 @@ async function submitPatientHardCopyRequest() {
     }
 }
 
+
+
+// =======================================================
+// PATIENT DASHBOARD DESIGN V2:
+// DOUBLE-FIELD SAFE HELPERS, TOP 2-3 STACKED RECENT CARDS,
+// PROFESSIONAL COMPACT BOOKING CARDS & WHATSAPP CONSENT
+// =======================================================
+function resolvePositiveWalletUsed(d) {
+    if (!d || typeof d !== "object") return 0;
+    const keys = ["wallet_used", "wallet_discount", "wallet_deducted", "wallet_amount"];
+    for (const k of keys) {
+        const n = Number(d[k]);
+        if (Number.isFinite(n) && n > 0) return n;
+    }
+    return 0;
+}
+
+function mergeBookingReportUrls(d) {
+    if (!d || typeof d !== "object") return [];
+    const seen = new Set();
+    const out = [];
+    const sources = [d.report_pdf, d.report_urls, d.report_url];
+    for (const src of sources) {
+        const list = typeof parseReportUrls === "function"
+            ? parseReportUrls(src)
+            : (Array.isArray(src) ? src : (typeof src === "string" && src.trim() ? [src.trim()] : []));
+        for (const u of list) {
+            const clean = String(u || "").trim();
+            if (clean && !seen.has(clean)) {
+                seen.add(clean);
+                out.push(clean);
+            }
+        }
+    }
+    return out;
+}
+
+function sanitizeDeliveredByName(raw) {
+    return String(raw || "")
+        .replace(/\([^)]*@[^)]*\)/g, "")
+        .replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, "")
+        .replace(/\[[^\]]*\]/g, "")
+        .replace(/\s{2,}/g, " ")
+        .trim();
+}
+
+function formatDashLabChip(labDisplay) {
+    const raw = String(labDisplay || "Bhavya Diagnostics").trim();
+    const isVed = /\bved\b|ved[\s_-]*(diag|lab|path|hosp)/i.test(raw);
+    if (isVed) {
+        const clean = raw.replace(/\(\s*nabl[^)]*\)/gi, "").trim() || "Ved Diagnostics";
+        return { isVed: true, label: clean + " • Certified Lab" };
+    }
+    return { isVed: false, label: raw || "Bhavya Diagnostics" };
+}
+
+function sanitizeOrderDomKey(orderId) {
+    return String(orderId || "ord").replace(/[^a-zA-Z0-9_-]/g, "_");
+}
+
+function bhvDashShortTestName(item) {
+    const raw = (typeof item === "object" && item !== null)
+        ? String(item.short_name || item.service_name || item.test_name || "Lab Test").trim()
+        : String(item || "Lab Test").trim();
+    const rules = [
+        [/complete\s+blood\s+count|\bcbc\b/i, "CBC"],
+        [/liver\s+function|\blft\b/i, "LFT"],
+        [/kidney\s+function|renal\s+function|\bkft\b|\brft\b/i, "KFT"],
+        [/lipid\s+profile|\blipid\b/i, "Lipid"],
+        [/thyroid\s+profile|thyroid\s+function|\btft\b/i, "Thyroid"],
+        [/\btsh\b/i, "TSH"],
+        [/\bhba1c\b|glycosylated/i, "HbA1c"],
+        [/vitamin\s*d|25\s*oh/i, "Vit D3"],
+        [/vitamin\s*b\s*12|\bb12\b/i, "Vit B12"],
+        [/urine\s+routine|urine\s+r\/m/i, "Urine R/M"],
+        [/\becg\b/i, "ECG"],
+        [/\bpft\b|pulmonary\s+function/i, "PFT"]
+    ];
+    for (const [re, lbl] of rules) {
+        if (re.test(raw)) return lbl;
+    }
+    const clean = raw.replace(/^🎁\s*Surprise:\s*/i, "").replace(/\s*\([^)]*\)/g, "").trim();
+    return clean.length <= 18 ? clean : (clean.slice(0, 17).trim() + "…");
+}
+
+function bhvDashShortTestsLine(items) {
+    const list = Array.isArray(items) ? items : [];
+    if (list.length === 0) return "Diagnostic Booking";
+    const names = [];
+    for (const it of list) {
+        const sn = bhvDashShortTestName(it);
+        if (sn && !names.includes(sn)) names.push(sn);
+    }
+    const shown = names.slice(0, 2).join(", ");
+    const extra = list.length > 2 ? (" +" + (list.length - 2)) : "";
+    return shown + extra;
+}
+
+function buildBkMiniProgressHtml(statusKey, hasPdf) {
+    if (statusKey === "cancelled") return "";
+    const rank = statusKey === "completed" || hasPdf ? 4 : (statusKey === "sample" ? 3 : (statusKey === "confirmed" ? 2 : 1));
+    const steps = [
+        { n: 1, lbl: "Booked" },
+        { n: 2, lbl: "Confirmed" },
+        { n: 3, lbl: "Collected" },
+        { n: 4, lbl: "Report" }
+    ];
+    return `<div class="bk-pro-track">` + steps.map(s => {
+        const cls = s.n < rank ? "done" : (s.n === rank ? (rank === 4 ? "done" : "curr") : "");
+        const dot = s.n <= rank && (s.n < rank || rank === 4) ? "✓" : String(s.n);
+        return `<div class="bk-pt-step ${cls}"><span class="bk-pt-dot">${dot}</span><span>${s.lbl}</span></div>`;
+    }).join("") + `</div>`;
+}
+
+window.toggleProBookingCard = function (cardDomKey) {
+    const card = document.getElementById("bkCard_" + cardDomKey);
+    const btn = document.getElementById("bkDetBtn_" + cardDomKey);
+    if (!card) return;
+    const isDesktop = window.innerWidth >= 769;
+    let nowExpanded;
+    if (isDesktop) {
+        const currentlyOpen = !card.classList.contains("is-user-collapsed");
+        nowExpanded = !currentlyOpen;
+        card.classList.toggle("is-user-collapsed", !nowExpanded);
+        card.classList.toggle("is-expanded", nowExpanded);
+    } else {
+        nowExpanded = !card.classList.contains("is-expanded");
+        card.classList.toggle("is-expanded", nowExpanded);
+    }
+    if (btn) {
+        btn.innerHTML = nowExpanded
+            ? '<span>Hide</span> <i class="fas fa-chevron-up"></i>'
+            : '<span>Details</span> <i class="fas fa-chevron-down"></i>';
+    }
+};
+
+function renderTopRecentBookingsCards() {
+    const box = document.getElementById("topRecentBookingsBox");
+    const listEl = document.getElementById("topRecentBookingsList");
+    if (!box || !listEl) return;
+
+    const list = Array.isArray(globalBookingsData) ? globalBookingsData.slice(0, 3) : [];
+    if (list.length === 0) {
+        box.style.display = "none";
+        listEl.innerHTML = "";
+        return;
+    }
+
+    listEl.innerHTML = list.map(bk => {
+        const st = String(bk.status || "pending").toLowerCase();
+        let stKey = "pending", stLbl = "Pending";
+        if (st.includes("complete")) { stKey = "completed"; stLbl = "Completed"; }
+        else if (st.includes("cancel")) { stKey = "cancelled"; stLbl = "Cancelled"; }
+        else if (st.includes("sample")) { stKey = "sample"; stLbl = "Collected"; }
+        else if (st.includes("confirm")) { stKey = "confirmed"; stLbl = "Confirmed"; }
+
+        const hasPdf = parseReportUrls(bk.report_pdf).length > 0;
+        const shortTests = bhvDashShortTestsLine(bk.cart_items);
+        const labInfo = formatDashLabChip(bk.lab_id);
+        const slotTxt = typeof formatCleanCollectionSlot === "function" ? formatCleanCollectionSlot(bk) : (bk.slot || bk.date || "");
+        const safeOrd = escapeHtml(bk.order_id);
+
+        return `<button type="button" class="pd-tr-card st-${stKey}" onclick="jumpToMainBookingCard('${safeOrd}')">
+            <div class="pd-tr-r1">
+                <span class="pd-tr-id notranslate">#${safeOrd}</span>
+                <span class="pd-tr-r1-right">
+                    <span class="pd-tr-st st-${stKey}">${stLbl}</span>
+                    <i class="fas fa-chevron-right" style="font-size:11px; color:#64748b;"></i>
+                </span>
+            </div>
+            <div class="pd-tr-r2">
+                <span class="pd-tr-tests">${escapeHtml(shortTests)}</span>
+                <span class="pd-tr-amt">₹${Number(bk.final_payable || 0).toLocaleString("en-IN")}</span>
+            </div>
+            <div class="pd-tr-r3">
+                <span class="pd-tr-meta">${escapeHtml(labInfo.label)} &bull; ${escapeHtml(slotTxt)}</span>
+                ${hasPdf ? '<span class="pd-tr-pdf"><i class="fas fa-file-pdf"></i> PDF Ready</span>' : ""}
+            </div>
+        </button>`;
+    }).join("");
+    box.style.display = "block";
+}
+
+window.jumpToMainBookingCard = function (orderId) {
+    const txtEl = document.getElementById("searchBookingText");
+    const dtEl = document.getElementById("searchBookingDate");
+    const needsReset = (txtEl && txtEl.value.trim() !== "") || (dtEl && dtEl.value !== "");
+    if (needsReset) {
+        if (txtEl) txtEl.value = "";
+        if (dtEl) dtEl.value = "";
+        renderBookingCards(globalBookingsData);
+    }
+
+    switchTab("bookings");
+    const domKey = sanitizeOrderDomKey(orderId);
+    setTimeout(() => {
+        const card = document.getElementById("bkCard_" + domKey);
+        if (!card) return;
+        card.classList.remove("is-user-collapsed");
+        card.classList.add("is-expanded");
+        const btn = document.getElementById("bkDetBtn_" + domKey);
+        if (btn) btn.innerHTML = '<span>Hide</span> <i class="fas fa-chevron-up"></i>';
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+        card.classList.add("bk-jump-highlight");
+        setTimeout(() => card.classList.remove("bk-jump-highlight"), 2200);
+    }, 110);
+};
+
+// OPTIONAL WHATSAPP CONSENT TOGGLE ON PATIENT DASHBOARD
+const PD_WA_CONSENT_URL = "https://asia-south1-bhavya-care.cloudfunctions.net/whatsappConsent";
+let pdWaState = { ready: false, enabled: false, stopped: false, busy: false, noPhone: false };
+
+async function pdWaApiCall(user, method, enabled) {
+    const token = await user.getIdToken();
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 8000);
+    try {
+        const r = await fetch(PD_WA_CONSENT_URL, {
+            method: method,
+            cache: "no-store",
+            credentials: "omit",
+            signal: ctl.signal,
+            headers: Object.assign(
+                { Authorization: "Bearer " + token },
+                method === "POST" ? { "Content-Type": "application/json" } : {}
+            ),
+            body: method === "POST" ? JSON.stringify({ enabled: !!enabled }) : undefined
+        });
+        if (!r.ok) throw new Error("WA_HTTP_" + r.status);
+        return await r.json();
+    } finally {
+        clearTimeout(t);
+    }
+}
+
+function renderPdWaConsentUI() {
+    const stTxt = document.getElementById("pdWaConsentStatusTxt");
+    const profBtn = document.getElementById("pdWaProfileToggleBtn");
+    const labels = document.querySelectorAll(".dash-wa-label");
+
+    if (pdWaState.noPhone) {
+        if (stTxt) stTxt.innerText = "Verified mobile number login is required for WhatsApp alerts.";
+        if (profBtn) { profBtn.disabled = true; profBtn.innerText = "Unavailable"; profBtn.className = "pd-wa-btn"; }
+        labels.forEach(el => { el.innerText = "WhatsApp Alerts (Phone Login Only)"; });
+        return;
+    }
+    if (pdWaState.stopped) {
+        if (stTxt) stTxt.innerText = "Paused via STOP. Send START to +91 89501 12467 on WhatsApp to re-enable.";
+        if (profBtn) { profBtn.disabled = true; profBtn.innerText = "Paused (STOP)"; profBtn.className = "pd-wa-btn"; }
+        labels.forEach(el => { el.innerText = "WhatsApp Alerts Paused"; });
+        return;
+    }
+    if (!pdWaState.ready) {
+        if (stTxt) stTxt.innerText = "Optional: Receive booking confirmation & PDF reports on WhatsApp.";
+        if (profBtn) { profBtn.disabled = pdWaState.busy; profBtn.innerText = "Enable"; profBtn.className = "pd-wa-btn"; }
+        return;
+    }
+    if (pdWaState.enabled) {
+        if (stTxt) stTxt.innerText = "ON — Booking confirmation, sample pickup & PDF reports will be sent on WhatsApp.";
+        if (profBtn) { profBtn.disabled = pdWaState.busy; profBtn.innerText = pdWaState.busy ? "Saving..." : "Active ✓ (Turn OFF)"; profBtn.className = "pd-wa-btn is-on"; }
+        labels.forEach(el => { el.innerText = "WhatsApp Alerts ON ✓"; });
+    } else {
+        if (stTxt) stTxt.innerText = "OFF — Turn ON anytime to receive booking & PDF report alerts on WhatsApp.";
+        if (profBtn) { profBtn.disabled = pdWaState.busy; profBtn.innerText = pdWaState.busy ? "Saving..." : "Enable WhatsApp"; profBtn.className = "pd-wa-btn"; }
+        labels.forEach(el => { el.innerText = "Enable WhatsApp Alerts"; });
+    }
+}
+
+async function initDashWhatsAppConsent() {
+    if (typeof firebase === "undefined" || !firebase.auth) return;
+    firebase.auth().onAuthStateChanged(async (user) => {
+        if (!user || !user.phoneNumber) {
+            pdWaState = { ready: false, enabled: false, stopped: false, busy: false, noPhone: true };
+            renderPdWaConsentUI();
+            return;
+        }
+        pdWaState = { ready: false, enabled: false, stopped: false, busy: true, noPhone: false };
+        renderPdWaConsentUI();
+        try {
+            const data = await pdWaApiCall(user, "GET");
+            pdWaState = { ready: true, enabled: data.enabled === true, stopped: data.stopped === true, busy: false, noPhone: false };
+        } catch (e) {
+            pdWaState = { ready: false, enabled: false, stopped: false, busy: false, noPhone: false };
+        }
+        renderPdWaConsentUI();
+    });
+}
+
+window.toggleDashWhatsAppConsent = async function () {
+    const user = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
+    if (!user || !user.phoneNumber) {
+        showToast("Verified phone login is required for WhatsApp alerts.", "error");
+        return;
+    }
+    if (pdWaState.stopped) {
+        showToast("Send START on WhatsApp to re-enable alerts.", "info");
+        return;
+    }
+    if (pdWaState.busy) return;
+    const nextVal = !pdWaState.enabled;
+    pdWaState.busy = true;
+    renderPdWaConsentUI();
+    try {
+        const res = await pdWaApiCall(user, "POST", nextVal);
+        pdWaState = { ready: true, enabled: res.enabled === true, stopped: res.stopped === true, busy: false, noPhone: false };
+        showToast(pdWaState.enabled ? "WhatsApp alerts enabled!" : "WhatsApp alerts turned OFF.", "success");
+    } catch (e) {
+        pdWaState.busy = false;
+        showToast("Could not update WhatsApp preference right now.", "error");
+    }
+    renderPdWaConsentUI();
+};
+
+initDashWhatsAppConsent();
