@@ -9320,7 +9320,8 @@ const BHV_DEFAULT_ADMIN_ALERTS = {
         booking_rescheduled: true, booking_cancelled: true,
         vip_request: true, vip_edit_request: true, prescription: true,
         review_rating: true, support_query: true, retest_request: true,
-        wallet_withdrawal: true, patient_details_edited: true, whatsapp_incoming: true
+        wallet_withdrawal: true, patient_details_edited: true, whatsapp_incoming: true,
+        new_patient_signup: true
     },
     staffRolesEnabled: { booking_staff: true, report_staff: true, phlebo_staff: true, vip_staff: true }
 };
