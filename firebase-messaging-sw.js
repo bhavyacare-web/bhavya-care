@@ -33,10 +33,13 @@ messaging.onBackgroundMessage((payload) => {
   const notif = payload.notification || {};
   const data = payload.data || {};
 
-  const title = notif.title || data.title || "Bhavya Diagnostics";
-  const rawBody = notif.body || data.body || "You have a new health update.";
-  const body = sanitizeNotificationBody(rawBody) || "You have a new health update.";
-  const targetUrl = data.url || "/patient_dashboard/patient_dashboard.html";
+  const isAdminAudience = String(data.audience || "").toLowerCase() === "admin";
+  const title = notif.title || data.title || (isAdminAudience ? "Bhavya Admin Alert" : "Bhavya Diagnostics");
+  const rawBody = notif.body || data.body || (isAdminAudience ? "New activity in Admin Panel." : "You have a new health update.");
+  const body = isAdminAudience
+    ? (String(rawBody).trim() || "New activity in Admin Panel.")
+    : (sanitizeNotificationBody(rawBody) || "You have a new health update.");
+  const targetUrl = data.url || (isAdminAudience ? "/admin.html" : "/patient_dashboard/patient_dashboard.html");
   const imageUrl = notif.image || data.image || data.image_url || "";
   const notifTag = data.tag || data.type || ("bhavya-" + Date.now());
 

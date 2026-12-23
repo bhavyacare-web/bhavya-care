@@ -461,6 +461,22 @@
             .modal-box { padding: 18px 15px; border-radius: 16px; }
             #adminToastBox { align-items: center; }
         }
+    
+        /* FULL NOTIFICATION DESIGN CONTROL CARD */
+        .fn-alert-card { background:#fff; border:1.5px solid #bfdbfe; border-radius:14px; padding:16px; margin-bottom:16px; box-shadow:0 4px 14px rgba(15,23,42,0.04); }
+        .fn-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+        .fn-head h3 { margin:0; font-size:16px; color:var(--primary); display:flex; align-items:center; gap:8px; }
+        .fn-sub { font-size:12px; color:var(--text-muted); margin:0 0 12px; line-height:1.5; }
+        .fn-sec-lbl { font-size:11.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; color:#334155; margin:12px 0 7px; }
+        .fn-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(195px, 1fr)); gap:8px; }
+        .fn-chk { display:flex; align-items:center; gap:8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:8px 10px; font-size:12.5px; font-weight:700; color:#0f172a; cursor:pointer; user-select:none; }
+        .fn-chk input { width:16px; height:16px; accent-color:#0759b8; cursor:pointer; flex-shrink:0; }
+        .fn-chk.warn { background:#fffbeb; border-color:#fcd34d; }
+        .fn-pill { font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px; margin-left:auto; }
+        .fn-pill.on { background:#d1fae5; color:#065f46; }
+        .fn-pill.off { background:#fee2e2; color:#991b1b; }
+        .fn-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:14px; padding-top:12px; border-top:1px solid #e2e8f0; }
+
     </style>
 <style id="bd-presentation-v1" media="screen">
 
@@ -1581,6 +1597,59 @@ table.responsive-table td small{line-height:1.45}
             <!-- TAB 6: CLOSED-APP PUSH NOTIFICATIONS (WITH BANNER)  -->
             <!-- =================================================== -->
             <section id="panel-push" class="section-panel">
+                <div class="fn-alert-card" id="fnAlertControlCard">
+                    <div class="fn-head">
+                        <h3><i class="fas fa-sliders-h"></i> Admin &amp; Staff Push Alert Controls <span id="fnMasterBadge" class="fn-pill on">ACTIVE</span></h3>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <label class="fn-chk" style="padding:5px 10px;"><input type="checkbox" id="fnMasterEnabled" checked> Master Alerts ON</label>
+                            <label class="fn-chk" style="padding:5px 10px;"><input type="checkbox" id="fnSelfMuteStaff" checked> Self-Mute Staff Own Actions</label>
+                        </div>
+                    </div>
+                    <p class="fn-sub">
+                        Title prefixes separate Patient vs Staff vs Admin actions automatically. <b>By Admin</b> is OFF by default so your own clicks do not ping your phone (staff still get handoff alerts). WhatsApp alerts go only to Super Admin &amp; staff with <b>whatsapp_manage</b> enabled.
+                    </p>
+                    <div class="fn-sec-lbl">1. Source Filter (Title Prefix)</div>
+                    <div class="fn-grid">
+                        <label class="fn-chk"><input type="checkbox" data-fn-actor="patient" checked> <span>By Patient</span> <span class="fn-pill on">Default ON</span></label>
+                        <label class="fn-chk"><input type="checkbox" data-fn-actor="staff" checked> <span>By Staff</span> <span class="fn-pill on">Default ON</span></label>
+                        <label class="fn-chk"><input type="checkbox" data-fn-actor="system" checked> <span>By System (Cashfree)</span> <span class="fn-pill on">Default ON</span></label>
+                        <label class="fn-chk warn"><input type="checkbox" data-fn-actor="admin"> <span>By Admin (My Actions)</span> <span class="fn-pill off">Default OFF</span></label>
+                    </div>
+                    <div class="fn-sec-lbl">2. Activity Alerts (On / Off)</div>
+                    <div class="fn-grid" id="fnActivityGrid">
+                        <label class="fn-chk"><input type="checkbox" data-fn-act="new_booking_online" checked> New Online Booking</label>
+                        <label class="fn-chk"><input type="checkbox" data-fn-act="new_booking_walkin_camp" checked> Walk-in / Camp Booking</label>
+                        <label class="fn-chk"><input type="checkbox" data-fn-act="payment_received" checked> UPI / Payment Received</label>
+                        <label class="fn-chk"><input type="checkbox" data-fn-act="sample_collected" checked> Sample Collected</label>
+                        <label class="fn-chk"><input type="checkbox" data-fn-act="report_uploaded" checked> Report Uploaded</label>
+                        <label class="fn-chk"><input type="checkbox" data-fn-act="booking_rescheduled" checked> Slot Rescheduled</label>
+                        <label class="fn-chk"><input type="checkbox" data-fn-act="booking_cancelled" checked> Booking Cancelled</label>
+                        <label class="fn-chk"><input type="checkbox" data-fn-act="vip_request" checked> VIP Application</label>
+                        <label class="fn-chk"><input type="checkbox" data-fn-act="vip_edit_request" checked> VIP Edit Request</label>
+                        <label class="fn-chk"><input type="checkbox" data-fn-act="prescription" checked> New Prescription</label>
+                        <label class="fn-chk"><input type="checkbox" data-fn-act="review_rating" checked> Patient Review &amp; Rating</label>
+                        <label class="fn-chk"><input type="checkbox" data-fn-act="support_query" checked> Support Ticket</label>
+                        <label class="fn-chk"><input type="checkbox" data-fn-act="retest_request" checked> Re-test Request</label>
+                        <label class="fn-chk"><input type="checkbox" data-fn-act="wallet_withdrawal" checked> Wallet Withdrawal</label>
+                        <label class="fn-chk"><input type="checkbox" data-fn-act="patient_details_edited" checked> Patient Details Edited</label>
+                        <label class="fn-chk"><input type="checkbox" data-fn-act="whatsapp_incoming" checked> New WhatsApp Message</label>
+                    </div>
+                    <div class="fn-sec-lbl">3. Staff Role Push Routing</div>
+                    <div class="fn-grid">
+                        <label class="fn-chk"><input type="checkbox" data-fn-role="booking_staff" checked> Booking Staff Alerts</label>
+                        <label class="fn-chk"><input type="checkbox" data-fn-role="report_staff" checked> Report Team Alerts</label>
+                        <label class="fn-chk"><input type="checkbox" data-fn-role="phlebo_staff" checked> Phlebo / Tech Alerts</label>
+                        <label class="fn-chk"><input type="checkbox" data-fn-role="vip_staff" checked> VIP Desk Alerts</label>
+                    </div>
+                    <div class="fn-foot">
+                        <span id="fnAlertStatusMsg" style="font-size:12px; color:#475569; font-weight:700;">Live sync active — applies immediately without redeploy.</span>
+                        <div style="display:flex; gap:8px;">
+                            <button type="button" class="btn-act btn-outline" style="margin:0; padding:8px 12px;" onclick="resetAdminAlertSettingsDefaults()">Reset Defaults</button>
+                            <button type="button" id="btnSaveFnAlerts" class="btn-act btn-blue" style="margin:0; padding:8px 16px;" onclick="saveAdminAlertSettings()"><i class="fas fa-save"></i> Save Alert Settings</button>
+                        </div>
+                    </div>
+                </div>
+
                 <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap:16px;">
                     <div class="kpi-card">
                         <h3 style="margin-top:0; color:var(--primary); font-size:16.5px;"><i class="fas fa-bell"></i> Send Promotional / Health Camp Push Alert</h3>
@@ -2756,7 +2825,7 @@ table.responsive-table td small{line-height:1.45}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="custom-alert.js"></script>
     <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
-    <script src="admin.js?v=14"></script>
+    <script src="admin.js?v=fn1"></script>
     <script src="admin-whatsapp.js?v=7"></script>
 
     <!-- WALK-IN DOB/DIRECT AGE (YRS/MOS/DAYS) & PUSH BANNER PREVIEW HELPERS -->

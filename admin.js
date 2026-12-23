@@ -1142,6 +1142,7 @@ function startRealtimeAdminListeners() {
     }
 
     if (allowed.includes("push")) {
+        if (typeof bindAdminAlertSettingsListener === "function") bindAdminAlertSettingsListener();
         const uPush = db.collection("push_notifications").onSnapshot((snap) => {
             allPushLogs = [];
             snap.forEach(doc => {
@@ -1202,6 +1203,7 @@ function startRealtimeAdminListeners() {
         });
         liveUnsubscribers.push(uStaff);
     }
+    if (typeof applyAdminAlertDeepLink === "function") applyAdminAlertDeepLink(allowed);
 }
 
 async function refreshAllAdminData(manualClick = false) {
@@ -9303,3 +9305,124 @@ window.submitEditBookingPatient = async function () {
     }
 };
 
+
+
+// =======================================================
+// FULL NOTIFICATION DESIGN: ADMIN ALERT SETTINGS + DEEP LINKS
+// =======================================================
+const BHV_DEFAULT_ADMIN_ALERTS = {
+    enabled: true,
+    selfMuteStaff: true,
+    actors: { patient: true, staff: true, system: true, admin: false },
+    activities: {
+        new_booking_online: true, new_booking_walkin_camp: true,
+        payment_received: true, sample_collected: true, report_uploaded: true,
+        booking_rescheduled: true, booking_cancelled: true,
+        vip_request: true, vip_edit_request: true, prescription: true,
+        review_rating: true, support_query: true, retest_request: true,
+        wallet_withdrawal: true, patient_details_edited: true, whatsapp_incoming: true
+    },
+    staffRolesEnabled: { booking_staff: true, report_staff: true, phlebo_staff: true, vip_staff: true }
+};
+let currentAdminAlertSettings = JSON.parse(JSON.stringify(BHV_DEFAULT_ADMIN_ALERTS));
+let adminDeepLinkApplied = false;
+
+function mergeBhvAlertSettings(raw) {
+    const r = raw && typeof raw === "object" ? raw : {};
+    return {
+        enabled: r.enabled !== false,
+        selfMuteStaff: r.selfMuteStaff !== false,
+        actors: Object.assign({}, BHV_DEFAULT_ADMIN_ALERTS.actors, r.actors || {}),
+        activities: Object.assign({}, BHV_DEFAULT_ADMIN_ALERTS.activities, r.activities || {}),
+        staffRolesEnabled: Object.assign({}, BHV_DEFAULT_ADMIN_ALERTS.staffRolesEnabled, r.staffRolesEnabled || {})
+    };
+}
+
+function renderAdminAlertSettingsUI() {
+    const cfg = currentAdminAlertSettings;
+    const mEl = document.getElementById("fnMasterEnabled");
+    const sEl = document.getElementById("fnSelfMuteStaff");
+    const bEl = document.getElementById("fnMasterBadge");
+    if (mEl) mEl.checked = cfg.enabled !== false;
+    if (sEl) sEl.checked = cfg.selfMuteStaff !== false;
+    if (bEl) {
+        bEl.textContent = cfg.enabled !== false ? "ACTIVE" : "PAUSED";
+        bEl.className = "fn-pill " + (cfg.enabled !== false ? "on" : "off");
+    }
+    document.querySelectorAll("[data-fn-actor]").forEach(function (el) {
+        el.checked = cfg.actors[el.getAttribute("data-fn-actor")] !== false;
+    });
+    document.querySelectorAll("[data-fn-act]").forEach(function (el) {
+        el.checked = cfg.activities[el.getAttribute("data-fn-act")] !== false;
+    });
+    document.querySelectorAll("[data-fn-role]").forEach(function (el) {
+        el.checked = cfg.staffRolesEnabled[el.getAttribute("data-fn-role")] !== false;
+    });
+}
+
+function bindAdminAlertSettingsListener() {
+    const unsub = db.collection("settings").doc("admin_alert_settings").onSnapshot(function (doc) {
+        currentAdminAlertSettings = mergeBhvAlertSettings(doc.exists ? doc.data() : null);
+        renderAdminAlertSettingsUI();
+    }, function (err) {
+        console.warn("Alert settings listener:", err && err.message);
+        renderAdminAlertSettingsUI();
+    });
+    liveUnsubscribers.push(unsub);
+}
+
+window.saveAdminAlertSettings = async function () {
+    const btn = document.getElementById("btnSaveFnAlerts");
+    const msg = document.getElementById("fnAlertStatusMsg");
+    const payload = {
+        enabled: !!document.getElementById("fnMasterEnabled")?.checked,
+        selfMuteStaff: !!document.getElementById("fnSelfMuteStaff")?.checked,
+        actors: {},
+        activities: {},
+        staffRolesEnabled: {},
+        updated_by: currentStaff.email || "super_admin",
+        updated_at: firebase.firestore.FieldValue.serverTimestamp()
+    };
+    document.querySelectorAll("[data-fn-actor]").forEach(function (el) {
+        payload.actors[el.getAttribute("data-fn-actor")] = !!el.checked;
+    });
+    document.querySelectorAll("[data-fn-act]").forEach(function (el) {
+        payload.activities[el.getAttribute("data-fn-act")] = !!el.checked;
+    });
+    document.querySelectorAll("[data-fn-role]").forEach(function (el) {
+        payload.staffRolesEnabled[el.getAttribute("data-fn-role")] = !!el.checked;
+    });
+    if (btn) btn.disabled = true;
+    try {
+        await db.collection("settings").doc("admin_alert_settings").set(payload, { merge: true });
+        if (msg) msg.textContent = "Saved! Alert rules updated live.";
+        showAdminToast("Push Alert Settings saved live!", "success");
+    } catch (err) {
+        if (msg) msg.textContent = "Save failed: " + (err && err.message ? err.message : "Permission error");
+        showAdminToast("Could not save alert settings: " + (err && err.message || ""), "error");
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+};
+
+window.resetAdminAlertSettingsDefaults = function () {
+    currentAdminAlertSettings = JSON.parse(JSON.stringify(BHV_DEFAULT_ADMIN_ALERTS));
+    renderAdminAlertSettingsUI();
+    const msg = document.getElementById("fnAlertStatusMsg");
+    if (msg) msg.textContent = "Defaults restored (By Admin OFF). Click Save Alert Settings to apply.";
+};
+
+function applyAdminAlertDeepLink(allowedTabs) {
+    if (adminDeepLinkApplied) return;
+    const params = new URLSearchParams(window.location.search || "");
+    const tab = String(params.get("tab") || "").trim();
+    const sub = String(params.get("sub") || "").trim();
+    if (!tab || !Array.isArray(allowedTabs) || !allowedTabs.includes(tab)) return;
+    adminDeepLinkApplied = true;
+    setTimeout(function () {
+        if (typeof switchMainTab === "function") switchMainTab(tab);
+        if (tab === "support" && sub && typeof switchSupportSubTab === "function") switchSupportSubTab(sub);
+        if (tab === "patients" && sub && typeof switchPatientSubTab === "function") switchPatientSubTab(sub);
+        if (tab === "withdrawals" && sub && typeof switchWithdrawSubTab === "function") switchWithdrawSubTab(sub);
+    }, 150);
+}
