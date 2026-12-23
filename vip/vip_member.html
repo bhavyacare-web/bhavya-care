@@ -588,6 +588,82 @@ button:disabled{cursor:not-allowed}
         }
     }
 </style>
+
+<style id="bhvVipProFormCss">
+/* PROFESSIONAL VIP FORM UPGRADE */
+.form-card, .card, .section-card {
+  border-radius: 18px !important;
+  border: 1px solid #dbe7f3 !important;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06) !important;
+}
+.form-input, select.form-input {
+  border-radius: 11px !important;
+  border: 1.5px solid #cbd5e1 !important;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+.form-input:focus, select.form-input:focus {
+  border-color: #0759b8 !important;
+  box-shadow: 0 0 0 3.5px rgba(7, 89, 184, 0.14) !important;
+  outline: none !important;
+}
+.step-badge-wrap {
+  font-weight: 850 !important;
+  letter-spacing: -0.2px;
+  color: #0f172a !important;
+}
+.step-num {
+  background: linear-gradient(135deg, #0759b8, #0284c7) !important;
+  box-shadow: 0 3px 8px rgba(7, 89, 184, 0.25);
+}
+.dob-easy-card {
+  background: #f8fafc !important;
+  border: 1.5px solid #e2e8f0 !important;
+  border-radius: 13px !important;
+  padding: 12px !important;
+}
+.vip-direct-age-wrap {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed #cbd5e1;
+}
+.vip-direct-age-divider {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 7px;
+}
+.vip-direct-age-divider span {
+  font-size: 10px; font-weight: 900; color: #475569;
+  background: #e2e8f0; padding: 2px 9px; border-radius: 999px; letter-spacing: 0.4px;
+}
+.vip-direct-age-divider i { flex: 1; height: 1px; background: #cbd5e1; display: block; }
+.vip-direct-age-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+}
+.vip-direct-age-grid label {
+  display: block; font-size: 10.5px; font-weight: 800; color: #475569; margin-bottom: 3px;
+}
+.vip-direct-age-grid input {
+  width: 100%; box-sizing: border-box; padding: 8px 9px;
+  border: 1.5px solid #cbd5e1; border-radius: 9px; background: #ffffff;
+  font-size: 13px; font-weight: 700; color: #0f172a; text-align: center;
+}
+.vip-direct-age-grid input:focus {
+  border-color: #0759b8; outline: none; box-shadow: 0 0 0 3px rgba(7, 89, 184, 0.12);
+}
+.vip-pro-call-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%);
+  border: 1.5px solid #bfdbfe; border-radius: 14px; padding: 10px 14px;
+  margin: 14px 0; text-decoration: none; color: #0f172a;
+}
+.vip-pro-call-cta {
+  background: #0759b8; color: #ffffff; padding: 8px 12px; border-radius: 9px;
+  font-size: 12px; font-weight: 800; white-space: nowrap; flex-shrink: 0;
+}
+@media (max-width: 480px) {
+  .vip-direct-age-grid { gap: 6px; }
+  .vip-pro-call-bar { padding: 9px 11px; }
+}
+</style>
+
 </head>
 <body>
 
@@ -896,7 +972,19 @@ button:disabled{cursor:not-allowed}
                 </div>
             </section>
 
-            <!-- STEP 3: PROMO OR REFERRAL CODE -->
+            
+<a href="tel:+918950112467" class="vip-pro-call-bar" aria-label="Talk to a Lab Professional on 89501 12467">
+  <span style="display:flex;align-items:center;gap:10px;min-width:0;">
+    <span style="width:34px;height:34px;border-radius:10px;background:#0759b8;color:#fff;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;"><i class="fas fa-phone-volume"></i></span>
+    <span>
+      <strong style="display:block;font-size:13px;color:#0f172a;">Questions about VIP Plan?</strong>
+      <span style="display:block;font-size:11.5px;color:#475569;font-weight:600;">Talk to a Lab Professional for instant help</span>
+    </span>
+  </span>
+  <span class="vip-pro-call-cta notranslate"><i class="fas fa-phone-alt"></i> 89501 12467</span>
+</a>
+
+<!-- STEP 3: PROMO OR REFERRAL CODE -->
             <section class="section-card" id="vipCodeSection">
                 <h3 class="card-heading">
                     <span class="step-badge-wrap"><span class="step-num">3</span> Promo Code or Referral Code (Optional)</span>
@@ -908,7 +996,7 @@ button:disabled{cursor:not-allowed}
 
                 <div id="vipCodeInputWrap">
                     <div class="inline-row">
-                        <input type="text" id="vipCodeInput" class="form-input notranslate" placeholder="Enter Promo or Referral Code" style="text-transform:uppercase;" oninput="this.value=this.value.toUpperCase().replace(/\s+/g,'')">
+                        <input type="text" id="vipCodeInput" class="form-input notranslate" placeholder="Enter Promo or Referral Code" style="text-transform:uppercase;" oninput="this.value=this.value.toUpperCase().replace(/\s+/g,'')" autocomplete="new-password" name="vip_ref_promo_no_pin" data-lpignore="true">
                         <button type="button" id="btnApplyVipCode" class="btn-inline" onclick="applyVipPromoOrRef()">Apply</button>
                         <button type="button" id="btnRemoveVipCode" class="btn-inline remove" style="display:none;" onclick="removeVipCode()">Remove</button>
                     </div>
@@ -1004,6 +1092,6 @@ button:disabled{cursor:not-allowed}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="../custom-alert.js"></script>
     <script src="../bhavya-utils.js"></script>
-    <script src="vip_member.js?v=10"></script>
+    <script src="vip_member.js?v=pro1"></script>
 </body>
 </html>

@@ -2218,3 +2218,99 @@ Your 6-Month Bhavya VIP Membership & Official VIP ID Card are now ACTIVE!`, "ðŸŽ
 The new family member has been added to your Active VIP Plan and ID Card!`, "ðŸŽ‰ VIP Member Added!");
     }
 }
+
+
+// =======================================================
+// VIP FORM UPGRADE: STOP PINCODE AUTOFILL IN REFERRAL + DIRECT AGE (Y/M/D)
+// =======================================================
+(function initBhvVipFormProUpgrades() {
+    // 1. Prevent browser from autofilling Pincode into #vipCodeInput
+    function guardReferralCodeInput() {
+        const refEl = document.getElementById("vipCodeInput");
+        if (!refEl || refEl.dataset.bhvPinGuard) return;
+        refEl.dataset.bhvPinGuard = "1";
+        refEl.setAttribute("autocomplete", "new-password");
+        refEl.setAttribute("name", "vip_ref_promo_no_pin");
+        refEl.setAttribute("data-lpignore", "true");
+
+        const clearIfPincode = () => {
+            const pin = String(document.getElementById("vipPincode")?.value || "").replace(/\D/g, "");
+            const val = String(refEl.value || "").trim();
+            if (!val) return;
+            if ((pin && val === pin) || (/^\d{6}$/.test(val) && !appliedPromo && !appliedReferral)) {
+                refEl.value = "";
+            }
+        };
+        setTimeout(clearIfPincode, 250);
+        setTimeout(clearIfPincode, 900);
+        setTimeout(clearIfPincode, 1800);
+        refEl.addEventListener("focus", clearIfPincode);
+        refEl.addEventListener("change", clearIfPincode);
+        const pinEl = document.getElementById("vipPincode");
+        if (pinEl) pinEl.addEventListener("input", () => setTimeout(clearIfPincode, 80));
+    }
+
+    // 2. Compute valid YYYY-MM-DD DOB from Direct Age (Years / Months / Days)
+    function computeDobFromAgeParts(y, m, d) {
+        const yrs = Math.max(0, Math.min(120, parseInt(y || "0", 10) || 0));
+        const mos = Math.max(0, Math.min(11, parseInt(m || "0", 10) || 0));
+        const dys = Math.max(0, Math.min(31, parseInt(d || "0", 10) || 0));
+        if (yrs === 0 && mos === 0 && dys === 0) return "";
+        const dt = new Date();
+        dt.setFullYear(dt.getFullYear() - yrs);
+        dt.setMonth(dt.getMonth() - mos);
+        dt.setDate(dt.getDate() - dys);
+        if (dt.getTime() > Date.now()) return "";
+        const yyyy = dt.getFullYear();
+        const mm = String(dt.getMonth() + 1).padStart(2, "0");
+        const dd = String(dt.getDate()).padStart(2, "0");
+        return `${yyyy}-${mm}-${dd}`;
+    }
+
+    // 3. Inject "OR Direct Age (Years / Months / Days)" inside every .dob-easy-card
+    function enhanceDobCardsWithDirectAge() {
+        document.querySelectorAll(".dob-easy-card").forEach((card) => {
+            if (card.querySelector(".vip-direct-age-wrap")) return;
+            const dateInp = card.querySelector('input[type="date"]');
+            if (!dateInp) return;
+
+            const wrap = document.createElement("div");
+            wrap.className = "vip-direct-age-wrap";
+            wrap.innerHTML = `
+                <div class="vip-direct-age-divider"><i></i><span>OR ENTER DIRECT AGE</span><i></i></div>
+                <div class="vip-direct-age-grid">
+                    <div><label>Years</label><input type="number" class="vip-age-y" inputmode="numeric" min="0" max="120" placeholder="e.g. 32"></div>
+                    <div><label>Months</label><input type="number" class="vip-age-m" inputmode="numeric" min="0" max="11" placeholder="0"></div>
+                    <div><label>Days</label><input type="number" class="vip-age-d" inputmode="numeric" min="0" max="31" placeholder="0"></div>
+                </div>
+            `;
+            card.appendChild(wrap);
+
+            const yEl = wrap.querySelector(".vip-age-y");
+            const mEl = wrap.querySelector(".vip-age-m");
+            const dEl = wrap.querySelector(".vip-age-d");
+
+            const onAgeType = () => {
+                const dobStr = computeDobFromAgeParts(yEl.value, mEl.value, dEl.value);
+                if (!dobStr) return;
+                dateInp.value = dobStr;
+                dateInp.dispatchEvent(new Event("change", { bubbles: true }));
+                dateInp.dispatchEvent(new Event("input", { bubbles: true }));
+            };
+
+            [yEl, mEl, dEl].forEach(el => el.addEventListener("input", onAgeType));
+        });
+    }
+
+    function runAll() {
+        guardReferralCodeInput();
+        enhanceDobCardsWithDirectAge();
+    }
+
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", runAll);
+    else runAll();
+    setTimeout(runAll, 600);
+
+    const obs = new MutationObserver(() => enhanceDobCardsWithDirectAge());
+    obs.observe(document.documentElement, { childList: true, subtree: true });
+})();
