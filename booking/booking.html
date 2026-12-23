@@ -1180,6 +1180,115 @@ button:disabled{cursor:not-allowed}
         }
     }
 </style>
+
+<style id="bhvBookingDesignV2">
+/* 4-STEP ONE-AT-A-TIME CHECKOUT LAYOUT */
+#cartCheckoutProcess .checkout-container { display:flex; flex-direction:column; gap:10px; padding-bottom:110px; }
+.bk-wiz-bar { order:1; display:flex; align-items:center; justify-content:space-between; background:#ffffff; border:1px solid #d7e3ed; border-radius:13px; padding:8px 10px; box-shadow:0 2px 8px rgba(15,23,42,0.04); position:sticky; top:62px; z-index:40; }
+.bk-wiz-step { display:inline-flex; align-items:center; gap:5px; border:none; background:transparent; padding:4px 6px; border-radius:8px; cursor:pointer; font-size:12px; font-weight:700; color:#64748b; transition:all 0.15s; }
+.bk-wiz-num { width:22px; height:22px; border-radius:999px; background:#e2e8f0; color:#475569; font-size:11px; font-weight:800; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
+.bk-wiz-step.active { color:#0759b8; background:#eff6ff; }
+.bk-wiz-step.active .bk-wiz-num { background:#0759b8; color:#ffffff; }
+.bk-wiz-step.done { color:#059669; }
+.bk-wiz-step.done .bk-wiz-num { background:#059669; color:#ffffff; }
+.bk-wiz-line { flex:1; height:2px; background:#e2e8f0; margin:0 3px; border-radius:2px; min-width:8px; }
+
+/* VISUAL ORDER INSIDE STAGES (NO DOM MUTATION) */
+#cartPendingVipWarning { order:2; margin:0 !important; }
+#selectedPackagesSection { order:3; margin:0 !important; }
+#surpriseOfferBanner { order:4; margin:0 !important; }
+#cartEndSearchSection { order:5; margin:0 !important; }
+#cartPrepGuideBox { order:6; margin:0 !important; }
+#relatedRecsContainer { order:7; margin:0 !important; }
+#accStep1 { order:10; margin:0 !important; }
+#accStep2 { order:11; margin:0 !important; }
+#accStep3 { order:12; margin:0 !important; }
+#accStep4 { order:13; margin:0 !important; }
+#bkStage4MiniSummary { order:14; }
+#accStep5 { order:15; margin:0 !important; }
+#rateDiscountSummaryCard { order:16; margin:0 !important; }
+#bkStage4TrustLine { order:17; }
+.seo-booking-footer { order:99; }
+
+/* STAGE VISIBILITY RULES (ONLY 1 STAGE VISIBLE AT A TIME) */
+#cartCheckoutProcess[data-stage="1"] #accStep1,
+#cartCheckoutProcess[data-stage="1"] #accStep2,
+#cartCheckoutProcess[data-stage="1"] #accStep3,
+#cartCheckoutProcess[data-stage="1"] #accStep4,
+#cartCheckoutProcess[data-stage="1"] #accStep5,
+#cartCheckoutProcess[data-stage="1"] #rateDiscountSummaryCard,
+#cartCheckoutProcess[data-stage="1"] #bkStage4MiniSummary,
+#cartCheckoutProcess[data-stage="1"] #bkStage4TrustLine { display:none !important; }
+
+#cartCheckoutProcess[data-stage="2"] #selectedPackagesSection,
+#cartCheckoutProcess[data-stage="2"] #surpriseOfferBanner,
+#cartCheckoutProcess[data-stage="2"] #cartEndSearchSection,
+#cartCheckoutProcess[data-stage="2"] #cartPrepGuideBox,
+#cartCheckoutProcess[data-stage="2"] #relatedRecsContainer,
+#cartCheckoutProcess[data-stage="2"] #accStep3,
+#cartCheckoutProcess[data-stage="2"] #accStep4,
+#cartCheckoutProcess[data-stage="2"] #accStep5,
+#cartCheckoutProcess[data-stage="2"] #rateDiscountSummaryCard,
+#cartCheckoutProcess[data-stage="2"] #bkStage4MiniSummary,
+#cartCheckoutProcess[data-stage="2"] #bkStage4TrustLine { display:none !important; }
+#cartCheckoutProcess[data-stage="2"][data-logged-in="0"] #accStep2 { display:none !important; }
+
+#cartCheckoutProcess[data-stage="3"] #selectedPackagesSection,
+#cartCheckoutProcess[data-stage="3"] #surpriseOfferBanner,
+#cartCheckoutProcess[data-stage="3"] #cartEndSearchSection,
+#cartCheckoutProcess[data-stage="3"] #cartPrepGuideBox,
+#cartCheckoutProcess[data-stage="3"] #relatedRecsContainer,
+#cartCheckoutProcess[data-stage="3"] #accStep1,
+#cartCheckoutProcess[data-stage="3"] #accStep2,
+#cartCheckoutProcess[data-stage="3"] #accStep5,
+#cartCheckoutProcess[data-stage="3"] #rateDiscountSummaryCard,
+#cartCheckoutProcess[data-stage="3"] #bkStage4MiniSummary,
+#cartCheckoutProcess[data-stage="3"] #bkStage4TrustLine { display:none !important; }
+
+#cartCheckoutProcess[data-stage="4"] #selectedPackagesSection,
+#cartCheckoutProcess[data-stage="4"] #surpriseOfferBanner,
+#cartCheckoutProcess[data-stage="4"] #cartEndSearchSection,
+#cartCheckoutProcess[data-stage="4"] #relatedRecsContainer,
+#cartCheckoutProcess[data-stage="4"] #accStep1,
+#cartCheckoutProcess[data-stage="4"] #accStep2,
+#cartCheckoutProcess[data-stage="4"] #accStep3,
+#cartCheckoutProcess[data-stage="4"] #accStep4 { display:none !important; }
+
+/* STAGE 4 SUMMARY & TRUST */
+.bk-s4-mini-summary { background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:10px 12px; font-size:12px; color:#334155; display:flex; flex-direction:column; gap:6px; }
+.bk-s4-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.bk-s4-edit { border:none; background:#eff6ff; color:#0759b8; font-size:11px; font-weight:800; padding:3px 8px; border-radius:6px; cursor:pointer; flex-shrink:0; }
+.bk-s4-trust-line { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px; font-size:11.5px; font-weight:700; color:#065f46; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:10px; padding:8px 10px; text-align:center; }
+
+/* 4:00 PM INLINE SLOT WARNING (SHOWN ONLY FOR >= 4 PM SLOTS) */
+.bk-after4pm-warn { display:flex; align-items:flex-start; gap:8px; margin-top:9px; padding:9px 11px; background:#fffbeb; border:1.5px solid #f59e0b; border-radius:10px; color:#92400e; font-size:12px; line-height:1.45; }
+.bk-after4pm-warn i { color:#d97706; margin-top:2px; font-size:14px; flex-shrink:0; }
+
+/* STICKY BOTTOM BAR ACTIONS */
+#bkCheckoutBottomBar { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.bk-bot-left { flex-shrink:0; line-height:1.15; }
+.bk-bot-actions { display:flex; align-items:center; gap:8px; flex:1; justify-content:flex-end; }
+.bk-back-step-btn { background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:11px 13px; border-radius:11px; font-size:13px; font-weight:800; cursor:pointer; min-height:44px; white-space:nowrap; }
+.bk-next-step-btn { padding:11px 18px; font-size:14px; min-height:44px; }
+
+/* POST-BOOKING POPUP WHATSAPP CONSENT CARD */
+.bs-wa-consent-card { text-align:left; border-radius:12px; padding:11px 13px; margin-bottom:11px; border:1.5px solid #86efac; background:#f0fdf4; color:#065f46; font-size:12.5px; line-height:1.45; }
+.bs-wa-consent-card.is-confirmed { padding:9px 12px; display:flex; align-items:center; gap:8px; font-weight:700; }
+.bs-wa-consent-card.is-stopped { background:#fffbeb; border-color:#fcd34d; color:#92400e; }
+.bs-wa-actions { display:flex; gap:8px; margin-top:9px; }
+.bs-wa-btn-enable { flex:1; background:#059669; color:#ffffff; border:none; border-radius:9px; padding:9px 12px; font-size:12.5px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+.bs-wa-btn-enable:disabled { opacity:0.65; }
+.bs-wa-btn-skip { background:#ffffff; color:#475569; border:1px solid #cbd5e1; border-radius:9px; padding:9px 13px; font-size:12px; font-weight:700; cursor:pointer; }
+
+@media (max-width: 480px) {
+  .bk-wiz-bar { padding:7px 6px; top:56px; }
+  .bk-wiz-step { padding:3px 4px; font-size:11px; gap:4px; }
+  .bk-wiz-num { width:20px; height:20px; font-size:10.5px; }
+  .bk-back-step-btn { padding:10px 10px; font-size:12px; }
+  .bk-next-step-btn { padding:10px 14px; font-size:13.5px; }
+}
+</style>
+
 </head>
 <body>
 
@@ -1303,8 +1412,29 @@ button:disabled{cursor:not-allowed}
         <button onclick="toggleView('booking')" class="btn-main" style="width:auto; padding:12px 26px;"><i class="fas fa-search"></i> Browse Tests</button>
       </div>
 
-      <div id="cartCheckoutProcess">
+      <div id="cartCheckoutProcess" data-stage="1">
         <div class="checkout-container">
+          <!-- 4-STEP ONE-AT-A-TIME CHECKOUT PROGRESS BAR -->
+          <nav class="bk-wiz-bar" id="bkWizardStepper" aria-label="Checkout Steps">
+            <button type="button" class="bk-wiz-step active" data-wiz="1" onclick="goBkWizardStage(1)">
+              <span class="bk-wiz-num">1</span><span class="bk-wiz-lbl">Cart</span>
+            </button>
+            <span class="bk-wiz-line"></span>
+            <button type="button" class="bk-wiz-step" data-wiz="2" onclick="goBkWizardStage(2)">
+              <span class="bk-wiz-num">2</span><span class="bk-wiz-lbl">Patient</span>
+            </button>
+            <span class="bk-wiz-line"></span>
+            <button type="button" class="bk-wiz-step" data-wiz="3" onclick="goBkWizardStage(3)">
+              <span class="bk-wiz-num">3</span><span class="bk-wiz-lbl">Slot</span>
+            </button>
+            <span class="bk-wiz-line"></span>
+            <button type="button" class="bk-wiz-step" data-wiz="4" onclick="goBkWizardStage(4)">
+              <span class="bk-wiz-num">4</span><span class="bk-wiz-lbl">Pay</span>
+            </button>
+          </nav>
+
+          <!-- STAGE 4 COMPACT SUMMARY STRIP (PATIENT + SLOT) -->
+          <div id="bkStage4MiniSummary" class="bk-s4-mini-summary" style="display:none;"></div>
 
           <!-- SURPRISE TEST SCRATCH CARD OFFER -->
           <div id="surpriseOfferBanner" class="surprise-banner" style="display:none;" onclick="openSurpriseModal()">
@@ -1690,6 +1820,10 @@ button:disabled{cursor:not-allowed}
 
                 <div style="font-size:11.5px; font-weight:700; color:#475569; margin:6px 0 4px;">Select Preferred Time Slot (Same for All Selected Labs):</div>
                 <div class="slot-grid" id="step4TimeSlotsGrid"></div>
+                <div id="step4After4PmWarning" class="bk-after4pm-warn" style="display:none;">
+                  <i class="fas fa-business-time"></i>
+                  <div><strong>After 4:00 PM Slot Selected:</strong> Partner lab pickups close by 4:00 PM, so report delivery shifts by <strong>+1 working day</strong>.</div>
+                </div>
               </div>
 
               <div id="vipEcgPftSlotSection" class="vip-ecg-slot-card" style="display:none;">
@@ -1852,6 +1986,14 @@ button:disabled{cursor:not-allowed}
             <div id="billSavingsBox" style="display:none; margin-top:10px; background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:9px 11px; border-radius:9px; font-size:12.5px; font-weight:800; text-align:center;"></div>
           </div>
 
+          <div id="bkStage4TrustLine" class="bk-s4-trust-line">
+            <span><i class="fas fa-shield-alt"></i> NABL Partner Labs</span>
+            <span>&bull;</span>
+            <span><i class="far fa-calendar-check"></i> Free Reschedule</span>
+            <span>&bull;</span>
+            <span><i class="fab fa-whatsapp"></i> Reports on WhatsApp &amp; Portal</span>
+          </div>
+
           <!-- RECOMMENDED PACKAGES & TESTS -->
           <div id="relatedRecsContainer" style="display:none;"></div>
 
@@ -1864,12 +2006,16 @@ button:disabled{cursor:not-allowed}
           </div>
         </div>
 
-        <div class="checkout-bottom-bar">
-          <div>
-            <span style="font-size: 11px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Total Payable</span><br>
-            <strong style="font-size: 21px; color: var(--text-main); font-weight: 900;">₹<span id="totalAmt">0</span></strong>
+        <div class="checkout-bottom-bar" id="bkCheckoutBottomBar">
+          <div class="bk-bot-left">
+            <span style="font-size: 10.5px; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Total Payable</span><br>
+            <strong style="font-size: 20px; color: var(--text-main); font-weight: 900;">₹<span id="totalAmt">0</span></strong>
           </div>
-          <button class="proceed-btn" id="confirmBtn" disabled onclick="finalizeBooking()">Review Booking</button>
+          <div class="bk-bot-actions">
+            <button type="button" class="bk-back-step-btn" id="bkStickyBackBtn" style="display:none;" onclick="bkWizardPrev()"><i class="fas fa-arrow-left"></i> Back</button>
+            <button type="button" class="proceed-btn bk-next-step-btn" id="bkWizardNextBtn" onclick="bkWizardNext()">Continue <i class="fas fa-arrow-right"></i></button>
+            <button class="proceed-btn" id="confirmBtn" disabled onclick="finalizeBooking()" style="display:none;">Review Booking</button>
+          </div>
         </div>
       </div>
     </div>
@@ -1965,6 +2111,8 @@ button:disabled{cursor:not-allowed}
         Payment must be made at the camp only. Home collection will not be available. VIP membership will be activated only after visiting the camp.
       </div>
 
+      <div id="bsWaConsentCard" class="bs-wa-consent-card" style="display:none;"></div>
+
       <button type="button" id="bsEnablePushBtn" onclick="bhavyaEnablePushNotifications(false)" style="width: 100%; background: #eff6ff; color: var(--primary); border: 1.5px solid #bfdbfe; padding: 11px 14px; border-radius: 11px; font-size: 12.5px; font-weight: 800; cursor: pointer; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; gap: 7px;">
         <i class="fas fa-bell"></i> Get Instant Report Alert on Phone
       </button>
@@ -2051,7 +2199,7 @@ button:disabled{cursor:not-allowed}
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
   <script src="../custom-alert.js"></script>
   <script src="../bhavya-utils.js"></script>
-  <script src="booking.js?v=8m2e1"></script>
+  <script src="booking.js?v=bk2"></script>
 
   <!-- DOB / DIRECT AGE (YRS & MOS, <1M IN DAYS), COLLECTION DATE & TOP-SEARCH HELPERS -->
   <script>

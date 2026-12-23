@@ -758,11 +758,9 @@ function buildPrepGuideInnerHtml(prep, collectionSlot = "") {
             <li><i class="fas fa-file-medical-alt" style="color:#059669;"></i><span><strong>Estimated Report Time:</strong> ${escapeHtml(prep.reportTimeSummary)}</span></li>
             ${(() => {
                 const cNote = getEffectiveReportCutoffNote(collectionSlot || prep.slotTime || "");
-                const boxStyle = cNote.isLate
-                    ? "background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:7px 9px; border-radius:8px; margin-top:2px;"
-                    : "background:#f8fafc; border:1px solid #e2e8f0; color:#475569; padding:6px 9px; border-radius:8px; margin-top:2px;";
-                const iconCol = cNote.isLate ? "#d97706" : "#64748b";
-                return `<li style="${boxStyle}"><i class="fas fa-business-time" style="color:${iconCol};"></i><span><strong>${escapeHtml(cNote.badge)}:</strong> ${escapeHtml(cNote.text)}</span></li>`;
+                if (!cNote || !cNote.isLate) return "";
+                const boxStyle = "background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:7px 9px; border-radius:8px; margin-top:2px;";
+                return `<li style="${boxStyle}"><i class="fas fa-business-time" style="color:#d97706;"></i><span><strong>${escapeHtml(cNote.badge)}:</strong> ${escapeHtml(cNote.text)}</span></li>`;
             })()}
         </ul>`;
 }
@@ -2761,9 +2759,11 @@ function setActiveAccordionStep(stepNum) {
         if (!card) return;
         card.classList.toggle("active", n === stepNum);
     });
+    if (typeof syncBkWizardFromAccordion === "function") syncBkWizardFromAccordion(stepNum);
 }
 
 async function initCartCheckout5Step() {
+    window.__bhvWizardInitLock = true;
     autoAssignGroupLabs();
     ensureAddMoreAboveSelectedPackages();
     renderSelectedPackagesSection();
@@ -2786,6 +2786,8 @@ async function initCartCheckout5Step() {
         renderSavedAddressesList();
         initDefaultStep4DateSlots();
     }
+    window.__bhvWizardInitLock = false;
+    if (typeof setBkWizardStage === "function") setBkWizardStage(1, true);
     validateCheckout();
 }
 
@@ -4133,6 +4135,7 @@ function renderStep4TimeSlots(dateStr) {
     const grid = document.getElementById("step4TimeSlotsGrid");
     if (!grid || !dateStr) return;
     grid.innerHTML = buildTimeSlotsHtml(dateStr, selectedCollectionTime, "selectStep4TimeSlot");
+    if (typeof syncStep4After4PmWarning === "function") syncStep4After4PmWarning();
 }
 
 function selectStep4TimeSlot(timeStr) {
@@ -4140,6 +4143,7 @@ function selectStep4TimeSlot(timeStr) {
     document.querySelectorAll("#step4TimeSlotsGrid .slot-btn").forEach(btn => {
         btn.classList.toggle("selected", btn.innerText === timeStr);
     });
+    if (typeof syncStep4After4PmWarning === "function") syncStep4After4PmWarning();
     syncLabSlotsMap();
     calculateFinalBill();
     validateCheckout();
@@ -5259,6 +5263,7 @@ function validateCheckout() {
     const ready = isLoggedIn && hasValidMember && !hasInvalidVipPkg && hasValidAddr && hasRegularSlot && hasVipSlot;
     btn.disabled = !ready;
     if (ready) btn.removeAttribute("disabled");
+    if (typeof syncBkWizardBottomBar === "function") syncBkWizardBottomBar();
 }
 
 // =======================================================
@@ -5728,6 +5733,14 @@ async function v8mSaveBooking() {
             pushBtn.style.display = "none";
         }
 
+        if (typeof renderBookingSuccessWaConsentCard === "function") {
+            renderBookingSuccessWaConsentCard({
+                orderId: orderId,
+                mobile: whatsappBookingMobile,
+                whatsappRequested: !!whatsappRequested,
+                authUser: authUser
+            });
+        }
         document.getElementById("bookingSuccessModal").classList.add("active");
     } catch (err) {
         console.error("Booking error:", err);
@@ -6278,3 +6291,294 @@ async function waV7ASaveBookingPreference(user,mobile){
     }finally{if(waV7AState===state)box.disabled=wasDisabled;}
 }
 waV7AInit();
+
+
+// =======================================================
+// BOOKING HTML DESIGN V2: 4-STEP WIZARD + CONDITIONAL
+// 4:00 PM WARNING + POST-BOOKING WHATSAPP CONSENT CARD
+// =======================================================
+let bkCurrentWizardStage = 1;
+window.__bhvWizardInitLock = false;
+window.__bhvLastSuccessWaCtx = null;
+
+function bkIsUserLoggedInNow() {
+    const fbUser = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
+    return !!(
+        fbUser ||
+        localStorage.getItem("bhavya_uid") ||
+        localStorage.getItem("bhavya_user_id") ||
+        document.getElementById("accStep1")?.classList.contains("done")
+    );
+}
+
+function syncStep4After4PmWarning() {
+    const box = document.getElementById("step4After4PmWarning");
+    if (!box) return;
+    const slot = (typeof selectedCollectionTime !== "undefined" && selectedCollectionTime) ? String(selectedCollectionTime) : "";
+    const show = typeof isAfter4PmCollectionSlot === "function" && isAfter4PmCollectionSlot(slot);
+    box.style.display = show ? "flex" : "none";
+}
+
+function renderBkStage4MiniSummary() {
+    const box = document.getElementById("bkStage4MiniSummary");
+    if (!box) return;
+    const mem = typeof getSelectedSingleMember === "function" ? getSelectedSingleMember() : null;
+    const memTxt = mem ? (mem.name + (mem.gender ? " (" + mem.gender + ")" : "")) : "Selected Patient";
+    const sum3 = document.getElementById("accSum3")?.innerText || "Collection Mode";
+    const sum4 = document.getElementById("accSum4")?.innerText || "Selected Slot";
+    box.innerHTML = `
+        <div class="bk-s4-row">
+            <span><i class="fas fa-user" style="color:#0759b8; width:16px;"></i> <strong>${escapeHtml(memTxt)}</strong></span>
+            <button type="button" class="bk-s4-edit" onclick="goBkWizardStage(2)">Edit</button>
+        </div>
+        <div class="bk-s4-row">
+            <span><i class="fas fa-map-marker-alt" style="color:#059669; width:16px;"></i> ${escapeHtml(sum3)}</span>
+            <button type="button" class="bk-s4-edit" onclick="goBkWizardStage(3); setActiveAccordionStep(3);">Edit</button>
+        </div>
+        <div class="bk-s4-row">
+            <span><i class="far fa-clock" style="color:#d97706; width:16px;"></i> ${escapeHtml(sum4)}</span>
+            <button type="button" class="bk-s4-edit" onclick="goBkWizardStage(3); setActiveAccordionStep(4);">Edit</button>
+        </div>
+    `;
+    box.style.display = "flex";
+}
+
+function setBkWizardStage(stageNum, skipScroll = false) {
+    const st = Math.max(1, Math.min(4, Number(stageNum) || 1));
+    bkCurrentWizardStage = st;
+    const wrap = document.getElementById("cartCheckoutProcess");
+    const loggedIn = bkIsUserLoggedInNow();
+    if (wrap) {
+        wrap.setAttribute("data-stage", String(st));
+        wrap.setAttribute("data-logged-in", loggedIn ? "1" : "0");
+    }
+    document.querySelectorAll("#bkWizardStepper .bk-wiz-step").forEach(btn => {
+        const n = Number(btn.getAttribute("data-wiz") || 0);
+        btn.classList.toggle("active", n === st);
+        btn.classList.toggle("done", n < st);
+    });
+    if (st === 4) {
+        renderBkStage4MiniSummary();
+    }
+    syncStep4After4PmWarning();
+    syncBkWizardBottomBar();
+    if (!skipScroll) window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function syncBkWizardFromAccordion(stepNum) {
+    if (window.__bhvWizardInitLock) return;
+    if (stepNum === 1 || stepNum === 2) {
+        if (bkCurrentWizardStage !== 2) setBkWizardStage(2);
+        else syncBkWizardBottomBar();
+    } else if (stepNum === 3 || stepNum === 4) {
+        if (bkCurrentWizardStage !== 3) setBkWizardStage(3);
+        else syncBkWizardBottomBar();
+    } else if (stepNum === 5) {
+        setBkWizardStage(4);
+    }
+}
+
+window.goBkWizardStage = function (targetStage) {
+    const st = Math.max(1, Math.min(4, Number(targetStage) || 1));
+    const loggedIn = bkIsUserLoggedInNow();
+    if (st > 2 && !loggedIn) {
+        showToast("Please complete Mobile Login first.", "error");
+        setActiveAccordionStep(1);
+        setBkWizardStage(2);
+        return;
+    }
+    if (st === 1) {
+        setBkWizardStage(1);
+    } else if (st === 2) {
+        setBkWizardStage(2);
+        setActiveAccordionStep(loggedIn ? 2 : 1);
+    } else if (st === 3) {
+        setBkWizardStage(3);
+        const addrDone = document.getElementById("accStep3")?.classList.contains("done");
+        setActiveAccordionStep(addrDone ? 4 : 3);
+    } else if (st === 4) {
+        const hasRegular = typeof hasNonVipEcgItemsInCart === "function" ? hasNonVipEcgItemsInCart() : true;
+        const hasSlot = !hasRegular || !!(selectedCollectionDate && selectedCollectionTime);
+        if (!hasSlot) {
+            showToast("Please select a Date & Time Slot first.", "error");
+            setBkWizardStage(3);
+            setActiveAccordionStep(4);
+            return;
+        }
+        setBkWizardStage(4);
+        setActiveAccordionStep(5);
+    }
+};
+
+window.bkWizardPrev = function () {
+    if (bkCurrentWizardStage === 3 && activeAccordionStep === 4) {
+        setActiveAccordionStep(3);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+    }
+    if (bkCurrentWizardStage > 1) {
+        goBkWizardStage(bkCurrentWizardStage - 1);
+    }
+};
+
+window.bkWizardNext = function () {
+    const loggedIn = bkIsUserLoggedInNow();
+    if (bkCurrentWizardStage === 1) {
+        if (!Array.isArray(cart) || cart.length === 0) {
+            showToast("Please add at least one test or package.", "error");
+            return;
+        }
+        goBkWizardStage(2);
+        return;
+    }
+    if (bkCurrentWizardStage === 2) {
+        if (!loggedIn) {
+            const otpVisible = document.getElementById("step1OtpInlineBox")?.style.display !== "none";
+            if (otpVisible && typeof verifyInlineStep1Otp === "function") verifyInlineStep1Otp();
+            else if (typeof sendInlineStep1Otp === "function") sendInlineStep1Otp();
+            return;
+        }
+        if (typeof confirmStep2Member === "function") confirmStep2Member();
+        return;
+    }
+    if (bkCurrentWizardStage === 3) {
+        if (activeAccordionStep === 3 && typeof confirmStep3Address === "function") {
+            confirmStep3Address();
+        } else if (typeof confirmStep4DateTime === "function") {
+            confirmStep4DateTime();
+        }
+    }
+};
+
+function syncBkWizardBottomBar() {
+    const wrap = document.getElementById("cartCheckoutProcess");
+    const loggedIn = bkIsUserLoggedInNow();
+    if (wrap) wrap.setAttribute("data-logged-in", loggedIn ? "1" : "0");
+
+    const backBtn = document.getElementById("bkStickyBackBtn");
+    const nextBtn = document.getElementById("bkWizardNextBtn");
+    const confBtn = document.getElementById("confirmBtn");
+    if (!nextBtn || !confBtn) return;
+
+    if (backBtn) backBtn.style.display = bkCurrentWizardStage > 1 ? "inline-flex" : "none";
+
+    if (bkCurrentWizardStage === 4) {
+        nextBtn.style.display = "none";
+        confBtn.style.display = "inline-flex";
+    } else {
+        confBtn.style.display = "none";
+        nextBtn.style.display = "inline-flex";
+        if (bkCurrentWizardStage === 1) {
+            nextBtn.innerHTML = 'Next: Patient <i class="fas fa-arrow-right"></i>';
+        } else if (bkCurrentWizardStage === 2) {
+            nextBtn.innerHTML = loggedIn
+                ? 'Next: Slot <i class="fas fa-arrow-right"></i>'
+                : 'Send / Verify OTP <i class="fas fa-arrow-right"></i>';
+        } else if (bkCurrentWizardStage === 3) {
+            nextBtn.innerHTML = activeAccordionStep === 3
+                ? 'Next: Date &amp; Time <i class="fas fa-arrow-right"></i>'
+                : 'Next: Payment <i class="fas fa-arrow-right"></i>';
+        }
+    }
+}
+
+// POST-BOOKING CONFIRMATION POPUP: OPTIONAL WHATSAPP CONSENT CARD
+function renderBookingSuccessWaConsentCard(ctx) {
+    const card = document.getElementById("bsWaConsentCard");
+    if (!card) return;
+    window.__bhvLastSuccessWaCtx = ctx || null;
+
+    const alreadyOn = !!(ctx && ctx.whatsappRequested);
+    const authUser = (ctx && ctx.authUser) || (typeof firebase !== "undefined" && firebase.auth ? firebase.auth().currentUser : null);
+    const mobOk = !!(authUser && authUser.phoneNumber && ctx && ctx.mobile && waV7APhone(ctx.mobile) === waV7APhone(authUser.phoneNumber));
+    const isStopped = !!(document.getElementById("waV7AConsent")?.disabled && !alreadyOn && waV7AState && waV7AState.ready);
+
+    if (alreadyOn) {
+        card.className = "bs-wa-consent-card is-confirmed";
+        card.innerHTML = '<i class="fab fa-whatsapp" style="font-size:18px; color:#059669;"></i> <span>WhatsApp updates ON — Booking confirmation &amp; PDF reports will be sent to your WhatsApp.</span>';
+        card.style.display = "flex";
+        return;
+    }
+
+    if (isStopped) {
+        card.className = "bs-wa-consent-card is-stopped";
+        card.innerHTML = '<i class="fab fa-whatsapp"></i> <strong>WhatsApp Alerts Paused:</strong> Send <b>START</b> on WhatsApp to re-enable report PDF alerts anytime.';
+        card.style.display = "block";
+        return;
+    }
+
+    if (!mobOk) {
+        card.style.display = "none";
+        card.innerHTML = "";
+        return;
+    }
+
+    card.className = "bs-wa-consent-card";
+    card.innerHTML = `
+        <div style="display:flex; align-items:flex-start; gap:8px;">
+            <i class="fab fa-whatsapp" style="font-size:20px; color:#059669; margin-top:2px; flex-shrink:0;"></i>
+            <div>
+                <div style="font-weight:800; color:#064e3b; font-size:13px;">Get Booking Confirmation &amp; PDF Report on WhatsApp?</div>
+                <div style="font-size:11.5px; color:#047857; margin-top:2px;">Optional: Enable instant sample pickup &amp; report alerts on your verified WhatsApp number.</div>
+            </div>
+        </div>
+        <div class="bs-wa-actions">
+            <button type="button" id="bsEnableWaBtn" class="bs-wa-btn-enable" onclick="enableWhatsAppConsentFromPopup()">
+                <i class="fab fa-whatsapp"></i> Enable WhatsApp Updates
+            </button>
+            <button type="button" class="bs-wa-btn-skip" onclick="skipWhatsAppConsentFromPopup()">Skip</button>
+        </div>
+    `;
+    card.style.display = "block";
+}
+
+window.skipWhatsAppConsentFromPopup = function () {
+    const card = document.getElementById("bsWaConsentCard");
+    if (card) card.style.display = "none";
+};
+
+window.enableWhatsAppConsentFromPopup = async function () {
+    const btn = document.getElementById("bsEnableWaBtn");
+    const card = document.getElementById("bsWaConsentCard");
+    const ctx = window.__bhvLastSuccessWaCtx;
+    const authUser = (ctx && ctx.authUser) || (typeof firebase !== "undefined" && firebase.auth ? firebase.auth().currentUser : null);
+    if (!authUser || !authUser.phoneNumber) {
+        showToast("Verified phone login required for WhatsApp consent.", "error");
+        return;
+    }
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enabling...';
+    }
+    try {
+        const res = await waV7ARequest(authUser, "POST", true);
+        if (res && res.enabled === true) {
+            if (typeof waV7AState === "object" && waV7AState) {
+                waV7AState.enabled = true;
+                waV7AState.dirty = false;
+            }
+            const cb = document.getElementById("waV7AConsent");
+            if (cb) cb.checked = true;
+            // Best-effort sync to the newly created booking document (safe if rules restrict post-create updates)
+            if (ctx && ctx.orderId && typeof db !== "undefined" && db) {
+                try {
+                    await db.collection("bookings").doc(ctx.orderId).update({ whatsapp_updates_requested: true });
+                } catch (e) {}
+            }
+            if (card) {
+                card.className = "bs-wa-consent-card is-confirmed";
+                card.innerHTML = '<i class="fas fa-check-circle" style="font-size:17px; color:#059669;"></i> <span>WhatsApp updates enabled! Booking &amp; PDF report alerts will arrive on your WhatsApp.</span>';
+                card.style.display = "flex";
+            }
+            showToast("WhatsApp updates enabled!", "success");
+            return;
+        }
+        throw new Error("NOT_ENABLED");
+    } catch (err) {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fab fa-whatsapp"></i> Enable WhatsApp Updates';
+        }
+        showToast("Could not enable right now. You can turn it ON anytime in Patient Dashboard.", "error");
+    }
+};
