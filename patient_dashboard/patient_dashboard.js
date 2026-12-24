@@ -2192,6 +2192,21 @@ function startRealtimeDashboard(user) {
             safeSetText("dashWalletTotalTab", Math.round(pWallet));
             safeSetText("dashWithdrawableTab", Math.round(pWithdrawable));
             safeSetText("dashNonWithdrawableTab", Math.round(pNonWithdrawable));
+            safeSetText("dashSimpleWalletTab", Math.round(pWallet));
+
+            const isWithdrawApproved = String(patient.withdraw || "").toLowerCase().trim() === "active";
+            const elMiniSplit = document.getElementById("dashMiniSplitLine");
+            if (elMiniSplit) elMiniSplit.style.display = isWithdrawApproved ? "block" : "none";
+            const elSimpleCard = document.getElementById("walletSimpleBalanceCard");
+            if (elSimpleCard) elSimpleCard.style.display = isWithdrawApproved ? "none" : "block";
+            const elApprovedSec = document.getElementById("walletApprovedSection");
+            if (elApprovedSec) elApprovedSec.style.display = isWithdrawApproved ? "block" : "none";
+            const elNormalPromo = document.getElementById("walletNormalWithdrawPromo");
+            if (elNormalPromo) elNormalPromo.style.display = isWithdrawApproved ? "none" : "flex";
+
+            if (typeof window.__bhvRenderDashMiniQr === "function") {
+                window.__bhvRenderDashMiniQr(user, patient);
+            }
             safeSetText("refCodeDisplay", pRefCode);
             safeSetText("infoName", pName);
             safeSetText("infoMobile", pMobile);
