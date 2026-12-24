@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bhavya Diagnostics — Book Trusted Lab Tests &amp; Health Packages</title>
-  <meta name="description" content="NABL-accredited partner labs, transparent pricing, and home sample collection in Bahadurgarh. Get ₹100 Welcome Bonus on first login.">
+  <title>Bhavya Diagnostics — Login &amp; Book Trusted Lab Tests</title>
+  <meta name="description" content="NABL-accredited partner labs, transparent pricing, and home sample collection in Bahadurgarh. Get ₹100–₹200 Welcome Bonus on first login.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Bhavya Diagnostics — Book Lab Tests &amp; Get ₹100 Welcome Bonus">
+  <meta property="og:title" content="Bhavya Diagnostics — Login &amp; Claim Your Welcome Bonus">
   <meta property="og:description" content="Trusted NABL blood tests &amp; full body packages in Bahadurgarh with home sample collection and fast WhatsApp reports.">
   <meta property="og:url" content="https://bhavyadiagnostics.com/r/">
   <meta property="og:image" content="https://bhavyadiagnostics.com/logo.png">
@@ -26,9 +26,9 @@
   <div class="box">
     <div class="tag">Official Bhavya Diagnostics Invite</div>
     <h1>Welcome to Bhavya Diagnostics</h1>
-    <p>Accurate NABL Lab Tests, Transparent Pricing &amp; Home Sample Collection in Bahadurgarh. Opening booking portal...</p>
-    <a id="goBookBtn" href="../booking/booking.html" class="btn btn-go">Continue to Lab Test Booking</a>
-    <a id="goDashBtn" href="../patient_dashboard/patient_dashboard.html" class="btn btn-alt">Login to Patient Dashboard</a>
+    <p>Accurate NABL Lab Tests, Transparent Pricing &amp; Home Sample Collection in Bahadurgarh. Opening login page...</p>
+    <a id="goDashBtn" href="../patient_dashboard/patient_dashboard.html" class="btn btn-go">Continue to Login Page</a>
+    <a id="goBookBtn" href="../booking/booking.html" class="btn btn-alt">Browse Lab Tests &amp; Packages</a>
   </div>
   <script>
     (function () {
@@ -38,13 +38,13 @@
       if (code) {
         try { localStorage.setItem("bhv_pending_ref_code", code); } catch (e) {}
       }
-      var target = "../booking/booking.html" + (code ? ("?ref=" + encodeURIComponent(code)) : "");
       var dashTarget = "../patient_dashboard/patient_dashboard.html" + (code ? ("?ref=" + encodeURIComponent(code)) : "");
-      var b1 = document.getElementById("goBookBtn");
-      var b2 = document.getElementById("goDashBtn");
-      if (b1) b1.href = target;
-      if (b2) b2.href = dashTarget;
-      setTimeout(function () { window.location.replace(target); }, 900);
+      var bookTarget = "../booking/booking.html" + (code ? ("?ref=" + encodeURIComponent(code)) : "");
+      var b1 = document.getElementById("goDashBtn");
+      var b2 = document.getElementById("goBookBtn");
+      if (b1) b1.href = dashTarget;
+      if (b2) b2.href = bookTarget;
+      setTimeout(function () { window.location.replace(dashTarget); }, 900);
     })();
   </script>
 </body>
