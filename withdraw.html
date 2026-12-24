@@ -210,12 +210,12 @@ button:disabled{cursor:not-allowed}
 <div id="bhvWalletTermsBox" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:14px; padding:14px 16px; margin:14px 0; font-size:12.5px; color:#334155; line-height:1.6;">
                 <div style="font-weight:800; color:#0f172a; margin-bottom:7px; font-size:13.5px;"><i class="fas fa-shield-alt" style="color:#0284c7;"></i> Referral Commission, Wallet &amp; Withdrawal Terms</div>
                 <ul style="margin:0; padding-left:18px;">
-                    <li><b>10% First &amp; 5% Repeat Commission:</b> Earn <b>10%</b> on the first eligible (<code>PAID + Completed</code>) booking of every new patient who joins via your QR Poster or Invite Link, and <b>5%</b> on all their subsequent eligible bookings.</li>
-                    <li><b>First-Touch Permanent Lock:</b> Once a new patient logs in via your QR Poster or Invite Link, they remain permanently linked to your account — even if they log out and log back in later.</li>
+                    <li><b>Lab Test Commission (10% First / 5% Repeat):</b> Earn <b>10%</b> on the first eligible (<code>PAID + Completed</code>) lab test booking of every new patient who joins via your QR Poster or Invite Link, and <b>5%</b> on their subsequent eligible bookings.</li>
+                    <li><b>VIP Membership Commission (5%):</b> Earn <b>5%</b> on the total paid amount of any non-camp <code>PAID + Active</code> VIP Membership (regardless of how many family members are included). Complimentary ₹0 VIP free packages earn 0%.</li>
+                    <li><b>1-Year Commission Validity:</b> Referral commissions (Lab Tests &amp; VIP Membership) remain active for <b>1 year (365 days)</b> from the date a referred patient joins via your QR Poster or Invite Link.</li>
+                    <li><b>First-Touch Permanent Lock &amp; Special ₹200 Bonus:</b> Once a new patient logs in via your QR/Link, they stay linked to you even after logout. New patients joining via an <b>Admin Withdrawal-Approved Partner</b> receive a special <b>₹200 Welcome Bonus</b> (Booking-Only), vs. ₹100 for standard invites.</li>
                     <li><b>Health Camp &amp; Non-Eligible Tests (0%):</b> Strictly <b>0% commission</b> applies on Health Camp bookings, VIP Free packages, and non-eligible tests. If a referred user's first order is a Camp or non-eligible test, your <b>10% first-booking reward stays preserved</b> for their first eligible paid test booking.</li>
-                    <li><b>Net Paid &amp; Margin Protection:</b> Commission is calculated on the net paid amount of eligible tests only (excluding discounts and home collection fees, subject to margin safety cap).</li>
-                    <li><b>Withdrawable vs. Booking-Only Balance:</b> Only verified QR/Link referral earnings go into your <b>Withdrawable Balance</b>. The <b>₹100 Welcome Bonus</b> and any Admin-added wallet credits are strictly <b>Non-Withdrawable (Booking-Only)</b>.</li>
-                    <li><b>Minimum Withdrawal ₹500:</b> Direct UPI withdrawal is available exclusively to Admin-approved accounts (Minimum <b>₹500</b>). When using wallet balance on test bookings, Non-Withdrawable balance is deducted first (daily limits: Basic ₹50/day, VIP ₹100/day).</li>
+                    <li><b>Withdrawable vs. Booking-Only Balance &amp; Min ₹500 Payout:</b> Only verified QR/Link referral earnings go into your <b>Withdrawable Balance</b>. Welcome Bonus and Admin-added credits are strictly <b>Non-Withdrawable (Booking-Only)</b>. Direct UPI withdrawal requires Admin approval (Min <b>₹500</b>); any UPI/KYC profile edit requires Admin approval.</li>
                 </ul>
             </div>
 
@@ -228,6 +228,27 @@ button:disabled{cursor:not-allowed}
                 </div>
                 <input type="number" id="withdrawAmount" placeholder="Enter amount (₹)">
                 <button class="submit-btn" id="requestMoneyBtn" onclick="requestMoney()" style="margin-top: 12px; padding: 12px; background: var(--success);">Withdraw Now <i class="fas fa-paper-plane"></i></button>
+            </div>
+
+
+            <div id="editProfileSection" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:14px; padding:13px 15px; margin:14px 0;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <div style="font-size:13.5px; font-weight:800; color:#0f172a;"><i class="fas fa-user-edit" style="color:#0056b3;"></i> Update UPI / Withdrawal Profile</div>
+                    <button type="button" onclick="toggleProfileEditForm()" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;">Edit UPI / Profile</button>
+                </div>
+                <div id="pendingEditBanner" style="display:none; margin-top:8px; padding:9px 11px; border-radius:9px; font-size:12px; font-weight:700;"></div>
+                <div id="profileEditFormWrap" style="display:none; margin-top:10px; border-top:1px solid #e2e8f0; padding-top:10px;">
+                    <div style="font-size:11.5px; color:#64748b; margin-bottom:8px;">Changes take effect only after <b>Admin Approval</b>. Your existing UPI remains active until approved.</div>
+                    <label style="font-size:12px; font-weight:700;">Updated UPI ID (e.g. name@okaxis)</label>
+                    <input type="text" id="editProfUpi" placeholder="Enter new UPI ID">
+                    <label style="font-size:12px; font-weight:700; display:block; margin-top:8px;">Updated Full Name (Optional)</label>
+                    <input type="text" id="editProfName" placeholder="Full Name">
+                    <label style="font-size:12px; font-weight:700; display:block; margin-top:8px;">Updated Profession (Optional)</label>
+                    <input type="text" id="editProfProfession" placeholder="e.g. Medical Store, Gym Owner">
+                    <label style="font-size:12px; font-weight:700; display:block; margin-top:8px;">Upload New UPI QR Image (Optional)</label>
+                    <input type="file" id="editProfQrFile" accept="image/*">
+                    <button type="button" id="btnSubmitProfileEdit" onclick="submitProfileEditRequest()" class="submit-btn" style="margin-top:12px; padding:11px; background:#0056b3;">Submit Edit Request for Admin Approval</button>
+                </div>
             </div>
 
             <h3 style="font-size: 14px; margin: 16px 0 6px; color: var(--text-main);">Withdrawal Payout Requests</h3>
@@ -265,12 +286,12 @@ button:disabled{cursor:not-allowed}
 <div id="bhvWalletTermsBox" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:14px; padding:14px 16px; margin:14px 0; font-size:12.5px; color:#334155; line-height:1.6;">
                 <div style="font-weight:800; color:#0f172a; margin-bottom:7px; font-size:13.5px;"><i class="fas fa-shield-alt" style="color:#0284c7;"></i> Referral Commission, Wallet &amp; Withdrawal Terms</div>
                 <ul style="margin:0; padding-left:18px;">
-                    <li><b>10% First &amp; 5% Repeat Commission:</b> Earn <b>10%</b> on the first eligible (<code>PAID + Completed</code>) booking of every new patient who joins via your QR Poster or Invite Link, and <b>5%</b> on all their subsequent eligible bookings.</li>
-                    <li><b>First-Touch Permanent Lock:</b> Once a new patient logs in via your QR Poster or Invite Link, they remain permanently linked to your account — even if they log out and log back in later.</li>
+                    <li><b>Lab Test Commission (10% First / 5% Repeat):</b> Earn <b>10%</b> on the first eligible (<code>PAID + Completed</code>) lab test booking of every new patient who joins via your QR Poster or Invite Link, and <b>5%</b> on their subsequent eligible bookings.</li>
+                    <li><b>VIP Membership Commission (5%):</b> Earn <b>5%</b> on the total paid amount of any non-camp <code>PAID + Active</code> VIP Membership (regardless of how many family members are included). Complimentary ₹0 VIP free packages earn 0%.</li>
+                    <li><b>1-Year Commission Validity:</b> Referral commissions (Lab Tests &amp; VIP Membership) remain active for <b>1 year (365 days)</b> from the date a referred patient joins via your QR Poster or Invite Link.</li>
+                    <li><b>First-Touch Permanent Lock &amp; Special ₹200 Bonus:</b> Once a new patient logs in via your QR/Link, they stay linked to you even after logout. New patients joining via an <b>Admin Withdrawal-Approved Partner</b> receive a special <b>₹200 Welcome Bonus</b> (Booking-Only), vs. ₹100 for standard invites.</li>
                     <li><b>Health Camp &amp; Non-Eligible Tests (0%):</b> Strictly <b>0% commission</b> applies on Health Camp bookings, VIP Free packages, and non-eligible tests. If a referred user's first order is a Camp or non-eligible test, your <b>10% first-booking reward stays preserved</b> for their first eligible paid test booking.</li>
-                    <li><b>Net Paid &amp; Margin Protection:</b> Commission is calculated on the net paid amount of eligible tests only (excluding discounts and home collection fees, subject to margin safety cap).</li>
-                    <li><b>Withdrawable vs. Booking-Only Balance:</b> Only verified QR/Link referral earnings go into your <b>Withdrawable Balance</b>. The <b>₹100 Welcome Bonus</b> and any Admin-added wallet credits are strictly <b>Non-Withdrawable (Booking-Only)</b>.</li>
-                    <li><b>Minimum Withdrawal ₹500:</b> Direct UPI withdrawal is available exclusively to Admin-approved accounts (Minimum <b>₹500</b>). When using wallet balance on test bookings, Non-Withdrawable balance is deducted first (daily limits: Basic ₹50/day, VIP ₹100/day).</li>
+                    <li><b>Withdrawable vs. Booking-Only Balance &amp; Min ₹500 Payout:</b> Only verified QR/Link referral earnings go into your <b>Withdrawable Balance</b>. Welcome Bonus and Admin-added credits are strictly <b>Non-Withdrawable (Booking-Only)</b>. Direct UPI withdrawal requires Admin approval (Min <b>₹500</b>); any UPI/KYC profile edit requires Admin approval.</li>
                 </ul>
             </div>
             <form id="withdrawForm">
@@ -477,6 +498,24 @@ button:disabled{cursor:not-allowed}
                 document.getElementById('displayWithdrawable').innerText = '₹' + withdrawableBalance.toFixed(0);
                 document.getElementById('displayBalance').innerText = '₹' + walletBalance.toFixed(0);
                 if (document.getElementById('displayNonWithdrawable')) document.getElementById('displayNonWithdrawable').innerText = '₹' + nonWithdrawableBalance.toFixed(0);
+                const pe = currentKycDoc && currentKycDoc.pending_edit;
+                const peBanner = document.getElementById('pendingEditBanner');
+                if (peBanner && pe && pe.status) {
+                    const peSt = String(pe.status).toLowerCase();
+                    if (peSt === 'pending') {
+                        peBanner.style.display = 'block';
+                        peBanner.style.background = '#fef3c7';
+                        peBanner.style.color = '#92400e';
+                        peBanner.innerHTML = `<i class="fas fa-clock"></i> Profile Edit Request Pending Admin Approval (Requested UPI: <b>${escapeHtml(pe.upi_id || '-')}</b>)`;
+                    } else if (peSt === 'rejected') {
+                        peBanner.style.display = 'block';
+                        peBanner.style.background = '#fee2e2';
+                        peBanner.style.color = '#991b1b';
+                        peBanner.innerHTML = `<i class="fas fa-times-circle"></i> Last Profile Edit Rejected: ${escapeHtml(pe.remarks || 'Please re-submit with valid details.')}`;
+                    } else {
+                        peBanner.style.display = 'none';
+                    }
+                }
                 document.getElementById('displayRefCode').innerText = currentPatientDoc.qr_referral_code || currentPatientDoc.user_id || "-";
                 document.getElementById('limitMsg').innerText = `Minimum withdrawal limit: ₹${minLimit} (Available to withdraw: ₹${withdrawableBalance.toFixed(0)})`;
 

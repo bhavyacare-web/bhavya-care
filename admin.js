@@ -4533,6 +4533,7 @@ async function processVipApproval(newStatus) {
                 approved_by: currentStaff.name,
                 approved_at: firebase.firestore.FieldValue.serverTimestamp()
             });
+            void bhvTriggerVipCommission("vip_new", uid);
 
             let vipRefMsg = "";
             if (hasReferrer && !alreadyActive && !alreadyRefCredited) {
@@ -5029,6 +5030,7 @@ function renderPatientsMasterTable() {
                     ${canManageVip ? `<button class="btn-act btn-gold" onclick="openDirectVipModal('${escapeHtml(p.uid)}')"><i class="fas fa-crown"></i> ${isVipActive ? "Edit VIP" : "Give VIP"}</button>` : ""}
                     ${isSuperAdmin ? `<button class="btn-act btn-blue" onclick="openWalletAdjustModal('${escapeHtml(p.uid)}')"><i class="fas fa-wallet"></i> +/- Wallet</button>` : ""}
                     ${(isSuperAdmin && wStatus === "active") ? `<button class="btn-act btn-green" onclick="openDirectPayoutFlow('${escapeHtml(p.uid)}')"><i class="fas fa-paper-plane"></i> Direct Payout</button>` : ""}
+                    <button class="btn-act btn-gray" onclick="openAdminJoinedMembers('${escapeHtml(p.uid)}', '${escapeHtml(String(p.name || p.patient_name || "User").replace(/'/g, ""))}')"><i class="fas fa-users"></i> Joined Members</button>
                 </div>
             </td>
         </tr>`;
@@ -5296,7 +5298,8 @@ function renderWithdrawalsTable() {
         const list = allKycProfiles.filter(item => {
             if (filter === "ALL") return true;
             const st = String(item.status || "Pending").toLowerCase();
-            return filter === "Pending" ? st === "pending" : (st === "approved" || st === "paid");
+            const hasPendingEdit = String(item.pending_edit?.status || "").toLowerCase() === "pending";
+            return filter === "Pending" ? (st === "pending" || hasPendingEdit) : (st === "approved" || st === "paid");
         });
 
         if (list.length === 0) {
@@ -5313,8 +5316,17 @@ function renderWithdrawalsTable() {
                 <td data-label="User ID"><strong>${escapeHtml(req.user_id || req.userId || "-")}</strong></td>
                 <td data-label="Name & Profession"><strong>${escapeHtml(req.full_name || req.fullName || "-")}</strong><br><small>${escapeHtml(req.profession || "")}</small></td>
                 <td data-label="UPI & Documents">UPI: <strong>${escapeHtml(req.upi_id || req.upiId || "-")}</strong><br><small>${req.user_image ? `<a href="${escapeHtml(req.user_image)}" target="_blank">Photo</a> | ` : ""}${req.prof_doc ? `<a href="${escapeHtml(req.prof_doc)}" target="_blank">Doc</a> | ` : ""}${req.qr_code ? `<a href="${escapeHtml(req.qr_code)}" target="_blank">QR</a>` : ""}</small></td>
-                <td data-label="Status"><span class="badge ${isApproved ? "b-completed" : "b-pending"}">${escapeHtml(st)}</span></td>
-                <td data-label="Action">${isApproved ? "Approved ✅" : `<button class="btn-act btn-blue" onclick="approveKycProfile('${escapeHtml(req.docId)}', '${escapeHtml(req.uid || "")}')">Approve KYC</button>`}</td>
+                <td data-label="Status">
+                    <span class="badge ${isApproved ? "b-completed" : "b-pending"}">${escapeHtml(st)}</span>
+                    ${String(req.pending_edit?.status || "").toLowerCase() === "pending" ? `<div style="margin-top:5px; padding:5px 7px; background:#fef3c7; border:1px solid #fde68a; border-radius:7px; font-size:11px; color:#92400e;"><b>Edit Req:</b> UPI <code>${escapeHtml(req.pending_edit.upi_id || "-")}</code>${req.pending_edit.full_name ? " • " + escapeHtml(req.pending_edit.full_name) : ""}${req.pending_edit.qr_code ? ` • <a href="${escapeHtml(req.pending_edit.qr_code)}" target="_blank">New QR</a>` : ""}</div>` : ""}
+                </td>
+                <td data-label="Action">
+                    <div class="actions-wrap">
+                        ${!isApproved ? `<button class="btn-act btn-blue" onclick="approveKycProfile('${escapeHtml(req.docId)}', '${escapeHtml(req.uid || "")}')">Approve KYC</button>` : ""}
+                        ${String(req.pending_edit?.status || "").toLowerCase() === "pending" ? `<button class="btn-act btn-green" onclick="reviewProfileEditRequest('${escapeHtml(req.uid || req.docId)}', 'approve')">Approve Edit</button><button class="btn-act btn-red" onclick="reviewProfileEditRequest('${escapeHtml(req.uid || req.docId)}', 'reject')">Reject Edit</button>` : ""}
+                        ${isApproved ? `<button class="btn-act btn-blue" onclick="adminDirectEditUpi('${escapeHtml(req.uid || req.docId)}', '${escapeHtml(req.upi_id || "")}')">Edit UPI</button><button class="btn-act btn-red" onclick="adminAllowReKyc('${escapeHtml(req.uid || req.docId)}')">Allow Re-KYC</button>` : ""}
+                    </div>
+                </td>
             </tr>`;
         }).join("");
     } else {
