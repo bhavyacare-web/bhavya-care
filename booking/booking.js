@@ -6978,16 +6978,17 @@ calculateFinalBill = function () {
     setTimeout(wire, 800);
 })();
 
-
 // =======================================================
-// SYNC2: BOOKING REFRESH-SAFE VIEW & STEP (NON-SENSITIVE UI STATE ONLY)
+// SYNC4: BOOKING WIZARD REFRESH-SAFE + EXACT CARD AUTO-SCROLL
 // =======================================================
-(function initBhvBookingPersist() {
+(function initBhvBookingSync4() {
     const KEY = "bhv_bk_ui_state";
     const MAX_AGE_MS = 2 * 60 * 60 * 1000;
-    let state = { view: "booking", step: 1, ts: Date.now() };
+    let state = { view: "booking", stage: 1, step: 1, ts: Date.now() };
     let restored = false;
+    let isRestoring = false;
     let userInteracted = false;
+    let scrollTimer = null;
 
     function readSaved() {
         try {
@@ -6998,89 +6999,240 @@ calculateFinalBill = function () {
                 return null;
             }
             const view = raw.view === "cart" ? "cart" : "booking";
-            const step = Math.max(1, Math.min(4, parseInt(raw.step || "1", 10) || 1));
-            return { view, step, ts: Number(raw.ts || Date.now()) };
+            const stage = Math.max(1, Math.min(4, parseInt(raw.stage || "1", 10) || 1));
+            const step = Math.max(1, Math.min(5, parseInt(raw.step || "1", 10) || 1));
+            return { view, stage, step, ts: Number(raw.ts || Date.now()) };
         } catch (e) { return null; }
     }
 
     function writeSaved(patch) {
-        state = Object.assign({}, state, patch, { ts: Date.now() });
-        try { sessionStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+        try {
+            state = Object.assign({}, state, patch, { ts: Date.now() });
+            sessionStorage.setItem(KEY, JSON.stringify(state));
+        } catch (e) {}
     }
 
     function clearSaved() {
-        state = { view: "booking", step: 1, ts: Date.now() };
-        try { sessionStorage.removeItem(KEY); } catch (e) {}
+        try {
+            state = { view: "booking", stage: 1, step: 1, ts: Date.now() };
+            sessionStorage.removeItem(KEY);
+        } catch (e) {}
     }
 
-    if (typeof window.toggleView === "function" && !window.toggleView.__bhvPersisted) {
+    function isVisibleEl(el) {
+        if (!el || typeof el.getBoundingClientRect !== "function") return false;
+        try {
+            const cs = window.getComputedStyle(el);
+            if (!cs || cs.display === "none" || cs.visibility === "hidden") return false;
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0;
+        } catch (e) { return false; }
+    }
+
+    function getStickyOffset() {
+        try {
+            const hdr = document.querySelector(".sticky-top-wrapper");
+            if (hdr && isVisibleEl(hdr)) {
+                const h = hdr.getBoundingClientRect().height || 0;
+                if (h > 10 && h < 220) return Math.round(h + 12);
+            }
+        } catch (e) {}
+        return 86;
+    }
+
+    function pickScrollTarget(stageNum, stepNum) {
+        try {
+            const proc = document.getElementById("cartCheckoutProcess");
+            const st = stageNum || Number(proc?.getAttribute("data-stage") || (typeof bkCurrentWizardStage !== "undefined" ? bkCurrentWizardStage : 1)) || 1;
+
+            if (st === 1) {
+                const pkg = document.getElementById("selectedPackagesSection");
+                if (pkg && isVisibleEl(pkg)) return pkg;
+                const wiz = document.getElementById("bkWizardStepper");
+                return (wiz && isVisibleEl(wiz)) ? wiz : proc;
+            }
+            if (stepNum >= 1 && stepNum <= 5) {
+                const exact = document.getElementById("accStep" + stepNum);
+                if (exact && isVisibleEl(exact)) return exact;
+            }
+            if (st === 2) {
+                const s2 = document.getElementById("accStep2");
+                const s1 = document.getElementById("accStep1");
+                if (s2 && isVisibleEl(s2) && s2.classList.contains("active")) return s2;
+                if (s1 && isVisibleEl(s1) && s1.classList.contains("active")) return s1;
+                if (s2 && isVisibleEl(s2)) return s2;
+                if (s1 && isVisibleEl(s1)) return s1;
+            }
+            if (st === 3) {
+                const s4 = document.getElementById("accStep4");
+                const s3 = document.getElementById("accStep3");
+                if (s4 && isVisibleEl(s4) && s4.classList.contains("active")) return s4;
+                if (s3 && isVisibleEl(s3) && s3.classList.contains("active")) return s3;
+                if (s3 && isVisibleEl(s3)) return s3;
+                if (s4 && isVisibleEl(s4)) return s4;
+            }
+            if (st === 4) {
+                const s5 = document.getElementById("accStep5");
+                if (s5 && isVisibleEl(s5)) return s5;
+            }
+            const wiz = document.getElementById("bkWizardStepper");
+            return (wiz && isVisibleEl(wiz)) ? wiz : proc;
+        } catch (e) { return null; }
+    }
+
+    function scrollToCheckoutCard(stageNum, stepNum, delayMs) {
+        try {
+            clearTimeout(scrollTimer);
+            scrollTimer = setTimeout(() => {
+                try {
+                    const cartView = document.getElementById("cartView");
+                    if (cartView && !isVisibleEl(cartView)) return;
+                    const target = pickScrollTarget(stageNum, stepNum);
+                    if (!target) return;
+                    const offset = getStickyOffset();
+                    const rect = target.getBoundingClientRect();
+                    const curY = window.pageYOffset || document.documentElement.scrollTop || 0;
+                    const top = Math.max(0, Math.round(curY + rect.top - offset));
+                    if (typeof window.scrollTo === "function") {
+                        window.scrollTo({ top, behavior: "smooth" });
+                    }
+                } catch (e) {}
+            }, typeof delayMs === "number" ? delayMs : 95);
+        } catch (e) {}
+    }
+
+    // 1. Wrap toggleView (safe, never throws)
+    if (typeof window.toggleView === "function" && !window.toggleView.__bhvSync4) {
         const _origView = window.toggleView;
         window.toggleView = function (view) {
             const r = _origView.apply(this, arguments);
-            if (!restoring) userInteracted = true;
-            if (view === "cart" || view === "booking") writeSaved({ view });
+            try {
+                if (!isRestoring) userInteracted = true;
+                if (view === "cart" || view === "booking") writeSaved({ view });
+                if (view === "cart" && !window.__bhvWizardInitLock) {
+                    scrollToCheckoutCard(0, 0, 140);
+                }
+            } catch (e) {}
             return r;
         };
-        window.toggleView.__bhvPersisted = true;
+        window.toggleView.__bhvSync4 = true;
     }
 
-    ["setActiveAccordionStep", "toggleAccordionStep"].forEach(fnName => {
+    // 2. Wrap setBkWizardStage (exact Cart / Patient / Slot / Pay stage transitions)
+    if (typeof window.setBkWizardStage === "function" && !window.setBkWizardStage.__bhvSync4) {
+        const _origStage = window.setBkWizardStage;
+        window.setBkWizardStage = function (stageNum, skipScroll) {
+            const r = _origStage.apply(this, arguments);
+            try {
+                const st = Math.max(1, Math.min(4, Number(stageNum) || 1));
+                if (!window.__bhvWizardInitLock) {
+                    if (!isRestoring) userInteracted = true;
+                    writeSaved({ view: "cart", stage: st });
+                    if (!skipScroll) {
+                        const curStep = typeof activeAccordionStep !== "undefined" ? Number(activeAccordionStep) : 0;
+                        scrollToCheckoutCard(st, curStep, 100);
+                    }
+                }
+            } catch (e) {}
+            return r;
+        };
+        window.setBkWizardStage.__bhvSync4 = true;
+    }
+
+    // 3. Wrap setActiveAccordionStep & toggleAccordionStep (supports all 5 steps: 1..5)
+    ["setActiveAccordionStep", "toggleAccordionStep"].forEach((fnName) => {
         const orig = window[fnName];
-        if (typeof orig === "function" && !orig.__bhvPersisted) {
+        if (typeof orig === "function" && !orig.__bhvSync4) {
             window[fnName] = function (stepNum) {
                 const r = orig.apply(this, arguments);
-                const s = parseInt(stepNum, 10);
-                if (s >= 1 && s <= 4) {
-                    if (!restoring) userInteracted = true;
-                    writeSaved({ step: s });
-                }
+                try {
+                    const s = parseInt(stepNum, 10);
+                    if (s >= 1 && s <= 5 && !window.__bhvWizardInitLock) {
+                        if (!isRestoring) userInteracted = true;
+                        const st = s <= 2 ? 2 : (s <= 4 ? 3 : 4);
+                        writeSaved({ view: "cart", stage: st, step: s });
+                        scrollToCheckoutCard(st, s, 110);
+                    }
+                } catch (e) {}
                 return r;
             };
-            window[fnName].__bhvPersisted = true;
+            window[fnName].__bhvSync4 = true;
         }
     });
 
     function observeSuccessModal() {
-        const modal = document.getElementById("bookingSuccessModal");
-        if (!modal || modal.dataset.bhvClearWired) return;
-        modal.dataset.bhvClearWired = "1";
-        new MutationObserver(() => {
-            if (modal.classList.contains("active")) clearSaved();
-        }).observe(modal, { attributes: true, attributeFilter: ["class"] });
+        try {
+            const modal = document.getElementById("bookingSuccessModal");
+            if (!modal || modal.dataset.bhvClearWired) return;
+            modal.dataset.bhvClearWired = "1";
+            new MutationObserver(() => {
+                if (modal.classList.contains("active")) clearSaved();
+            }).observe(modal, { attributes: true, attributeFilter: ["class"] });
+        } catch (e) {}
     }
 
     function tryRestore() {
         observeSuccessModal();
         if (restored || userInteracted) return;
+        if (window.__bhvWizardInitLock) return;
+
         const sp = new URLSearchParams(window.location.search || "");
-        if (sp.get("vip_claim") || sp.get("chip") || sp.get("search") || sp.get("view")) {
+        if (sp.get("vip_claim") || sp.get("chip") || sp.get("search")) {
             restored = true;
             return;
         }
         const saved = readSaved();
-        if (!saved || saved.view !== "cart") return;
+        if (!saved || saved.view !== "cart") {
+            if (sp.get("view") === "cart") {
+                restored = true;
+                scrollToCheckoutCard(1, 0, 160);
+            }
+            return;
+        }
         const curCart = (typeof cart !== "undefined" && Array.isArray(cart)) ? cart : [];
         if (curCart.length === 0) return;
 
         restored = true;
         state = saved;
+        isRestoring = true;
         try {
-            if (typeof window.toggleView === "function") window.toggleView("cart");
-            if (saved.step > 1 && typeof window.setActiveAccordionStep === "function") {
-                setTimeout(() => {
-                    try { window.setActiveAccordionStep(saved.step); } catch (e) {}
-                }, 140);
+            const cartView = document.getElementById("cartView");
+            const alreadyCart = cartView && isVisibleEl(cartView);
+            if (!alreadyCart && typeof window.toggleView === "function") {
+                window.toggleView("cart");
             }
+            setTimeout(() => {
+                if (window.__bhvWizardInitLock) return;
+                isRestoring = true;
+                try {
+                    const loggedIn = typeof bkIsUserLoggedInNow === "function" ? bkIsUserLoggedInNow() : false;
+                    let targetStage = saved.stage;
+                    if (targetStage > 2 && !loggedIn) targetStage = 2;
+                    if (targetStage === 4) {
+                        const hasReg = typeof hasNonVipEcgItemsInCart === "function" ? hasNonVipEcgItemsInCart() : true;
+                        const hasSlot = !hasReg || !!(typeof selectedCollectionDate !== "undefined" && selectedCollectionDate && typeof selectedCollectionTime !== "undefined" && selectedCollectionTime);
+                        if (!hasSlot) targetStage = 3;
+                    }
+                    if (targetStage > 1 && typeof window.setBkWizardStage === "function") {
+                        window.setBkWizardStage(targetStage, false);
+                        if (saved.step >= 1 && saved.step <= 5 && typeof window.setActiveAccordionStep === "function") {
+                            const validStep = targetStage === 2 ? (loggedIn ? 2 : 1) : (targetStage === 3 ? (saved.step === 4 ? 4 : 3) : 5);
+                            window.setActiveAccordionStep(validStep);
+                        }
+                    } else {
+                        scrollToCheckoutCard(1, 0, 120);
+                    }
+                } catch (e) {}
+                finally { isRestoring = false; }
+            }, 220);
         } catch (e) {}
+        finally { isRestoring = false; }
     }
 
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", () => {
-            setTimeout(tryRestore, 350);
-            setTimeout(tryRestore, 1000);
-        });
-    } else {
-        setTimeout(tryRestore, 350);
-        setTimeout(tryRestore, 1000);
-    }
+    let tries = 0;
+    const tId = setInterval(() => {
+        tries++;
+        tryRestore();
+        if (restored || userInteracted || tries >= 25) clearInterval(tId);
+    }, 200);
 })();
