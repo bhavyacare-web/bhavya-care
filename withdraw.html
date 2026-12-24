@@ -222,6 +222,10 @@ button:disabled{cursor:not-allowed}
             <div class="action-box">
                 <h3 style="margin: 0 0 4px 0; color: var(--text-main); font-size: 15px;">Withdraw Referral Earnings to UPI</h3>
                 <p id="limitMsg" style="color: var(--text-muted); font-size: 12px; margin: 0 0 10px 0;">Minimum withdrawal limit: ₹500</p>
+                <div id="directUpiWrap" style="display:none; margin-bottom:10px;">
+                    <label for="directUpiInput" style="font-size:12px; font-weight:700; color:#334155; display:block;">Enter your UPI ID for payout *</label>
+                    <input type="text" id="directUpiInput" placeholder="e.g. mobile@upi or name@okaxis">
+                </div>
                 <input type="number" id="withdrawAmount" placeholder="Enter amount (₹)">
                 <button class="submit-btn" id="requestMoneyBtn" onclick="requestMoney()" style="margin-top: 12px; padding: 12px; background: var(--success);">Withdraw Now <i class="fas fa-paper-plane"></i></button>
             </div>
@@ -476,8 +480,16 @@ button:disabled{cursor:not-allowed}
                 document.getElementById('displayRefCode').innerText = currentPatientDoc.qr_referral_code || currentPatientDoc.user_id || "-";
                 document.getElementById('limitMsg').innerText = `Minimum withdrawal limit: ₹${minLimit} (Available to withdraw: ₹${withdrawableBalance.toFixed(0)})`;
 
+                const directUpiWrap = document.getElementById('directUpiWrap');
                 if (currentKycDoc.upi_id) {
                     document.getElementById('savedUpiDisplay').innerHTML = `Registered UPI: <b>${escapeHtml(currentKycDoc.upi_id)}</b>`;
+                    if (directUpiWrap) directUpiWrap.style.display = 'none';
+                } else if (currentKycDoc.qr_code) {
+                    document.getElementById('savedUpiDisplay').innerHTML = `Registered Payout: <b>UPI QR Code on File</b>`;
+                    if (directUpiWrap) directUpiWrap.style.display = 'none';
+                } else {
+                    document.getElementById('savedUpiDisplay').innerHTML = `Direct Admin Approval Active — <b>Enter your UPI ID below to withdraw</b>`;
+                    if (directUpiWrap) directUpiWrap.style.display = 'block';
                 }
 
                 let payouts = [];
@@ -560,7 +572,7 @@ button:disabled{cursor:not-allowed}
                     body: JSON.stringify({
                         action: "request_payout",
                         amount: amt,
-                        upiId: String(currentKycDoc.upi_id || "").trim(),
+                        upiId: String((document.getElementById("directUpiInput") && document.getElementById("directUpiInput").value) || currentKycDoc.upi_id || "").trim(),
                         idempotencyKey: idemKey
                     }),
                     cache: "no-store"
