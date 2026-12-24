@@ -2483,6 +2483,18 @@ async function markOrderPaid(docId) {
                 updated_at:firebase.firestore.FieldValue.serverTimestamp()});
         });
         showAdminToast("Payment recorded · " + method, "success");
+        try {
+            if (typeof queuePushNotification === "function") {
+                queuePushNotification({
+                    uid: b.uid || "",
+                    mobile: b.mobile || "",
+                    title: `Payment Confirmed · ₹${b.final_total} (#${b.order_id || docId})`,
+                    body: `Your ${method} payment has been received. Thank you for choosing Bhavya Diagnostics.`,
+                    url: "/patient_dashboard/patient_dashboard.html#bookings",
+                    type: "payment"
+                });
+            }
+        } catch (_pdPushErr) { console.warn("Payment push:", _pdPushErr); }
         if (/^ORD-[A-Z0-9-]{1,35}$/.test(String(b.order_id || docId)) && b.uid) void waV7BAutoUpdate(b.order_id || docId, "payment_confirmed");
     } catch {
         showMsg("Refresh the booking and check the payment before retrying.", "Payment not confirmed");
@@ -4574,6 +4586,31 @@ async function processVipApproval(newStatus) {
                     });
                     if (refRes && refRes.credited) {
                         vipRefMsg = ` | Referral credited: +₹${refRes.selfCredited || 0} (Member) & +₹${refRes.referrerCredited || 0} (Referrer)`;
+                        try {
+                            if (typeof queuePushNotification === "function") {
+                                if (Number(refRes.selfCredited || 0) > 0) {
+                                    queuePushNotification({
+                                        uid: uid,
+                                        mobile: req.mobile || pData.mobile || pData.mobile_number || "",
+                                        title: `₹${refRes.selfCredited} VIP Referral Reward Credited!`,
+                                        body: "Your VIP referral reward has been added to your wallet.",
+                                        url: "/patient_dashboard/patient_dashboard.html#wallet",
+                                        type: "wallet"
+                                    });
+                                }
+                                if (Number(refRes.referrerCredited || 0) > 0 && req.referrer_uid && req.referrer_uid !== uid) {
+                                    const _rp = Array.isArray(allPatients) ? allPatients.find(p => p && p.uid === req.referrer_uid) : null;
+                                    queuePushNotification({
+                                        uid: req.referrer_uid,
+                                        mobile: (_rp && (_rp.mobile || _rp.mobile_number)) || "",
+                                        title: `₹${refRes.referrerCredited} VIP Referral Bonus Credited!`,
+                                        body: "A friend activated Bhavya VIP using your referral code. Bonus added to your wallet.",
+                                        url: "/patient_dashboard/patient_dashboard.html#wallet",
+                                        type: "wallet"
+                                    });
+                                }
+                            }
+                        } catch (_vrPushErr) { console.warn("VIP ref push:", _vrPushErr); }
                     } else if (refRes && refRes.alreadyCredited) {
                         vipRefMsg = " | Referral already credited earlier";
                     } else {
@@ -5081,6 +5118,27 @@ async function submitAdminWalletAdjustment() {
         });
         closeAllModals();
         showAdminToast(`Wallet updated! New balance: ₹${res.newBalance}`, "success");
+        try {
+            const _wPat = Array.isArray(allPatients) ? allPatients.find(p => p && (p.uid === uid || p.id === uid)) : null;
+            if (_wPat) {
+                _wPat.current_wallet_balance = res.newBalance;
+                _wPat.wallet_balance = res.newBalance;
+            }
+            const _isCred = /^(credit|add)$/i.test(String(type || ""));
+            const _cleanAmt = Number(amt || 0);
+            const _cleanReason = String(reason || "Admin adjustment").trim().slice(0, 80);
+            if (typeof queuePushNotification === "function" && uid && _cleanAmt > 0) {
+                queuePushNotification({
+                    uid: uid,
+                    mobile: (_wPat && (_wPat.mobile || _wPat.mobile_number)) || "",
+                    title: _isCred ? `Wallet Credited (+₹${_cleanAmt})` : `Wallet Deducted (-₹${_cleanAmt})`,
+                    body: `Reason: ${_cleanReason}. Updated balance: ₹${res.newBalance}.`,
+                    url: "/patient_dashboard/patient_dashboard.html#wallet",
+                    type: "wallet"
+                });
+            }
+            if (typeof window.__bhvRefreshAdminAfterWallet === "function") window.__bhvRefreshAdminAfterWallet(uid);
+        } catch (_wErr) { console.warn("Wallet sync/push hook:", _wErr); }
     } catch (err) {
         showMsg("Wallet adjustment failed: " + err.message, "Wallet Error");
     } finally {
@@ -5485,6 +5543,20 @@ function renderPatientReviewsTable() {
 
 async function markRxCompleted(docId) {
     await db.collection("prescriptions").doc(docId).update({ status: "Completed" });
+    try {
+        if (typeof queuePushNotification === "function") {
+            const _rxSnap = await db.collection("prescriptions").doc(docId).get().catch(() => null);
+            const _rx = (_rxSnap && _rxSnap.exists) ? (_rxSnap.data() || {}) : {};
+            queuePushNotification({
+                uid: _rx.uid || "",
+                mobile: _rx.mobile || _rx.mobile_number || _rx.phone || "",
+                title: "Prescription Reviewed",
+                body: "Your uploaded prescription has been processed by Bhavya Diagnostics. Open Dashboard for details.",
+                url: "/patient_dashboard/patient_dashboard.html#overview",
+                type: "prescription"
+            });
+        }
+    } catch (_rxPushErr) { console.warn("Rx push:", _rxPushErr); }
     showAdminToast("Prescription marked Processed", "success");
 }
 
@@ -9336,6 +9408,26 @@ window.submitEditBookingPatient = async function () {
             if (profErr) { showMsg(profErr, "Invalid Booking Field"); return; }
         }
         await db.collection("bookings").doc(docId).update(payload);
+        try {
+            if (typeof queuePushNotification === "function" && order && (order.uid || order.mobile)) {
+                const _chg = [];
+                if (payload.collection_date || payload.collection_time || payload.slot) _chg.push("date/time slot");
+                if (payload.fulfillment) _chg.push("visit mode");
+                if (payload.address || payload.area || payload.city || payload.pincode) _chg.push("address");
+                if (payload.cart_items || payload.lab_id) _chg.push("lab selection");
+                if (_chg.length > 0) {
+                    const _oid = order.order_id || "";
+                    queuePushNotification({
+                        uid: order.uid || "",
+                        mobile: order.mobile || "",
+                        title: _oid ? `Booking Updated (#${_oid})` : "Booking Updated",
+                        body: `Your booking ${_chg.join(", ")} has been updated by Bhavya Diagnostics.`,
+                        url: "/patient_dashboard/patient_dashboard.html#bookings",
+                        type: "booking"
+                    });
+                }
+            }
+        } catch (_bePushErr) { console.warn("Booking edit push:", _bePushErr); }
         closeAllModals();
         showAdminToast(`Patient details updated for #${order.order_id || docId}`, "success");
     } catch (err) {
@@ -10290,6 +10382,35 @@ window.retryVipReferralCredit = async function (targetUid) {
         });
         if (res && res.credited) {
             showAdminToast(`✅ Credited +₹${res.selfCredited || 0} (Member) & +₹${res.referrerCredited || 0} (Referrer) to wallets & history!`, "success");
+            try {
+                if (typeof queuePushNotification === "function") {
+                    const _tUid = String(targetUid).trim();
+                    const _tp = Array.isArray(allPatients) ? allPatients.find(p => p && p.uid === _tUid) : null;
+                    if (Number(res.selfCredited || 0) > 0) {
+                        queuePushNotification({
+                            uid: _tUid,
+                            mobile: (_tp && (_tp.mobile || _tp.mobile_number)) || "",
+                            title: `₹${res.selfCredited} VIP Referral Reward Credited!`,
+                            body: "Your VIP referral reward has been added to your wallet.",
+                            url: "/patient_dashboard/patient_dashboard.html#wallet",
+                            type: "wallet"
+                        });
+                    }
+                    const _vrDoc = await db.collection("vip_requests").doc(_tUid).get().catch(() => null);
+                    const _vrData = (_vrDoc && _vrDoc.exists) ? (_vrDoc.data() || {}) : {};
+                    if (Number(res.referrerCredited || 0) > 0 && _vrData.referrer_uid && _vrData.referrer_uid !== _tUid) {
+                        const _rp2 = Array.isArray(allPatients) ? allPatients.find(p => p && p.uid === _vrData.referrer_uid) : null;
+                        queuePushNotification({
+                            uid: _vrData.referrer_uid,
+                            mobile: (_rp2 && (_rp2.mobile || _rp2.mobile_number)) || "",
+                            title: `₹${res.referrerCredited} VIP Referral Bonus Credited!`,
+                            body: "A friend activated Bhavya VIP using your referral code. Bonus added to your wallet.",
+                            url: "/patient_dashboard/patient_dashboard.html#wallet",
+                            type: "wallet"
+                        });
+                    }
+                }
+            } catch (_rrPushErr) { console.warn("Retry VIP ref push:", _rrPushErr); }
         } else if (res && res.alreadyCredited) {
             showAdminToast("Referral bonus was already credited earlier.", "info");
         } else {
@@ -10299,3 +10420,184 @@ window.retryVipReferralCredit = async function (targetUid) {
         showMsg("Referral credit failed: " + (err && err.message ? err.message : "Error"), "Error");
     }
 };
+
+
+// =======================================================
+// SYNC2: ADMIN REFRESH-SAFE TABS (ROLE-GATED) + LIVE UI SYNC
+// =======================================================
+(function initBhvAdminSyncAndPersist() {
+    const MAIN_TABS = new Set([
+        "bookings", "walkin", "camp", "supersearch", "patients",
+        "retests", "support", "push", "promos", "withdrawals", "pnl", "staff"
+    ]);
+    const SUB_MAP = {
+        patients: { key: "bhv_admin_sub_patients", fn: "switchPatientSubTab" },
+        withdrawals: { key: "bhv_admin_sub_withdrawals", fn: "switchWithdrawSubTab" },
+        support: { key: "bhv_admin_sub_support", fn: "switchSupportSubTab" }
+    };
+    let restoring = false;
+    let restoredOnce = false;
+    let currentMain = "bookings";
+
+    function saveHash(tab, sub) {
+        try {
+            const p = new URLSearchParams();
+            if (tab && MAIN_TABS.has(tab)) p.set("tab", tab);
+            if (sub && /^[a-z0-9_-]{1,32}$/i.test(sub)) p.set("sub", sub);
+            const h = p.toString() ? ("#" + p.toString()) : "";
+            if (window.location.hash !== h) {
+                history.replaceState(null, "", window.location.pathname + window.location.search + h);
+            }
+        } catch (e) {}
+    }
+
+    function readHash() {
+        try {
+            const raw = String(window.location.hash || "").replace(/^#/, "");
+            if (!raw) return {};
+            if (MAIN_TABS.has(raw)) return { tab: raw, sub: "" };
+            const p = new URLSearchParams(raw);
+            const t = String(p.get("tab") || "").trim();
+            const s = String(p.get("sub") || "").trim();
+            return {
+                tab: MAIN_TABS.has(t) ? t : "",
+                sub: /^[a-z0-9_-]{1,32}$/i.test(s) ? s : ""
+            };
+        } catch (e) { return {}; }
+    }
+
+    function isTabAllowed(tab) {
+        if (!MAIN_TABS.has(tab)) return false;
+        const btn = document.querySelector(`.main-tab-btn[data-tab="${tab}"]`);
+        if (!btn || btn.disabled || btn.hidden) return false;
+        const st = window.getComputedStyle(btn);
+        return st.display !== "none" && st.visibility !== "hidden";
+    }
+
+    if (typeof window.switchMainTab === "function" && !window.switchMainTab.__bhvPersisted) {
+        const _origMain = window.switchMainTab;
+        window.switchMainTab = function (tabName) {
+            const r = _origMain.apply(this, arguments);
+            if (MAIN_TABS.has(tabName)) {
+                currentMain = tabName;
+                if (!restoring) {
+                    try { sessionStorage.setItem("bhv_admin_active_tab", tabName); } catch (e) {}
+                    let sub = "";
+                    if (SUB_MAP[tabName]) {
+                        try { sub = sessionStorage.getItem(SUB_MAP[tabName].key) || ""; } catch (e) {}
+                    }
+                    saveHash(tabName, sub);
+                }
+            }
+            return r;
+        };
+        window.switchMainTab.__bhvPersisted = true;
+    }
+
+    Object.entries(SUB_MAP).forEach(([parentTab, cfg]) => {
+        const orig = window[cfg.fn];
+        if (typeof orig === "function" && !orig.__bhvPersisted) {
+            window[cfg.fn] = function (sub) {
+                const r = orig.apply(this, arguments);
+                const cleanSub = String(sub || "").trim();
+                if (!restoring && /^[a-z0-9_-]{1,32}$/i.test(cleanSub)) {
+                    try { sessionStorage.setItem(cfg.key, cleanSub); } catch (e) {}
+                    if (currentMain === parentTab) saveHash(parentTab, cleanSub);
+                }
+                return r;
+            };
+            window[cfg.fn].__bhvPersisted = true;
+        }
+    });
+
+    if (typeof window.logoutAdmin === "function" && !window.logoutAdmin.__bhvPersisted) {
+        const _origOut = window.logoutAdmin;
+        window.logoutAdmin = function () {
+            try {
+                sessionStorage.removeItem("bhv_admin_active_tab");
+                Object.values(SUB_MAP).forEach(c => sessionStorage.removeItem(c.key));
+            } catch (e) {}
+            return _origOut.apply(this, arguments);
+        };
+        window.logoutAdmin.__bhvPersisted = true;
+    }
+
+    function tryRestore() {
+        if (restoredOnce) return;
+        const sp = new URLSearchParams(window.location.search || "");
+        if (sp.get("wa_action") || sp.get("tab")) { restoredOnce = true; return; }
+        if (typeof currentStaff === "undefined" || !currentStaff || !currentStaff.role) return;
+        const navBtn = document.querySelector(".main-tab-btn");
+        if (!navBtn || navBtn.offsetParent === null) return;
+
+        const h = readHash();
+        let targetTab = h.tab;
+        if (!targetTab) {
+            try { targetTab = sessionStorage.getItem("bhv_admin_active_tab") || ""; } catch (e) {}
+        }
+        restoredOnce = true;
+        if (targetTab && isTabAllowed(targetTab)) {
+            restoring = true;
+            try {
+                window.switchMainTab(targetTab);
+                const cfg = SUB_MAP[targetTab];
+                if (cfg && typeof window[cfg.fn] === "function") {
+                    const savedSub = h.sub || (() => { try { return sessionStorage.getItem(cfg.key) || ""; } catch (e) { return ""; } })();
+                    if (savedSub && /^[a-z0-9_-]{1,32}$/i.test(savedSub)) {
+                        setTimeout(() => { try { window[cfg.fn](savedSub); } catch (e) {} }, 60);
+                    }
+                }
+            } finally {
+                setTimeout(() => { restoring = false; }, 140);
+            }
+        }
+    }
+
+    let tries = 0;
+    const tId = setInterval(() => {
+        tries++;
+        tryRestore();
+        if (restoredOnce || tries >= 45) clearInterval(tId);
+    }, 200);
+
+    window.addEventListener("hashchange", () => {
+        const h = readHash();
+        if (h.tab && isTabAllowed(h.tab)) {
+            restoring = true;
+            try {
+                window.switchMainTab(h.tab);
+                const cfg = SUB_MAP[h.tab];
+                if (cfg && h.sub && typeof window[cfg.fn] === "function") window[cfg.fn](h.sub);
+            } finally {
+                setTimeout(() => { restoring = false; }, 100);
+            }
+        }
+    });
+
+    // Immediate refresh hook after wallet +/- adjustments (calls real renderPatientsMasterTable)
+    let ssTimer = null;
+    window.__bhvRefreshAdminAfterWallet = function (targetUid) {
+        const patPanel = document.getElementById("panel-patients");
+        if (patPanel && patPanel.classList.contains("active") && typeof renderPatientsMasterTable === "function") {
+            try { renderPatientsMasterTable(); } catch (e) {}
+        }
+        const ssPanel = document.getElementById("panel-supersearch");
+        if (ssPanel && ssPanel.classList.contains("active")) {
+            clearTimeout(ssTimer);
+            ssTimer = setTimeout(() => {
+                try {
+                    const profEl = document.getElementById("superSearchProfileContainer");
+                    const hasProfile = profEl && profEl.children.length > 0 && /Wallet|₹/.test(profEl.textContent || "");
+                    if (hasProfile && targetUid && typeof openSuperSearchProfile === "function" && openSuperSearchProfile.length >= 1) {
+                        openSuperSearchProfile(targetUid);
+                        return;
+                    }
+                    const ssInput = document.getElementById("superSearchInput");
+                    if (ssInput && ssInput.value.trim()) {
+                        ssInput.dispatchEvent(new Event("input", { bubbles: true }));
+                    }
+                } catch (e) {}
+            }, 220);
+        }
+    };
+})();
