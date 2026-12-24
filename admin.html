@@ -2621,10 +2621,11 @@ table.responsive-table td small{line-height:1.45}
                         </div>
                         <div>
                             <label class="form-label">Payment Mode</label>
-                            <select id="wkPayStatus" class="full-input">
-                                <option value="DUE">Cash / UPI on Collection (DUE)</option>
+                            <select id="wkPayStatus" class="full-input" onchange="if(typeof syncWalkinPayBtnLabel==='function')syncWalkinPayBtnLabel()">
+                                <option value="PAY_ONLINE_NOW">Pay Now (Cashfree Online QR / UPI)</option>
                                 <option value="PAID_CASH">Paid (Cash)</option>
-                                <option value="PAID_UPI">Paid (UPI)</option>
+                                <option value="PAID_UPI">Paid (Personal UPI)</option>
+                                <option value="DUE">Pay Later / DUE</option>
                             </select>
                         </div>
                     </div>
@@ -2636,6 +2637,12 @@ table.responsive-table td small{line-height:1.45}
                         <strong style="font-size:22px; color:#059669;">₹<span id="wkFinalTotal">0</span></strong>
                     </div>
 
+                    <div id="wkWaConsentWrap" style="margin-top:10px; background:#f0fdf4; border:1px solid #86efac; border-radius:10px; padding:9px 11px;">
+                        <label style="display:flex; align-items:flex-start; gap:8px; font-size:12px; font-weight:700; color:#166534; cursor:pointer; line-height:1.4;">
+                            <input type="checkbox" id="wkWaConsentCb" style="width:17px; height:17px; margin-top:2px; accent-color:#16a34a; flex-shrink:0;">
+                            <span><i class="fab fa-whatsapp" style="color:#16a34a;"></i> Patient agreed to receive WhatsApp booking, payment &amp; report updates (reply STOP anytime to opt out).</span>
+                        </label>
+                    </div>
                     <button id="btnSaveWalkin" onclick="submitWalkinBooking()" class="btn-act btn-green" style="width:100%; padding:13px; margin:12px 0 0; font-size:14.5px;">
                         <i class="fas fa-check-circle"></i> Confirm &amp; Save Booking
                     </button>
@@ -3066,7 +3073,7 @@ table.responsive-table td small{line-height:1.45}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="custom-alert.js"></script>
     <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
-    <script src="admin.js?v=sync3"></script>
+    <script src="admin.js?v=wlkcmp1"></script>
     <script src="admin-whatsapp.js?v=7"></script>
 
     <!-- WALK-IN DOB/DIRECT AGE (YRS/MOS/DAYS) & PUSH BANNER PREVIEW HELPERS -->

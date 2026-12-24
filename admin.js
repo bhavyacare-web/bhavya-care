@@ -2234,7 +2234,7 @@ async function submitOrderReport() {
 
         closeAllModals();
         showAdminToast(`✅ ${finalUrls.length} report PDF(s) saved!${refCreditedNow ? ` (₹${refBonusAmt} referral credited)` : ""}`, "success");
-        if (shouldNotifyReportReady && /^ORD-[A-Z0-9-]{1,35}$/.test(String(order.order_id || docId)) && order.uid) void waV7BAutoUpdate(order.order_id || docId, "report_ready");
+        if (shouldNotifyReportReady && /^(?:ORD|WLK|CMP)-[A-Z0-9-]{1,35}$/.test(String(order.order_id || docId)) && (order.uid || (order.whatsapp_updates_requested === true && ["walkin_desk", "camp_desk"].includes(String(order.whatsapp_consent_source || ""))))) void waV7BAutoUpdate(order.order_id || docId, "report_ready");
     } catch (err) {
         showMsg("Report Upload Error: " + err.message, "Upload Failed");
     } finally {
@@ -2421,7 +2421,7 @@ async function submitSampleCollected() {
 
         closeAllModals();
         showAdminToast("✅ Sample marked as collected! Report upload is now unlocked.", "success");
-        if (/^ORD-[A-Z0-9-]{1,35}$/.test(String(order.order_id || docId)) && order.uid) {
+        if (/^(?:ORD|WLK|CMP)-[A-Z0-9-]{1,35}$/.test(String(order.order_id || docId)) && (order.uid || (order.whatsapp_updates_requested === true && ["walkin_desk", "camp_desk"].includes(String(order.whatsapp_consent_source || ""))))) {
             void waV7BAutoUpdate(order.order_id || docId, "sample_collected");
             if (payVal !== "V8M_PAID" && payStatus === "PAID") void waV7BAutoUpdate(order.order_id || docId, "payment_confirmed");
         }
@@ -2495,7 +2495,7 @@ async function markOrderPaid(docId) {
                 });
             }
         } catch (_pdPushErr) { console.warn("Payment push:", _pdPushErr); }
-        if (/^ORD-[A-Z0-9-]{1,35}$/.test(String(b.order_id || docId)) && b.uid) void waV7BAutoUpdate(b.order_id || docId, "payment_confirmed");
+        if (/^(?:ORD|WLK|CMP)-[A-Z0-9-]{1,35}$/.test(String(b.order_id || docId)) && (b.uid || (b.whatsapp_updates_requested === true && ["walkin_desk", "camp_desk"].includes(String(b.whatsapp_consent_source || ""))))) void waV7BAutoUpdate(b.order_id || docId, "payment_confirmed");
     } catch {
         showMsg("Refresh the booking and check the payment before retrying.", "Payment not confirmed");
     }
@@ -2654,6 +2654,9 @@ function openWalkinModal(defaultSource = "walkin", preselectUid = "") {
     setVal("wkPromoCodeInput", "");
     const useWal = document.getElementById("wkUseWalletCb");
     if (useWal) useWal.checked = false;
+    const waCb = document.getElementById("wkWaConsentCb");
+    if (waCb) waCb.checked = false;
+    if (typeof syncWalkinPayBtnLabel === "function") syncWalkinPayBtnLabel();
     clearWalkinPromoOrRef(true);
 
     const sr = document.getElementById("wkSearchResults");
@@ -3298,10 +3301,17 @@ async function submitWalkinBooking() {
     if (fulfillment === "home" && (!addressLine && !area)) {
         return showMsg("Please enter Address / Sector for Home Sample Collection.", "Address Required");
     }
+    const isPayOnlineNow = (paySel === "PAY_ONLINE_NOW");
+    if (isPayOnlineNow && !/^[6-9]\d{9}$/.test(mobile)) {
+        return showMsg("Please enter a valid 10-digit patient mobile number to start Cashfree Pay Now.", "Mobile Required");
+    }
 
     renderWalkinSelected();
     const bill = walkinLastBillSummary;
     if (!bill) return;
+    if (isPayOnlineNow && Number(bill.finalTotal || 0) < 1) {
+        return showMsg("Payable amount must be at least ₹1 for Cashfree online payment. Select Pay Later / DUE instead.", "Amount Too Low");
+    }
 
     const btn = document.getElementById("btnSaveWalkin");
     btn.disabled = true;
@@ -3323,8 +3333,10 @@ async function submitWalkinBooking() {
         }
 
         const totalLabCost = walkinSelectedItems.reduce((s, i) => s + Number(i.lab_cost || 0), 0);
-        const payStatus = paySel === "DUE" ? "DUE" : "PAID";
+        const isPaidNow = (paySel === "PAID_CASH" || paySel === "PAID_UPI");
+        const payStatus = isPaidNow ? "PAID" : "DUE";
         const payMethod = paySel === "PAID_CASH" ? "Cash" : (paySel === "PAID_UPI" ? "UPI" : "Cash / UPI on Collection");
+        const deskWaConsent = !!((source === "walkin" || source === "camp") && /^[6-9]\d{9}$/.test(mobile) && document.getElementById("wkWaConsentCb")?.checked);
         const campArea = isCamp ? (area || currentCampSettings.area_name || "Health Camp") : "";
         const finalAddress = isCamp
             ? `Health Camp (${campArea})`
@@ -3395,6 +3407,17 @@ async function submitWalkinBooking() {
             lab_cost: totalLabCost,
             payment_status: payStatus,
             payment_method: payMethod,
+            ...(deskWaConsent ? {
+                whatsapp_updates_requested: true,
+                whatsapp_consent_source: isCamp ? "camp_desk" : "walkin_desk",
+                whatsapp_consent_by: currentStaff.email || "",
+                whatsapp_consent_at: firebase.firestore.FieldValue.serverTimestamp()
+            } : {}),
+            ...(isPaidNow ? {
+                wa_payment_at: firebase.firestore.FieldValue.serverTimestamp(),
+                wa_payment_mode: paySel === "PAID_CASH" ? "Cash" : "UPI",
+                ...(Number(bill.walletUsed || 0) > 0 ? {} : { wa_payment_amount: bill.finalTotal })
+            } : {}),
             status: initialStatus,
             sample_collected_by: isNormalOnlineBooking ? "" : getSafeCollectorDisplayName(currentStaff.role === "phlebo_staff" ? currentStaff.name : ""),
             hard_copy_requested: !!document.getElementById("wkHardCopyCb")?.checked,
@@ -3454,11 +3477,21 @@ async function submitWalkinBooking() {
         closeAllModals();
         showAdminToast(`✅ Booking #${orderId} saved!`, "success");
         if (initialStatus === "Confirmed") void waV7AAutoConfirm(orderId);
+        if (isPayOnlineNow) {
+            const fallbackRow = {
+                order_id: orderId, docId: orderId, patient_name: name, mobile,
+                booking_source: source, payment_status: "DUE", status: initialStatus,
+                final_total: bill.finalTotal
+            };
+            setTimeout(() => { void v8m12StartStaffPay(orderId, fallbackRow); }, 250);
+        } else if (isPaidNow && /^[6-9]\d{9}$/.test(mobile) && (linkedUid || deskWaConsent)) {
+            void waV7BAutoUpdate(orderId, "payment_confirmed");
+        }
     } catch (err) {
         showMsg("Error saving booking: " + err.message, "Error");
     } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-check"></i> Confirm &amp; Save Booking';
+        if (typeof syncWalkinPayBtnLabel === "function") syncWalkinPayBtnLabel(); else btn.innerHTML = '<i class="fas fa-check"></i> Confirm &amp; Save Booking';
     }
 }
 
@@ -6996,7 +7029,7 @@ async function waV7AAutoConfirm(orderId){
 async function waV7BAutoUpdate(orderId, eventType){
     try{
         const oid = String(orderId || "").trim();
-        if(!/^ORD-[A-Z0-9-]{1,35}$/.test(oid))return;
+        if(!/^(?:ORD|WLK|CMP)-[A-Z0-9-]{1,35}$/.test(oid))return;
         if(!["payment_confirmed","sample_collected","report_ready"].includes(eventType))return;
         const user=firebase.auth().currentUser;
         if(!user)return;
@@ -7186,9 +7219,9 @@ function v8m12CleanIndianMobile(raw) {
 function v8m12CanStaffPay(row) {
     if (!row || !canManageSampleCollection()) return false;
     const src = String(row.booking_source || "online").toLowerCase().trim();
-    if (src === "camp" || !["online", "walkin"].includes(src)) return false;
+    if (!["online", "walkin", "camp"].includes(src)) return false;
     const oid = String(row.order_id || row.docId || "").trim();
-    if (!/^(?:ORD|WLK)-\d{6}$/.test(oid)) return false;
+    if (!/^(?:ORD|WLK|CMP)-\d{6}$/.test(oid)) return false;
     if (row.refund_status || row.payment_lock) return false;
     if (!v8mCanCollect(row)) return false;
     if (!v8m12CleanIndianMobile(row.mobile)) return false;
@@ -7198,7 +7231,7 @@ function v8m12CanStaffPay(row) {
 function v8m12HasPendingOnlineLock(row) {
     if (!row || !canManageSampleCollection()) return false;
     const oid = String(row.order_id || row.docId || "").trim();
-    if (!/^(?:ORD|WLK)-\d{6}$/.test(oid)) return false;
+    if (!/^(?:ORD|WLK|CMP)-\d{6}$/.test(oid)) return false;
     return !!(row.payment_lock && String(row.payment_status || "").trim().toUpperCase() === "DUE" && !row.refund_status);
 }
 
@@ -7273,12 +7306,12 @@ function v8m12FriendlyError(code) {
     }[code] || ("Could not start online payment (" + code + "). Check booking details or collect manually.");
 }
 
-window.v8m12StartStaffPay = async function (orderId) {
+window.v8m12StartStaffPay = async function (orderId, fallbackRow) {
     if (v8m12StaffPayBusy) return;
     if (!canManageSampleCollection()) {
         return showMsg("You do not have permission to collect online payments.", "Access Denied");
     }
-    const liveBk = allBookings.find(x => x.order_id === orderId || x.docId === orderId);
+    const liveBk = allBookings.find(x => x.order_id === orderId || x.docId === orderId) || fallbackRow;
     if (!liveBk) return showMsg("Booking not found. Please refresh.", "Not Found");
 
     v8m12StaffPayBusy = true;
@@ -10729,3 +10762,23 @@ window.retryVipReferralCredit = async function (targetUid) {
         }
     };
 })();
+
+
+function syncWalkinPayBtnLabel() {
+    const btn = document.getElementById("btnSaveWalkin");
+    const payEl = document.getElementById("wkPayStatus");
+    const srcEl = document.getElementById("wkSource");
+    const waWrap = document.getElementById("wkWaConsentWrap");
+    if (waWrap && srcEl) {
+        const s = String(srcEl.value || "walkin").toLowerCase();
+        waWrap.style.display = (s === "walkin" || s === "camp") ? "block" : "none";
+    }
+    if (!btn || btn.disabled) return;
+    if (payEl && payEl.value === "PAY_ONLINE_NOW") {
+        btn.innerHTML = '<i class="fas fa-qrcode"></i> Save &amp; Open Pay Now (Cashfree)';
+        btn.style.background = "#0f766e";
+    } else {
+        btn.innerHTML = '<i class="fas fa-check-circle"></i> Confirm &amp; Save Booking';
+        btn.style.background = "";
+    }
+}
