@@ -3773,7 +3773,7 @@ function renderVipTable() {
                 <br><small><b>Members:</b> ${escapeHtml(members)}</small>
                 <div style="margin-top:5px; display:flex; flex-wrap:wrap; gap:4px;">${benefitPills}</div>
             </td>
-            <td data-label="Code / Referrer"><small>${codeInfo}</small></td>
+            <td data-label="Code / Referrer"><small>${codeInfo}</small>${(String(v.status || "").toLowerCase() === "active" && (v.referrer_uid || v.referrer_user_id) && v.vip_referral_credited !== true) ? `<div style="margin-top:4px;"><button type="button" class="btn-act btn-green" style="padding:3px 7px;font-size:10px;" onclick="retryVipReferralCredit('${escapeHtml(v.docId || v.uid || "")}')"><i class="fas fa-gift"></i> Credit Ref ₹100+₹100</button></div>` : ""}</td>
             <td data-label="Payment"><strong>${escapeHtml(v.payment_mode_label || String(v.payment_mode || "online").toUpperCase())}</strong><br><small>UTR: ${escapeHtml(v.payment_id || "-")}</small><br>${ssHtml}</td>
             <td data-label="Amount & B2B Cost">
                 <strong style="color:var(--success); font-size:15px;">₹${Number(v.amount_paid || 0)}</strong>
@@ -4558,21 +4558,30 @@ async function processVipApproval(newStatus) {
                 end_date: endStr,
                 end_timestamp_ms: endTimestampMs,
                 admin_remarks: remarks || "Approved",
-                vip_referral_credited: false,
+                vip_referral_credited: alreadyRefCredited,
                 approved_by: currentStaff.name,
                 approved_at: firebase.firestore.FieldValue.serverTimestamp()
             });
 
+            let vipRefMsg = "";
             if (hasReferrer && !alreadyActive && !alreadyRefCredited) {
                 try {
-                    await bhavyaCallWalletOps({
+                    const refRes = await bhavyaCallWalletOps({
                         action: "credit_vip_referral",
                         targetUid: uid,
-                        selfBonus: selfRefBonus,
-                        referrerBonus: referrerBonus
+                        selfBonus: selfRefBonus || VIP_REFERRAL_SELF_REWARD,
+                        referrerBonus: referrerBonus || VIP_REFERRAL_REFERRER_REWARD
                     });
+                    if (refRes && refRes.credited) {
+                        vipRefMsg = ` | Referral credited: +₹${refRes.selfCredited || 0} (Member) & +₹${refRes.referrerCredited || 0} (Referrer)`;
+                    } else if (refRes && refRes.alreadyCredited) {
+                        vipRefMsg = " | Referral already credited earlier";
+                    } else {
+                        showMsg("VIP approved, but referral bonus returned no credit (" + ((refRes && refRes.reason) || "CHECK_REFERRER") + "). Check referrer account or retry from VIP list.", "Referral Bonus Check");
+                    }
                 } catch (vipRefErr) {
-                    console.warn("VIP referral credit warning:", vipRefErr.message);
+                    console.error("VIP referral credit error:", vipRefErr);
+                    showMsg("VIP approved, but wallet referral credit failed: " + (vipRefErr && vipRefErr.message ? vipRefErr.message : "Error") + ". You can retry using the Credit Ref button.", "Referral Credit Failed");
                 }
             }
 
@@ -4585,7 +4594,7 @@ async function processVipApproval(newStatus) {
                 type: "vip"
             });
 
-            showAdminToast(`✅ 6-Month VIP Approved (${memberCount}M, B2B ₹${vipB2bCost})!`, "success");
+            showAdminToast(`✅ 6-Month VIP Approved (${memberCount}M, B2B ₹${vipB2bCost})${vipRefMsg}!`, "success");
         } else {
             const unlockedMembers = (Array.isArray(pData.saved_members) ? pData.saved_members : []).map(m => ({
                 ...m,
@@ -10267,3 +10276,26 @@ function applyAdminFullBookingProfilePayload(order, payload) {
     }
     return null;
 }
+
+
+// VIP6: One-click manual retry for uncredited Active VIP Referral bonus (₹100 + ₹100 + Wallet History)
+window.retryVipReferralCredit = async function (targetUid) {
+    if (!targetUid) return;
+    try {
+        const res = await bhavyaCallWalletOps({
+            action: "credit_vip_referral",
+            targetUid: String(targetUid).trim(),
+            selfBonus: VIP_REFERRAL_SELF_REWARD,
+            referrerBonus: VIP_REFERRAL_REFERRER_REWARD
+        });
+        if (res && res.credited) {
+            showAdminToast(`✅ Credited +₹${res.selfCredited || 0} (Member) & +₹${res.referrerCredited || 0} (Referrer) to wallets & history!`, "success");
+        } else if (res && res.alreadyCredited) {
+            showAdminToast("Referral bonus was already credited earlier.", "info");
+        } else {
+            showMsg("Could not credit referral bonus: " + ((res && res.reason) || "Unknown reason"), "Referral Check");
+        }
+    } catch (err) {
+        showMsg("Referral credit failed: " + (err && err.message ? err.message : "Error"), "Error");
+    }
+};
