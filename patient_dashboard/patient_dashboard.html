@@ -1641,6 +1641,9 @@
                     <a href="../referral/share.html" style="background:#0056b3; color:#ffffff; padding:8px 14px; border-radius:9px; font-weight:800; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; box-shadow:0 3px 8px rgba(0,86,179,0.25);">
                         <i class="fas fa-external-link-alt"></i> Open QR Poster
                     </a>
+                    <button type="button" onclick="openDashJoinedMembersModal()" style="background:#ffffff; color:#1e3a8a; border:1.5px solid #93c5fd; padding:6px 12px; border-radius:9px; font-weight:800; font-size:11.5px; cursor:pointer; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">
+                        <i class="fas fa-users"></i> My Joined Members
+                    </button>
                 </div>
                 <span id="refCodeDisplay" style="display:none;">-</span>
             </div>
@@ -1757,11 +1760,11 @@
                     <div style="flex:1; min-width:210px;">
                         <strong style="color: #065f46; font-size: 15px; display: block; margin-bottom: 2px;">💰 Partner &amp; Referral Withdrawal (Approved)</strong>
                         <ul style="margin:6px 0 5px; padding-left:16px; color:#065f46; font-size:11.5px; line-height:1.5; font-weight:600;">
-                        <li>Earn <b>10%</b> on 1st eligible booking &amp; <b>5%</b> on every repeat booking via your QR Poster / Invite Link.</li>
-                        <li>Withdraw verified referral earnings (<b>Min ₹500</b>) directly to your UPI ID, or use for test discounts.</li>
-                        <li>One-time KYC / Admin approval unlocks direct UPI withdrawals &amp; detailed wallet split.</li>
+                        <li>Earn <b>10%</b> on 1st eligible lab booking, <b>5%</b> on repeat bookings &amp; <b>5%</b> on paid VIP Memberships (valid <b>1 year</b> per joined member).</li>
+                        <li>Approved Partners unlock a special <b>₹200 Welcome Bonus</b> for new patients who join via their QR Poster (vs. ₹100 standard).</li>
+                        <li>Withdraw verified referral earnings (<b>Min ₹500</b>) directly to your UPI ID after one-time KYC / Admin approval.</li>
                     </ul>
-                    <span style="display:block; font-size:10.5px; color:#047857; font-style:italic; font-weight:700;">*Terms &amp; Conditions apply.</span>
+                    <span style="display:block; font-size:10.5px; color:#047857; font-style:italic; font-weight:700;">*Terms &amp; Conditions apply (1-year commission validity; 0% on Health Camp &amp; ₹0 VIP free packages).</span>
                     </div>
                     <a href="../withdraw.html" class="withdraw-promo-btn" style="align-self:center;">
                         <i class="fas fa-university"></i> Withdraw to UPI
@@ -1771,14 +1774,24 @@
                 <div id="bhvWalletTermsBox" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:14px; padding:14px 16px; margin:14px 0; font-size:12.5px; color:#334155; line-height:1.6;">
                 <div style="font-weight:800; color:#0f172a; margin-bottom:7px; font-size:13.5px;"><i class="fas fa-shield-alt" style="color:#0284c7;"></i> Referral Commission, Wallet &amp; Withdrawal Terms</div>
                 <ul style="margin:0; padding-left:18px;">
-                    <li><b>10% First &amp; 5% Repeat Commission:</b> Earn <b>10%</b> on the first eligible (<code>PAID + Completed</code>) booking of every new patient who joins via your QR Poster or Invite Link, and <b>5%</b> on all their subsequent eligible bookings.</li>
-                    <li><b>First-Touch Permanent Lock:</b> Once a new patient logs in via your QR Poster or Invite Link, they remain permanently linked to your account — even if they log out and log back in later.</li>
+                    <li><b>Lab Test Commission (10% First / 5% Repeat):</b> Earn <b>10%</b> on the first eligible (<code>PAID + Completed</code>) lab test booking of every new patient who joins via your QR Poster or Invite Link, and <b>5%</b> on their subsequent eligible bookings.</li>
+                    <li><b>VIP Membership Commission (5%):</b> Earn <b>5%</b> on the total paid amount of any non-camp <code>PAID + Active</code> VIP Membership (regardless of how many family members are included). Complimentary ₹0 VIP free packages earn 0%.</li>
+                    <li><b>1-Year Commission Validity:</b> Referral commissions (Lab Tests &amp; VIP Membership) remain active for <b>1 year (365 days)</b> from the date a referred patient joins via your QR Poster or Invite Link.</li>
+                    <li><b>First-Touch Permanent Lock &amp; Special ₹200 Bonus:</b> Once a new patient logs in via your QR/Link, they stay linked to you even after logout. New patients joining via an <b>Admin Withdrawal-Approved Partner</b> receive a special <b>₹200 Welcome Bonus</b> (Booking-Only), vs. ₹100 for standard invites.</li>
                     <li><b>Health Camp &amp; Non-Eligible Tests (0%):</b> Strictly <b>0% commission</b> applies on Health Camp bookings, VIP Free packages, and non-eligible tests. If a referred user's first order is a Camp or non-eligible test, your <b>10% first-booking reward stays preserved</b> for their first eligible paid test booking.</li>
-                    <li><b>Net Paid &amp; Margin Protection:</b> Commission is calculated on the net paid amount of eligible tests only (excluding discounts and home collection fees, subject to margin safety cap).</li>
-                    <li><b>Withdrawable vs. Booking-Only Balance:</b> Only verified QR/Link referral earnings go into your <b>Withdrawable Balance</b>. The <b>₹100 Welcome Bonus</b> and any Admin-added wallet credits are strictly <b>Non-Withdrawable (Booking-Only)</b>.</li>
-                    <li><b>Minimum Withdrawal ₹500:</b> Direct UPI withdrawal is available exclusively to Admin-approved accounts (Minimum <b>₹500</b>). When using wallet balance on test bookings, Non-Withdrawable balance is deducted first (daily limits: Basic ₹50/day, VIP ₹100/day).</li>
+                    <li><b>Withdrawable vs. Booking-Only Balance &amp; Min ₹500 Payout:</b> Only verified QR/Link referral earnings go into your <b>Withdrawable Balance</b>. Welcome Bonus and Admin-added credits are strictly <b>Non-Withdrawable (Booking-Only)</b>. Direct UPI withdrawal requires Admin approval (Min <b>₹500</b>); any UPI/KYC profile edit requires Admin approval.</li>
                 </ul>
             </div>
+            </div>
+
+            <div class="data-box" style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:#eff6ff; border-color:#bfdbfe; padding:13px 16px;">
+                <div>
+                    <div style="font-size:14px; font-weight:900; color:#1e3a8a;"><i class="fas fa-users" style="color:#0056b3;"></i> My Joined Members (QR / Invite)</div>
+                    <div style="font-size:11.5px; color:#334155; font-weight:600;">View members who joined via your QR Poster or Invite Link &amp; their 1-year commission status.</div>
+                </div>
+                <button type="button" onclick="openDashJoinedMembersModal()" style="background:#0056b3; color:#fff; border:none; padding:9px 14px; border-radius:10px; font-weight:800; font-size:12.5px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap;">
+                    <i class="fas fa-user-friends"></i> View Joined Members
+                </button>
             </div>
 
             <!-- ALWAYS VISIBLE: Wallet Transaction History -->
@@ -1794,11 +1807,11 @@
                 <div style="flex:1; min-width:210px;">
                     <strong style="color: #065f46; font-size: 15px; display: block; margin-bottom: 2px;">💰 Partner &amp; Referral Withdrawal</strong>
                     <ul style="margin:6px 0 5px; padding-left:16px; color:#065f46; font-size:11.5px; line-height:1.5; font-weight:600;">
-                        <li>Earn <b>10%</b> on 1st eligible booking &amp; <b>5%</b> on every repeat booking via your QR Poster / Invite Link.</li>
-                        <li>Withdraw verified referral earnings (<b>Min ₹500</b>) directly to your UPI ID, or use for test discounts.</li>
-                        <li>One-time KYC / Admin approval unlocks direct UPI withdrawals &amp; detailed wallet split.</li>
+                        <li>Earn <b>10%</b> on 1st eligible lab booking, <b>5%</b> on repeat bookings &amp; <b>5%</b> on paid VIP Memberships (valid <b>1 year</b> per joined member).</li>
+                        <li>Approved Partners unlock a special <b>₹200 Welcome Bonus</b> for new patients who join via their QR Poster (vs. ₹100 standard).</li>
+                        <li>Withdraw verified referral earnings (<b>Min ₹500</b>) directly to your UPI ID after one-time KYC / Admin approval.</li>
                     </ul>
-                    <span style="display:block; font-size:10.5px; color:#047857; font-style:italic; font-weight:700;">*Terms &amp; Conditions apply.</span>
+                    <span style="display:block; font-size:10.5px; color:#047857; font-style:italic; font-weight:700;">*Terms &amp; Conditions apply (1-year commission validity; 0% on Health Camp &amp; ₹0 VIP free packages).</span>
                 </div>
                 <a href="../withdraw.html" class="withdraw-promo-btn" style="align-self:center;">
                     <i class="fas fa-university"></i> Setup KYC / Apply
@@ -2364,7 +2377,7 @@
     <script src="../custom-alert.js"></script>
     <script src="../bhavya-utils.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-    <script src="patient_dashboard.js?v=p2qr2"></script>
+    <script src="patient_dashboard.js?v=p3qr1"></script>
 
     <!-- DASHBOARD MENU SYNC, DOB/DIRECT AGE (YRS/MOS/DAYS) & BELL HELPERS -->
     <script>
@@ -2598,5 +2611,22 @@
         });
     </script>
     <script src="../bhavya-browser.js?v=6c"></script>
+
+    <!-- MY JOINED MEMBERS MODAL -->
+    <div id="dashJoinedMembersModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.62); z-index:99999; align-items:center; justify-content:center; padding:16px;">
+        <div style="background:#ffffff; width:100%; max-width:520px; max-height:84vh; border-radius:18px; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 20px 50px rgba(0,0,0,0.3);">
+            <div style="background:linear-gradient(135deg,#0f172a,#1e3a8a); color:#fff; padding:15px 18px; display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                    <div style="font-size:16px; font-weight:900;"><i class="fas fa-users"></i> My Joined Members</div>
+                    <div style="font-size:11.5px; opacity:0.88;">1-Year (365-Day) Referral Commission Validity</div>
+                </div>
+                <button type="button" onclick="document.getElementById('dashJoinedMembersModal').style.display='none'" style="background:rgba(255,255,255,0.18); color:#fff; border:none; width:32px; height:32px; border-radius:50%; font-size:16px; cursor:pointer; font-weight:800;">&times;</button>
+            </div>
+            <div id="dashJoinedMembersBody" style="padding:14px 16px; overflow-y:auto; flex:1; font-size:13px; color:#334155;">
+                Loading your joined members...
+            </div>
+        </div>
+    </div>
+
 </body>
 </html>

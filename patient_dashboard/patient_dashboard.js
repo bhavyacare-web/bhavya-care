@@ -5810,3 +5810,170 @@ window.addEventListener("pageshow", () => { if (typeof updateGlobalCartBadge ===
         });
     }
 })();
+
+
+// =======================================================
+// DASHBOARD MINI LIVE QR CODE RENDERER (FIXED + AUTO-RETRY) & JOINED MEMBERS
+// =======================================================
+(function () {
+    let fetchInFlight = false;
+    let lastRenderedCode = "";
+    const WALLET_OPS_ENDPOINT = "https://asia-south1-bhavya-care.cloudfunctions.net/walletOps";
+
+    function drawMiniQr(code, retryCount) {
+        const clean = String(code || "").trim().toUpperCase();
+        if (!clean) return;
+        const lbl = document.getElementById("dashMiniQrCodeLbl");
+        if (lbl) lbl.innerText = clean;
+        if (clean === lastRenderedCode) return;
+
+        const canvas = document.getElementById("dashMiniQrCanvas");
+        const fb = document.getElementById("dashMiniQrFallback");
+        if (!canvas) return;
+
+        if (typeof window.qrcode !== "function") {
+            if ((retryCount || 0) < 4) {
+                setTimeout(() => drawMiniQr(clean, (retryCount || 0) + 1), 600);
+            } else if (fb) {
+                fb.innerText = "Open QR";
+            }
+            return;
+        }
+        try {
+            const url = "https://bhavyadiagnostics.com/r/?c=" + encodeURIComponent(clean);
+            const qr = window.qrcode(0, "M");
+            qr.addData(url);
+            qr.make();
+            const count = qr.getModuleCount();
+            const size = canvas.width;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, size, size);
+            const cell = size / count;
+            ctx.fillStyle = "#0f172a";
+            for (let r = 0; r < count; r++) {
+                for (let c = 0; c < count; c++) {
+                    if (qr.isDark(r, c)) {
+                        ctx.fillRect(Math.floor(c * cell), Math.floor(r * cell), Math.ceil(cell), Math.ceil(cell));
+                    }
+                }
+            }
+            if (fb) fb.style.display = "none";
+            lastRenderedCode = clean;
+        } catch (e) {
+            if (fb) fb.innerText = "Open QR";
+        }
+    }
+
+    window.__bhvRenderDashMiniQr = async function (user, patient) {
+        const existing = String((patient && patient.qr_referral_code) || "").trim().toUpperCase();
+        if (/^[A-Z0-9_-]{3,24}$/.test(existing)) {
+            drawMiniQr(existing, 0);
+            return;
+        }
+        if (!user || fetchInFlight) return;
+        fetchInFlight = true;
+        try {
+            const token = await user.getIdToken();
+            const res = await fetch(WALLET_OPS_ENDPOINT, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+                body: JSON.stringify({ action: "get_or_create_referral_code" }),
+                cache: "no-store"
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data && data.ok && data.code) {
+                drawMiniQr(data.code, 0);
+            } else {
+                const lbl = document.getElementById("dashMiniQrCodeLbl");
+                const fb = document.getElementById("dashMiniQrFallback");
+                if (lbl && lbl.innerText === "Loading...") lbl.innerText = "Tap Open Poster";
+                if (fb) fb.innerText = "Open QR";
+            }
+        } catch (e) {
+            const lbl = document.getElementById("dashMiniQrCodeLbl");
+            const fb = document.getElementById("dashMiniQrFallback");
+            if (lbl && lbl.innerText === "Loading...") lbl.innerText = "Tap Open Poster";
+            if (fb) fb.innerText = "Open QR";
+        } finally {
+            fetchInFlight = false;
+        }
+    };
+
+    window.openDashJoinedMembersModal = async function () {
+        const modal = document.getElementById("dashJoinedMembersModal");
+        const body = document.getElementById("dashJoinedMembersBody");
+        if (!modal || !body) return;
+        modal.style.display = "flex";
+        body.innerHTML = '<div style="text-align:center; padding:26px; color:#64748b; font-weight:700;">Loading your joined members...</div>';
+
+        const user = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
+        if (!user) {
+            body.innerHTML = '<div style="color:#b91c1c; font-weight:700; text-align:center; padding:20px;">Please login first.</div>';
+            return;
+        }
+        try {
+            const token = await user.getIdToken();
+            const res = await fetch(WALLET_OPS_ENDPOINT, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+                body: JSON.stringify({ action: "get_joined_members" }),
+                cache: "no-store"
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) throw new Error(data.message || data.error || "Could not load joined members.");
+
+            const list = Array.isArray(data.members) ? data.members : [];
+            if (list.length === 0) {
+                body.innerHTML = `<div style="text-align:center; padding:26px 14px;">
+                    <div style="font-size:34px; color:#94a3b8; margin-bottom:8px;"><i class="fas fa-user-friends"></i></div>
+                    <div style="font-weight:800; color:#0f172a; margin-bottom:5px;">No Joined Members Yet</div>
+                    <div style="font-size:12.5px; color:#64748b; margin-bottom:14px;">Share your QR Poster Card or Invite Link. Every new patient who joins via your link will appear here.</div>
+                    <a href="../referral/share.html" style="display:inline-flex; align-items:center; gap:6px; background:#0056b3; color:#fff; padding:9px 16px; border-radius:10px; text-decoration:none; font-weight:800; font-size:12.5px;"><i class="fas fa-qrcode"></i> Open QR Poster</a>
+                </div>`;
+                return;
+            }
+
+            const fmt = (ms) => ms ? new Date(ms).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "-";
+            const esc = (s) => String(s || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+            const rows = list.map((m) => {
+                const statusBadge = m.isActiveWindow
+                    ? `<span style="background:#dcfce7; color:#166534; padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:800;">Active • ${m.daysLeft}d left</span>`
+                    : `<span style="background:#f1f5f9; color:#64748b; padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:800;">1-Yr Expired</span>`;
+                return `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border:1px solid #e2e8f0; border-radius:12px; margin-bottom:8px; background:#f8fafc;">
+                    <div>
+                        <div style="font-weight:800; color:#0f172a; font-size:13.5px;">${esc(m.name)}</div>
+                        <div style="font-size:11.5px; color:#64748b; margin-top:2px;">Joined: ${fmt(m.joinedAtMs)} &bull; Eligible Orders: <b>${m.ordersCount}</b></div>
+                        <div style="margin-top:4px;">${statusBadge}</div>
+                    </div>
+                    <div style="text-align:right;">
+                        <div style="font-size:15px; font-weight:900; color:#059669;">₹${Number(m.earnedInr || 0).toLocaleString("en-IN")}</div>
+                        <div style="font-size:10.5px; color:#64748b; font-weight:700;">Earned</div>
+                    </div>
+                </div>`;
+            }).join("");
+
+            body.innerHTML = `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+                <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:9px 11px;">
+                    <div style="font-size:10.5px; color:#1e40af; font-weight:800;">TOTAL JOINED</div>
+                    <div style="font-size:19px; font-weight:900; color:#0f172a;">${list.length}</div>
+                </div>
+                <div style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:10px; padding:9px 11px;">
+                    <div style="font-size:10.5px; color:#065f46; font-weight:800;">TOTAL COMMISSION</div>
+                    <div style="font-size:19px; font-weight:900; color:#059669;">₹${Number(data.totalEarned || 0).toLocaleString("en-IN")}</div>
+                </div>
+            </div>` + rows;
+        } catch (err) {
+            body.innerHTML = `<div style="color:#b91c1c; font-weight:700; text-align:center; padding:20px;">${err.message || "Error loading joined members."}</div>`;
+        }
+    };
+
+    // Safety trigger if auth is already ready right after script loads
+    if (typeof firebase !== "undefined" && firebase.auth) {
+        firebase.auth().onAuthStateChanged((u) => {
+            if (u) setTimeout(() => {
+                if (!lastRenderedCode) window.__bhvRenderDashMiniQr(u, window.__bhvDashPatientDoc || {});
+            }, 1200);
+        });
+    }
+})();
