@@ -1965,6 +1965,43 @@ function fetchBookingData() {
         const viewParam = urlParams.get("view");
         const chipParam = String(urlParams.get("chip") || "").toLowerCase().trim();
 
+
+        const addParam = String(urlParams.get("add") || "").trim().toUpperCase();
+        const goParam = String(urlParams.get("go") || "").trim().toLowerCase();
+        if (addParam && !window.__bhvAutoAddedFromHome) {
+            window.__bhvAutoAddedFromHome = true;
+            try {
+                const already = Array.isArray(cart) && cart.some(c => String(c && c.service_id || "").trim().toUpperCase() === addParam);
+                const liveSvc = (typeof findCatalogServiceById === "function") ? findCatalogServiceById(addParam) : null;
+                if (!already && liveSvc && Array.isArray(cart)) {
+                    
+                    const nowInCart = cart.some(c => String(c && c.service_id || "").trim().toUpperCase() === addParam);
+                    if (!nowInCart) {
+                        const isVip = String(typeof userPlanStatus !== "undefined" ? userPlanStatus : "").toLowerCase().trim() === "vip";
+                        const basicP = Number(liveSvc.basic_price || liveSvc.price || 0);
+                        const vipP = Number(liveSvc.vip_price || basicP);
+                        const unitP = (isVip && vipP > 0) ? vipP : basicP;
+                        cart.push({
+                            service_id: liveSvc.service_id,
+                            service_name: liveSvc.service_name || addParam,
+                            service_type: liveSvc.service_type || "profile",
+                            price: unitP,
+                            basic_price: basicP,
+                            vip_price: vipP,
+                            qty: 1,
+                            line_total: unitP,
+                            lab_cost: Number(liveSvc.lab_cost || 0)
+                        });
+                        if (typeof saveCartState === "function") saveCartState();
+                        if (typeof updateCartUI === "function") updateCartUI();
+                    }
+                }
+            } catch (e) {
+                console.warn("starter_auto_add_warn:", e);
+            }
+            
+        }
+
         if (viewParam === "cart") {
             toggleView("cart");
         } else if (chipParam) {
@@ -7121,7 +7158,7 @@ calculateFinalBill = function () {
         if (window.__bhvWizardInitLock) return;
 
         const sp = new URLSearchParams(window.location.search || "");
-        if (sp.get("vip_claim") || sp.get("chip") || sp.get("search")) {
+        if (sp.get("vip_claim") || sp.get("chip") || sp.get("search") || sp.get("add") || sp.get("view") === "cart") {
             restored = true;
             return;
         }
