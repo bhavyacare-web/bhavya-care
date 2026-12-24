@@ -1637,7 +1637,7 @@ function buildBookingRowHtml(b, isCampView = false) {
         : "";
 
     const vipWarnHtml = isUnapprovedVipBooking(b)
-        ? `<div class="vip-unapproved-warn"><i class="fas fa-exclamation-triangle"></i> Warning: Booked at VIP rates without VIP Approval (VIP Pending).</div>`
+        ? `<div class="vip-unapproved-warn" ${canCollectSample && b.uid ? `onclick="openStaffVipCollectModal('${escapeHtml(b.uid)}', '${escapeHtml(b.docId)}')" style="cursor:pointer;" title="Tap to collect VIP payment"` : ""}><i class="fas fa-exclamation-triangle"></i> VIP Pending — Booked at VIP rates${canCollectSample && b.uid ? ` <span style="text-decoration:underline;font-weight:900;margin-left:4px;">(Tap: VIP Pay Due)</span>` : ""}.</div>`
         : "";
 
     const otherPatientTag = b.booked_for_other
@@ -1661,6 +1661,9 @@ function buildBookingRowHtml(b, isCampView = false) {
     }
     if (canCollectSample && isConfirmed) {
         actionBtns.push(`<button class="btn-act btn-sky" onclick="openSampleCollectModal('${escapeHtml(b.docId)}')"><i class="fas fa-vial"></i> 2. Sample Collected</button>`);
+    }
+    if (canCollectSample && isUnapprovedVipBooking(b) && b.uid) {
+        actionBtns.push(`<button class="btn-act" style="background:#d97706;color:#fff;border:none;" onclick="openStaffVipCollectModal('${escapeHtml(b.uid)}', '${escapeHtml(b.docId)}')"><i class="fas fa-crown"></i> VIP Pay Due</button>`);
     }
     if (canCollectSample && !isCancelled) {
         const hasCh = !!allClinicalNotes[b.docId];
@@ -11010,4 +11013,270 @@ function bhvVipPayBadge(v) {
         return `<span style="display:inline-block;margin:3px 0;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:800;background:#dcfce7;color:#166534;border:1px solid #86efac;">PAID</span>`;
     }
     return `<span style="display:inline-block;margin:3px 0;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:800;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;">DUE</span>`;
+}
+
+// =======================================================
+// COLLECTOR / ADMIN VIP PAY DUE MODAL (NOTE + CASH/UPI + CASHFREE ONLINE PAY)
+// =======================================================
+let bhvStaffVipCtx = { uid: "", orderId: "", amount: 0, patientName: "" };
+let bhvStaffVipBusy = false;
+
+async function openStaffVipCollectModal(targetUid, orderId) {
+    if (!canManageSampleCollection()) {
+        return showMsg("You do not have permission to collect VIP payments.", "Access Denied");
+    }
+    const uid = String(targetUid || "").trim();
+    if (!uid) return showMsg("Patient UID not found for this booking.", "Error");
+
+    bhvStaffVipCtx = { uid, orderId: String(orderId || ""), amount: 0, patientName: "" };
+
+    let ov = document.getElementById("bhvStaffVipCollectOverlay");
+    if (ov) ov.remove();
+    ov = document.createElement("div");
+    ov.id = "bhvStaffVipCollectOverlay";
+    ov.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.68);z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px;";
+    ov.innerHTML = `
+        <div style="background:#ffffff;width:100%;max-width:460px;max-height:90vh;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 55px rgba(0,0,0,0.32);">
+            <div style="background:linear-gradient(135deg,#b45309,#d97706);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;">
+                <div>
+                    <div style="font-size:15.5px;font-weight:900;"><i class="fas fa-crown"></i> VIP Membership — Pay Due</div>
+                    <div style="font-size:11.5px;opacity:0.92;">Collect VIP Fee (Cash / UPI / Cashfree Online)</div>
+                </div>
+                <button type="button" onclick="document.getElementById('bhvStaffVipCollectOverlay')?.remove()" style="background:rgba(255,255,255,0.22);color:#fff;border:none;width:30px;height:30px;border-radius:50%;font-size:16px;cursor:pointer;font-weight:800;">&times;</button>
+            </div>
+            <div id="bhvStaffVipModalBody" style="padding:15px 16px;overflow-y:auto;font-size:13px;color:#1e293b;">
+                <div style="text-align:center;padding:24px;color:#64748b;font-weight:700;">Loading VIP details from server...</div>
+            </div>
+        </div>`;
+    document.body.appendChild(ov);
+
+    try {
+        const info = await bhavyaCallWalletOps({ action: "staff_get_pending_vip", targetUid: uid, orderId: bhvStaffVipCtx.orderId });
+        const body = document.getElementById("bhvStaffVipModalBody");
+        if (!body) return;
+
+        if (!info || !info.ok || !info.found) {
+            body.innerHTML = `<div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:12px;border-radius:10px;font-weight:700;">No pending VIP membership application was found for this patient.</div>`;
+            return;
+        }
+
+        bhvStaffVipCtx.amount = Number(info.amountPaid || 0);
+        bhvStaffVipCtx.patientName = String(info.patientName || "Patient");
+
+        const st = String(info.status || "").toLowerCase();
+        const paySt = String(info.paymentStatus || "DUE").toUpperCase();
+        const membersTxt = Array.isArray(info.members) && info.members.length ? info.members.join(", ") : bhvStaffVipCtx.patientName;
+
+        if (st === "active" && paySt === "PAID") {
+            body.innerHTML = `
+                <div style="background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;padding:14px;border-radius:12px;font-weight:700;line-height:1.5;">
+                    <div style="font-size:15px;font-weight:900;margin-bottom:4px;"><i class="fas fa-check-circle"></i> VIP Already PAID &amp; ACTIVE!</div>
+                    <div>Patient: <b>${escapeHtml(bhvStaffVipCtx.patientName)}</b> (${info.memberCount}M)</div>
+                    <div>Amount Paid: <b>₹${bhvStaffVipCtx.amount.toLocaleString("en-IN")}</b></div>
+                    ${info.collectedBy ? `<div>Collected / Approved By: <b>${escapeHtml(info.collectedBy)}</b></div>` : ""}
+                </div>`;
+            return;
+        }
+
+        const lockWarn = info.paymentLock
+            ? `<div style="background:#fef3c7;border:1px solid #fcd34d;color:#92400e;padding:9px 11px;border-radius:10px;font-size:12px;font-weight:700;margin-bottom:10px;"><i class="fas fa-clock"></i> An online Cashfree payment session is open. Click <b>Check Online Pay Status</b> first before collecting Cash/UPI.</div>`
+            : "";
+
+        body.innerHTML = `
+            <div style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;padding:10px 12px;border-radius:10px;font-size:12px;font-weight:700;line-height:1.45;margin-bottom:12px;">
+                <i class="fas fa-exclamation-triangle"></i> <b>Note:</b> This patient booked at <b>VIP Member Rates</b> while their VIP Membership request is pending. Collect the VIP fee below to mark <b>PAID</b> &amp; activate 6-Month VIP immediately.
+            </div>
+            ${lockWarn}
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:11px 13px;margin-bottom:13px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;">
+                    <div style="font-weight:900;font-size:14.5px;color:#0f172a;">${escapeHtml(bhvStaffVipCtx.patientName)} <span style="font-size:11px;background:#e0f2fe;color:#0369a1;padding:2px 7px;border-radius:999px;">${info.memberCount}M</span></div>
+                    <div style="font-size:18px;font-weight:900;color:#dc2626;">₹${bhvStaffVipCtx.amount.toLocaleString("en-IN")} <span style="font-size:10.5px;background:#fee2e2;color:#991b1b;padding:2px 6px;border-radius:6px;">DUE</span></div>
+                </div>
+                <div style="font-size:12px;color:#475569;"><b>Members:</b> ${escapeHtml(membersTxt)}</div>
+                <div style="font-size:11.5px;color:#64748b;margin-top:3px;">Selected Mode: <b>${escapeHtml(info.paymentModeLabel || "Pay at Center / Collection")}</b></div>
+            </div>
+
+            <!-- 1. ONLINE PAY (CASHFREE) -->
+            <div style="background:#f0fdfa;border:1.5px solid #99f6e4;border-radius:12px;padding:12px;margin-bottom:12px;">
+                <div style="font-size:12.5px;font-weight:900;color:#0f766e;margin-bottom:8px;"><i class="fas fa-qrcode"></i> Option 1: Online Payment (Cashfree UPI QR / Card)</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" id="btnStaffVipOnlinePay" onclick="bhvStartStaffVipOnlinePay()" style="flex:1.5;background:linear-gradient(135deg,#0f766e,#0d9488);color:#fff;border:none;padding:10px 12px;border-radius:10px;font-weight:800;font-size:12.5px;cursor:pointer;">
+                        <i class="fas fa-credit-card"></i> Online Pay Now (Cashfree)
+                    </button>
+                    <button type="button" onclick="bhvCheckStaffVipOnlineStatus()" style="flex:1;background:#ffffff;color:#0f766e;border:1.5px solid #5eead4;padding:10px 10px;border-radius:10px;font-weight:800;font-size:12px;cursor:pointer;">
+                        <i class="fas fa-sync-alt"></i> Check Status
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. CASH / DIRECT UPI RECEIVED -->
+            <div style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:12px;padding:12px;">
+                <div style="font-size:12.5px;font-weight:900;color:#0f172a;margin-bottom:8px;"><i class="fas fa-hand-holding-usd"></i> Option 2: Cash / Direct UPI Collected</div>
+                <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:4px;">Payment Mode</label>
+                <select id="bhvStaffVipMethod" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:9px;font-size:13px;font-weight:700;margin-bottom:8px;background:#fff;">
+                    <option value="Cash">Cash Received (Home / Center)</option>
+                    <option value="UPI">UPI Received (Official QR)</option>
+                </select>
+                <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:4px;">Collection Note / UTR (Optional)</label>
+                <input type="text" id="bhvStaffVipNote" placeholder="e.g. Cash collected at doorstep / UPI ref" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:9px;font-size:12.5px;margin-bottom:10px;box-sizing:border-box;">
+                <button type="button" id="btnStaffVipManualPay" onclick="bhvSubmitStaffVipManualPay()" style="width:100%;background:linear-gradient(135deg,#059669,#047857);color:#fff;border:none;padding:11px;border-radius:10px;font-weight:800;font-size:13px;cursor:pointer;">
+                    <i class="fas fa-check-circle"></i> Mark VIP Paid &amp; Activate (6 Months)
+                </button>
+            </div>
+        `;
+    } catch (err) {
+        const body = document.getElementById("bhvStaffVipModalBody");
+        if (body) body.innerHTML = `<div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:12px;border-radius:10px;font-weight:700;">Error: ${escapeHtml(err.message || "Could not load VIP details.")}</div>`;
+    }
+}
+
+async function bhvSubmitStaffVipManualPay() {
+    if (bhvStaffVipBusy || !bhvStaffVipCtx.uid) return;
+    const method = document.getElementById("bhvStaffVipMethod")?.value || "Cash";
+    const note = String(document.getElementById("bhvStaffVipNote")?.value || "").trim();
+    const okGo = confirm(
+        `Confirm VIP Membership Payment?\n\nPatient: ${bhvStaffVipCtx.patientName}\nVIP Amount: ₹${bhvStaffVipCtx.amount.toLocaleString("en-IN")}\nMode: ${method}\n\nVIP will turn PAID & ACTIVE (6 Months) immediately.`
+    );
+    if (!okGo) return;
+
+    const btn = document.getElementById("btnStaffVipManualPay");
+    bhvStaffVipBusy = true;
+    if (btn) { btn.disabled = true; btn.innerText = "Activating VIP..."; }
+    try {
+        const res = await bhavyaCallWalletOps({
+            action: "staff_collect_vip_payment",
+            targetUid: bhvStaffVipCtx.uid,
+            orderId: bhvStaffVipCtx.orderId,
+            method,
+            note,
+            staffName: (currentStaff && (currentStaff.name || currentStaff.email)) || "Staff"
+        });
+        if (!res || !res.ok) throw new Error(res?.message || res?.error || "Could not complete VIP payment.");
+
+        let msg = `VIP PAID (${method}) & Activated (6M)!`;
+        if (res.commissionCredited && Number(res.commissionAmount || 0) > 0) {
+            msg += ` | 5% Commission ₹${res.commissionAmount} credited!`;
+        }
+        showAdminToast(msg, "success");
+
+        if (typeof queuePushNotification === "function") {
+            queuePushNotification({
+                uid: bhvStaffVipCtx.uid,
+                mobile: res.patientMobile || "",
+                title: "👑 Bhavya VIP Membership Activated!",
+                body: `Your 6-Month VIP Membership (₹${res.amountPaid}) is now PAID & ACTIVE.`,
+                url: "/patient_dashboard/patient_dashboard.html",
+                type: "vip"
+            });
+            if (res.commissionCredited && res.referrerUid && Number(res.commissionAmount || 0) > 0) {
+                const refPat = Array.isArray(allPatients) ? allPatients.find(p => p.uid === res.referrerUid) : null;
+                queuePushNotification({
+                    uid: res.referrerUid,
+                    mobile: (refPat && (refPat.mobile || refPat.mobile_number)) || "",
+                    title: `₹${res.commissionAmount} VIP Referral Commission Credited!`,
+                    body: "You earned 5% commission on a paid VIP Membership. Added to your Withdrawable Wallet.",
+                    url: "/referral/share.html",
+                    type: "wallet"
+                });
+            }
+        }
+        document.getElementById("bhvStaffVipCollectOverlay")?.remove();
+    } catch (err) {
+        showMsg(err.message || "VIP collection failed.", "VIP Payment Error");
+    } finally {
+        bhvStaffVipBusy = false;
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-check-circle"></i> Mark VIP Paid &amp; Activate (6 Months)'; }
+    }
+}
+
+async function bhvStartStaffVipOnlinePay() {
+    if (bhvStaffVipBusy || !bhvStaffVipCtx.uid) return;
+    if (typeof v8m12StaffApi !== "function" || typeof v8m12EnsureCashfreeSdk !== "function") {
+        return showMsg("Cashfree Staff Pay module is not loaded on this page.", "Unavailable");
+    }
+    const btn = document.getElementById("btnStaffVipOnlinePay");
+    bhvStaffVipBusy = true;
+    if (btn) { btn.disabled = true; btn.innerText = "Verifying..."; }
+    try {
+        let rev = await v8m12StaffApi("/staff-pay-review", { kind: "vip_new", uid: bhvStaffVipCtx.uid });
+        if (rev.state === "WAIT") {
+            rev = await v8m12StaffApi("/staff-pay-review", { kind: "vip_new", uid: bhvStaffVipCtx.uid });
+        }
+        if (rev.state === "PAID") {
+            showAdminToast("VIP Membership is already PAID & ACTIVE!", "success");
+            document.getElementById("bhvStaffVipCollectOverlay")?.remove();
+            return;
+        }
+        if (rev.state === "PENDING") {
+            return await showMsg("Online payment is pending bank/UPI confirmation. Do NOT collect cash — click Check Status after 1 minute.", "Payment Pending");
+        }
+        if (rev.state !== "READY" || !Number(rev.amount)) {
+            throw new Error("Server status: " + (rev.state || "HOLD"));
+        }
+
+        const okGo = confirm(
+            `Open Cashfree Online Payment for VIP?\n\nPatient: ${bhvStaffVipCtx.patientName}\nVerified VIP Amount: ₹${Number(rev.amount).toLocaleString("en-IN")}\n\nOnce paid, VIP will turn PAID & ACTIVE automatically.`
+        );
+        if (!okGo) return;
+
+        const CashfreeFn = await v8m12EnsureCashfreeSdk();
+        const started = await v8m12StaffApi("/staff-pay-start", { kind: "vip_new", uid: bhvStaffVipCtx.uid, expected: Number(rev.amount) });
+        if (started.state === "PAID") {
+            showAdminToast("VIP Membership is already PAID & ACTIVE!", "success");
+            document.getElementById("bhvStaffVipCollectOverlay")?.remove();
+            return;
+        }
+        if (started.state !== "ACTIVE" || !started.session) {
+            throw new Error("Could not start Cashfree session (" + (started.state || "HOLD") + ").");
+        }
+
+        const cf = CashfreeFn({ mode: "production" });
+        await cf.checkout({ paymentSessionId: started.session, redirectTarget: "_modal" });
+
+        showAdminToast("Checking live VIP payment confirmation...", "info");
+        let lastState = "WAIT";
+        for (let i = 0; i < 6; i++) {
+            const st = await v8m12StaffApi("/staff-pay-status", { kind: "vip_new", uid: bhvStaffVipCtx.uid });
+            lastState = st.state || "HOLD";
+            if (lastState === "PAID") {
+                showAdminToast("✅ VIP Online Payment Verified, Activated & Commission Triggered!", "success");
+                await showMsg(`VIP Online Payment Confirmed!\n\nPatient: ${bhvStaffVipCtx.patientName}\nAmount Paid: ₹${Number(rev.amount).toLocaleString("en-IN")}\nStatus: PAID & ACTIVE (6 Months)`, "VIP Activated");
+                document.getElementById("bhvStaffVipCollectOverlay")?.remove();
+                return;
+            }
+            if (lastState === "WAIT" || lastState === "REFUND_REVIEW") break;
+            await new Promise(r => setTimeout(r, 2000));
+        }
+        await showMsg(`Payment status: ${lastState}. If patient completed payment, click "Check Status" in 30 seconds.`, "Status Check");
+    } catch (err) {
+        showMsg(err.message || "Could not start VIP Online Payment.", "Cashfree VIP Error");
+    } finally {
+        bhvStaffVipBusy = false;
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-credit-card"></i> Online Pay Now (Cashfree)'; }
+    }
+}
+
+async function bhvCheckStaffVipOnlineStatus() {
+    if (bhvStaffVipBusy || !bhvStaffVipCtx.uid) return;
+    if (typeof v8m12StaffApi !== "function") return;
+    bhvStaffVipBusy = true;
+    showAdminToast("Checking VIP online payment status...", "info");
+    try {
+        const st = await v8m12StaffApi("/staff-pay-status", { kind: "vip_new", uid: bhvStaffVipCtx.uid });
+        const s = st.state || "HOLD";
+        if (s === "PAID") {
+            showAdminToast("✅ VIP Payment Confirmed PAID & ACTIVE!", "success");
+            await showMsg("VIP payment is verified PAID via Cashfree and VIP is now ACTIVE (6 Months).", "VIP Confirmed");
+            document.getElementById("bhvStaffVipCollectOverlay")?.remove();
+        } else if (s === "WAIT") {
+            await showMsg("No payment was received on the expired online session. Lock is cleared — you can retry Online Pay or collect Cash/UPI.", "Ready to Collect");
+            openStaffVipCollectModal(bhvStaffVipCtx.uid, bhvStaffVipCtx.orderId);
+        } else {
+            await showMsg("Current online payment status: " + s, "VIP Status");
+        }
+    } catch (err) {
+        showMsg(err.message || "Status check failed.", "Error");
+    } finally {
+        bhvStaffVipBusy = false;
+    }
 }
