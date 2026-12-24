@@ -746,7 +746,7 @@ button:disabled{cursor:not-allowed}
                             <i class="fas fa-user-plus" style="color:#d97706;"></i> Add New Member to Your Active VIP Plan
                         </h3>
                         <p style="margin:3px 0 0; font-size:12px; color:#92400e; font-weight:600;">
-                            Add another family member at <strong id="addActiveVipRateTxt">₹1,800</strong> • Includes 1 Free Blood Package + 1 Free ECG/PFT/50+ BCA + Up to 50% OFF (valid till your current VIP expiry date).
+                            Add another family member at <strong id="addActiveVipRateTxt">₹1,800</strong> • Includes 1 Free Blood Package + 1 Free ECG/PFT/50+ BCA + Up to 50% OFF.
                         </p>
                     </div>
                     <button type="button" id="btnToggleAddActiveForm" class="btn-inline" style="background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%);" onclick="toggleAddActiveMemberForm()">
@@ -810,6 +810,7 @@ button:disabled{cursor:not-allowed}
                         </div>
                     </label>
 
+                    <div id="addVipDiffDateExpiryNote" style="display:none; margin-top:10px; background:#fffbeb; border:1.5px solid #f59e0b; color:#92400e; border-radius:10px; padding:9px 11px; font-size:12px; font-weight:700; line-height:1.45;"></div>
                     <button type="button" id="btnSubmitAddActiveMember" class="btn-submit-vip" style="margin-top:10px;" onclick="submitAddMemberToActiveVip()">
                         <i class="fas fa-user-plus"></i> Submit Request to Add Member (₹<span id="addVipBtnAmtSpan">1,800</span>)
                     </button>
@@ -1092,6 +1093,6 @@ button:disabled{cursor:not-allowed}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="../custom-alert.js"></script>
     <script src="../bhavya-utils.js"></script>
-    <script src="vip_member.js?v=pro1"></script>
+    <script src="vip_member.js?v=vip6"></script>
 </body>
 </html>

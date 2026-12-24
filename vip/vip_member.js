@@ -2314,3 +2314,47 @@ The new family member has been added to your Active VIP Plan and ID Card!`, "ðŸŽ
     const obs = new MutationObserver(() => enhanceDobCardsWithDirectAge());
     obs.observe(document.documentElement, { childList: true, subtree: true });
 })();
+
+
+// VIP6: Show expiry warning ONLY when adding a new member on a different date than VIP start_date
+(function initBhvVipAddDiffDateNote() {
+    function toIsoDate(raw) {
+        const s = String(raw || "").trim();
+        let m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s);
+        if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+        m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+        if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+        return "";
+    }
+    function syncDiffDateNote() {
+        const note = document.getElementById("addVipDiffDateExpiryNote");
+        if (!note) return;
+        const p = (typeof currentPatient !== "undefined" && currentPatient) ? currentPatient : null;
+        const plan = String((p && (p.current_plan_status || p.plan)) || "").toLowerCase();
+        const vd = (p && p.vip_details) || {};
+        const startIso = toIsoDate(vd.start_date);
+        const todayIstIso = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+        const isDiffDate = plan === "vip" && !!startIso && startIso !== todayIstIso;
+        if (!isDiffDate) {
+            note.style.display = "none";
+            note.innerHTML = "";
+            return;
+        }
+        const startLbl = vd.start_date || startIso;
+        const endLbl = vd.end_date || "your existing VIP expiry date";
+        note.innerHTML = `<i class="fas fa-calendar-alt" style="color:#d97706;"></i> <strong>Expiry Notice:</strong> This new member is being added on a different date than your VIP start date (${escapeHtml(startLbl)}). Benefits for this member will expire along with your existing plan on <strong>${escapeHtml(endLbl)}</strong> (not a separate 6 months).`;
+        note.style.display = "block";
+    }
+    if (typeof window.toggleAddActiveMemberForm === "function" && !window.toggleAddActiveMemberForm.__bhvNoteWrap) {
+        const origT = window.toggleAddActiveMemberForm;
+        window.toggleAddActiveMemberForm = function () {
+            const r = origT.apply(this, arguments);
+            setTimeout(syncDiffDateNote, 30);
+            return r;
+        };
+        window.toggleAddActiveMemberForm.__bhvNoteWrap = true;
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(syncDiffDateNote, 300));
+    else setTimeout(syncDiffDateNote, 300);
+    setInterval(syncDiffDateNote, 2000);
+})();
