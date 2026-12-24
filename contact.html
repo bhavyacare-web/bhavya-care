@@ -193,6 +193,61 @@ button:disabled{cursor:not-allowed}
         }
     }
 </style>
+<style id="bhvContactPolicyCss">
+    .policy-info-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        margin-bottom: 22px;
+    }
+    .policy-mini-card {
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 20px;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
+        overflow-wrap: anywhere;
+    }
+    .policy-mini-card.pay-card { border-top: 4px solid #0f766e; }
+    .policy-mini-card.griev-card { border-top: 4px solid var(--primary); }
+    .policy-mini-card h4 {
+        margin: 0 0 10px 0;
+        font-size: 15.5px;
+        font-weight: 800;
+        color: #0f172a;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .policy-mini-card p, .policy-mini-card li {
+        margin: 0 0 7px 0;
+        font-size: 13.5px;
+        line-height: 1.55;
+        color: #334155;
+        font-weight: 500;
+    }
+    .policy-mini-card ul { margin: 0; padding-left: 18px; }
+    .policy-mini-card a { color: var(--primary); font-weight: 700; text-decoration: none; }
+    .contact-footer-links {
+        text-align: center;
+        padding: 18px 12px 6px;
+        border-top: 1px solid var(--border);
+        font-size: 13px;
+        color: #64748b;
+    }
+    .contact-footer-links a {
+        color: var(--primary);
+        text-decoration: none;
+        font-weight: 700;
+        margin: 0 9px;
+        display: inline-block;
+        padding: 3px 0;
+    }
+    @media (max-width: 700px) {
+        .policy-info-grid { grid-template-columns: 1fr; }
+        .policy-mini-card { padding: 16px; }
+    }
+</style>
 </head>
 <body>
 
@@ -239,7 +294,7 @@ button:disabled{cursor:not-allowed}
     <div class="address-banner">
         <div>
             <h4><i class="fas fa-map-marker-alt" style="color: var(--danger);"></i> Bhavya Diagnostics — Collection Center</h4>
-            <p>Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Dist. Jhajjar, Haryana – 124507</p>
+            <p>Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Dist. Jhajjar, Haryana – 124507<br><span style="font-size:12px; color:#475569;">Udyam Reg. No.: <strong>UDYAM-HR-07-0044095</strong> &bull; Open All Days: <strong>7:00 AM – 8:00 PM</strong></span></p>
         </div>
         <a href="https://www.google.com/maps/search/?api=1&query=Bhavya+Diagnostics+Main+Jhajjar+Road+Opp+Narendra+Farm+Bahadurgarh+124507" target="_blank" rel="noopener noreferrer" class="map-btn">
             <i class="fas fa-directions"></i> Open in Maps
@@ -292,8 +347,8 @@ button:disabled{cursor:not-allowed}
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>Order ID (Optional)</label>
-                    <input type="text" id="supOrderId" placeholder="E.g., ORD-123456" oninput="this.value=this.value.toUpperCase().replace(/^#/, '')">
+                    <label>Order ID / Payment Ref / UTR (Optional)</label>
+                    <input type="text" id="supOrderId" placeholder="E.g., ORD-123456 or UTR" oninput="this.value=this.value.toUpperCase().replace(/^#/, '')">
                 </div>
             </div>
 
@@ -304,6 +359,37 @@ button:disabled{cursor:not-allowed}
 
             <button type="submit" class="btn-submit" id="btnSubmit">Submit Support Request</button>
         </form>
+    </div>
+
+    <!-- Payment, Refund & Grievance Redressal Cards -->
+    <div class="policy-info-grid">
+        <div class="policy-mini-card pay-card">
+            <h4><i class="fas fa-shield-alt" style="color:#0f766e;"></i> Payment &amp; Refund Helpdesk</h4>
+            <ul>
+                <li><strong>Online Payments (Cashfree):</strong> Pending or failed UPI/card debits generally reconcile within <strong>24–48 hours</strong>. Unsettled amounts auto-reverse to your bank.</li>
+                <li><strong>20-Min Safety Lock:</strong> Online checkout locks duplicate Cash/UPI collection for 20 minutes while bank confirmation is pending.</li>
+                <li><strong>Refund Tracking (ARN):</strong> Eligible Cashfree refunds return to your original payment source in typically <strong>5–7 working days</strong> (manual Cash/UPI refunds: 3–5 working days after verification).</li>
+                <li><strong>Doorstep / Center Payment:</strong> Always collect confirmation (SMS/WhatsApp/Dashboard <code>PAID</code> status) when paying Cash or UPI.</li>
+                <li>For queries, choose <em>Refund / Payment Issue</em> in the form above or email <a href="mailto:contact@bhavyadiagnostics.com">contact@bhavyadiagnostics.com</a>.</li>
+            </ul>
+        </div>
+
+        <div class="policy-mini-card griev-card">
+            <h4><i class="fas fa-user-shield" style="color:var(--primary);"></i> Grievance Redressal Officer</h4>
+            <p><strong>Designation:</strong> Grievance &amp; Data Protection Officer, Bhavya Diagnostics</p>
+            <p><strong>Registered Entity:</strong> Bhavya Diagnostics (UDYAM-HR-07-0044095)</p>
+            <p><strong>Address:</strong> Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Dist. Jhajjar, Haryana – 124507</p>
+            <p><strong>Email:</strong> <a href="mailto:contact@bhavyadiagnostics.com">contact@bhavyadiagnostics.com</a><br><strong>Reports:</strong> <a href="mailto:report@bhavyadiagnostics.com">report@bhavyadiagnostics.com</a></p>
+            <p><strong>Phone / WhatsApp:</strong> <a href="tel:8950112467">+91 89501 12467</a> (7:00 AM – 8:00 PM)</p>
+            <p style="margin-bottom:0;"><strong>Resolution SLA:</strong> Acknowledgement within <strong>48 hours</strong>; payment/refund queries initiated within <strong>1–2 working days</strong>; formal grievances resolved within <strong>15–30 days</strong>.</p>
+        </div>
+    </div>
+
+    <div class="contact-footer-links">
+        <a href="index.html">Home</a> &bull;
+        <a href="privacy.html">Privacy Policy</a> &bull;
+        <a href="terms.html">Terms &amp; Conditions</a> &bull;
+        <a href="refund.html">Refund Policy</a>
     </div>
 </main>
 
