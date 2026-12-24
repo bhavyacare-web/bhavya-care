@@ -234,17 +234,7 @@ async function savePatientToFirebase(profileObj) {
     }, { merge: true }).catch(err => console.error("Patient save error:", err));
 }
 
-function syncPublicReferralCode(code, uid, userId) {
-    if (!db || !code || !uid) return;
-    const cleanCode = String(code).trim().toUpperCase();
-    if (!cleanCode) return;
-    db.collection("referral_codes").doc(cleanCode).set({
-        code: cleanCode,
-        uid: uid,
-        user_id: userId || cleanCode,
-        updated_at: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true }).catch(() => {});
-}
+function syncPublicReferralCode() { /* Legacy referral disabled */ }
 
 // =======================================================
 // 2. GLOBALS, CART ISOLATION & DAILY/REFERRAL/CLUBBING STATE
@@ -3010,6 +3000,7 @@ function verifyInlineStep1Otp() {
                 saved_members: savedMembers,
                 current_wallet_balance: WELCOME_BONUS_AMOUNT,
                 wallet_balance: WELCOME_BONUS_AMOUNT,
+                withdrawable_balance: 0,
                 welcome_bonus_credited: true,
                 current_plan_status: "basic",
                 plan: "basic",
@@ -4891,7 +4882,7 @@ async function applyCodeOrReferral() {
     const remBtn = document.getElementById("removeRefBtn");
 
     if (!code) {
-        msg.innerHTML = `<i class="fas fa-exclamation-circle"></i> Please enter a coupon or referral code.`;
+        msg.innerHTML = `<i class="fas fa-exclamation-circle"></i> Please enter a promo code.`;
         msg.style.color = "var(--danger)";
         return;
     }
@@ -4946,61 +4937,14 @@ async function applyCodeOrReferral() {
             return;
         }
 
-        // 2. Referral Code — Enforce One-Time Referral Lock per account
-        const authUser = await getAuthUser();
-        const eligibleSubtotal = getEligibleReferralAndWalletSubtotal();
-        let minOrderRef = Number(appRules.min_order_for_referral || 300);
-        const myCustomId = (localStorage.getItem("bhavya_user_id") || "").toUpperCase();
-        const allowSelf = String(appRules.allow_self_referral || "FALSE").toUpperCase() === "TRUE";
-
-        if (!allowSelf && myCustomId && code === myCustomId) {
-            msg.innerHTML = `<i class="fas fa-times-circle"></i> You cannot use your own referral code.`;
-            msg.style.color = "var(--danger)";
-            return;
-        }
-
-        const refDocSnap = await db.collection("referral_codes").doc(code).get();
-        if (refDocSnap.exists) {
-            if (hasUsedReferralBefore) {
-                msg.innerHTML = `<i class="fas fa-lock"></i> Referral discount is valid only once per account and has already been used.`;
-                msg.style.color = "var(--danger)";
-                return;
-            }
-
-            const refData = refDocSnap.data();
-            if (!allowSelf && authUser && refData.uid === authUser.uid) {
-                msg.innerHTML = `<i class="fas fa-times-circle"></i> You cannot use your own referral code.`;
-                msg.style.color = "var(--danger)";
-                return;
-            }
-            if (eligibleSubtotal < minOrderRef) {
-                msg.innerHTML = `<i class="fas fa-times-circle"></i> Minimum ₹${minOrderRef} of eligible Tests/Packages required for referral discount.`;
-                msg.style.color = "var(--danger)";
-                return;
-            }
-
-            appliedPromo = null;
-            validReferrerUid = refData.uid || "";
-            validReferrerUserId = refData.user_id || code;
-            finalBill.refCode = code;
-            finalBill.refDiscount = Number(appRules.referral_bonus || 50);
-
-            msg.innerHTML = `<i class="fas fa-check-circle"></i> Referral Code Applied! ₹${finalBill.refDiscount} off (One-time benefit).`;
-            msg.style.color = "var(--success-dark)";
-            input.readOnly = true;
-            btn.style.display = "none";
-            if (remBtn) remBtn.style.display = "inline-block";
-            calculateFinalBill();
-            return;
-        }
-
+        // Legacy referral code lookup removed (Promo codes only)
         appliedPromo = null;
         validReferrerUid = "";
         validReferrerUserId = "";
         finalBill.refCode = "";
         finalBill.refDiscount = 0;
         finalBill.actualRefDiscount = 0;
-        msg.innerHTML = `<i class="fas fa-times-circle"></i> Coupon or Referral code not matched. Please check and try again.`;
+        msg.innerHTML = `<i class="fas fa-times-circle"></i> Promo code not matched. Please check and try again.`;
         msg.style.color = "var(--danger)";
         calculateFinalBill();
     } catch (e) {
@@ -5482,11 +5426,11 @@ async function v8mSaveBooking() {
         const orderId = (campActive ? "CMP-" : "ORD-") + Date.now().toString().slice(-6);
         const customUserId = localStorage.getItem("bhavya_user_id") || generateCustomUserId(accountHolderName || singleMember.name, bookingData.mobile);
 
-        const allowSelf = String(appRules.allow_self_referral || "FALSE").toUpperCase() === "TRUE";
-        let appliedRefCode = (!campActive && !hasUsedReferralBefore && finalBill.refCode) ? finalBill.refCode : "";
-        let appliedRefDiscount = (!campActive && !hasUsedReferralBefore && appliedRefCode) ? Number(finalBill.actualRefDiscount ?? finalBill.refDiscount ?? 0) : 0;
-        let refUidForCompletion = appliedRefCode ? (validReferrerUid || "") : "";
-        let refUserIdForCompletion = appliedRefCode ? (validReferrerUserId || "") : "";
+        const allowSelf = false;
+        let appliedRefCode = "";
+        let appliedRefDiscount = 0;
+        let refUidForCompletion = "";
+        let refUserIdForCompletion = "";
 
         if (!allowSelf && refUidForCompletion && refUidForCompletion === authUser.uid) {
             appliedRefCode = "";
@@ -5623,7 +5567,7 @@ async function v8mSaveBooking() {
             referral_code_used: appliedRefCode,
             referrer_uid: refUidForCompletion,
             referrer_user_id: refUserIdForCompletion,
-            referral_bonus_amount: appliedRefCode ? Number(appRules.referral_bonus || 50) : 0,
+            referral_bonus_amount: 0,
             referral_bonus_credited: false,
             final_total: finalNetPayable,
             lab_cost: totalLabCost,
@@ -7235,4 +7179,47 @@ calculateFinalBill = function () {
         tryRestore();
         if (restored || userInteracted || tries >= 25) clearInterval(tId);
     }, 200);
+})();
+
+
+// =======================================================
+// BHAVYA PHASE 2: FIRST-TOUCH PERMANENT QR/LINK REFERRAL LOCK
+// =======================================================
+(function initBhvQrReferralBinding() {
+    try {
+        const params = new URLSearchParams(window.location.search || "");
+        const raw = String(params.get("ref") || params.get("c") || params.get("partner") || "").trim().toUpperCase();
+        if (/^[A-Z0-9_-]{3,24}$/.test(raw)) {
+            localStorage.setItem("bhv_pending_ref_code", raw);
+        }
+    } catch (e) {}
+
+    async function attemptBind(user, retryLeft) {
+        let pending = "";
+        try { pending = String(localStorage.getItem("bhv_pending_ref_code") || "").trim().toUpperCase(); } catch (e) {}
+        if (!pending || !/^[A-Z0-9_-]{3,24}$/.test(pending) || !user) return;
+        try {
+            const token = await user.getIdToken();
+            const r = await fetch("https://asia-south1-bhavya-care.cloudfunctions.net/walletOps", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+                body: JSON.stringify({ action: "bind_referral_on_login", code: pending }),
+                cache: "no-store"
+            });
+            const data = await r.json().catch(() => ({}));
+            if (r.status === 404 && retryLeft > 0) {
+                setTimeout(() => attemptBind(user, retryLeft - 1), 3000);
+                return;
+            }
+            if (r.ok && (data.bound === true || ["ALREADY_LOCKED", "EXISTING_PATIENT", "SELF_REFERRAL", "INVALID_CODE", "CODE_INACTIVE"].includes(data.reason))) {
+                try { localStorage.removeItem("bhv_pending_ref_code"); } catch (e) {}
+            }
+        } catch (e) {}
+    }
+
+    if (typeof firebase !== "undefined" && firebase.auth) {
+        firebase.auth().onAuthStateChanged((user) => {
+            if (user) setTimeout(() => attemptBind(user, 2), 1400);
+        });
+    }
 })();

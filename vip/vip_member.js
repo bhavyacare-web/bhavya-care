@@ -145,17 +145,7 @@ function generateCustomUserId(name, mobile) {
     return prefix + digits;
 }
 
-function syncPublicReferralCode(code, uid, userId) {
-    if (!db || !code || !uid) return;
-    const cleanCode = String(code).trim().toUpperCase();
-    if (!cleanCode) return;
-    db.collection("referral_codes").doc(cleanCode).set({
-        code: cleanCode,
-        uid: uid,
-        user_id: userId || cleanCode,
-        updated_at: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true }).catch(() => {});
-}
+function syncPublicReferralCode() { /* Legacy referral disabled */ }
 
 async function sendAutoEmail({ to, subject, html }) {
     if (!db || !to) return;
@@ -1386,7 +1376,7 @@ async function applyVipPromoOrRef() {
 
     if (!code) {
         msg.style.color = "var(--danger)";
-        msg.innerText = "Please enter a Promo or Referral Code.";
+        msg.innerText = "Please enter a Promo Code.";
         return;
     }
 
@@ -1435,38 +1425,7 @@ async function applyVipPromoOrRef() {
             return;
         }
 
-        const allowSelf = String(sheetRules.allow_self_referral || "FALSE").toUpperCase() === "TRUE";
-        const myId = String((currentPatient && (currentPatient.referral_code || currentPatient.user_id)) || localStorage.getItem("bhavya_user_id") || "").toUpperCase();
-        if (!allowSelf && myId && code === myId) {
-            msg.style.color = "var(--danger)";
-            msg.innerText = "You cannot use your own referral code.";
-            return;
-        }
-
-        const refDocSnap = await db.collection("referral_codes").doc(code).get();
-        if (refDocSnap.exists) {
-            const refData = refDocSnap.data();
-            if (!allowSelf && currentUser && refData.uid === currentUser.uid) {
-                msg.style.color = "var(--danger)";
-                msg.innerText = "You cannot use your own referral code.";
-                return;
-            }
-
-            appliedReferral = {
-                code: code,
-                referrer_uid: refData.uid || "",
-                referrer_user_id: refData.user_id || code
-            };
-            appliedPromo = null;
-
-            msg.style.color = "var(--success-dark)";
-            msg.innerHTML = `<i class="fas fa-check-circle"></i> Referral Code Applied! ₹${VIP_REFERRAL_SELF_REWARD} will be added to your wallet &amp; ₹${VIP_REFERRAL_REFERRER_REWARD} to your referrer's wallet once VIP membership is activated.`;
-            input.readOnly = true;
-            btnApply.style.display = "none";
-            btnRemove.style.display = "inline-block";
-            updateVipBillSummary();
-            return;
-        }
+        // Legacy VIP referral code lookup removed (Promo codes only)
 
         msg.style.color = "var(--danger)";
         msg.innerText = "Code not matched. Please check and try again.";
@@ -1818,11 +1777,11 @@ async function submitVipApplication() {
             camp_mode_applied: bill.isCampRateApplied,
             camp_area: bill.isCampRateApplied ? (campConfig.area_name || "") : "",
             promo_code_used: (!bill.isCampRateApplied && appliedPromo) ? appliedPromo.code : "",
-            referral_code_used: (!bill.isCampRateApplied && appliedReferral) ? appliedReferral.code : "",
-            referrer_uid: (!bill.isCampRateApplied && appliedReferral) ? appliedReferral.referrer_uid : "",
-            referrer_user_id: (!bill.isCampRateApplied && appliedReferral) ? appliedReferral.referrer_user_id : "",
-            vip_ref_self_bonus: (!bill.isCampRateApplied && appliedReferral) ? VIP_REFERRAL_SELF_REWARD : 0,
-            vip_ref_referrer_bonus: (!bill.isCampRateApplied && appliedReferral) ? VIP_REFERRAL_REFERRER_REWARD : 0,
+            referral_code_used: "",
+            referrer_uid: "",
+            referrer_user_id: "",
+            vip_ref_self_bonus: 0,
+            vip_ref_referrer_bonus: 0,
             vip_referral_credited: false,
             payment_mode: isOnlineCashfree ? "online_cashfree" : effectivePayMode,
             payment_mode_label: payModeLabels[effectivePayMode] || effectivePayMode,

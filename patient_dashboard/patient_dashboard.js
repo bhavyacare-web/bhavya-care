@@ -293,17 +293,7 @@ function generateCustomUserId(name, mobile) {
     return prefix + digits;
 }
 
-function syncPublicReferralCode(code, uid, userId) {
-    if (!db || !code || !uid) return;
-    const cleanCode = String(code).trim().toUpperCase();
-    if (!cleanCode) return;
-    db.collection("referral_codes").doc(cleanCode).set({
-        code: cleanCode,
-        uid: uid,
-        user_id: userId || cleanCode,
-        updated_at: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true }).catch(() => {});
-}
+function syncPublicReferralCode() { /* Legacy referral disabled */ }
 
 function normalizeServiceType(t) {
     return String(t || "").trim().toLowerCase().replace(/\s+/g, "_");
@@ -2135,6 +2125,7 @@ function startRealtimeDashboard(user) {
                     referral_code: customId,
                     current_wallet_balance: 100,
                     wallet_balance: 100,
+                    withdrawable_balance: 0,
                     welcome_bonus_credited: true,
                     withdraw: "inactive",
                     current_plan_status: "basic",
@@ -2193,7 +2184,14 @@ function startRealtimeDashboard(user) {
             safeSetText("userNameMobile", pName);
             safeSetText("userNameDesktop", pName);
             safeSetText("userIdDisplay", "ID: " + pUserId);
+            const pWithdrawable = Math.min(pWallet, Math.max(0, Number(patient.withdrawable_balance || 0)));
+            const pNonWithdrawable = Math.max(0, pWallet - pWithdrawable);
             safeSetText("walletBal", pWallet.toFixed(2));
+            safeSetText("dashWithdrawableMini", Math.round(pWithdrawable));
+            safeSetText("dashNonWithdrawableMini", Math.round(pNonWithdrawable));
+            safeSetText("dashWalletTotalTab", Math.round(pWallet));
+            safeSetText("dashWithdrawableTab", Math.round(pWithdrawable));
+            safeSetText("dashNonWithdrawableTab", Math.round(pNonWithdrawable));
             safeSetText("refCodeDisplay", pRefCode);
             safeSetText("infoName", pName);
             safeSetText("infoMobile", pMobile);
@@ -5753,4 +5751,47 @@ window.addEventListener("pageshow", () => { if (typeof updateGlobalCartBadge ===
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(wireLiveVipReq, 200));
     else setTimeout(wireLiveVipReq, 200);
     setTimeout(wireLiveVipReq, 1200);
+})();
+
+
+// =======================================================
+// BHAVYA PHASE 2: FIRST-TOUCH PERMANENT QR/LINK REFERRAL LOCK
+// =======================================================
+(function initBhvQrReferralBinding() {
+    try {
+        const params = new URLSearchParams(window.location.search || "");
+        const raw = String(params.get("ref") || params.get("c") || params.get("partner") || "").trim().toUpperCase();
+        if (/^[A-Z0-9_-]{3,24}$/.test(raw)) {
+            localStorage.setItem("bhv_pending_ref_code", raw);
+        }
+    } catch (e) {}
+
+    async function attemptBind(user, retryLeft) {
+        let pending = "";
+        try { pending = String(localStorage.getItem("bhv_pending_ref_code") || "").trim().toUpperCase(); } catch (e) {}
+        if (!pending || !/^[A-Z0-9_-]{3,24}$/.test(pending) || !user) return;
+        try {
+            const token = await user.getIdToken();
+            const r = await fetch("https://asia-south1-bhavya-care.cloudfunctions.net/walletOps", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+                body: JSON.stringify({ action: "bind_referral_on_login", code: pending }),
+                cache: "no-store"
+            });
+            const data = await r.json().catch(() => ({}));
+            if (r.status === 404 && retryLeft > 0) {
+                setTimeout(() => attemptBind(user, retryLeft - 1), 3000);
+                return;
+            }
+            if (r.ok && (data.bound === true || ["ALREADY_LOCKED", "EXISTING_PATIENT", "SELF_REFERRAL", "INVALID_CODE", "CODE_INACTIVE"].includes(data.reason))) {
+                try { localStorage.removeItem("bhv_pending_ref_code"); } catch (e) {}
+            }
+        } catch (e) {}
+    }
+
+    if (typeof firebase !== "undefined" && firebase.auth) {
+        firebase.auth().onAuthStateChanged((user) => {
+            if (user) setTimeout(() => attemptBind(user, 2), 1400);
+        });
+    }
 })();

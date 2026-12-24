@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Share QR Poster &amp; Earn | Bhavya Diagnostics Bahadurgarh</title>
+  <meta name="description" content="Download your official Bhavya Diagnostics QR Poster Card, share your invite link, and track your referral earnings.">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root { --primary:#0056b3; --teal:#0f766e; --bg:#f1f5f9; --card:#ffffff; --text:#0f172a; --muted:#475569; --border:#e2e8f0; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:16px; background:var(--bg); font-family:'Inter',sans-serif; color:var(--text); display:flex; justify-content:center; min-height:100vh; }
+    .wrap { width:100%; max-width:540px; }
+    .topbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; gap:10px; }
+    .topbar h1 { margin:0; font-size:19px; font-weight:900; color:#0f172a; }
+    .back-link { text-decoration:none; font-size:13px; font-weight:700; color:var(--primary); background:#fff; padding:8px 13px; border-radius:10px; border:1px solid var(--border); display:inline-flex; align-items:center; gap:6px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:18px; box-shadow:0 8px 26px rgba(15,23,42,0.06); margin-bottom:14px; }
+    .poster-stage { display:flex; justify-content:center; background:#e2e8f0; border-radius:14px; padding:12px; }
+    #qrPosterCanvas { width:100%; max-width:390px; height:auto; border-radius:12px; box-shadow:0 12px 30px rgba(15,23,42,0.18); display:block; }
+    .btn-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+    .btn { border:none; border-radius:12px; padding:12px 14px; font-size:13.5px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:7px; text-decoration:none; transition:transform .12s; }
+    .btn:active { transform:scale(0.98); }
+    .btn-primary { background:linear-gradient(135deg,#0056b3,#0284c7); color:#fff; }
+    .btn-wa { background:linear-gradient(135deg,#059669,#10b981); color:#fff; }
+    .btn-outline { background:#f8fafc; color:#0f172a; border:1.5px solid #cbd5e1; width:100%; margin-top:10px; }
+    .stats-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+    .stat-box { background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:12px; }
+    .stat-box.green { background:#ecfdf5; border-color:#a7f3d0; }
+    .stat-box.amber { background:#fffbeb; border-color:#fde68a; }
+    .stat-lbl { font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:0.3px; }
+    .stat-val { font-size:21px; font-weight:900; color:#0f172a; margin-top:3px; }
+    .stat-sub { font-size:11px; color:var(--muted); margin-top:2px; }
+    .status-pill { display:inline-flex; align-items:center; gap:6px; padding:6px 11px; border-radius:999px; font-size:12px; font-weight:800; }
+    .pill-ok { background:#dcfce7; color:#166534; }
+    .pill-lock { background:#e0f2fe; color:#0369a1; }
+    #loaderBox { text-align:center; padding:50px 20px; }
+    .spin { width:36px; height:36px; border:4px solid #cbd5e1; border-top-color:var(--primary); border-radius:50%; margin:0 auto 12px; animation:sp .8s linear infinite; }
+    @keyframes sp { to { transform:rotate(360deg); } }
+    #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#0f172a; color:#fff; padding:10px 18px; border-radius:999px; font-size:13px; font-weight:700; display:none; z-index:9999; box-shadow:0 8px 24px rgba(0,0,0,0.25); }
+    @media (max-width:440px) { .btn-row { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <h1><i class="fas fa-qrcode" style="color:#0056b3;"></i> My QR Poster &amp; Invite</h1>
+      <a href="../patient_dashboard/patient_dashboard.html" class="back-link"><i class="fas fa-arrow-left"></i> Dashboard</a>
+    </div>
+
+    <div id="loaderBox" class="card">
+      <div class="spin"></div>
+      <div style="font-weight:700; color:#475569; font-size:14px;">Generating your official Branded QR Poster Card...</div>
+    </div>
+
+    <div id="mainContent" style="display:none;">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+          <div>
+            <div style="font-size:12px; font-weight:700; color:#64748b;">YOUR UNIQUE INVITE ID</div>
+            <div id="uiRefCode" style="font-size:20px; font-weight:900; color:#0056b3; letter-spacing:0.8px;">-</div>
+          </div>
+          <span id="uiWithdrawBadge" class="status-pill pill-lock">Booking-Only Wallet</span>
+        </div>
+
+        <div class="poster-stage">
+          <canvas id="qrPosterCanvas" width="1080" height="1350"></canvas>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" id="btnDownloadPoster" class="btn btn-primary" onclick="downloadQrPosterPng()">
+            <i class="fas fa-download"></i> Download QR Poster
+          </button>
+          <button type="button" id="btnSharePoster" class="btn btn-wa" onclick="shareQrPosterInvite()">
+            <i class="fab fa-whatsapp"></i> Share Card &amp; Invite
+          </button>
+        </div>
+
+        <button type="button" class="btn btn-outline" onclick="copyInviteLink()">
+          <i class="fas fa-link"></i> Copy Short Invite Link
+        </button>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <h2 style="margin:0; font-size:15.5px; font-weight:900;"><i class="fas fa-wallet" style="color:#059669;"></i> Wallet &amp; Referral Summary</h2>
+          <a href="../withdraw.html" id="btnGoWithdraw" style="font-size:12.5px; font-weight:800; color:#059669; text-decoration:none;">Open Withdrawal Page <i class="fas fa-arrow-right"></i></a>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-box green">
+            <div class="stat-lbl">Withdrawable Balance</div>
+            <div class="stat-val" id="uiWithdrawable">₹0</div>
+            <div class="stat-sub">Verified QR/Link referral earnings</div>
+          </div>
+          <div class="stat-box amber">
+            <div class="stat-lbl">Non-Withdrawable</div>
+            <div class="stat-val" id="uiNonWithdrawable">₹0</div>
+            <div class="stat-sub">Booking-only (₹100 Welcome / Admin)</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-lbl">Total Wallet Balance</div>
+            <div class="stat-val" id="uiTotalWallet">₹0</div>
+            <div class="stat-sub">Usable on eligible test bookings</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-lbl">Referrals Joined</div>
+            <div class="stat-val" id="uiRefCount">0</div>
+            <div class="stat-sub">Total earned: <b id="uiTotalEarned">₹0</b></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="padding:8px 14px;">
+        <div id="bhvWalletTermsBox" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:14px; padding:14px 16px; margin:14px 0; font-size:12.5px; color:#334155; line-height:1.6;">
+                <div style="font-weight:800; color:#0f172a; margin-bottom:7px; font-size:13.5px;"><i class="fas fa-shield-alt" style="color:#0284c7;"></i> Referral Commission, Wallet &amp; Withdrawal Terms</div>
+                <ul style="margin:0; padding-left:18px;">
+                    <li><b>10% First &amp; 5% Repeat Commission:</b> Earn <b>10%</b> on the first eligible (<code>PAID + Completed</code>) booking of every new patient who joins via your QR Poster or Invite Link, and <b>5%</b> on all their subsequent eligible bookings.</li>
+                    <li><b>First-Touch Permanent Lock:</b> Once a new patient logs in via your QR Poster or Invite Link, they remain permanently linked to your account — even if they log out and log back in later.</li>
+                    <li><b>Health Camp &amp; Non-Eligible Tests (0%):</b> Strictly <b>0% commission</b> applies on Health Camp bookings, VIP Free packages, and non-eligible tests. If a referred user's first order is a Camp or non-eligible test, your <b>10% first-booking reward stays preserved</b> for their first eligible paid test booking.</li>
+                    <li><b>Net Paid &amp; Margin Protection:</b> Commission is calculated on the net paid amount of eligible tests only (excluding discounts and home collection fees, subject to margin safety cap).</li>
+                    <li><b>Withdrawable vs. Booking-Only Balance:</b> Only verified QR/Link referral earnings go into your <b>Withdrawable Balance</b>. The <b>₹100 Welcome Bonus</b> and any Admin-added wallet credits are strictly <b>Non-Withdrawable (Booking-Only)</b>.</li>
+                    <li><b>Minimum Withdrawal ₹500:</b> Direct UPI withdrawal is available exclusively to Admin-approved accounts (Minimum <b>₹500</b>). When using wallet balance on test bookings, Non-Withdrawable balance is deducted first (daily limits: Basic ₹50/day, VIP ₹100/day).</li>
+                </ul>
+            </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="share.js?v=p2qr1"></script>
+</body>
+</html>

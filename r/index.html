@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bhavya Diagnostics — Book Trusted Lab Tests &amp; Health Packages</title>
+  <meta name="description" content="NABL-accredited partner labs, transparent pricing, and home sample collection in Bahadurgarh. Get ₹100 Welcome Bonus on first login.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Bhavya Diagnostics — Book Lab Tests &amp; Get ₹100 Welcome Bonus">
+  <meta property="og:description" content="Trusted NABL blood tests &amp; full body packages in Bahadurgarh with home sample collection and fast WhatsApp reports.">
+  <meta property="og:url" content="https://bhavyadiagnostics.com/r/">
+  <meta property="og:image" content="https://bhavyadiagnostics.com/logo.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <style>
+    body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; background:linear-gradient(135deg,#0b2545,#0f766e); font-family:Inter,Arial,sans-serif; color:#0f172a; }
+    .box { background:#fff; width:100%; max-width:420px; border-radius:20px; padding:26px 22px; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,0.25); }
+    .tag { display:inline-block; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; padding:5px 12px; border-radius:999px; font-size:12px; font-weight:800; margin-bottom:10px; }
+    h1 { margin:4px 0 8px; font-size:22px; font-weight:900; color:#0b2545; }
+    p { margin:0 0 18px; font-size:13.5px; color:#475569; line-height:1.5; }
+    .btn { display:block; width:100%; padding:13px; border-radius:12px; text-decoration:none; font-weight:800; font-size:14.5px; margin-bottom:10px; }
+    .btn-go { background:#0056b3; color:#fff; }
+    .btn-alt { background:#f1f5f9; color:#0f172a; border:1px solid #cbd5e1; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="tag">Official Bhavya Diagnostics Invite</div>
+    <h1>Welcome to Bhavya Diagnostics</h1>
+    <p>Accurate NABL Lab Tests, Transparent Pricing &amp; Home Sample Collection in Bahadurgarh. Opening booking portal...</p>
+    <a id="goBookBtn" href="../booking/booking.html" class="btn btn-go">Continue to Lab Test Booking</a>
+    <a id="goDashBtn" href="../patient_dashboard/patient_dashboard.html" class="btn btn-alt">Login to Patient Dashboard</a>
+  </div>
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var raw = (params.get("c") || params.get("ref") || params.get("partner") || "").trim().toUpperCase();
+      var code = /^[A-Z0-9_-]{3,24}$/.test(raw) ? raw : "";
+      if (code) {
+        try { localStorage.setItem("bhv_pending_ref_code", code); } catch (e) {}
+      }
+      var target = "../booking/booking.html" + (code ? ("?ref=" + encodeURIComponent(code)) : "");
+      var dashTarget = "../patient_dashboard/patient_dashboard.html" + (code ? ("?ref=" + encodeURIComponent(code)) : "");
+      var b1 = document.getElementById("goBookBtn");
+      var b2 = document.getElementById("goDashBtn");
+      if (b1) b1.href = target;
+      if (b2) b2.href = dashTarget;
+      setTimeout(function () { window.location.replace(target); }, 900);
+    })();
+  </script>
+</body>
+</html>
