@@ -3745,7 +3745,7 @@ function renderVipTable() {
                 <div style="margin-top:5px; display:flex; flex-wrap:wrap; gap:4px;">${benefitPills}</div>
             </td>
             <td data-label="Promo Code"><small>${codeInfo}</small></td>
-            <td data-label="Payment"><strong>${escapeHtml(v.payment_mode_label || String(v.payment_mode || "online").toUpperCase())}</strong><br><small>UTR: ${escapeHtml(v.payment_id || "-")}</small><br>${ssHtml}</td>
+            <td data-label="Payment"><strong>${escapeHtml(v.payment_mode_label || String(v.payment_mode || "online").toUpperCase())}</strong><br>${bhvVipPayBadge(v)}<br><small>UTR: ${escapeHtml(v.payment_id || "-")}</small><br>${ssHtml}</td>
             <td data-label="Amount & B2B Cost">
                 <strong style="color:var(--success); font-size:15px;">₹${Number(v.amount_paid || 0)}</strong>
                 <br><small style="color:#b45309; font-weight:800;">VIP B2B Cost: ₹${b2bVal}</small>
@@ -10989,4 +10989,25 @@ async function openAdminJoinedMembers(targetUid, ownerName) {
     } catch (err) {
         showMsg("Could not load joined members: " + err.message, "Error");
     }
+}
+
+function bhvVipPayBadge(v) {
+    if (!v || typeof v !== "object") return "";
+    if (v.refund_status) {
+        const rs = String(v.refund_status).trim().toUpperCase();
+        const txt = rs === "SUCCESS" ? "REFUNDED" : ("REFUND " + rs);
+        return `<span style="display:inline-block;margin:3px 0;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:800;background:#fef3c7;color:#92400e;border:1px solid #fde68a;">${escapeHtml(txt)}</span>`;
+    }
+    const paidAmt = Number(v.amount_paid || 0);
+    if (v.camp_mode_applied === true && paidAmt === 0) {
+        return `<span style="display:inline-block;margin:3px 0;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:800;background:#e0f2fe;color:#075985;border:1px solid #7dd3fc;">CAMP FREE</span>`;
+    }
+    const st = String(v.payment_status || "").trim().toUpperCase();
+    const modeTxt = (String(v.payment_mode_label || "") + " " + String(v.payment_mode || "") + " " + String(v.payment_id || "")).toLowerCase();
+    const isPaid = ["PAID", "COMPLETE", "COMPLETED", "VERIFIED"].includes(st) ||
+        (!st && String(v.status || "").toLowerCase() === "active" && /cashfree|online|direct_admin|admin-grant/.test(modeTxt));
+    if (isPaid) {
+        return `<span style="display:inline-block;margin:3px 0;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:800;background:#dcfce7;color:#166534;border:1px solid #86efac;">PAID</span>`;
+    }
+    return `<span style="display:inline-block;margin:3px 0;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:800;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;">DUE</span>`;
 }

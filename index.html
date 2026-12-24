@@ -1483,17 +1483,23 @@ button:disabled{cursor:not-allowed}
 
     <!-- VIP IMAGE MODAL -->
     <div id="vipImageModal" onclick="if(event.target===this) closeVipImageModal()" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15, 23, 42, 0.85); z-index:3000; justify-content:center; align-items:center; backdrop-filter: blur(4px);">
-        <div class="vip-modal-card">
-            <button onclick="closeVipImageModal()" aria-label="Close VIP comparison" style="position:absolute; right:12px; top:12px; border:none; background:#f1f5f9; width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:15px; color:#64748b; z-index:2;"><i class="fas fa-times"></i></button>
-            <h3 style="margin:0 28px 12px 0; color:#0f172a; font-size:18px; font-weight:800;">Basic vs <span style="color:var(--warning);">Bhavya VIP Plan (6 Months)</span></h3>
-            <div class="vip-modal-img-wrap">
-                <img src="image/BASIC AND VIP PLAN.jpg" loading="lazy" alt="Basic vs VIP Plan Comparison" class="vip-modal-img">
+        <div id="bhvStarterModalCard" class="vip-modal-card">
+            <button onclick="closeVipImageModal()" aria-label="Close starter packages" style="position:absolute; right:12px; top:12px; border:none; background:#f1f5f9; color:#334155; width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:15px; font-weight:800; display:flex; align-items:center; justify-content:center; z-index:2;"><i class="fas fa-times"></i></button>
+            <div style="text-align:left; padding-right:34px; margin-bottom:10px; width:100%;">
+                <div style="display:inline-flex; align-items:center; gap:6px; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; padding:3px 10px; border-radius:999px; font-size:11px; font-weight:800; margin-bottom:6px;">
+                    <i class="fas fa-heartbeat"></i> Starter Health Packages
+                </div>
+                <h3 style="margin:0 0 8px 0; color:#0f172a; font-size:19px; font-weight:900; line-height:1.25;">Start Your Health Checkup Today</h3>
+                <a href="booking/booking.html" style="display:inline-flex; align-items:center; gap:6px; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; padding:6px 11px; border-radius:10px; font-size:11.5px; font-weight:800; text-decoration:none; line-height:1.3;">
+                    <i class="fas fa-stethoscope"></i> Health, Fever &amp; Pregnancy Profiles Available
+                </a>
             </div>
+            <div id="bhvStarterCardsWrap" style="width:100%; display:flex; flex-direction:column; gap:10px; margin-bottom:12px; max-height:56vh; overflow-y:auto; padding-right:2px;"></div>
             <div style="display:flex; gap:10px; width:100%; flex-shrink:0;">
-                <button onclick="closeVipImageModal()" style="flex:1; background:#f1f5f9; color:#64748b; border:none; padding:12px; border-radius:12px; font-weight:800; font-size:14px; cursor:pointer;">Skip</button>
-                <button onclick="handleVipBuyClick()" style="flex:2; background:linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color:white; border:none; padding:12px; border-radius:12px; font-weight:800; font-size:14.5px; cursor:pointer; box-shadow:0 6px 20px rgba(245, 158, 11, 0.4); display:flex; align-items:center; justify-content:center; gap:8px;">
-                    <i class="fas fa-crown"></i> Buy VIP Plan
-                </button>
+                <button type="button" onclick="closeVipImageModal()" style="flex:1; background:#f1f5f9; color:#475569; border:1px solid #e2e8f0; padding:11px 10px; border-radius:12px; font-weight:800; font-size:13.5px; cursor:pointer;">Skip</button>
+                <a href="booking/booking.html" style="flex:2.2; background:linear-gradient(135deg,#0056b3 0%,#0f766e 100%); color:#ffffff; border:none; padding:11px 12px; border-radius:12px; font-weight:800; font-size:13.5px; text-decoration:none; display:flex; align-items:center; justify-content:center; gap:6px; text-align:center;">
+                    <i class="fas fa-th-list"></i> More Profiles &amp; Packages
+                </a>
             </div>
         </div>
     </div>
@@ -1763,10 +1769,11 @@ button:disabled{cursor:not-allowed}
             startLiveCampListener();
             initHeaderSlider();
             setTimeout(syncHomeMenuControls, 250);
-            if (!sessionStorage.getItem('vipPopupShown')) {
+            if (!sessionStorage.getItem('bhvStarterPopupShown')) {
                 setTimeout(() => {
+                    if (typeof window.bhvRenderStarterPopupCards === "function") window.bhvRenderStarterPopupCards();
                     openVipImageModal();
-                    sessionStorage.setItem('vipPopupShown', 'true');
+                    sessionStorage.setItem('bhvStarterPopupShown', 'true');
                 }, 900);
             }
             updateHappyPatients();
@@ -1962,6 +1969,7 @@ button:disabled{cursor:not-allowed}
                     if (Array.isArray(parsed) && parsed.length > 0 && ('fasting' in parsed[0] || 'reporting_time' in parsed[0])) {
                         homeAllServices = parsed;
                         renderHomePackages();
+                        if (typeof window.bhvRenderStarterPopupCards === "function") window.bhvRenderStarterPopupCards();
                     }
                 }
             } catch (e) { homePageCart = []; }
@@ -1970,6 +1978,7 @@ button:disabled{cursor:not-allowed}
             .then(r => r.json()).then(res => {
                 if (res.status === "success") {
                     homeAllServices = res.data.services || [];
+                    if (typeof window.bhvRenderStarterPopupCards === "function") window.bhvRenderStarterPopupCards();
                     const rules = res.data.rules || {};
 
                     const p1 = Number(rules.vip_plan_price_1_member || rules.vip_plan_price || 2000);
@@ -2335,5 +2344,229 @@ button:disabled{cursor:not-allowed}
         });
     </script>
     <script src="bhavya-browser.js?v=6c"></script>
+
+<style id="bhvStarterPopupStyle">
+#bhvStarterModalCard {
+    width: 96% !important;
+    max-width: 560px !important;
+    max-height: 92vh !important;
+    overflow-y: auto !important;
+    padding: 16px 15px 15px !important;
+    border-radius: 20px !important;
+    box-sizing: border-box !important;
+    text-align: left !important;
+}
+.bhv-sp-card {
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 11px 12px;
+    box-shadow: 0 2px 8px rgba(15,23,42,0.05);
+    width: 100%;
+    box-sizing: border-box;
+}
+.bhv-sp-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+.bhv-sp-title {
+    font-size: 14.5px;
+    font-weight: 900;
+    color: #0f172a;
+    line-height: 1.25;
+}
+.bhv-sp-tag {
+    font-size: 10px;
+    font-weight: 800;
+    color: #0369a1;
+    background: #e0f2fe;
+    padding: 2px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+.bhv-sp-tests {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 5px 0 6px;
+}
+.bhv-sp-chip {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #334155;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 2px 6px;
+    line-height: 1.3;
+}
+.bhv-sp-meta {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #64748b;
+    margin-bottom: 7px;
+}
+.bhv-sp-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    border-top: 1px dashed #e2e8f0;
+    padding-top: 8px;
+    flex-wrap: wrap;
+}
+.bhv-sp-price-main {
+    font-size: 17px;
+    font-weight: 900;
+    color: #059669;
+}
+.bhv-sp-mrp {
+    font-size: 11.5px;
+    color: #94a3b8;
+    text-decoration: line-through;
+    margin-left: 5px;
+    font-weight: 700;
+}
+.bhv-sp-vip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-top: 2px;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #92400e;
+    background: #fef3c7;
+    border: 1px solid #fde68a;
+    padding: 1px 7px;
+    border-radius: 999px;
+}
+.bhv-sp-btn {
+    background: linear-gradient(135deg, #0056b3 0%, #0284c7 100%);
+    color: #ffffff;
+    border: none;
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+</style>
+
+<script>
+
+(function () {
+    const STARTER_CONFIG = [
+        {
+            id: "HP123",
+            name: "AROGYA HEALTH",
+            typeLabel: "Full Body Profile",
+            params: "35+ Parameters",
+            mrp: 1300,
+            basic: 199,
+            vip: 150,
+            fasting: "Not Required",
+            report: "Same Day",
+            tests: ["Complete Blood Count (CBC)", "Blood Sugar", "SGOT / AST", "Creatinine", "Total Protein", "Calcium", "Urine Examination"]
+        },
+        {
+            id: "HP258",
+            name: "Fever Basic",
+            typeLabel: "Fever Profile",
+            params: "25+ Parameters",
+            mrp: 700,
+            basic: 350,
+            vip: 300,
+            fasting: "Not Required",
+            report: "Same Day",
+            tests: ["Complete Blood Count (CBC)", "ESR", "Malaria Parasite", "Widal Test (Typhoid)"]
+        },
+        {
+            id: "BD9168",
+            name: "Thyroid Profile (T3, T4, TSH)",
+            typeLabel: "Pathology",
+            params: "3 Hormones",
+            mrp: 840,
+            basic: 350,
+            vip: 300,
+            fasting: "Not Required",
+            report: "Same Day",
+            tests: ["Total T3", "Total T4", "TSH"]
+        }
+    ];
+
+    function esc(s) {
+        return String(s == null ? "" : s).replace(/[&<>"']/g, function (m) {
+            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m];
+        });
+    }
+
+    function pickTests(cfg, live) {
+        if (!live || !live.description) return cfg.tests;
+        var raw = String(live.description || "").trim();
+        if (!raw || /^\s*why\s*:/i.test(raw) || cfg.id === "BD9168") return cfg.tests;
+        var parts = raw.split(/\r?\n|,/).map(function (x) { return x.trim(); }).filter(Boolean);
+        return parts.length >= 2 ? parts : cfg.tests;
+    }
+
+    window.bhvRenderStarterPopupCards = function () {
+        var wrap = document.getElementById("bhvStarterCardsWrap");
+        if (!wrap) return;
+        var list = (typeof homeAllServices !== "undefined" && Array.isArray(homeAllServices)) ? homeAllServices : [];
+        var byId = {};
+        for (var i = 0; i < list.length; i++) {
+            var it = list[i];
+            if (it && it.service_id) byId[String(it.service_id).trim().toUpperCase()] = it;
+        }
+
+        wrap.innerHTML = STARTER_CONFIG.map(function (cfg) {
+            var live = byId[cfg.id] || null;
+            var name = (live && live.service_name) ? live.service_name : cfg.name;
+            var basic = Number((live && live.basic_price) || cfg.basic);
+            var vip = Number((live && live.vip_price) || cfg.vip);
+            var mrp = Number((live && (live.mrp || live.mrp_price || live.original_price)) || cfg.mrp);
+            var fasting = (live && live.fasting) ? live.fasting : cfg.fasting;
+            var report = (live && live.report_time) ? live.report_time : cfg.report;
+            var tests = pickTests(cfg, live);
+            var chips = tests.slice(0, 7).map(function (t) {
+                return '<span class="bhv-sp-chip">' + esc(t) + '</span>';
+            }).join("");
+            if (tests.length > 7) chips += '<span class="bhv-sp-chip">+' + (tests.length - 7) + ' more</span>';
+
+            var url = "booking/booking.html?view=cart&add=" + encodeURIComponent(cfg.id) + "&go=checkout";
+            return '<div class="bhv-sp-card">'
+                + '<div class="bhv-sp-top">'
+                +   '<div><div class="bhv-sp-title">' + esc(name) + '</div>'
+                +   '<div style="font-size:10.5px; color:#0f766e; font-weight:800; margin-top:2px;">' + esc(cfg.params) + '</div></div>'
+                +   '<span class="bhv-sp-tag">' + esc(cfg.typeLabel) + '</span>'
+                + '</div>'
+                + '<div class="bhv-sp-tests">' + chips + '</div>'
+                + '<div class="bhv-sp-meta"><i class="fas fa-utensils" style="font-size:9.5px;"></i> Fasting: ' + esc(fasting) + ' &nbsp;&bull;&nbsp; <i class="fas fa-clock" style="font-size:9.5px;"></i> Report: ' + esc(report) + '</div>'
+                + '<div class="bhv-sp-bottom">'
+                +   '<div>'
+                +     '<div><span class="bhv-sp-price-main">₹' + Math.round(basic) + '</span>' + (mrp > basic ? '<span class="bhv-sp-mrp">₹' + Math.round(mrp) + '</span>' : '') + '</div>'
+                +     (vip > 0 && vip < basic ? '<div class="bhv-sp-vip"><i class="fas fa-crown"></i> VIP Rate: ₹' + Math.round(vip) + '</div>' : '')
+                +   '</div>'
+                +   '<a class="bhv-sp-btn" href="' + url + '" onclick="try{sessionStorage.setItem(\'bhvStarterPopupShown\',\'true\');}catch(e){}">Book Now <i class="fas fa-arrow-right"></i></a>'
+                + '</div>'
+                + '</div>';
+        }).join("");
+    };
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", window.bhvRenderStarterPopupCards);
+    } else {
+        window.bhvRenderStarterPopupCards();
+    }
+})();
+
+</script>
 </body>
 </html>
