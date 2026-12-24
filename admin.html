@@ -1166,8 +1166,36 @@ table.responsive-table td small{line-height:1.45}
 .mob-sheet-actions .btn-act { width:100%; margin:0; justify-content:center; padding:9px 8px; font-size:12px; }
 </style>
 
+
+<style id="bhvAdminRestoreCss">
+  html.bhv-auth-restoring body { overflow: hidden !important; }
+  #bhvAdminRestoreSplash {
+    display: none; position: fixed; inset: 0; z-index: 99999;
+    background: linear-gradient(135deg, #0b1e3b 0%, #0f3b66 100%);
+    align-items: center; justify-content: center; flex-direction: column; gap: 14px;
+    color: #ffffff; font-family: system-ui, -apple-system, sans-serif;
+  }
+  html.bhv-auth-restoring #bhvAdminRestoreSplash { display: flex; }
+  .bhv-ars-spin {
+    width: 38px; height: 38px; border: 3.5px solid rgba(255,255,255,0.25);
+    border-top-color: #ffffff; border-radius: 50%;
+    animation: bhvArsSpin 0.75s linear infinite;
+  }
+  @keyframes bhvArsSpin { to { transform: rotate(360deg); } }
+</style>
+<script>
+  try {
+    if (localStorage.getItem("bhv_admin_auth_hint") === "1") {
+      document.documentElement.classList.add("bhv-auth-restoring");
+      setTimeout(function () { document.documentElement.classList.remove("bhv-auth-restoring"); }, 6000);
+    }
+  } catch (e) {}
+</script>
+
 </head>
 <body>
+<div id="bhvAdminRestoreSplash" aria-live="polite"><div class="bhv-ars-spin"></div><div style="font-size:15px;font-weight:700;letter-spacing:0.2px;">Restoring Admin Session…</div></div>
+
 
     <div id="adminToastBox"></div>
 
@@ -3038,7 +3066,7 @@ table.responsive-table td small{line-height:1.45}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="custom-alert.js"></script>
     <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
-    <script src="admin.js?v=sync2"></script>
+    <script src="admin.js?v=sync3"></script>
     <script src="admin-whatsapp.js?v=7"></script>
 
     <!-- WALK-IN DOB/DIRECT AGE (YRS/MOS/DAYS) & PUSH BANNER PREVIEW HELPERS -->

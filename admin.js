@@ -10421,11 +10421,10 @@ window.retryVipReferralCredit = async function (targetUid) {
     }
 };
 
-
 // =======================================================
-// SYNC2: ADMIN REFRESH-SAFE TABS (ROLE-GATED) + LIVE UI SYNC
+// SYNC3: ADMIN REFRESH-SAFE TABS (STARTUP-GUARDED) + NO LOGIN FLASH + LIVE UI SYNC
 // =======================================================
-(function initBhvAdminSyncAndPersist() {
+(function initBhvAdminSync3() {
     const MAIN_TABS = new Set([
         "bookings", "walkin", "camp", "supersearch", "patients",
         "retests", "support", "push", "promos", "withdrawals", "pnl", "staff"
@@ -10435,9 +10434,72 @@ window.retryVipReferralCredit = async function (targetUid) {
         withdrawals: { key: "bhv_admin_sub_withdrawals", fn: "switchWithdrawSubTab" },
         support: { key: "bhv_admin_sub_support", fn: "switchSupportSubTab" }
     };
+    const AUTH_HINT_KEY = "bhv_admin_auth_hint";
+
     let restoring = false;
     let restoredOnce = false;
+    let restoredAt = 0;
     let currentMain = "bookings";
+    let lastTrustedClickAt = 0;
+    let tabAllowRetries = 0;
+
+    function readHash() {
+        try {
+            const raw = String(window.location.hash || "").replace(/^#/, "");
+            if (!raw) return { tab: "", sub: "" };
+            if (MAIN_TABS.has(raw)) return { tab: raw, sub: "" };
+            const p = new URLSearchParams(raw);
+            const t = String(p.get("tab") || "").trim();
+            const s = String(p.get("sub") || "").trim();
+            return {
+                tab: MAIN_TABS.has(t) ? t : "",
+                sub: /^[a-z0-9_-]{1,32}$/i.test(s) ? s : ""
+            };
+        } catch (e) { return { tab: "", sub: "" }; }
+    }
+
+    function readSavedTabAndSub() {
+        const h = readHash();
+        let tab = h.tab;
+        if (!tab) {
+            try {
+                const st = sessionStorage.getItem("bhv_admin_active_tab") || "";
+                if (MAIN_TABS.has(st)) tab = st;
+            } catch (e) {}
+        }
+        let sub = h.sub;
+        if (!sub && tab && SUB_MAP[tab]) {
+            try {
+                const ss = sessionStorage.getItem(SUB_MAP[tab].key) || "";
+                if (/^[a-z0-9_-]{1,32}$/i.test(ss)) sub = ss;
+            } catch (e) {}
+        }
+        return { tab, sub };
+    }
+
+    // Capture BEFORE onAuthStateChanged or any startup switchMainTab("bookings") runs
+    const INITIAL_STATE = readSavedTabAndSub();
+
+    function hideSplash() {
+        try { document.documentElement.classList.remove("bhv-auth-restoring"); } catch (e) {}
+    }
+
+    function setAuthHint(on) {
+        try {
+            if (on) localStorage.setItem(AUTH_HINT_KEY, "1");
+            else localStorage.removeItem(AUTH_HINT_KEY);
+        } catch (e) {}
+    }
+
+    function isUserAction() {
+        return (Date.now() - lastTrustedClickAt) < 1200;
+    }
+
+    document.addEventListener("pointerdown", (e) => { if (e && e.isTrusted) lastTrustedClickAt = Date.now(); }, true);
+    document.addEventListener("click", (e) => { if (e && e.isTrusted) lastTrustedClickAt = Date.now(); }, true);
+    document.addEventListener("keydown", (e) => {
+        if (e && e.isTrusted && (e.key === "Enter" || e.key === " ")) lastTrustedClickAt = Date.now();
+    }, true);
 
     function saveHash(tab, sub) {
         try {
@@ -10451,21 +10513,6 @@ window.retryVipReferralCredit = async function (targetUid) {
         } catch (e) {}
     }
 
-    function readHash() {
-        try {
-            const raw = String(window.location.hash || "").replace(/^#/, "");
-            if (!raw) return {};
-            if (MAIN_TABS.has(raw)) return { tab: raw, sub: "" };
-            const p = new URLSearchParams(raw);
-            const t = String(p.get("tab") || "").trim();
-            const s = String(p.get("sub") || "").trim();
-            return {
-                tab: MAIN_TABS.has(t) ? t : "",
-                sub: /^[a-z0-9_-]{1,32}$/i.test(s) ? s : ""
-            };
-        } catch (e) { return {}; }
-    }
-
     function isTabAllowed(tab) {
         if (!MAIN_TABS.has(tab)) return false;
         const btn = document.querySelector(`.main-tab-btn[data-tab="${tab}"]`);
@@ -10474,19 +10521,59 @@ window.retryVipReferralCredit = async function (targetUid) {
         return st.display !== "none" && st.visibility !== "hidden";
     }
 
+    function anyNavBtnVisible() {
+        const btns = document.querySelectorAll(".main-tab-btn");
+        for (let i = 0; i < btns.length; i++) {
+            if (btns[i].offsetParent !== null) return true;
+        }
+        return false;
+    }
+
+    function persistMain(tabName, explicitSub) {
+        if (!MAIN_TABS.has(tabName)) return;
+        currentMain = tabName;
+        try { sessionStorage.setItem("bhv_admin_active_tab", tabName); } catch (e) {}
+        let sub = explicitSub || "";
+        if (!sub && SUB_MAP[tabName]) {
+            try { sub = sessionStorage.getItem(SUB_MAP[tabName].key) || ""; } catch (e) {}
+        }
+        saveHash(tabName, sub);
+    }
+
     if (typeof window.switchMainTab === "function" && !window.switchMainTab.__bhvPersisted) {
         const _origMain = window.switchMainTab;
         window.switchMainTab = function (tabName) {
+            const fromUser = isUserAction();
+
+            // Block late programmatic fallback to "bookings" right after restoring another tab
+            if (
+                !restoring &&
+                restoredOnce &&
+                !fromUser &&
+                tabName === "bookings" &&
+                INITIAL_STATE.tab &&
+                INITIAL_STATE.tab !== "bookings" &&
+                (Date.now() - restoredAt) < 2500 &&
+                isTabAllowed(INITIAL_STATE.tab)
+            ) {
+                return;
+            }
+
             const r = _origMain.apply(this, arguments);
+
             if (MAIN_TABS.has(tabName)) {
-                currentMain = tabName;
-                if (!restoring) {
-                    try { sessionStorage.setItem("bhv_admin_active_tab", tabName); } catch (e) {}
-                    let sub = "";
-                    if (SUB_MAP[tabName]) {
-                        try { sub = sessionStorage.getItem(SUB_MAP[tabName].key) || ""; } catch (e) {}
-                    }
-                    saveHash(tabName, sub);
+                if (restoring) {
+                    currentMain = tabName;
+                } else if (fromUser) {
+                    restoredOnce = true;
+                    restoredAt = Date.now();
+                    persistMain(tabName, "");
+                    hideSplash();
+                } else if (restoredOnce) {
+                    persistMain(tabName, "");
+                } else {
+                    // Programmatic startup switch before restore ran: keep INITIAL_STATE intact!
+                    setTimeout(tryRestore, 0);
                 }
             }
             return r;
@@ -10498,9 +10585,10 @@ window.retryVipReferralCredit = async function (targetUid) {
         const orig = window[cfg.fn];
         if (typeof orig === "function" && !orig.__bhvPersisted) {
             window[cfg.fn] = function (sub) {
+                const fromUser = isUserAction();
                 const r = orig.apply(this, arguments);
                 const cleanSub = String(sub || "").trim();
-                if (!restoring && /^[a-z0-9_-]{1,32}$/i.test(cleanSub)) {
+                if (!restoring && (restoredOnce || fromUser) && /^[a-z0-9_-]{1,32}$/i.test(cleanSub)) {
                     try { sessionStorage.setItem(cfg.key, cleanSub); } catch (e) {}
                     if (currentMain === parentTab) saveHash(parentTab, cleanSub);
                 }
@@ -10513,6 +10601,7 @@ window.retryVipReferralCredit = async function (targetUid) {
     if (typeof window.logoutAdmin === "function" && !window.logoutAdmin.__bhvPersisted) {
         const _origOut = window.logoutAdmin;
         window.logoutAdmin = function () {
+            setAuthHint(false);
             try {
                 sessionStorage.removeItem("bhv_admin_active_tab");
                 Object.values(SUB_MAP).forEach(c => sessionStorage.removeItem(c.key));
@@ -10525,40 +10614,78 @@ window.retryVipReferralCredit = async function (targetUid) {
     function tryRestore() {
         if (restoredOnce) return;
         const sp = new URLSearchParams(window.location.search || "");
-        if (sp.get("wa_action") || sp.get("tab")) { restoredOnce = true; return; }
-        if (typeof currentStaff === "undefined" || !currentStaff || !currentStaff.role) return;
-        const navBtn = document.querySelector(".main-tab-btn");
-        if (!navBtn || navBtn.offsetParent === null) return;
-
-        const h = readHash();
-        let targetTab = h.tab;
-        if (!targetTab) {
-            try { targetTab = sessionStorage.getItem("bhv_admin_active_tab") || ""; } catch (e) {}
+        if (sp.get("wa_action") || sp.get("tab")) {
+            restoredOnce = true;
+            restoredAt = Date.now();
+            setAuthHint(true);
+            hideSplash();
+            return;
         }
+        if (typeof currentStaff === "undefined" || !currentStaff || !currentStaff.role) return;
+        setAuthHint(true);
+        if (!anyNavBtnVisible()) return;
+
+        const targetTab = INITIAL_STATE.tab;
+        const targetSub = INITIAL_STATE.sub;
+
+        // Wait briefly if role-based visibility is still enabling targetTab
+        if (targetTab && !isTabAllowed(targetTab) && tabAllowRetries < 8) {
+            tabAllowRetries++;
+            return;
+        }
+
         restoredOnce = true;
+        restoredAt = Date.now();
         if (targetTab && isTabAllowed(targetTab)) {
             restoring = true;
             try {
                 window.switchMainTab(targetTab);
+                persistMain(targetTab, targetSub);
                 const cfg = SUB_MAP[targetTab];
-                if (cfg && typeof window[cfg.fn] === "function") {
-                    const savedSub = h.sub || (() => { try { return sessionStorage.getItem(cfg.key) || ""; } catch (e) { return ""; } })();
-                    if (savedSub && /^[a-z0-9_-]{1,32}$/i.test(savedSub)) {
-                        setTimeout(() => { try { window[cfg.fn](savedSub); } catch (e) {} }, 60);
-                    }
+                if (cfg && targetSub && typeof window[cfg.fn] === "function") {
+                    setTimeout(() => {
+                        try { window[cfg.fn](targetSub); } catch (e) {}
+                        saveHash(targetTab, targetSub);
+                    }, 80);
                 }
             } finally {
-                setTimeout(() => { restoring = false; }, 140);
+                setTimeout(() => { hideSplash(); }, 120);
+                setTimeout(() => { restoring = false; }, 350);
             }
+        } else {
+            hideSplash();
         }
     }
+
+    // Clear auth hint & hide splash right away if signed out
+    let authHooked = false;
+    function hookAuthState() {
+        if (authHooked) return;
+        if (typeof firebase === "undefined" || !firebase.auth) return;
+        authHooked = true;
+        try {
+            firebase.auth().onAuthStateChanged((user) => {
+                if (!user) {
+                    setAuthHint(false);
+                    hideSplash();
+                } else {
+                    setTimeout(tryRestore, 0);
+                }
+            });
+        } catch (e) { hideSplash(); }
+    }
+    hookAuthState();
 
     let tries = 0;
     const tId = setInterval(() => {
         tries++;
+        hookAuthState();
         tryRestore();
-        if (restoredOnce || tries >= 45) clearInterval(tId);
-    }, 200);
+        if (restoredOnce || tries >= 120) {
+            clearInterval(tId);
+            if (!restoredOnce) hideSplash();
+        }
+    }, 50);
 
     window.addEventListener("hashchange", () => {
         const h = readHash();
@@ -10566,15 +10693,16 @@ window.retryVipReferralCredit = async function (targetUid) {
             restoring = true;
             try {
                 window.switchMainTab(h.tab);
+                persistMain(h.tab, h.sub);
                 const cfg = SUB_MAP[h.tab];
                 if (cfg && h.sub && typeof window[cfg.fn] === "function") window[cfg.fn](h.sub);
             } finally {
-                setTimeout(() => { restoring = false; }, 100);
+                setTimeout(() => { restoring = false; }, 120);
             }
         }
     });
 
-    // Immediate refresh hook after wallet +/- adjustments (calls real renderPatientsMasterTable)
+    // Immediate refresh hook after wallet +/- adjustments
     let ssTimer = null;
     window.__bhvRefreshAdminAfterWallet = function (targetUid) {
         const patPanel = document.getElementById("panel-patients");
