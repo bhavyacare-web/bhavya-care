@@ -4034,6 +4034,8 @@ async function processVipEditRequest(decision) {
 
                 await db.collection("vip_edit_requests").doc(docId).update({
                     status: "approved",
+                    payment_status: "PAID",
+                    amount_paid: Number(addedFee || 0),
                     applied_name: finalName,
                     applied_dob: finalDob,
                     applied_gender: finalGender,
@@ -4041,6 +4043,7 @@ async function processVipEditRequest(decision) {
                     handled_by: currentStaff.name,
                     handled_at: firebase.firestore.FieldValue.serverTimestamp()
                 });
+                void bhvTriggerVipCommission("vip_add", docId);
 
                 const emailTo = req.email || pData.email || "";
                 if (emailTo && emailTo.includes("@")) {
@@ -4530,6 +4533,7 @@ async function processVipApproval(newStatus) {
                 end_timestamp_ms: endTimestampMs,
                 admin_remarks: remarks || "Approved",
                 vip_referral_credited: alreadyRefCredited,
+                payment_status: "PAID",
                 approved_by: currentStaff.name,
                 approved_at: firebase.firestore.FieldValue.serverTimestamp()
             });
@@ -4873,6 +4877,7 @@ async function submitDirectVipGrant() {
             payment_mode: "direct_admin",
             payment_mode_label: amountPaid > 0 ? "Direct Admin Grant (Paid)" : "Direct Admin Grant (Complimentary)",
             payment_id: "ADMIN-GRANT",
+            payment_status: "PAID",
             status: "active",
             start_date: startStr,
             end_date: endStr,
@@ -4882,6 +4887,7 @@ async function submitDirectVipGrant() {
             approved_at: firebase.firestore.FieldValue.serverTimestamp(),
             created_at: firebase.firestore.FieldValue.serverTimestamp()
         }, { merge: true });
+        void bhvTriggerVipCommission("vip_new", uid);
 
         queuePushNotification({
             uid: uid,
