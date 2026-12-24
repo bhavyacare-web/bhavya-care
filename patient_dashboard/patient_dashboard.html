@@ -1228,6 +1228,28 @@
 }
 </style>
 
+
+<style id="bhvVip6DashCss">
+#vipPackagesCard { scroll-margin-top: 78px; }
+@keyframes bhvVipFocusGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0); }
+  25%, 65% { box-shadow: 0 0 0 5px rgba(250, 204, 21, 0.72), 0 12px 30px rgba(15, 23, 42, 0.2); }
+}
+.bhv-vip-focus-glow { animation: bhvVipFocusGlow 2.4s ease-out 1; }
+.bhv-vip-exp-banner {
+  display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  margin-bottom: 12px; padding: 12px 14px; border-radius: 13px;
+  background: #fffbeb; border: 1.5px solid #f59e0b; color: #92400e;
+  font-size: 12.8px; font-weight: 700; line-height: 1.45;
+}
+.bhv-vip-exp-banner.urgent { background: #fef2f2; border-color: #ef4444; color: #991b1b; }
+.bhv-vip-exp-btn {
+  background: #d97706; color: #ffffff; text-decoration: none; border-radius: 9px;
+  padding: 7px 12px; font-size: 12px; font-weight: 800; white-space: nowrap; flex-shrink: 0;
+}
+.bhv-vip-exp-banner.urgent .bhv-vip-exp-btn { background: #dc2626; }
+</style>
+
 </head>
 <body>
 
@@ -1550,6 +1572,7 @@
             </div>
 
             <!-- VIP COMPLIMENTARY PACKAGES -->
+            <div id="vipExpiryWarnBanner" class="bhv-vip-exp-banner" role="alert"></div>
             <div id="vipPackagesCard" class="vip-pkg-box">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                     <div>
@@ -2268,7 +2291,7 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="../custom-alert.js"></script>
     <script src="../bhavya-utils.js"></script>
-    <script src="patient_dashboard.js?v=14"></script>
+    <script src="patient_dashboard.js?v=15"></script>
 
     <!-- DASHBOARD MENU SYNC, DOB/DIRECT AGE (YRS/MOS/DAYS) & BELL HELPERS -->
     <script>

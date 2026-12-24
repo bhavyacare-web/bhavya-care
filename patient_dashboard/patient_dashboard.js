@@ -871,7 +871,7 @@ function switchTab(tabId, clickedEl) {
         if (activeNav) activeNav.classList.add("active");
     }
     const mainEl = document.querySelector(".main-content");
-    if (mainEl) mainEl.scrollTop = 0;
+    if (mainEl && !(tabId === "overview" && window.__bhvFocusVipPackagesPending)) mainEl.scrollTop = 0;
 }
 
 function openDashManagerSection(sectionType) {
@@ -5538,3 +5538,115 @@ initDashWhatsAppConsent();
 
 window.addEventListener("storage", e => { if (e && e.key === "bhavyaCart") updateGlobalCartBadge(); });
 window.addEventListener("pageshow", () => { if (typeof updateGlobalCartBadge === "function") updateGlobalCartBadge(); });
+
+
+// =======================================================
+// VIP6: DIRECT SCROLL TO COMPLIMENTARY VIP PACKAGES + EXPIRY BANNER (DASH + PUSH)
+// =======================================================
+(function initBhvVip6Dash() {
+    try {
+        const sp = new URLSearchParams(window.location.search || "");
+        if (sp.get("focus") === "vip-packages" || window.location.hash === "#vipPackagesCard") {
+            window.__bhvFocusVipPackagesPending = true;
+        }
+    } catch (e) {}
+
+    function parseEndMsIst(vd) {
+        if (!vd || typeof vd !== "object") return 0;
+        const ts = Number(vd.end_timestamp_ms || 0);
+        if (Number.isFinite(ts) && ts > 0) return ts;
+        const raw = String(vd.end_date || vd.vip_end_date || "").trim();
+        const m1 = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(raw);
+        if (m1) return Date.parse(`${m1[3]}-${m1[2]}-${m1[1]}T23:59:59.999+05:30`) || 0;
+        const m2 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+        if (m2) return Date.parse(`${m2[1]}-${m2[2]}-${m2[3]}T23:59:59.999+05:30`) || 0;
+        return 0;
+    }
+
+    function updateVipExpiryBannerAndPush(patient) {
+        const box = document.getElementById("vipExpiryWarnBanner");
+        if (!box) return;
+        const plan = String((patient && (patient.current_plan_status || patient.plan)) || "basic").toLowerCase();
+        const vd = (patient && patient.vip_details) || {};
+        const endMs = parseEndMsIst(vd);
+        if (plan !== "vip" || !endMs) {
+            box.style.display = "none";
+            box.innerHTML = "";
+            return;
+        }
+        const istDay = ms => new Date(ms + 19800000).toISOString().slice(0, 10);
+        const todayMs = Date.parse(istDay(Date.now()) + "T00:00:00+05:30");
+        const endDayMs = Date.parse(istDay(endMs) + "T00:00:00+05:30");
+        const daysLeft = Math.round((endDayMs - todayMs) / 86400000);
+        if (daysLeft < 0 || daysLeft > 10) {
+            box.style.display = "none";
+            box.innerHTML = "";
+            return;
+        }
+        const urgent = daysLeft <= 3;
+        const endLabel = vd.end_date || istDay(endMs).split("-").reverse().join("/");
+        const headline = daysLeft === 0
+            ? "Your VIP Membership expires TODAY!"
+            : (daysLeft === 1
+                ? "1 day left before your VIP Membership expires!"
+                : `${daysLeft} days left before your VIP Membership expires`);
+        box.className = "bhv-vip-exp-banner" + (urgent ? " urgent" : "");
+        box.innerHTML = `<div><i class="fas fa-exclamation-triangle"></i> <strong>${escapeHtml(headline)}</strong><div style="font-size:11.5px;font-weight:600;margin-top:2px;">Valid till ${escapeHtml(endLabel)}. Please claim any remaining complimentary packages and renew to keep VIP rates.</div></div><a href="../vip/vip_member.html" class="bhv-vip-exp-btn"><i class="fas fa-crown"></i> Renew VIP</a>`;
+        box.style.display = "flex";
+
+        // Local browser Push reminder only on 10, 5, 3, 1, 0 day milestones (no WhatsApp)
+        if ([10, 5, 3, 1, 0].includes(daysLeft) && typeof Notification !== "undefined" && Notification.permission === "granted") {
+            const uid = (typeof firebase !== "undefined" && firebase.auth && firebase.auth().currentUser?.uid) || "self";
+            const dKey = `bhv_vip_exp_push_${uid}_${endLabel}_${daysLeft}`;
+            try {
+                if (!localStorage.getItem(dKey)) {
+                    localStorage.setItem(dKey, "1");
+                    const title = "Bhavya VIP Expiry Reminder";
+                    const body = `${headline} Valid till ${endLabel}. Open Dashboard to claim packages or renew.`;
+                    if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+                        navigator.serviceWorker.ready.then(reg => {
+                            reg.showNotification(title, { body, icon: "../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg", tag: dKey, data: { url: "/patient_dashboard/patient_dashboard.html?focus=vip-packages#vipPackagesCard" } });
+                        }).catch(() => {});
+                    } else {
+                        new Notification(title, { body });
+                    }
+                }
+            } catch (e) {}
+        }
+    }
+
+    function maybeScrollToVipCard() {
+        if (!window.__bhvFocusVipPackagesPending) return;
+        const card = document.getElementById("vipPackagesCard");
+        if (!card) return;
+        const isShown = window.getComputedStyle(card).display !== "none";
+        if (!isShown) return;
+        if (typeof switchTab === "function") {
+            const ov = document.getElementById("overview");
+            if (ov && !ov.classList.contains("active")) switchTab("overview");
+        }
+        window.__bhvFocusVipPackagesPending = false;
+        const doScroll = () => {
+            card.scrollIntoView({ behavior: "smooth", block: "start" });
+            card.classList.remove("bhv-vip-focus-glow");
+            void card.offsetWidth;
+            card.classList.add("bhv-vip-focus-glow");
+        };
+        setTimeout(doScroll, 80);
+        setTimeout(() => card.scrollIntoView({ behavior: "smooth", block: "start" }), 420);
+        try {
+            const cleanUrl = window.location.pathname + "#vipPackagesCard";
+            window.history.replaceState({}, "", cleanUrl);
+        } catch (e) {}
+    }
+
+    if (typeof renderVipPackagesSection === "function") {
+        const _origRenderVip = renderVipPackagesSection;
+        renderVipPackagesSection = function (patient, pName, pUserId) {
+            const res = _origRenderVip.apply(this, arguments);
+            try { updateVipExpiryBannerAndPush(patient); } catch (e) {}
+            try { maybeScrollToVipCard(); } catch (e) {}
+            return res;
+        };
+    }
+})();
