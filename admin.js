@@ -1626,9 +1626,7 @@ function buildBookingRowHtml(b, isCampView = false) {
         discountsHtml += `<div><small style="color:#b45309; font-weight:700;"><i class="fas fa-crown"></i> VIP Rate Savings: ₹${vipDiscAmt}</small></div>`;
     }
 
-    const refPendingBadge = (refCodeLabel && !b.referral_bonus_credited && !isCancelled)
-        ? `<br><small style="color:#7c3aed; font-weight:700;">Ref (${escapeHtml(refCodeLabel)}): ₹${Number(b.referral_bonus_amount || 50)} on Complete</small>`
-        : (b.referral_bonus_credited ? `<br><small style="color:#059669; font-weight:700;">Ref Bonus Credited ✓</small>` : "");
+    const refPendingBadge = "";
 
     const effectiveB2b = getBookingEffectiveB2bCost(b);
     const hasVipBlood = isVipBloodBooking(b);
@@ -2170,25 +2168,7 @@ async function submitOrderReport() {
                 throw upErr;
             }
         }
-        if (order.referral_code && order.referrer_uid && !order.referral_bonus_credited && refBonusAmt > 0 && order.referrer_uid !== order.uid) {
-            try {
-                const rfCredit = await bhavyaCallWalletOps({ action: "credit_booking_referral", orderId: docId });
-                if (rfCredit.credited) {
-                    refCreditedNow = true;
-                    const refPat = allPatients.find(p => p.uid === order.referrer_uid);
-                    queuePushNotification({
-                        uid: order.referrer_uid,
-                        mobile: (refPat && (refPat.mobile || refPat.mobile_number)) || "",
-                        title: `🎉 ₹${rfCredit.amount} Referral Reward Credited!`,
-                        body: `Order #${order.order_id || docId} is completed. ₹${rfCredit.amount} has been added to your wallet.`,
-                        url: "/patient_dashboard/patient_dashboard.html",
-                        type: "wallet"
-                    });
-                }
-            } catch (refErr) {
-                console.warn("Server referral credit warning:", refErr.message);
-            }
-        }
+        // Legacy booking referral credit permanently removed
 
         const patientEmail = order.email || "";
         const itemsList = (Array.isArray(order.cart_items) ? order.cart_items : []).map(i => i.service_name).join(", ") || "Diagnostic Tests";
@@ -2233,7 +2213,8 @@ async function submitOrderReport() {
         });
 
         closeAllModals();
-        showAdminToast(`✅ ${finalUrls.length} report PDF(s) saved!${refCreditedNow ? ` (₹${refBonusAmt} referral credited)` : ""}`, "success");
+        showAdminToast(`✅ ${finalUrls.length} report PDF(s) saved!`, "success");
+        void bhvTriggerQrCommission(docId);
         if (shouldNotifyReportReady && /^(?:ORD|WLK|CMP)-[A-Z0-9-]{1,35}$/.test(String(order.order_id || docId)) && (order.uid || (order.whatsapp_updates_requested === true && ["walkin_desk", "camp_desk"].includes(String(order.whatsapp_consent_source || ""))))) void waV7BAutoUpdate(order.order_id || docId, "report_ready");
     } catch (err) {
         showMsg("Report Upload Error: " + err.message, "Upload Failed");
@@ -2483,6 +2464,7 @@ async function markOrderPaid(docId) {
                 updated_at:firebase.firestore.FieldValue.serverTimestamp()});
         });
         showAdminToast("Payment recorded · " + method, "success");
+        void bhvTriggerQrCommission(docId);
         try {
             if (typeof queuePushNotification === "function") {
                 queuePushNotification({
@@ -2888,7 +2870,7 @@ async function applyWalkinPromoOrRef() {
     if (!code) return;
 
     if (document.getElementById("wkSource").value === "camp") {
-        if (msg) { msg.style.color = "#dc2626"; msg.innerText = "Promo/Referral cannot be used with Camp Rates."; }
+        if (msg) { msg.style.color = "#dc2626"; msg.innerText = "Promo code cannot be used with Camp Rates."; }
         return;
     }
 
@@ -2915,63 +2897,7 @@ async function applyWalkinPromoOrRef() {
             return;
         }
 
-        let rd = null;
-        const refSnap = await db.collection("referral_codes").doc(code).get();
-        if (refSnap.exists) {
-            rd = refSnap.data();
-        } else {
-            const matchedReferrer = allPatients.find(p =>
-                String(p.user_id || "").trim().toUpperCase() === code ||
-                String(p.referral_code || "").trim().toUpperCase() === code
-            );
-            if (matchedReferrer) {
-                rd = {
-                    uid: matchedReferrer.uid || "",
-                    user_id: matchedReferrer.user_id || code,
-                    mobile: matchedReferrer.mobile || matchedReferrer.mobile_number || ""
-                };
-            }
-        }
-        if (rd) {
-            const uid = walkinLinkedPatient ? walkinLinkedPatient.uid : "";
-            const enteredMob = String(document.getElementById("wkMobile")?.value || "").replace(/\D/g, "").slice(-10);
-            const usage = getPatientBookingUsageStats(uid);
-            const mobAlreadyUsedRef = enteredMob.length === 10 && allBookings.some(bk => {
-                if (String(bk.status || "").toLowerCase().includes("cancel")) return false;
-                const bkMob = String(bk.mobile || "").replace(/\D/g, "").slice(-10);
-                return bkMob === enteredMob && (Number(bk.referral_discount || 0) > 0 || !!(bk.referral_code && String(bk.referral_code).trim()));
-            });
-            if (usage.hasUsedReferral || mobAlreadyUsedRef) {
-                if (msg) { msg.style.color = "#dc2626"; msg.innerText = "Referral discount can only be used once per patient / mobile number."; }
-                return;
-            }
-            const refPat = allPatients.find(p => p.uid === rd.uid);
-            const refMob = String(rd.mobile || refPat?.mobile || refPat?.mobile_number || "").replace(/\D/g, "").slice(-10);
-            if ((uid && rd.uid && rd.uid === uid) || (enteredMob.length === 10 && refMob.length === 10 && refMob === enteredMob)) {
-                if (msg) { msg.style.color = "#dc2626"; msg.innerText = "Self referral code is not allowed."; }
-                return;
-            }
-            walkinAppliedPromo = null;
-            walkinAppliedRef = {
-                code: code,
-                referrerUid: rd.uid || "",
-                referrerUserId: rd.user_id || code,
-                discount: Number(sheetRules.referral_bonus || 50)
-            };
-            const minRef = Number(sheetRules.min_order_for_referral || 300);
-            const curSub = walkinSelectedItems.reduce((s, it) => s + Number(it.price || 0), 0);
-            if (msg) {
-                msg.style.color = curSub >= minRef ? "#059669" : "#b45309";
-                msg.innerText = curSub >= minRef
-                    ? `Referral ${code} applied (-₹${walkinAppliedRef.discount})!`
-                    : `Referral ${code} verified! Minimum order ₹${minRef} required to activate -₹${walkinAppliedRef.discount} discount.`;
-            }
-            if (inp) inp.readOnly = true;
-            if (btnApply) btnApply.style.display = "none";
-            if (btnRem) btnRem.style.display = "inline-flex";
-            renderWalkinSelected();
-            return;
-        }
+        // Legacy walk-in referral lookup removed (Promo codes only)
 
         if (msg) { msg.style.color = "#dc2626"; msg.innerText = "Code not found."; }
     } catch (e) {
@@ -3394,12 +3320,12 @@ async function submitWalkinBooking() {
             wallet_discount: 0,
             promo_code: walkinAppliedPromo ? walkinAppliedPromo.code : "",
             promo_discount: bill.promoDiscount,
-            referral_code: walkinAppliedRef.code || "",
-            referral_code_used: walkinAppliedRef.code || "",
-            referrer_uid: walkinAppliedRef.referrerUid || "",
-            referrer_user_id: walkinAppliedRef.referrerUserId || "",
-            referral_discount: bill.refDiscount,
-            referral_bonus_amount: walkinAppliedRef.code ? Number(sheetRules.referral_bonus || 50) : 0,
+            referral_code: "",
+            referral_code_used: "",
+            referrer_uid: "",
+            referrer_user_id: "",
+            referral_discount: 0,
+            referral_bonus_amount: 0,
             referral_bonus_credited: false,
             manual_discount: bill.manualDisc,
             total_discount: bill.mrpDiscount + bill.vipDiscount + (bill.campDiscount || 0) + bill.freeCollDisc + bill.promoDiscount + bill.refDiscount + bill.manualDisc,
@@ -3808,7 +3734,7 @@ function renderVipTable() {
 
         const codeInfo = v.promo_code_used
             ? `Promo: <b>${escapeHtml(v.promo_code_used)}</b>`
-            : ((v.referral_code_used || v.referrer_user_id) ? `Ref: <b>${escapeHtml(v.referral_code_used || v.referrer_user_id)}</b><br><small style="color:#059669;">(₹100+₹100 on Approval)</small>` : "None");
+            : "None";
 
         return `
         <tr>
@@ -3818,7 +3744,7 @@ function renderVipTable() {
                 <br><small><b>Members:</b> ${escapeHtml(members)}</small>
                 <div style="margin-top:5px; display:flex; flex-wrap:wrap; gap:4px;">${benefitPills}</div>
             </td>
-            <td data-label="Code / Referrer"><small>${codeInfo}</small>${(String(v.status || "").toLowerCase() === "active" && (v.referrer_uid || v.referrer_user_id) && v.vip_referral_credited !== true) ? `<div style="margin-top:4px;"><button type="button" class="btn-act btn-green" style="padding:3px 7px;font-size:10px;" onclick="retryVipReferralCredit('${escapeHtml(v.docId || v.uid || "")}')"><i class="fas fa-gift"></i> Credit Ref ₹100+₹100</button></div>` : ""}</td>
+            <td data-label="Promo Code"><small>${codeInfo}</small></td>
             <td data-label="Payment"><strong>${escapeHtml(v.payment_mode_label || String(v.payment_mode || "online").toUpperCase())}</strong><br><small>UTR: ${escapeHtml(v.payment_id || "-")}</small><br>${ssHtml}</td>
             <td data-label="Amount & B2B Cost">
                 <strong style="color:var(--success); font-size:15px;">₹${Number(v.amount_paid || 0)}</strong>
@@ -4534,9 +4460,9 @@ async function processVipApproval(newStatus) {
             const alreadyActive = String(req.status || "").toLowerCase() === "active";
             const alreadyRefCredited = req.vip_referral_credited === true;
 
-            const hasReferrer = !!(req.referrer_uid || req.referrer_user_id);
-            const selfRefBonus = (!alreadyActive && !alreadyRefCredited && hasReferrer) ? Number(req.vip_ref_self_bonus || VIP_REFERRAL_SELF_REWARD) : 0;
-            const referrerBonus = (!alreadyActive && !alreadyRefCredited && hasReferrer) ? Number(req.vip_ref_referrer_bonus || VIP_REFERRAL_REFERRER_REWARD) : 0;
+            const hasReferrer = false;
+            const selfRefBonus = 0;
+            const referrerBonus = 0;
 
             const curWallet = Number(pData.current_wallet_balance ?? pData.wallet_balance ?? 0);
             const updatedWallet = curWallet + selfRefBonus;
@@ -5090,7 +5016,7 @@ function renderPatientsMasterTable() {
             <td data-label="User ID"><strong>${escapeHtml(p.user_id || p.uid.slice(0, 8))}</strong></td>
             <td data-label="Name, DOB/Age & Contact"><strong onclick="jumpToPatientSuperSearch('${escapeHtml(p.uid)}')" style="color:var(--primary); cursor:pointer; text-decoration:underline;" title="Open A-to-Z 360° History">${escapeHtml(name)} <i class="fas fa-external-link-alt" style="font-size:10px;"></i></strong>${ageGender}${dobPill}<br><small>📞 ${escapeHtml(mobile)}</small><br><small style="color:#64748b;">${escapeHtml(p.email || "")}</small></td>
             <td data-label="Sector / Area & Address">${areaPill}<small>${escapeHtml([p.address, p.city, p.pincode].filter(Boolean).join(", ") || "Not Provided")}</small></td>
-            <td data-label="Wallet"><strong style="color:var(--success); font-size:15px;">₹${wallet}</strong></td>
+            <td data-label="Wallet"><strong style="color:var(--success); font-size:15px;">₹${wallet}</strong><br><small style="color:#0369a1;font-weight:700;">Withdrawable: ₹${Math.min(wallet, Math.max(0, Number(p.withdrawable_balance || 0)))}</small><br><small style="color:#64748b;font-weight:600;">Booking-Only: ₹${Math.max(0, wallet - Math.min(wallet, Math.max(0, Number(p.withdrawable_balance || 0))))}</small></td>
             <td data-label="VIP Plan & Benefits">
                 <span class="badge ${isVipActive ? "b-completed" : "b-confirmed"}">${escapeHtml(plan)}${isVipActive ? ` (${mCount}M)` : ""}</span>
                 ${vipDatesTag}${centerOnlyTag}${benefitPills}
@@ -5102,6 +5028,7 @@ function renderPatientsMasterTable() {
                     ${canBookForPatient ? `<button class="btn-act btn-green" onclick="openWalkinModal('online', '${escapeHtml(p.uid)}')"><i class="fas fa-plus-circle"></i> Book Test</button>` : ""}
                     ${canManageVip ? `<button class="btn-act btn-gold" onclick="openDirectVipModal('${escapeHtml(p.uid)}')"><i class="fas fa-crown"></i> ${isVipActive ? "Edit VIP" : "Give VIP"}</button>` : ""}
                     ${isSuperAdmin ? `<button class="btn-act btn-blue" onclick="openWalletAdjustModal('${escapeHtml(p.uid)}')"><i class="fas fa-wallet"></i> +/- Wallet</button>` : ""}
+                    ${(isSuperAdmin && wStatus === "active") ? `<button class="btn-act btn-green" onclick="openDirectPayoutFlow('${escapeHtml(p.uid)}')"><i class="fas fa-paper-plane"></i> Direct Payout</button>` : ""}
                 </div>
             </td>
         </tr>`;
@@ -5122,7 +5049,10 @@ function openWalletAdjustModal(uid) {
     if (!p) return;
     document.getElementById("walModalUid").value = uid;
     document.getElementById("walModalPatientName").innerText = p.name || p.patient_name || "Patient";
-    document.getElementById("walModalCurrentBal").innerText = Number(p.current_wallet_balance ?? p.wallet_balance ?? 0);
+    const _wTot = Number(p.current_wallet_balance ?? p.wallet_balance ?? 0);
+    const _wWith = Math.min(_wTot, Math.max(0, Number(p.withdrawable_balance || 0)));
+    const _wNon = Math.max(0, _wTot - _wWith);
+    document.getElementById("walModalCurrentBal").innerText = `${_wTot} (Withdrawable: ₹${_wWith} | Non-Withdrawable: ₹${_wNon} — Admin credits are Non-Withdrawable)`;
     document.getElementById("walModalAmount").value = "";
     document.getElementById("walModalReason").value = "";
     document.getElementById("walletModal").classList.add("active");
@@ -5402,17 +5332,36 @@ function renderWithdrawalsTable() {
 
         tbody.innerHTML = list.map(req => {
             const st = String(req.status || "Pending");
-            const isPaid = st.toLowerCase() === "paid";
+            const stLow = st.toLowerCase();
+            const isPaid = stLow === "paid";
+            const isRej = stLow === "rejected";
+            const upiRaw = String(req.upi_id || req.upiId || "").trim();
+            const hasValidUpi = /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,40}$/.test(upiRaw);
+            const amtNum = Number(req.amount || 0);
+            const upiDeepLink = hasValidUpi
+                ? `upi://pay?pa=${encodeURIComponent(upiRaw)}&pn=${encodeURIComponent(String(req.patient_name || req.patientName || "Bhavya Partner").slice(0, 40))}&am=${amtNum}&cu=INR&tn=${encodeURIComponent("Bhavya Referral Payout " + req.docId.slice(-6))}`
+                : "";
+            const badgeCls = isPaid ? "b-completed" : (isRej ? "b-cancelled" : "b-pending");
+            const srcBadge = req.source === "admin_direct" ? '<br><small style="color:#0369a1;font-weight:700;">Direct Admin Payout</small>' : "";
+            const actHtml = isPaid
+                ? "Paid ✅"
+                : (isRej
+                    ? '<span style="color:#b91c1c;font-weight:700;">Rejected (Refunded)</span>'
+                    : `<div class="actions-wrap">
+                        ${upiDeepLink ? `<a href="${upiDeepLink}" class="btn-act btn-blue" style="text-decoration:none;"><i class="fas fa-mobile-alt"></i> Pay via UPI</a>` : ""}
+                        <button class="btn-act btn-green" onclick="markPayoutPaid('${escapeHtml(req.docId)}')">Mark Paid (UTR)</button>
+                        <button class="btn-act btn-red" onclick="rejectPayoutRequest('${escapeHtml(req.docId)}')">Reject &amp; Refund</button>
+                       </div>`);
             return `
             <tr>
-                <td data-label="Date">${formatDateDisplay(req.created_at || req.timestamp)}</td>
+                <td data-label="Date">${formatDateDisplay(req.created_at || req.timestamp)}${srcBadge}</td>
                 <td data-label="User ID"><strong>${escapeHtml(req.user_id || req.userId || "-")}</strong></td>
                 <td data-label="Patient Name"><strong>${escapeHtml(req.patient_name || req.patientName || "-")}</strong></td>
-                <td data-label="Amount"><strong style="color:var(--danger); font-size:15px;">₹${Number(req.amount || 0)}</strong></td>
-                <td data-label="Pay To (UPI)"><strong style="color:var(--primary);">${escapeHtml(req.upi_id || req.upiId || "-")}</strong></td>
+                <td data-label="Amount"><strong style="color:var(--danger); font-size:15px;">₹${amtNum}</strong></td>
+                <td data-label="Pay To (UPI)"><strong style="color:var(--primary);">${escapeHtml(upiRaw || "-")}</strong>${req.qr_code ? `<br><a href="${escapeHtml(req.qr_code)}" target="_blank" style="font-size:11px;">View QR</a>` : ""}</td>
                 <td data-label="UTR / Remarks">${escapeHtml(req.txn_id || req.remarks || "-")}</td>
-                <td data-label="Status"><span class="badge ${isPaid ? "b-completed" : "b-pending"}">${escapeHtml(st)}</span></td>
-                <td data-label="Action">${isPaid ? "Paid ✅" : `<button class="btn-act btn-green" onclick="markPayoutPaid('${escapeHtml(req.docId)}')">Mark Paid</button>`}</td>
+                <td data-label="Status"><span class="badge ${badgeCls}">${escapeHtml(st)}</span></td>
+                <td data-label="Action">${actHtml}</td>
             </tr>`;
         }).join("");
     }
@@ -5441,34 +5390,153 @@ async function markPayoutPaid(docId) {
     const req = allPayouts.find(p => p.docId === docId);
     if (!req) return;
     const txnId = prompt(`Enter UPI Transaction ID / UTR for ₹${req.amount} paid to ${req.patient_name || req.patientName}:`);
-    if (!txnId || !txnId.trim()) return;
+    if (!txnId || txnId.trim().length < 4) return showMsg("Please enter a valid UPI Transaction ID / UTR (min 4 characters).", "UTR Required");
 
-    await db.collection("payout_requests").doc(docId).update({
-        status: "Paid",
-        txn_id: txnId.trim(),
-        remarks: txnId.trim(),
-        paid_at: firebase.firestore.FieldValue.serverTimestamp()
-    });
-
-    if (req.email && req.email.includes("@")) {
-        await sendAutoEmail({
-            type: "contact",
-            to: req.email,
-            subject: `Wallet Payout of ₹${req.amount} Processed - Bhavya Diagnostics`,
-            html: `<p>Dear <b>${escapeHtml(req.patient_name || "Member")}</b>,</p><p>Your withdrawal payout of <b>₹${req.amount}</b> has been transferred to UPI ID <b>${escapeHtml(req.upi_id || "")}</b>.</p><p><b>Transaction UTR:</b> ${escapeHtml(txnId.trim())}</p>`
+    try {
+        const res = await bhavyaCallWalletOps({
+            action: "admin_mark_payout_paid",
+            payoutId: docId,
+            utr: txnId.trim()
         });
+        if (!res || !res.ok) throw new Error(res?.message || "Failed to mark payout paid.");
+
+        if (req.email && req.email.includes("@")) {
+            sendAutoEmail({
+                type: "contact",
+                to: req.email,
+                subject: `Wallet Payout of ₹${req.amount} Processed - Bhavya Diagnostics`,
+                html: `<p>Dear <b>${escapeHtml(req.patient_name || "Member")}</b>,</p><p>Your withdrawal payout of <b>₹${req.amount}</b> has been transferred to UPI ID <b>${escapeHtml(req.upi_id || "")}</b>.</p><p><b>Transaction ID / UTR:</b> ${escapeHtml(txnId.trim())}</p>`
+            });
+        }
+        queuePushNotification({
+            uid: req.uid || "",
+            mobile: req.mobile || "",
+            title: `Payout of ₹${req.amount} Transferred!`,
+            body: `Sent to UPI ${req.upi_id || req.upiId || ""} (UTR: ${txnId.trim()}).`,
+            url: "/withdraw.html",
+            type: "wallet"
+        });
+        showAdminToast("Payout marked Paid securely!", "success");
+    } catch (err) {
+        showMsg("Error marking payout paid: " + err.message, "Payout Error");
+    }
+}
+
+async function rejectPayoutRequest(docId) {
+    if (currentStaff.role !== "super_admin") return;
+    const req = allPayouts.find(p => p.docId === docId);
+    if (!req) return;
+    const reason = prompt(`Reject payout of ₹${req.amount} for ${req.patient_name || req.patientName}?\nThe full ₹${req.amount} will be automatically refunded back to their Withdrawable Wallet.\n\nEnter rejection reason:`);
+    if (!reason || reason.trim().length < 3) return;
+
+    try {
+        const res = await bhavyaCallWalletOps({
+            action: "admin_reject_payout",
+            payoutId: docId,
+            reason: reason.trim()
+        });
+        if (!res || !res.ok) throw new Error(res?.message || "Could not reject payout.");
+        queuePushNotification({
+            uid: req.uid || "",
+            mobile: req.mobile || "",
+            title: `Withdrawal Request Rejected — ₹${req.amount} Refunded`,
+            body: `Reason: ${reason.trim()}. Full ₹${req.amount} has been restored to your Withdrawable Wallet.`,
+            url: "/withdraw.html",
+            type: "wallet"
+        });
+        showAdminToast(`Rejected & ₹${req.amount} auto-refunded to wallet!`, "success");
+    } catch (err) {
+        showMsg("Reject failed: " + err.message, "Reject Error");
+    }
+}
+
+async function openDirectPayoutFlow(uid) {
+    if (currentStaff.role !== "super_admin") return;
+    const p = allPatients.find(x => x.uid === uid);
+    if (!p) return showMsg("User not found.", "Not Found");
+    const totalBal = Number(p.current_wallet_balance ?? p.wallet_balance ?? 0);
+    const withBal = Math.min(totalBal, Math.max(0, Number(p.withdrawable_balance || 0)));
+    if (withBal < 1) {
+        return showMsg(`No Withdrawable Referral Balance available for ${p.name || p.patient_name || "this user"}.\nTotal Wallet: ₹${totalBal} (Booking-Only).`, "Zero Withdrawable Balance");
+    }
+    const kyc = (Array.isArray(allKycProfiles) ? allKycProfiles.find(k => k.uid === uid || k.docId === uid) : null) || {};
+    const savedUpi = String(kyc.upi_id || "").trim();
+
+    const amtStr = prompt(
+        `DIRECT UPI PAYOUT (ADMIN)\n` +
+        `User: ${p.name || p.patient_name || "Member"} (${p.user_id || uid.slice(0, 8)})\n` +
+        `Available Withdrawable Balance: ₹${withBal}\n` +
+        `Saved UPI ID: ${savedUpi || "Not set"}\n\n` +
+        `Enter Payout Amount (₹1 to ₹${withBal}):`,
+        String(withBal)
+    );
+    if (amtStr === null) return;
+    const amt = Math.round(Number(amtStr || 0));
+    if (!amt || amt < 1 || amt > withBal) {
+        return showMsg(`Enter a valid amount between ₹1 and ₹${withBal}.`, "Invalid Amount");
     }
 
-    queuePushNotification({
-        uid: req.uid || "",
-        mobile: req.mobile || "",
-        title: `💰 Payout of ₹${req.amount} Transferred!`,
-        body: `Sent to UPI ${req.upi_id || req.upiId || ""} (UTR: ${txnId.trim()}).`,
-        url: "/patient_dashboard/patient_dashboard.html",
-        type: "wallet"
-    });
+    const upiId = prompt("Confirm UPI ID paid to:", savedUpi || "");
+    if (upiId === null) return;
+    const cleanUpi = upiId.trim();
 
-    showAdminToast("Payout marked as Paid!", "success");
+    if (/^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,40}$/.test(cleanUpi)) {
+        const openUpi = confirm(`Open UPI app now to pay ₹${amt} to ${cleanUpi}?\n\nClick OK to open UPI app (or Cancel if you have already paid and want to enter UTR now).`);
+        if (openUpi) {
+            window.location.href = `upi://pay?pa=${encodeURIComponent(cleanUpi)}&pn=${encodeURIComponent(String(p.name || p.patient_name || "Bhavya Partner").slice(0, 40))}&am=${amt}&cu=INR&tn=${encodeURIComponent("Bhavya Referral Payout")}`;
+        }
+    }
+
+    const utr = prompt(`Enter UPI Transaction ID / UTR for ₹${amt} paid to ${cleanUpi || "user"} (Wallet will be deducted automatically):`);
+    if (!utr || utr.trim().length < 4) return showMsg("Cancelled — valid UTR (min 4 characters) is required to deduct wallet.", "UTR Required");
+
+    try {
+        const idemKey = "dp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+        const res = await bhavyaCallWalletOps({
+            action: "admin_direct_payout",
+            targetUid: uid,
+            amount: amt,
+            upiId: cleanUpi,
+            utr: utr.trim(),
+            idempotencyKey: idemKey
+        });
+        if (!res || !res.ok) throw new Error(res?.message || "Direct payout failed.");
+        queuePushNotification({
+            uid,
+            mobile: p.mobile || p.mobile_number || "",
+            title: `Direct Payout of ₹${amt} Transferred!`,
+            body: `Paid to ${res.upiId} (UTR: ${utr.trim()}). Remaining withdrawable balance: ₹${res.newWithdrawableBalance}.`,
+            url: "/withdraw.html",
+            type: "wallet"
+        });
+        showAdminToast(`Direct Payout ₹${amt} recorded & wallet deducted automatically!`, "success");
+    } catch (err) {
+        showMsg("Direct Payout failed: " + err.message, "Payout Error");
+    }
+}
+
+async function bhvTriggerQrCommission(orderId) {
+    try {
+        const oid = String(orderId || "").trim();
+        if (!oid || /^CMP-/i.test(oid)) return;
+        const res = await bhavyaCallWalletOps({ action: "credit_qr_commission", orderId: oid });
+        if (res && res.credited && Number(res.amount || 0) > 0) {
+            showAdminToast(`Referral Commission ₹${res.amount} (${res.ratePct}%) auto-credited!`, "success");
+            const refPat = Array.isArray(allPatients) ? allPatients.find(p => p.uid === res.referrerUid) : null;
+            if (typeof queuePushNotification === "function") {
+                queuePushNotification({
+                    uid: res.referrerUid || "",
+                    mobile: (refPat && (refPat.mobile || refPat.mobile_number)) || "",
+                    title: `₹${res.amount} Referral Commission Credited!`,
+                    body: `You earned ${res.ratePct}% commission on completed Order #${oid}. Added to your Withdrawable Wallet.`,
+                    url: "/referral/share.html",
+                    type: "wallet"
+                });
+            }
+        }
+    } catch (e) {
+        console.warn("QR commission check note:", e && e.message);
+    }
 }
 
 // =======================================================
@@ -7371,6 +7439,7 @@ window.v8m12StartStaffPay = async function (orderId, fallbackRow) {
             lastState = st.state || "HOLD";
             if (lastState === "PAID") {
                 showAdminToast("✅ Online Payment ₹" + Number(rev.amount).toLocaleString("en-IN") + " Verified & Marked PAID!", "success");
+                void bhvTriggerQrCommission(orderId);
                 await showMsg(
                     "Online Payment Confirmed!\n\nOrder: #" + orderId + "\nAmount Paid: ₹" + Number(rev.amount).toLocaleString("en-IN") + "\nStatus: PAID (Cashfree Verified)",
                     "Payment Successful"
@@ -7407,6 +7476,7 @@ window.v8m12CheckStaffPayStatus = async function (orderId) {
         const s = st.state || "HOLD";
         if (s === "PAID") {
             showAdminToast("✅ Payment confirmed PAID for #" + orderId + "!", "success");
+            void bhvTriggerQrCommission(orderId);
             await showMsg("Payment for #" + orderId + " is verified PAID via Cashfree. Balance ₹0.", "Payment Confirmed");
         } else if (s === "WAIT") {
             showAdminToast("Previous attempt closed/expired. You can retry Online Pay or collect manually.", "info");
@@ -10405,6 +10475,7 @@ function applyAdminFullBookingProfilePayload(order, payload) {
 
 // VIP6: One-click manual retry for uncredited Active VIP Referral bonus (₹100 + ₹100 + Wallet History)
 window.retryVipReferralCredit = async function (targetUid) {
+    showAdminToast("Legacy VIP referral bonus is permanently disabled.", "info"); return;
     if (!targetUid) return;
     try {
         const res = await bhavyaCallWalletOps({

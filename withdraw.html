@@ -194,19 +194,29 @@ button:disabled{cursor:not-allowed}
                 <h1 id="displayWithdrawable">₹0</h1>
                 <div class="balance-split">
                     <div class="split-box">
-                        <span>Total Wallet (Discounts)</span>
-                        <strong id="displayBalance">₹0</strong>
+                        <span>Non-Withdrawable (Booking-Only)</span>
+                        <strong id="displayNonWithdrawable">₹0</strong>
                     </div>
                     <div class="split-box">
-                        <span>My Referral Code</span>
-                        <strong id="displayRefCode">-</strong>
+                        <span>Total Wallet Balance</span>
+                        <strong id="displayBalance">₹0</strong>
                     </div>
                 </div>
+                <div style="font-size:11.5px; margin-top:8px; opacity:0.95;">My Unique ID: <strong id="displayRefCode">-</strong></div>
                 <div id="savedUpiDisplay" style="font-size: 12px; margin-top: 10px; opacity: 0.95;"></div>
+                <div style="margin-top:12px;"><a href="referral/share.html" style="display:inline-flex; align-items:center; gap:7px; background:#ffffff; color:#0f172a; padding:9px 15px; border-radius:10px; font-weight:800; font-size:12.5px; text-decoration:none;"><i class="fas fa-qrcode" style="color:#0056b3;"></i> Download / Share My QR Poster Card</a></div>
             </div>
 
-            <div class="rule-note">
-                <i class="fas fa-info-circle"></i> <b>Note:</b> Only <b>Referral Earnings</b> can be withdrawn to UPI. Promotional VIP Cashback can be used for discounts on Lab Tests &amp; Health Packages.
+<div id="bhvWalletTermsBox" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:14px; padding:14px 16px; margin:14px 0; font-size:12.5px; color:#334155; line-height:1.6;">
+                <div style="font-weight:800; color:#0f172a; margin-bottom:7px; font-size:13.5px;"><i class="fas fa-shield-alt" style="color:#0284c7;"></i> Referral Commission, Wallet &amp; Withdrawal Terms</div>
+                <ul style="margin:0; padding-left:18px;">
+                    <li><b>10% First &amp; 5% Repeat Commission:</b> Earn <b>10%</b> on the first eligible (<code>PAID + Completed</code>) booking of every new patient who joins via your QR Poster or Invite Link, and <b>5%</b> on all their subsequent eligible bookings.</li>
+                    <li><b>First-Touch Permanent Lock:</b> Once a new patient logs in via your QR Poster or Invite Link, they remain permanently linked to your account — even if they log out and log back in later.</li>
+                    <li><b>Health Camp &amp; Non-Eligible Tests (0%):</b> Strictly <b>0% commission</b> applies on Health Camp bookings, VIP Free packages, and non-eligible tests. If a referred user's first order is a Camp or non-eligible test, your <b>10% first-booking reward stays preserved</b> for their first eligible paid test booking.</li>
+                    <li><b>Net Paid &amp; Margin Protection:</b> Commission is calculated on the net paid amount of eligible tests only (excluding discounts and home collection fees, subject to margin safety cap).</li>
+                    <li><b>Withdrawable vs. Booking-Only Balance:</b> Only verified QR/Link referral earnings go into your <b>Withdrawable Balance</b>. The <b>₹100 Welcome Bonus</b> and any Admin-added wallet credits are strictly <b>Non-Withdrawable (Booking-Only)</b>.</li>
+                    <li><b>Minimum Withdrawal ₹500:</b> Direct UPI withdrawal is available exclusively to Admin-approved accounts (Minimum <b>₹500</b>). When using wallet balance on test bookings, Non-Withdrawable balance is deducted first (daily limits: Basic ₹50/day, VIP ₹100/day).</li>
+                </ul>
             </div>
 
             <div class="action-box">
@@ -248,6 +258,17 @@ button:disabled{cursor:not-allowed}
 
             <div id="rejectedAlertBox" style="display: none; background: var(--danger-soft); color: #991b1b; padding: 12px; border-radius: 10px; font-size: 13px; margin-bottom: 14px; border: 1px solid #fecaca;"></div>
             
+<div id="bhvWalletTermsBox" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:14px; padding:14px 16px; margin:14px 0; font-size:12.5px; color:#334155; line-height:1.6;">
+                <div style="font-weight:800; color:#0f172a; margin-bottom:7px; font-size:13.5px;"><i class="fas fa-shield-alt" style="color:#0284c7;"></i> Referral Commission, Wallet &amp; Withdrawal Terms</div>
+                <ul style="margin:0; padding-left:18px;">
+                    <li><b>10% First &amp; 5% Repeat Commission:</b> Earn <b>10%</b> on the first eligible (<code>PAID + Completed</code>) booking of every new patient who joins via your QR Poster or Invite Link, and <b>5%</b> on all their subsequent eligible bookings.</li>
+                    <li><b>First-Touch Permanent Lock:</b> Once a new patient logs in via your QR Poster or Invite Link, they remain permanently linked to your account — even if they log out and log back in later.</li>
+                    <li><b>Health Camp &amp; Non-Eligible Tests (0%):</b> Strictly <b>0% commission</b> applies on Health Camp bookings, VIP Free packages, and non-eligible tests. If a referred user's first order is a Camp or non-eligible test, your <b>10% first-booking reward stays preserved</b> for their first eligible paid test booking.</li>
+                    <li><b>Net Paid &amp; Margin Protection:</b> Commission is calculated on the net paid amount of eligible tests only (excluding discounts and home collection fees, subject to margin safety cap).</li>
+                    <li><b>Withdrawable vs. Booking-Only Balance:</b> Only verified QR/Link referral earnings go into your <b>Withdrawable Balance</b>. The <b>₹100 Welcome Bonus</b> and any Admin-added wallet credits are strictly <b>Non-Withdrawable (Booking-Only)</b>.</li>
+                    <li><b>Minimum Withdrawal ₹500:</b> Direct UPI withdrawal is available exclusively to Admin-approved accounts (Minimum <b>₹500</b>). When using wallet balance on test bookings, Non-Withdrawable balance is deducted first (daily limits: Basic ₹50/day, VIP ₹100/day).</li>
+                </ul>
+            </div>
             <form id="withdrawForm">
                 <label id="lblFullName">Full Name *</label>
                 <input type="text" id="fullName" required placeholder="Enter your full name">
@@ -376,7 +397,7 @@ button:disabled{cursor:not-allowed}
                     const r = json.data.rules;
                     const limitVal = r.min_withdraw_limit || r.min_withdrawal_limit || r.minimum_withdrawal_limit || r.withdrawal_min_limit;
                     if (limitVal && !isNaN(limitVal)) {
-                        minLimit = Number(limitVal);
+                        minLimit = Math.max(500, Number(limitVal));
                     }
                 }
             } catch (e) {
@@ -438,35 +459,21 @@ button:disabled{cursor:not-allowed}
 
                 walletBalance = Number(currentPatientDoc.current_wallet_balance ?? currentPatientDoc.wallet_balance ?? 0);
 
-                // Calculate Referral-Only Withdrawable Balance (Excludes VIP Activation Cashback)
-                let referralEarned = 0;
-                let alreadyWithdrawn = 0;
                 let txns = [];
-
                 txnSnap.forEach(d => {
                     const data = d.data();
-                    const typeLow = String(data.type || "").toLowerCase();
-                    const descLow = String(data.description || "").toLowerCase();
-                    const refStr = String(data.reference || "").toUpperCase();
-                    const amt = Number(data.amount || 0);
-
-                    if (typeLow === "credit" && descLow.includes("referral")) {
-                        referralEarned += amt;
-                    }
-                    if (typeLow === "debit" && (refStr === "PAYOUT-REQ" || descLow.includes("withdrawal"))) {
-                        alreadyWithdrawn += amt;
-                    }
                     txns.push({ ...data, ts: getTimeMillis(data.created_at || data.date) });
                 });
-
-                withdrawableBalance = Math.max(0, Math.min(walletBalance, referralEarned - alreadyWithdrawn));
+                withdrawableBalance = Math.min(walletBalance, Math.max(0, Number(currentPatientDoc.withdrawable_balance || 0)));
+                const nonWithdrawableBalance = Math.max(0, walletBalance - withdrawableBalance);
 
                 document.getElementById('loaderSection').style.display = 'none';
                 document.getElementById('walletDashboardSection').style.display = 'block';
 
                 document.getElementById('displayWithdrawable').innerText = '₹' + withdrawableBalance.toFixed(0);
                 document.getElementById('displayBalance').innerText = '₹' + walletBalance.toFixed(0);
-                document.getElementById('displayRefCode').innerText = currentPatientDoc.referral_code || currentPatientDoc.user_id || "-";
+                if (document.getElementById('displayNonWithdrawable')) document.getElementById('displayNonWithdrawable').innerText = '₹' + nonWithdrawableBalance.toFixed(0);
+                document.getElementById('displayRefCode').innerText = currentPatientDoc.qr_referral_code || currentPatientDoc.user_id || "-";
                 document.getElementById('limitMsg').innerText = `Minimum withdrawal limit: ₹${minLimit} (Available to withdraw: ₹${withdrawableBalance.toFixed(0)})`;
 
                 if (currentKycDoc.upi_id) {
@@ -525,77 +532,63 @@ button:disabled{cursor:not-allowed}
         }
 
         async function requestMoney() {
-            const amt = Number(document.getElementById('withdrawAmount').value || 0);
-            if (!amt || amt < minLimit) {
-                alert(`Please enter an amount of at least ₹${minLimit}`);
+            const amt = Math.round(Number(document.getElementById('withdrawAmount').value || 0));
+            const effMin = Math.max(500, Number(minLimit || 500));
+            if (!amt || amt < effMin) {
+                alert(`Minimum withdrawal limit is ₹${effMin}.`);
                 return;
             }
             if (amt > withdrawableBalance) {
-                alert(`Insufficient withdrawable referral balance! You can withdraw up to ₹${withdrawableBalance.toFixed(0)} (VIP cashback is only valid for test discounts).`);
+                alert(`Insufficient Withdrawable Balance! You can withdraw up to ₹${withdrawableBalance.toFixed(0)}. (Welcome Bonus and Admin Credits are Booking-Only.)`);
                 return;
             }
             if (!currentUser) return;
 
             const btn = document.getElementById('requestMoneyBtn');
-            btn.innerText = "Processing...";
+            btn.innerText = "Submitting securely...";
             btn.disabled = true;
 
             try {
-                const pName = currentPatientDoc.name || currentPatientDoc.patient_name || currentKycDoc.full_name || "Patient";
+                const token = await currentUser.getIdToken(true);
+                const idemKey = "w_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+                const res = await fetch("https://asia-south1-bhavya-care.cloudfunctions.net/walletOps", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": "Bearer " + token
+                    },
+                    body: JSON.stringify({
+                        action: "request_payout",
+                        amount: amt,
+                        upiId: String(currentKycDoc.upi_id || "").trim(),
+                        idempotencyKey: idemKey
+                    }),
+                    cache: "no-store"
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.ok) {
+                    throw new Error(data.message || data.error || "Withdrawal request could not be completed.");
+                }
+
+                const pName = currentPatientDoc.name || currentPatientDoc.patient_name || currentKycDoc.full_name || "Member";
                 const pUserId = currentPatientDoc.user_id || localStorage.getItem("bhavya_user_id") || currentUser.uid;
                 const pEmail = currentPatientDoc.email || "";
-                const upiId = currentKycDoc.upi_id || "QR Code Uploaded";
-                const newBal = Math.max(0, walletBalance - amt);
+                const upiId = data.upiId || currentKycDoc.upi_id || "QR Code Uploaded";
 
-                await db.collection("patients").doc(currentUser.uid).update({
-                    current_wallet_balance: newBal,
-                    wallet_balance: newBal
-                });
-
-                await db.collection("payout_requests").add({
-                    uid: currentUser.uid,
-                    user_id: pUserId,
-                    patient_name: pName,
-                    email: pEmail,
-                    amount: amt,
-                    upi_id: upiId,
-                    qr_code: currentKycDoc.qr_code || "",
-                    status: "Pending",
-                    txn_id: "",
-                    remarks: "",
-                    created_at: firebase.firestore.FieldValue.serverTimestamp()
-                });
-
-                await db.collection("wallet_transactions").add({
-                    uid: currentUser.uid,
-                    user_id: pUserId,
-                    type: "debit",
-                    amount: amt,
-                    description: `Withdrawal Request to ${upiId}`,
-                    reference: "PAYOUT-REQ",
-                    created_at: firebase.firestore.FieldValue.serverTimestamp()
-                });
-
-                await sendAutoEmail({
-                    to: "contact@bhavyadiagnostics.com",
+                sendAutoEmail({
+                    to: "bhavyadiagnostics@gmail.com",
                     subject: `New Wallet Withdrawal Request: ₹${amt} - ${pName} (${pUserId})`,
-                    html: `<p>New payout request submitted:</p>
-                           <ul>
-                             <li><b>Name:</b> ${escapeHtml(pName)} (${escapeHtml(pUserId)})</li>
-                             <li><b>Amount:</b> ₹${amt}</li>
-                             <li><b>UPI ID:</b> ${escapeHtml(upiId)}</li>
-                           </ul>`
+                    html: `<p>New verified payout request submitted:</p><ul><li><b>Name:</b> ${escapeHtml(pName)} (${escapeHtml(pUserId)})</li><li><b>Amount:</b> ₹${amt}</li><li><b>UPI ID:</b> ${escapeHtml(upiId)}</li></ul>`
                 });
-
                 if (pEmail && pEmail.includes("@")) {
-                    await sendAutoEmail({
+                    sendAutoEmail({
                         to: pEmail,
                         subject: `Withdrawal Request of ₹${amt} Received - Bhavya Diagnostics`,
-                        html: `<p>Dear <b>${escapeHtml(pName)}</b>,</p><p>Your withdrawal request of <b>₹${amt}</b> to UPI ID <b>${escapeHtml(upiId)}</b> has been received and will be processed shortly.</p>`
+                        html: `<p>Dear <b>${escapeHtml(pName)}</b>,</p><p>Your withdrawal request of <b>₹${amt}</b> to UPI ID <b>${escapeHtml(upiId)}</b> has been received and held securely for processing.</p>`
                     });
                 }
 
-                alert("🎉 Withdrawal Request Submitted Successfully!");
+                alert("Withdrawal Request Submitted Successfully! ₹" + amt + " has been held securely for Admin UPI transfer.");
                 document.getElementById('withdrawAmount').value = '';
                 await loadWalletDashboard(currentUser);
             } catch (e) {

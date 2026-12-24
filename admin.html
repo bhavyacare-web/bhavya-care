@@ -1473,7 +1473,7 @@ table.responsive-table td small{line-height:1.45}
                     <div class="mob-active-pills" id="mobActivePills_walkin" style="display:none;"></div>
                 </div>
                 <div class="toolbar bhv-bk-toolbar">
-                    <input type="text" id="walkinSearchInput" class="input-ctrl search-grow" placeholder="🔍 Search Walk-in ID, Patient, Mobile, Referral, Staff or Test..." onkeyup="renderWalkinBookingsTable()">
+                    <input type="text" id="walkinSearchInput" class="input-ctrl search-grow" placeholder="🔍 Search Walk-in ID, Patient, Mobile, Staff or Test..." onkeyup="renderWalkinBookingsTable()">
                     <select id="walkinStatusFilter" class="input-ctrl" onchange="renderWalkinBookingsTable()">
                         <option value="ALL">All Status</option>
                         <option value="pending">Pending</option>
@@ -1512,7 +1512,7 @@ table.responsive-table td small{line-height:1.45}
                                 <th>Patient, DOB/Age &amp; Sector/GPS</th>
                                 <th>Tests &amp; Lab</th>
                                 <th>Slot &amp; Mode</th>
-                                <th>Billing, Referral &amp; B2B Cost</th>
+                                <th>Billing, Wallet &amp; B2B Cost</th>
                                 <th>Status, Report &amp; Hard Copy</th>
                                 <th>Actions</th>
                             </tr>
@@ -1701,7 +1701,7 @@ table.responsive-table td small{line-height:1.45}
                                 <tr>
                                     <th>User ID &amp; Mode</th>
                                     <th>Applicant, Members &amp; Benefits</th>
-                                    <th>Code / Referrer</th>
+                                    <th>Promo Code</th>
                                     <th>Payment &amp; Screenshot</th>
                                     <th>Amount &amp; B2B Cost</th>
                                     <th>Status &amp; Validity (6M)</th>
@@ -2236,7 +2236,7 @@ table.responsive-table td small{line-height:1.45}
             </div>
 
             <div style="background:#f0fdf4; border:1px solid #bbf7d0; padding:10px 12px; border-radius:10px; font-size:12px; color:#166534; margin-top:12px;">
-                <i class="fas fa-envelope"></i> Saving marks order <strong>Completed</strong>, credits any pending booking Referral Bonus, emails all report PDFs, and sends a closed-app <strong>Push Alert</strong>!
+                <i class="fas fa-envelope"></i> Saving marks order <strong>Completed</strong>, emails all report PDFs, and sends a closed-app <strong>Push Alert</strong>!
             </div>
 
             <button id="btnSubmitReport" onclick="submitOrderReport()" class="btn-act btn-green" style="width:100%; padding:13px; margin:14px 0 0; font-size:14.5px;">
@@ -2575,17 +2575,17 @@ table.responsive-table td small{line-height:1.45}
                 <!-- SECTION 4: PROMO / REFERRAL, HARD COPY & BILLING -->
                 <div class="wk-sec-card" style="margin-bottom:0;">
                     <div class="wk-sec-head">
-                        <span class="wk-sec-title"><span class="wk-sec-num">4</span> Referral / Promo, Hard Copy &amp; Payment</span>
+                        <span class="wk-sec-title"><span class="wk-sec-num">4</span> Promo Code, Hard Copy &amp; Payment</span>
                     </div>
 
                     <!-- ALWAYS AVAILABLE PROMO / REFERRAL BOX (FOLLOWS NORMAL BOOKING RULES) -->
                     <div id="wkPromoRefBox" style="background:#f5f3ff; border:1px solid #ddd6fe; border-radius:11px; padding:10px 12px; margin-bottom:10px;">
-                        <label class="form-label" style="margin:0 0 6px; color:#5b21b6;"><i class="fas fa-gift"></i> Promo or Referral Code (Same Rules as Online Booking)</label>
+                        <label class="form-label" style="margin:0 0 6px; color:#5b21b6;"><i class="fas fa-gift"></i> Promo Code (Same Rules as Online Booking)</label>
                         <div id="wkPromoCampNote" style="display:none; font-size:11px; font-weight:700; color:#b45309; margin-bottom:6px;">
-                            <i class="fas fa-info-circle"></i> Promo &amp; Referral codes are disabled when Health Camp rates are active.
+                            <i class="fas fa-info-circle"></i> Promo codes are disabled when Health Camp rates are active.
                         </div>
                         <div id="wkPromoInputRow" style="display:flex; gap:6px;">
-                            <input type="text" id="wkPromoCodeInput" class="full-input" style="padding:8px 10px; font-size:12.5px; background:#ffffff; text-transform:uppercase;" placeholder="Enter Staff / Friend Referral or Promo Code" oninput="this.value=this.value.toUpperCase()">
+                            <input type="text" id="wkPromoCodeInput" class="full-input" style="padding:8px 10px; font-size:12.5px; background:#ffffff; text-transform:uppercase;" placeholder="Enter Promo Code" oninput="this.value=this.value.toUpperCase()">
                             <button type="button" id="wkApplyCodeBtn" class="btn-act btn-blue" style="margin:0; white-space:nowrap;" onclick="applyWalkinPromoOrRef()">Apply</button>
                             <button type="button" id="wkRemoveCodeBtn" class="btn-act btn-red" style="display:none; margin:0;" onclick="clearWalkinPromoOrRef()">Remove</button>
                         </div>
@@ -3073,7 +3073,7 @@ table.responsive-table td small{line-height:1.45}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="custom-alert.js"></script>
     <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
-    <script src="admin.js?v=wlkcmp1"></script>
+    <script src="admin.js?v=p2qr1"></script>
     <script src="admin-whatsapp.js?v=7"></script>
 
     <!-- WALK-IN DOB/DIRECT AGE (YRS/MOS/DAYS) & PUSH BANNER PREVIEW HELPERS -->
