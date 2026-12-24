@@ -1749,9 +1749,14 @@ async function startRealtimePatientSync() {
             if (pName) localStorage.setItem("bhavya_name", pName);
             localStorage.setItem("bhavya_profile_cache", JSON.stringify(data));
 
+            const __bhvPrevWallet = userWalletBalance;
             userWalletBalance = Number(data.current_wallet_balance ?? data.wallet_balance ?? 0);
             const wTxt = document.getElementById("walletBalTxt");
             if (wTxt) wTxt.innerText = userWalletBalance;
+            if ((__bhvPrevWallet !== userWalletBalance || prevPlan !== plan) && Array.isArray(cart) && cart.length > 0) {
+                try { if (typeof calculateFinalBill === "function") calculateFinalBill(); } catch (_wbErr) {}
+                try { if (typeof updateCartUI === "function") updateCartUI(); } catch (_wuErr) {}
+            }
 
             welcomeEmailAlreadySent = !!data.welcome_email_sent;
 
@@ -6971,4 +6976,111 @@ calculateFinalBill = function () {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
     else wire();
     setTimeout(wire, 800);
+})();
+
+
+// =======================================================
+// SYNC2: BOOKING REFRESH-SAFE VIEW & STEP (NON-SENSITIVE UI STATE ONLY)
+// =======================================================
+(function initBhvBookingPersist() {
+    const KEY = "bhv_bk_ui_state";
+    const MAX_AGE_MS = 2 * 60 * 60 * 1000;
+    let state = { view: "booking", step: 1, ts: Date.now() };
+    let restored = false;
+    let userInteracted = false;
+
+    function readSaved() {
+        try {
+            const raw = JSON.parse(sessionStorage.getItem(KEY) || "null");
+            if (!raw || typeof raw !== "object") return null;
+            if (Date.now() - Number(raw.ts || 0) > MAX_AGE_MS) {
+                sessionStorage.removeItem(KEY);
+                return null;
+            }
+            const view = raw.view === "cart" ? "cart" : "booking";
+            const step = Math.max(1, Math.min(4, parseInt(raw.step || "1", 10) || 1));
+            return { view, step, ts: Number(raw.ts || Date.now()) };
+        } catch (e) { return null; }
+    }
+
+    function writeSaved(patch) {
+        state = Object.assign({}, state, patch, { ts: Date.now() });
+        try { sessionStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function clearSaved() {
+        state = { view: "booking", step: 1, ts: Date.now() };
+        try { sessionStorage.removeItem(KEY); } catch (e) {}
+    }
+
+    if (typeof window.toggleView === "function" && !window.toggleView.__bhvPersisted) {
+        const _origView = window.toggleView;
+        window.toggleView = function (view) {
+            const r = _origView.apply(this, arguments);
+            if (!restoring) userInteracted = true;
+            if (view === "cart" || view === "booking") writeSaved({ view });
+            return r;
+        };
+        window.toggleView.__bhvPersisted = true;
+    }
+
+    ["setActiveAccordionStep", "toggleAccordionStep"].forEach(fnName => {
+        const orig = window[fnName];
+        if (typeof orig === "function" && !orig.__bhvPersisted) {
+            window[fnName] = function (stepNum) {
+                const r = orig.apply(this, arguments);
+                const s = parseInt(stepNum, 10);
+                if (s >= 1 && s <= 4) {
+                    if (!restoring) userInteracted = true;
+                    writeSaved({ step: s });
+                }
+                return r;
+            };
+            window[fnName].__bhvPersisted = true;
+        }
+    });
+
+    function observeSuccessModal() {
+        const modal = document.getElementById("bookingSuccessModal");
+        if (!modal || modal.dataset.bhvClearWired) return;
+        modal.dataset.bhvClearWired = "1";
+        new MutationObserver(() => {
+            if (modal.classList.contains("active")) clearSaved();
+        }).observe(modal, { attributes: true, attributeFilter: ["class"] });
+    }
+
+    function tryRestore() {
+        observeSuccessModal();
+        if (restored || userInteracted) return;
+        const sp = new URLSearchParams(window.location.search || "");
+        if (sp.get("vip_claim") || sp.get("chip") || sp.get("search") || sp.get("view")) {
+            restored = true;
+            return;
+        }
+        const saved = readSaved();
+        if (!saved || saved.view !== "cart") return;
+        const curCart = (typeof cart !== "undefined" && Array.isArray(cart)) ? cart : [];
+        if (curCart.length === 0) return;
+
+        restored = true;
+        state = saved;
+        try {
+            if (typeof window.toggleView === "function") window.toggleView("cart");
+            if (saved.step > 1 && typeof window.setActiveAccordionStep === "function") {
+                setTimeout(() => {
+                    try { window.setActiveAccordionStep(saved.step); } catch (e) {}
+                }, 140);
+            }
+        } catch (e) {}
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", () => {
+            setTimeout(tryRestore, 350);
+            setTimeout(tryRestore, 1000);
+        });
+    } else {
+        setTimeout(tryRestore, 350);
+        setTimeout(tryRestore, 1000);
+    }
 })();
