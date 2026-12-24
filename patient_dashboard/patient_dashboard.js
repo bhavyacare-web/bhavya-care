@@ -2283,6 +2283,8 @@ function startRealtimeDashboard(user) {
     });
 
     // Live Recent 10 Push Notifications Listener
+    let __bhvFirstNotifSnap = true;
+    const __bhvSeenNotifIds = new Set();
     unsubNotifications = db.collection("push_notifications")
         .where("uid", "==", user.uid)
         .onSnapshot((snap) => {
@@ -2298,6 +2300,20 @@ function startRealtimeDashboard(user) {
                     ts: getTimestampMillis(d.created_at || d.sent_at)
                 });
             });
+            if (__bhvFirstNotifSnap) {
+                snap.forEach(d => __bhvSeenNotifIds.add(d.id));
+                __bhvFirstNotifSnap = false;
+            } else if (typeof snap.docChanges === "function") {
+                snap.docChanges().forEach((chg) => {
+                    if (chg.type !== "added" || __bhvSeenNotifIds.has(chg.doc.id)) return;
+                    __bhvSeenNotifIds.add(chg.doc.id);
+                    const nd = chg.doc.data() || {};
+                    const cMs = nd.created_at && typeof nd.created_at.toMillis === "function" ? nd.created_at.toMillis() : Date.now();
+                    if (Date.now() - cMs <= 180000 && typeof showToast === "function" && nd.title) {
+                        showToast(String(nd.title).slice(0, 90), "info");
+                    }
+                });
+            }
             list.sort((a, b) => b.ts - a.ts);
             globalNotificationsList = list.slice(0, 10);
             refreshDashNotificationBellVisibility();
@@ -5649,4 +5665,92 @@ window.addEventListener("pageshow", () => { if (typeof updateGlobalCartBadge ===
             return res;
         };
     }
+})();
+
+
+// =======================================================
+// SYNC2: PATIENT DASHBOARD REFRESH-SAFE TABS + LIVE VIP_REQ
+// =======================================================
+(function initBhvDashSyncAndPersist() {
+    const VALID_TABS = new Set(["overview", "bookings", "reports", "tickets", "wallet", "profile"]);
+    let restoring = false;
+
+    function getHashTab() {
+        const h = String(window.location.hash || "").replace(/^#/, "").trim();
+        if (h === "vipPackagesCard") return "overview";
+        return VALID_TABS.has(h) ? h : "";
+    }
+
+    function saveDashTab(tabId) {
+        if (!VALID_TABS.has(tabId)) return;
+        try { sessionStorage.setItem("bhv_pd_active_tab", tabId); } catch (e) {}
+        try {
+            if (window.location.hash === "#vipPackagesCard" && tabId === "overview") return;
+            const nextH = "#" + tabId;
+            if (window.location.hash !== nextH) {
+                history.replaceState(null, "", window.location.pathname + window.location.search + nextH);
+            }
+        } catch (e) {}
+    }
+
+    if (typeof window.switchTab === "function" && !window.switchTab.__bhvPersisted) {
+        const _origSwitch = window.switchTab;
+        window.switchTab = function (tabId, clickedEl) {
+            const r = _origSwitch.apply(this, arguments);
+            if (!restoring && VALID_TABS.has(tabId)) saveDashTab(tabId);
+            return r;
+        };
+        window.switchTab.__bhvPersisted = true;
+    }
+
+    function restoreDashTab() {
+        try {
+            const sp = new URLSearchParams(window.location.search || "");
+            if (sp.get("focus") === "vip-packages" || window.location.hash === "#vipPackagesCard") return;
+            let target = getHashTab();
+            if (!target) target = sessionStorage.getItem("bhv_pd_active_tab") || "";
+            if (target && VALID_TABS.has(target) && typeof window.switchTab === "function") {
+                restoring = true;
+                try { window.switchTab(target); } finally { restoring = false; }
+            }
+        } catch (e) {}
+    }
+
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", restoreDashTab);
+    else restoreDashTab();
+
+    window.addEventListener("hashchange", () => {
+        const ht = getHashTab();
+        if (ht && typeof window.switchTab === "function") {
+            restoring = true;
+            try { window.switchTab(ht); } finally { restoring = false; }
+        }
+    });
+
+    // Live 1-doc watch on vip_requests/{uid} (instant status toast, minimal reads)
+    let wiredAuth = false;
+    function wireLiveVipReq() {
+        if (wiredAuth) return;
+        if (typeof firebase === "undefined" || !firebase.auth || typeof db === "undefined" || !db) return;
+        wiredAuth = true;
+        firebase.auth().onAuthStateChanged((user) => {
+            if (window.__bhvDashVipReqUnsub) { try { window.__bhvDashVipReqUnsub(); } catch (e) {} window.__bhvDashVipReqUnsub = null; }
+            if (!user) {
+                try { sessionStorage.removeItem("bhv_pd_active_tab"); } catch (e) {}
+                return;
+            }
+            let lastVipSt = null;
+            window.__bhvDashVipReqUnsub = db.collection("vip_requests").doc(user.uid).onSnapshot((snap) => {
+                const nextSt = snap.exists ? String((snap.data() || {}).status || "").toLowerCase() : "";
+                if (lastVipSt !== null && nextSt && nextSt !== lastVipSt && typeof showToast === "function") {
+                    if (nextSt === "active") showToast("Your VIP Membership is now ACTIVE!", "success");
+                    else if (nextSt === "rejected") showToast("VIP request not approved. Account updated to Basic plan.", "info");
+                }
+                lastVipSt = nextSt;
+            }, () => {});
+        });
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(wireLiveVipReq, 200));
+    else setTimeout(wireLiveVipReq, 200);
+    setTimeout(wireLiveVipReq, 1200);
 })();
