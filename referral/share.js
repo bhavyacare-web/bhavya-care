@@ -136,7 +136,9 @@ function renderBrandedQrPoster(code, ownerName, inviteUrl) {
 
   ctx.fillStyle = "rgba(255,255,255,0.75)";
   ctx.font = "600 22px Inter, Arial, sans-serif";
-  ctx.fillText("Official Verified Booking QR • ₹100 Welcome Wallet Bonus for New Logins", W / 2, 1296);
+  const bonusAmt = shareState.withdrawApproved ? 200 : 100;
+  const qrTag = shareState.withdrawApproved ? "Official Verified Partner QR" : "Official Verified Booking QR";
+  ctx.fillText(qrTag + " • ₹" + bonusAmt + " Welcome Wallet Bonus for New Logins", W / 2, 1296);
 }
 
 window.downloadQrPosterPng = function () {
@@ -166,7 +168,7 @@ window.shareQrPosterInvite = async function () {
   if (!canvas || !shareState.inviteUrl) return;
   const shareText =
     "Book trusted NABL lab tests & full body health packages with Bhavya Diagnostics, Bahadurgarh (Home Collection available).\n\n" +
-    "Tap the invite link below to login & get ₹100 Welcome Bonus on your first login:\n" +
+    "Tap the invite link below to login & get ₹" + (shareState.withdrawApproved ? 200 : 100) + " Welcome Bonus on your first login:\n" +
     shareState.inviteUrl;
 
   try {
