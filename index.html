@@ -1269,6 +1269,25 @@ button:disabled{cursor:not-allowed}
             </div>
         </section>
 
+        <!-- SECTION 3B: POPULAR ROUTINE PATHOLOGY TESTS (AUTO-SLIDER, NO PROFILES) -->
+        <section class="section-popular-tests" id="popularTestsSection">
+            <div class="bhv-pt-head">
+                <div>
+                    <div class="bhv-pt-eyebrow"><i class="fas fa-vial"></i> Most Booked Lab Tests</div>
+                    <h2>Popular Pathology Tests</h2>
+                    <p>Everyday diagnostic tests with NABL accuracy &amp; same-day digital reports.</p>
+                </div>
+                <div class="bhv-pt-controls">
+                    <button type="button" class="bhv-pt-arrow" onclick="bhvNudgePopularTests(-1)" aria-label="Scroll tests left"><i class="fas fa-chevron-left"></i></button>
+                    <button type="button" class="bhv-pt-arrow" onclick="bhvNudgePopularTests(1)" aria-label="Scroll tests right"><i class="fas fa-chevron-right"></i></button>
+                    <a href="booking/booking.html" class="bhv-pt-all">View All 700+ Tests <i class="fas fa-arrow-right"></i></a>
+                </div>
+            </div>
+            <div class="bhv-pt-viewport" id="homePopularTestsSlider">
+                <div style="text-align:center; width:100%; padding:20px; color:#64748b;">Loading popular tests... <i class="fas fa-spinner fa-spin"></i></div>
+            </div>
+        </section>
+
             <!-- HOME PAGE GET APP CARD -->
             <div id="homeGetAppBanner" class="get-app-home-banner bhavya-app-only-hide">
                 <div class="get-app-home-left">
@@ -1312,7 +1331,7 @@ button:disabled{cursor:not-allowed}
                         </div>
                     </div>
                     <p style="font-size:11.5px; color:#cbd5e1; margin:0 0 14px; font-weight:600;">Add Extra Family Members at +₹1,800/person • Each gets 1 Blood Package + 1 ECG/PFT/50+ BCA</p>
-                    <button onclick="openVipImageModal()" class="btn-vip"><i class="fas fa-crown"></i> Explore &amp; Buy VIP Plan</button>
+                    <button onclick="handleVipBuyClick()" class="btn-vip"><i class="fas fa-crown"></i> Explore &amp; Buy VIP Plan</button>
                 </div>
             </div>
         </section>
@@ -2025,7 +2044,7 @@ button:disabled{cursor:not-allowed}
             categories.forEach(c => {
                 if (c === "") return;
                 let activeClass = c === homeCurrentSubCat ? "active" : "";
-                let displayName = c === 'all' ? "All" : homeFormatText(c);
+                let displayName = c === 'all' ? "All Packages" : homeFormatText(c);
                 navHtml += `<button class="home-cat-btn ${activeClass}" onclick="renderHomePackages('${c.replace(/'/g, "\\'")}')">${displayName}</button>`;
             });
             nav.innerHTML = navHtml;
@@ -2037,6 +2056,7 @@ button:disabled{cursor:not-allowed}
 
             if (displayPkgs.length === 0) {
                 slider.innerHTML = `<div style="padding:30px; width:100%; text-align:center; color:#64748b; font-weight:600;"><i class="fas fa-folder-open" style="font-size:24px; margin-bottom:10px; color:#cbd5e1;"></i><br>No packages found in this category.</div>`;
+                if (typeof window.bhvRenderPopularTestsSlider === "function") window.bhvRenderPopularTestsSlider(true);
                 return;
             }
 
@@ -2047,63 +2067,66 @@ button:disabled{cursor:not-allowed}
                 let vipPrice = homeFormatPrice(pkg.vip_price || price);
                 let savedAmt = Math.max(0, Math.round(totalMrp - price));
                 let savedPct = totalMrp > 0 ? Math.round((savedAmt / totalMrp) * 100) : 0;
-                let extraVipSave = Math.max(0, Math.round(price - vipPrice));
 
                 let cleanName = homeFormatText(pkg.service_name);
                 let cleanType = String(pkg.service_type || '').replace(/'/g, "\\'");
-                let cleanCat = homeFormatText(pkg.service_category || 'Package');
+                let cleanCat = homeFormatText(pkg.service_category || 'Health Package');
                 let s_id = String(pkg.service_id).replace(/'/g, "\\'");
 
-                // Only ADD + / ✓ Added button (No Quantity Controls)
                 const inCart = homePageCart.some(item => String(item.service_id) === String(pkg.service_id));
                 let actionBtnHtml = inCart
-                    ? `<button type="button" class="btn-added-cart" onclick="updateHomeQty('${s_id}', -1, ${price}, '${cleanName.replace(/'/g, "\\'")}', '${cleanType}')"><i class="fas fa-check"></i> Added</button>`
-                    : `<button type="button" class="btn-add-cart" onclick="updateHomeQty('${s_id}', 1, ${price}, '${cleanName.replace(/'/g, "\\'")}', '${cleanType}')">ADD +</button>`;
+                    ? `<button type="button" class="bhv-card-btn bhv-card-btn-added" onclick="updateHomeQty('${s_id}', -1, ${price}, '${cleanName.replace(/'/g, "\\'")}', '${cleanType}')"><i class="fas fa-check"></i> Added</button>`
+                    : `<button type="button" class="bhv-card-btn" onclick="updateHomeQty('${s_id}', 1, ${price}, '${cleanName.replace(/'/g, "\\'")}', '${cleanType}')">ADD +</button>`;
 
-                let fastingVal = String(pkg.fasting || '').trim();
-                let reportVal = String(pkg.reporting_time || '').trim();
-                let fastingLabel = fastingVal ? (fastingVal.toLowerCase().includes('fast') || fastingVal.toLowerCase().includes('empty') ? fastingVal : `Fasting: ${fastingVal}`) : "";
-                let reportLabel = reportVal ? (reportVal.toLowerCase().includes('report') ? reportVal : `Report: ${reportVal}`) : "";
-
-                let metaHtml = "";
-                if (fastingLabel || reportLabel) {
-                    metaHtml = `<div class="pkg-meta-row">
-                        ${fastingLabel ? `<span class="pkg-meta-badge pkg-meta-fasting"><i class="fas fa-utensils"></i> ${fastingLabel}</span>` : ''}
-                        ${reportLabel ? `<span class="pkg-meta-badge pkg-meta-report"><i class="fas fa-clock"></i> ${reportLabel}</span>` : ''}
-                    </div>`;
-                }
+                let fastingVal = String(pkg.fasting || 'Not Required').trim();
+                let reportVal = String(pkg.reporting_time || 'Same Day').trim();
+                let shortFasting = fastingVal.length > 32 ? fastingVal.split('(')[0].trim() : fastingVal;
 
                 let descRaw = String(pkg.description || '');
-                let descPreviewHtml = "";
+                let chipsHtml = "";
                 if (descRaw.trim() !== "") {
-                    let items = descRaw.split(/<br\s*\/?>|\n/i).filter(i => i.trim() !== '');
-                    if (items.length === 1 && descRaw.includes(',')) items = descRaw.split(',').filter(i => i.trim() !== '');
+                    let items = descRaw.split(/<br\s*\/?>|\n/i).map(i => i.trim()).filter(Boolean);
+                    if (items.length === 1 && descRaw.includes(',')) items = descRaw.split(',').map(i => i.trim()).filter(Boolean);
                     if (items.length > 0) {
-                        let previewItems = items.length <= 4
-                            ? items.map(i => homeFormatText(i.trim()))
-                            : [...items.slice(0, 2), ...items.slice(-2)].map(i => homeFormatText(i.trim()));
-                        let moreText = pkg.number_of_test ? `+ ${pkg.number_of_test} Parameters` : (items.length > 4 ? "+ More Details" : "");
-                        descPreviewHtml = `<div class="pkg-desc"><ul>${previewItems.map(i => `<li>${i}</li>`).join('')}</ul>${moreText ? `<div class="pkg-param-pill" onclick="openHomeInfoModal('${s_id}')">${moreText}</div>` : ''}</div>`;
+                        const shown = items.slice(0, 6);
+                        chipsHtml = `<div class="bhv-sp-tests">` +
+                            shown.map(i => `<span class="bhv-sp-chip">${homeEscapeHtml(homeFormatText(i))}</span>`).join('') +
+                            (items.length > 6 ? `<button type="button" class="bhv-sp-chip bhv-sp-chip-more" onclick="openHomeInfoModal('${s_id}')">+${items.length - 6} more</button>` : '') +
+                        `</div>`;
                     }
                 }
 
+                let paramLine = pkg.number_of_test ? `${homeEscapeHtml(pkg.number_of_test)} Parameters Included` : `Preventive Profile`;
+
                 html += `
-                <div class="pkg-card">
-                    <div class="pkg-header-row"><span class="pkg-cat-badge">${cleanCat}</span>${pkg.number_of_test ? `<span class="pkg-test-count"><i class="fas fa-microscope"></i> ${pkg.number_of_test} Tests</span>` : ''}</div>
-                    <h3 class="pkg-title">${cleanName} <i class="fas fa-info-circle" style="color:var(--primary); font-size:15px; cursor:pointer;" onclick="openHomeInfoModal('${s_id}')" title="Click for details"></i></h3>
-                    ${descPreviewHtml}
-                    ${metaHtml}
-                    <div class="pkg-footer">
-                        <div class="pkg-price-area">
-                            <div class="pkg-basic-price">₹${price} <span class="pkg-basic-badge">BASIC</span></div>
-                            ${savedAmt > 0 ? `<span class="pkg-total-mrp">Save ₹${savedAmt} (${savedPct}% OFF) • MRP: <del>₹${totalMrp}</del></span>` : ''}
-                            ${vipPrice < price ? `<div class="pkg-vip-pill" onclick="handleVipRateClick(event)"><i class="fas fa-crown" style="color:#d97706;"></i> VIP Rate: ₹${vipPrice} (Save ₹${extraVipSave} more)</div>` : ''}
+                <div class="pkg-card bhv-pro-card">
+                    <div class="bhv-sp-top">
+                        <div style="min-width:0; flex:1;">
+                            <div class="bhv-pro-title">${homeEscapeHtml(cleanName)} <i class="fas fa-info-circle bhv-pro-info" onclick="openHomeInfoModal('${s_id}')" title="View full test details"></i></div>
+                            <div class="bhv-pro-sub">${paramLine}</div>
+                        </div>
+                        <span class="bhv-sp-tag">${homeEscapeHtml(cleanCat)}</span>
+                    </div>
+                    ${chipsHtml}
+                    <div class="bhv-sp-meta bhv-pro-meta">
+                        <span><i class="fas fa-utensils"></i> Fasting: ${homeEscapeHtml(shortFasting)}</span>
+                        <span><i class="fas fa-clock"></i> Report: ${homeEscapeHtml(reportVal)}</span>
+                    </div>
+                    <div class="bhv-sp-bottom">
+                        <div style="min-width:0;">
+                            <div class="bhv-pro-price-row">
+                                <span class="bhv-sp-price-main">₹${Math.round(price)}</span>
+                                ${totalMrp > price ? `<span class="bhv-sp-mrp">₹${Math.round(totalMrp)}</span>` : ''}
+                                ${savedPct >= 5 ? `<span class="bhv-pro-off">${savedPct}% OFF</span>` : ''}
+                            </div>
+                            ${vipPrice > 0 && vipPrice < price ? `<button type="button" class="bhv-sp-vip bhv-vip-link-btn" onclick="handleVipRateClick(event)"><i class="fas fa-crown"></i> VIP Rate: ₹${Math.round(vipPrice)} <i class="fas fa-chevron-right" style="font-size:9px;"></i></button>` : ''}
                         </div>
                         ${actionBtnHtml}
                     </div>
                 </div>`;
             });
             slider.innerHTML = html;
+            if (typeof window.bhvRenderPopularTestsSlider === "function") window.bhvRenderPopularTestsSlider(true);
         }
 
         // FIRST-LETTER PREFIX SMART SEARCH + RELATED PACKAGES (INFO ICON ON EVERY TEST & PACKAGE)
@@ -2359,11 +2382,16 @@ button:disabled{cursor:not-allowed}
 .bhv-sp-card {
     background: #ffffff;
     border: 1.5px solid #e2e8f0;
-    border-radius: 14px;
-    padding: 11px 12px;
-    box-shadow: 0 2px 8px rgba(15,23,42,0.05);
+    border-radius: 15px;
+    padding: 12px 13px;
+    box-shadow: 0 3px 12px rgba(15,23,42,0.05);
     width: 100%;
     box-sizing: border-box;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.bhv-sp-card:hover {
+    border-color: #93c5fd;
+    box-shadow: 0 8px 22px rgba(37,99,235,0.10);
 }
 .bhv-sp-top {
     display: flex;
@@ -2383,15 +2411,17 @@ button:disabled{cursor:not-allowed}
     font-weight: 800;
     color: #0369a1;
     background: #e0f2fe;
-    padding: 2px 7px;
+    padding: 3px 8px;
     border-radius: 999px;
     white-space: nowrap;
+    flex-shrink: 0;
+    letter-spacing: 0.2px;
 }
 .bhv-sp-tests {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
-    margin: 5px 0 6px;
+    gap: 5px;
+    margin: 6px 0 8px;
 }
 .bhv-sp-chip {
     font-size: 10.5px;
@@ -2399,15 +2429,39 @@ button:disabled{cursor:not-allowed}
     color: #334155;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
-    border-radius: 6px;
-    padding: 2px 6px;
+    border-radius: 7px;
+    padding: 3px 7px;
     line-height: 1.3;
 }
+.bhv-sp-chip-more {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border-color: #bfdbfe;
+    font-weight: 800;
+    cursor: pointer;
+}
 .bhv-sp-meta {
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 700;
     color: #64748b;
-    margin-bottom: 7px;
+    margin-bottom: 8px;
+    line-height: 1.4;
+}
+.bhv-pro-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    background: #f8fafc;
+    border: 1px solid #f1f5f9;
+    border-radius: 9px;
+    padding: 6px 9px;
+    margin-top: auto;
+    margin-bottom: 9px;
+}
+.bhv-pro-meta i {
+    color: #0f766e;
+    font-size: 10px;
+    margin-right: 3px;
 }
 .bhv-sp-bottom {
     display: flex;
@@ -2415,48 +2469,319 @@ button:disabled{cursor:not-allowed}
     align-items: center;
     gap: 8px;
     border-top: 1px dashed #e2e8f0;
-    padding-top: 8px;
-    flex-wrap: wrap;
+    padding-top: 9px;
+    flex-wrap: nowrap;
 }
 .bhv-sp-price-main {
-    font-size: 17px;
+    font-size: 19px;
     font-weight: 900;
     color: #059669;
+    letter-spacing: -0.2px;
 }
 .bhv-sp-mrp {
-    font-size: 11.5px;
+    font-size: 12px;
     color: #94a3b8;
     text-decoration: line-through;
     margin-left: 5px;
     font-weight: 700;
 }
+.bhv-pro-price-row {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 3px;
+}
+.bhv-pro-off {
+    font-size: 10px;
+    font-weight: 800;
+    color: #047857;
+    background: #dcfce7;
+    padding: 1px 6px;
+    border-radius: 5px;
+    margin-left: 4px;
+}
 .bhv-sp-vip {
     display: inline-flex;
     align-items: center;
-    gap: 3px;
-    margin-top: 2px;
+    gap: 4px;
+    margin-top: 4px;
     font-size: 10.5px;
     font-weight: 800;
     color: #92400e;
-    background: #fef3c7;
-    border: 1px solid #fde68a;
-    padding: 1px 7px;
+    background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+    border: 1px solid #fcd34d;
+    padding: 3px 9px;
     border-radius: 999px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
-.bhv-sp-btn {
+.bhv-vip-link-btn:hover {
+    background: #fde68a;
+    box-shadow: 0 3px 10px rgba(217,119,6,0.22);
+    transform: translateY(-1px);
+}
+.bhv-sp-btn, .bhv-card-btn {
     background: linear-gradient(135deg, #0056b3 0%, #0284c7 100%);
     color: #ffffff;
     border: none;
-    border-radius: 10px;
-    padding: 9px 14px;
+    border-radius: 11px;
+    padding: 9px 15px;
     font-size: 12.5px;
     font-weight: 800;
     cursor: pointer;
     text-decoration: none;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 5px;
     white-space: nowrap;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(2,132,199,0.22);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.bhv-sp-btn:hover, .bhv-card-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(2,132,199,0.32);
+}
+.bhv-card-btn-added {
+    background: linear-gradient(135deg, #059669 0%, #10b981 100%) !important;
+    box-shadow: 0 4px 12px rgba(5,150,105,0.25) !important;
+}
+
+/* TRENDING PACKAGES PRO CARD REFINEMENTS */
+.section-packages {
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+    border: 1px solid #e2e8f0;
+    border-radius: 22px;
+    padding: 26px 20px 22px;
+}
+.pkg-card.bhv-pro-card {
+    min-width: 318px;
+    max-width: 332px;
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 16px 16px 15px;
+    box-shadow: 0 6px 22px rgba(15,23,42,0.06);
+    gap: 6px;
+    position: relative;
+    overflow: hidden;
+}
+.pkg-card.bhv-pro-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3.5px;
+    background: linear-gradient(90deg, #0056b3 0%, #0f766e 100%);
+}
+.pkg-card.bhv-pro-card:hover {
+    transform: translateY(-4px);
+    border-color: #93c5fd;
+    box-shadow: 0 14px 30px rgba(2,132,199,0.13);
+}
+.bhv-pro-title {
+    font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+    font-size: 16.5px;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.25;
+}
+.bhv-pro-info {
+    color: #0284c7;
+    font-size: 13.5px;
+    cursor: pointer;
+    margin-left: 3px;
+    vertical-align: middle;
+}
+.bhv-pro-sub {
+    font-size: 11px;
+    font-weight: 800;
+    color: #0f766e;
+    margin-top: 3px;
+}
+
+/* SECTION 3B: POPULAR ROUTINE PATHOLOGY TESTS AUTO-SLIDER */
+.section-popular-tests {
+    max-width: 1120px;
+    width: 100%;
+    margin: 0 auto;
+    background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 55%, #f0fdfa 100%);
+    border: 1px solid #dbeafe;
+    border-radius: 22px;
+    padding: 24px 20px 22px;
+    box-sizing: border-box;
+    box-shadow: 0 8px 28px rgba(15,23,42,0.04);
+}
+.bhv-pt-head {
+    max-width: 1040px;
+    margin: 0 auto 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+.bhv-pt-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #e0f2fe;
+    color: #0369a1;
+    border: 1px solid #bae6fd;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+.bhv-pt-head h2 {
+    margin: 0 0 4px;
+    font-size: 24px;
+    font-weight: 900;
+    color: #0f172a;
+}
+.bhv-pt-head p {
+    margin: 0;
+    font-size: 13.5px;
+    color: #475569;
+    font-weight: 500;
+}
+.bhv-pt-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.bhv-pt-arrow {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    transition: 0.15s;
+}
+.bhv-pt-arrow:hover {
+    background: #0056b3;
+    color: #ffffff;
+    border-color: #0056b3;
+}
+.bhv-pt-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #0f172a;
+    color: #ffffff;
+    text-decoration: none;
+    padding: 8px 13px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+.bhv-pt-all:hover {
+    background: #0056b3;
+}
+.bhv-pt-viewport {
+    max-width: 1040px;
+    margin: 0 auto;
+    overflow-x: auto;
+    display: flex;
+    gap: 14px;
+    padding: 6px 4px 14px;
+    cursor: grab;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+.bhv-pt-viewport::-webkit-scrollbar { display: none; }
+.bhv-pt-card {
+    min-width: 274px;
+    max-width: 274px;
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 14px 14px 13px;
+    box-shadow: 0 5px 16px rgba(15,23,42,0.05);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    flex-shrink: 0;
+    user-select: none;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.bhv-pt-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #0284c7 0%, #10b981 100%);
+}
+.bhv-pt-card:hover {
+    transform: translateY(-3px);
+    border-color: #7dd3fc;
+    box-shadow: 0 12px 24px rgba(2,132,199,0.12);
+}
+.bhv-pt-code {
+    font-size: 10px;
+    font-weight: 900;
+    color: #0f766e;
+    background: #ccfbf1;
+    padding: 2px 8px;
+    border-radius: 999px;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+}
+.bhv-pt-title {
+    font-size: 15px;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.3;
+    min-height: 38px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.bhv-pt-why {
+    font-size: 11.5px;
+    color: #475569;
+    line-height: 1.45;
+    min-height: 34px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+@media (max-width: 768px) {
+    .section-packages, .section-popular-tests {
+        padding: 18px 12px 16px;
+        border-radius: 18px;
+    }
+    .pkg-card.bhv-pro-card {
+        min-width: 286px;
+        max-width: 296px;
+        padding: 14px 13px;
+    }
+    .bhv-pt-card {
+        min-width: 256px;
+        max-width: 256px;
+        padding: 13px 12px;
+    }
+    .bhv-pt-head h2 {
+        font-size: 20px;
+    }
+    .bhv-pt-arrow {
+        display: none;
+    }
 }
 </style>
 
@@ -2516,6 +2841,16 @@ button:disabled{cursor:not-allowed}
         return parts.length >= 2 ? parts : cfg.tests;
     }
 
+    window.bhvGoToVipFromPopup = function (ev) {
+        if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+        try { sessionStorage.setItem("bhvStarterPopupShown", "true"); } catch (e) {}
+        if (typeof handleVipBuyClick === "function") {
+            handleVipBuyClick();
+        } else {
+            window.location.href = "vip/vip_member.html";
+        }
+    };
+
     window.bhvRenderStarterPopupCards = function () {
         var wrap = document.getElementById("bhvStarterCardsWrap");
         if (!wrap) return;
@@ -2531,9 +2866,10 @@ button:disabled{cursor:not-allowed}
             var name = (live && live.service_name) ? live.service_name : cfg.name;
             var basic = Number((live && live.basic_price) || cfg.basic);
             var vip = Number((live && live.vip_price) || cfg.vip);
-            var mrp = Number((live && (live.mrp || live.mrp_price || live.original_price)) || cfg.mrp);
+            var mrp = Number((live && (live.service_price || live.mrp)) || cfg.mrp);
             var fasting = (live && live.fasting) ? live.fasting : cfg.fasting;
-            var report = (live && live.report_time) ? live.report_time : cfg.report;
+            var report = (live && (live.reporting_time || live.report_time)) ? (live.reporting_time || live.report_time) : cfg.report;
+            var paramsTxt = (live && live.number_of_test) ? (String(live.number_of_test) + " Parameters") : cfg.params;
             var tests = pickTests(cfg, live);
             var chips = tests.slice(0, 7).map(function (t) {
                 return '<span class="bhv-sp-chip">' + esc(t) + '</span>';
@@ -2544,7 +2880,7 @@ button:disabled{cursor:not-allowed}
             return '<div class="bhv-sp-card">'
                 + '<div class="bhv-sp-top">'
                 +   '<div><div class="bhv-sp-title">' + esc(name) + '</div>'
-                +   '<div style="font-size:10.5px; color:#0f766e; font-weight:800; margin-top:2px;">' + esc(cfg.params) + '</div></div>'
+                +   '<div style="font-size:10.5px; color:#0f766e; font-weight:800; margin-top:2px;">' + esc(paramsTxt) + '</div></div>'
                 +   '<span class="bhv-sp-tag">' + esc(cfg.typeLabel) + '</span>'
                 + '</div>'
                 + '<div class="bhv-sp-tests">' + chips + '</div>'
@@ -2552,7 +2888,7 @@ button:disabled{cursor:not-allowed}
                 + '<div class="bhv-sp-bottom">'
                 +   '<div>'
                 +     '<div><span class="bhv-sp-price-main">₹' + Math.round(basic) + '</span>' + (mrp > basic ? '<span class="bhv-sp-mrp">₹' + Math.round(mrp) + '</span>' : '') + '</div>'
-                +     (vip > 0 && vip < basic ? '<div class="bhv-sp-vip"><i class="fas fa-crown"></i> VIP Rate: ₹' + Math.round(vip) + '</div>' : '')
+                +     (vip > 0 && vip < basic ? '<button type="button" class="bhv-sp-vip bhv-vip-link-btn" onclick="bhvGoToVipFromPopup(event)"><i class="fas fa-crown"></i> VIP Rate: ₹' + Math.round(vip) + ' <i class="fas fa-chevron-right" style="font-size:9px;"></i></button>' : '')
                 +   '</div>'
                 +   '<a class="bhv-sp-btn" href="' + url + '" onclick="try{sessionStorage.setItem(\'bhvStarterPopupShown\',\'true\');}catch(e){}">Book Now <i class="fas fa-arrow-right"></i></a>'
                 + '</div>'
@@ -2560,10 +2896,210 @@ button:disabled{cursor:not-allowed}
         }).join("");
     };
 
+    // =======================================================
+    // POPULAR ROUTINE PATHOLOGY TESTS AUTO-SLIDER (NO PROFILES)
+    // =======================================================
+    var ptState = { renderedIds: "", rafId: 0, paused: false, resumeAt: 0, initialized: false };
+
+    var POPULAR_TEST_SLOTS = [
+        { tag: "CBC", ids: ["BD5052"], match: function (n) { return n.indexOf("complete blood count") !== -1 && n.indexOf("smear") === -1; } },
+        { tag: "LFT", ids: ["BD6700"], match: function (n) { return n.indexOf("liver function") !== -1; } },
+        { tag: "KFT / RFT", ids: ["BD9525"], match: function (n) { return n.indexOf("kidney function") !== -1; } },
+        { tag: "LIPID", ids: ["BD3631"], match: function (n) { return n.indexOf("lipid profile") !== -1; } },
+        { tag: "HbA1c", ids: ["BD4235"], match: function (n) { return n.indexOf("hba1c") !== -1; } },
+        { tag: "TSH", ids: [], match: function (n) { return (/\btsh\b/.test(n) || n.indexOf("thyroid stimulating hormone") !== -1) && n.indexOf("t3") === -1 && n.indexOf("t4") === -1 && n.indexOf("receptor") === -1; } },
+        { tag: "TFT", ids: ["BD9168"], match: function (n) { return n.indexOf("thyroid profile") !== -1 && n.indexOf("free") === -1; } },
+        { tag: "VITAMIN D", ids: ["BD9928"], match: function (n) { return n.indexOf("vitamin d") !== -1 && n.indexOf("b12") === -1; } },
+        { tag: "VITAMIN B12", ids: ["BD9339"], match: function (n) { return n.indexOf("vitamin b12") !== -1; } },
+        { tag: "FREE TFT", ids: ["BD5944"], match: function (n) { return n.indexOf("free thyroid") !== -1; } },
+        { tag: "IRON", ids: ["BD8914"], match: function (n) { return n.indexOf("iron profile basic") !== -1; } },
+        { tag: "SUGAR", ids: [], match: function (n) { return (n.indexOf("blood sugar fasting") !== -1 || n.indexOf("glucose fasting") !== -1 || n.indexOf("fasting blood sugar") !== -1); } },
+        { tag: "URINE", ids: [], match: function (n) { return n.indexOf("urine routine") !== -1 || n === "urine examination" || n.indexOf("urine complete") !== -1; } }
+    ];
+
+    function cleanWhyLine(desc) {
+        var raw = String(desc || "").trim();
+        if (!raw) return "NABL partner lab test with digital report & home collection.";
+        var first = raw.split(/\r?\n/)[0].replace(/^\s*why\s*:\s*/i, "").trim();
+        return first || "NABL partner lab test with digital report & home collection.";
+    }
+
+    function pickPopularPathologyTests() {
+        var list = (typeof homeAllServices !== "undefined" && Array.isArray(homeAllServices)) ? homeAllServices : [];
+        var pathOnly = list.filter(function (s) {
+            if (!s) return false;
+            var sid = String(s.service_id || "").toUpperCase();
+            var stype = String(s.service_type || "").trim().toLowerCase();
+            var status = String(s.status || "active").trim().toLowerCase();
+            return stype === "pathology" && status !== "inactive" && sid !== "VIP-FREE-001" && sid !== "VIP-FREE-002" && sid.indexOf("SURP-") !== 0;
+        });
+        if (!pathOnly.length) return [];
+
+        var byId = {};
+        for (var i = 0; i < pathOnly.length; i++) {
+            byId[String(pathOnly[i].service_id || "").trim().toUpperCase()] = pathOnly[i];
+        }
+
+        var chosen = [];
+        var used = {};
+        for (var j = 0; j < POPULAR_TEST_SLOTS.length; j++) {
+            var slot = POPULAR_TEST_SLOTS[j];
+            var found = null;
+            for (var k = 0; k < slot.ids.length; k++) {
+                if (byId[slot.ids[k]] && !used[slot.ids[k]]) {
+                    found = byId[slot.ids[k]];
+                    break;
+                }
+            }
+            if (!found) {
+                for (var m = 0; m < pathOnly.length; m++) {
+                    var cand = pathOnly[m];
+                    var cid = String(cand.service_id || "").trim().toUpperCase();
+                    if (used[cid]) continue;
+                    var nm = String(cand.service_name || "").toLowerCase();
+                    if (slot.match(nm)) {
+                        found = cand;
+                        break;
+                    }
+                }
+            }
+            if (found) {
+                var fid = String(found.service_id || "").trim().toUpperCase();
+                used[fid] = true;
+                chosen.push({ tag: slot.tag, svc: found });
+            }
+        }
+        return chosen;
+    }
+
+    function syncPopularTestButtons() {
+        var wrap = document.getElementById("homePopularTestsSlider");
+        if (!wrap) return;
+        var cartList = (typeof homePageCart !== "undefined" && Array.isArray(homePageCart)) ? homePageCart : [];
+        var btns = wrap.querySelectorAll("button[data-pt-sid]");
+        for (var i = 0; i < btns.length; i++) {
+            var b = btns[i];
+            var sid = b.getAttribute("data-pt-sid");
+            var price = Number(b.getAttribute("data-pt-price") || 0);
+            var nm = b.getAttribute("data-pt-name") || "";
+            var stype = b.getAttribute("data-pt-type") || "pathology";
+            var inCart = cartList.some(function (c) { return String(c.service_id) === String(sid); });
+            b.className = inCart ? "bhv-card-btn bhv-card-btn-added" : "bhv-card-btn";
+            b.innerHTML = inCart ? '<i class="fas fa-check"></i> Added' : 'ADD +';
+            b.setAttribute("data-in-cart", inCart ? "1" : "0");
+            b.onclick = (function (id0, pr0, nm0, ty0, ic0) {
+                return function (ev) {
+                    if (ev) ev.stopPropagation();
+                    if (typeof updateHomeQty === "function") {
+                        updateHomeQty(id0, ic0 ? -1 : 1, pr0, nm0, ty0);
+                    }
+                };
+            })(sid, price, nm, stype, inCart);
+        }
+    }
+
+    function buildTestCardHtml(entry) {
+        var s = entry.svc;
+        var sid = String(s.service_id || "");
+        var basic = Number(s.basic_price || s.service_price || 0);
+        var mrp = Number(s.service_price || 0);
+        var vip = Number(s.vip_price || basic);
+        var savedPct = (mrp > basic && mrp > 0) ? Math.round(((mrp - basic) / mrp) * 100) : 0;
+        var cleanName = (typeof homeFormatText === "function") ? homeFormatText(s.service_name) : String(s.service_name || "");
+        var fasting = String(s.fasting || "Not Required").trim();
+        var shortFasting = fasting.length > 26 ? fasting.split("(")[0].trim() : fasting;
+        var report = String(s.reporting_time || "Same Day").trim();
+        var whyTxt = cleanWhyLine(s.description);
+        var sidEsc = sid.replace(/'/g, "\\'");
+
+        return '<div class="bhv-pt-card">'
+            + '<div class="bhv-sp-top" style="margin-bottom:2px;">'
+            +   '<span class="bhv-pt-code">' + esc(entry.tag) + '</span>'
+            +   '<i class="fas fa-info-circle bhv-pro-info" onclick="event.stopPropagation(); openHomeInfoModal(\'' + sidEsc + '\')" title="Test details"></i>'
+            + '</div>'
+            + '<div class="bhv-pt-title">' + esc(cleanName) + '</div>'
+            + '<div class="bhv-pt-why">' + esc(whyTxt) + '</div>'
+            + '<div class="bhv-sp-meta bhv-pro-meta" style="margin-bottom:6px; font-size:10.5px;">'
+            +   '<span><i class="fas fa-utensils"></i> ' + esc(shortFasting) + '</span>'
+            +   '<span><i class="fas fa-clock"></i> ' + esc(report) + '</span>'
+            + '</div>'
+            + '<div class="bhv-sp-bottom">'
+            +   '<div style="min-width:0;">'
+            +     '<div class="bhv-pro-price-row">'
+            +       '<span class="bhv-sp-price-main" style="font-size:17.5px;">₹' + Math.round(basic) + '</span>'
+            +       (mrp > basic ? '<span class="bhv-sp-mrp">₹' + Math.round(mrp) + '</span>' : '')
+            +       (savedPct >= 5 ? '<span class="bhv-pro-off">' + savedPct + '% OFF</span>' : '')
+            +     '</div>'
+            +     (vip > 0 && vip < basic ? '<button type="button" class="bhv-sp-vip bhv-vip-link-btn" onclick="handleVipRateClick(event)"><i class="fas fa-crown"></i> VIP ₹' + Math.round(vip) + ' <i class="fas fa-chevron-right" style="font-size:9px;"></i></button>' : '')
+            +   '</div>'
+            +   '<button type="button" class="bhv-card-btn" data-pt-sid="' + esc(sid) + '" data-pt-price="' + Math.round(basic) + '" data-pt-name="' + esc(cleanName) + '" data-pt-type="' + esc(s.service_type || "pathology") + '">ADD +</button>'
+            + '</div>'
+            + '</div>';
+    }
+
+    function startPopularTestsAutoScroll(wrap) {
+        if (ptState.rafId) cancelAnimationFrame(ptState.rafId);
+        var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (reduceMotion) return;
+
+        if (!ptState.initialized) {
+            ptState.initialized = true;
+            wrap.addEventListener("mouseenter", function () { ptState.paused = true; });
+            wrap.addEventListener("mouseleave", function () { ptState.paused = false; });
+            wrap.addEventListener("touchstart", function () { ptState.paused = true; }, { passive: true });
+            wrap.addEventListener("touchend", function () { ptState.paused = false; ptState.resumeAt = Date.now() + 2000; }, { passive: true });
+            wrap.addEventListener("mousedown", function () { ptState.paused = true; });
+            window.addEventListener("mouseup", function () { if (ptState.paused) { ptState.paused = false; ptState.resumeAt = Date.now() + 1800; } });
+            if (typeof enableDragScroll === "function") enableDragScroll("#homePopularTestsSlider");
+        }
+
+        function tick() {
+            if (!ptState.paused && Date.now() >= ptState.resumeAt && wrap.scrollWidth > wrap.clientWidth + 20) {
+                wrap.scrollLeft += 0.55;
+                var half = wrap.scrollWidth / 2;
+                if (wrap.scrollLeft >= half) {
+                    wrap.scrollLeft -= half;
+                }
+            }
+            ptState.rafId = requestAnimationFrame(tick);
+        }
+        ptState.rafId = requestAnimationFrame(tick);
+    }
+
+    window.bhvNudgePopularTests = function (dir) {
+        var wrap = document.getElementById("homePopularTestsSlider");
+        if (!wrap) return;
+        ptState.resumeAt = Date.now() + 2500;
+        wrap.scrollBy({ left: dir * 290, behavior: "smooth" });
+    };
+
+    window.bhvRenderPopularTestsSlider = function (onlySyncIfSame) {
+        var wrap = document.getElementById("homePopularTestsSlider");
+        if (!wrap) return;
+        var chosen = pickPopularPathologyTests();
+        if (!chosen.length) return;
+
+        var sig = chosen.map(function (e) { return e.svc.service_id + ":" + e.svc.basic_price + ":" + e.svc.vip_price; }).join("|");
+        if (onlySyncIfSame && ptState.renderedIds === sig && wrap.querySelector(".bhv-pt-card")) {
+            syncPopularTestButtons();
+            return;
+        }
+        ptState.renderedIds = sig;
+        var singleHtml = chosen.map(buildTestCardHtml).join("");
+        // Duplicate set for seamless infinite auto-scroll
+        wrap.innerHTML = singleHtml + singleHtml;
+        syncPopularTestButtons();
+        startPopularTestsAutoScroll(wrap);
+    };
+
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", window.bhvRenderStarterPopupCards);
+        document.addEventListener("DOMContentLoaded", function () {
+            window.bhvRenderStarterPopupCards();
+            window.bhvRenderPopularTestsSlider(false);
+        });
     } else {
         window.bhvRenderStarterPopupCards();
+        window.bhvRenderPopularTestsSlider(false);
     }
 })();
 
