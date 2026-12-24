@@ -5105,9 +5105,26 @@ function calculateFinalBill() {
         if (dailyHintEl) dailyHintEl.style.display = "none";
     } else {
         if (walletCb) walletCb.disabled = campActive;
-        const dailyWalletCap = orderIsVip ? Number(appRules.vip_max_wallet_use || 100) : Number(appRules.basic_max_wallet_use || 50);
+        const isWalletActiveVip = orderIsVip && typeof userPlanStatus !== "undefined" && String(userPlanStatus).toLowerCase() === "vip";
+        const dailyWalletCap = isWalletActiveVip ? Number(appRules.vip_max_wallet_use || 100) : Number(appRules.basic_max_wallet_use || 50);
         const remainingDailyWallet = Math.max(0, dailyWalletCap - walletUsedToday);
         updateDailyWalletHintNote(dailyWalletCap, remainingDailyWallet);
+        (function () {
+            const wEl = document.getElementById("useWalletCb");
+            if (!wEl || !wEl.parentElement) return;
+            let pNote = document.getElementById("pendingVipWalletNote");
+            if (!pNote) {
+                pNote = document.createElement("div");
+                pNote.id = "pendingVipWalletNote";
+                pNote.style.cssText = "display:none; font-size:11.5px; font-weight:700; color:#92400e; background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; padding:6px 9px; margin:6px 0 4px 24px; line-height:1.4;";
+                const afterEl = document.getElementById("dailyWalletLimitHint") || wEl.parentElement;
+                afterEl.insertAdjacentElement("afterend", pNote);
+            }
+            const isPendingVip = typeof userPlanStatus !== "undefined" && String(userPlanStatus).toLowerCase() === "pending";
+            const showPendingNote = isPendingVip && !campActive && !!wEl.checked;
+            pNote.innerHTML = `<i class="fas fa-info-circle" style="color:#d97706;"></i> Your VIP approval is pending — Basic wallet rule applied (max ₹${dailyWalletCap}/day).`;
+            pNote.style.display = showPendingNote ? "block" : "none";
+        })();
         if (walletCb && walletCb.checked) {
             if (campActive) {
                 walletCb.checked = false;
@@ -6932,4 +6949,26 @@ calculateFinalBill = function () {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { mountPushConsentBesideWhatsApp(); syncAll4PmUI(); });
     else { mountPushConsentBesideWhatsApp(); syncAll4PmUI(); }
     setTimeout(() => { mountPushConsentBesideWhatsApp(); syncAll4PmUI(); }, 900);
+})();
+
+
+// VIP6: Complimentary VIP Packages banner navigates straight to Dashboard card
+(function initBhvVipClaimDirectScroll() {
+    function wire() {
+        const banner = document.getElementById("vipClaimBanner");
+        if (!banner || banner.dataset.bhvDirectWired) return;
+        banner.dataset.bhvDirectWired = "1";
+        banner.style.cursor = "pointer";
+        banner.title = "Tap to view Complimentary VIP Packages in Dashboard";
+        banner.addEventListener("click", function (ev) {
+            if (ev.target && ev.target.closest("button, a")) return;
+            window.location.href = "../patient_dashboard/patient_dashboard.html?focus=vip-packages#vipPackagesCard";
+        });
+        banner.querySelectorAll("a[href*='patient_dashboard.html']").forEach(a => {
+            a.setAttribute("href", "../patient_dashboard/patient_dashboard.html?focus=vip-packages#vipPackagesCard");
+        });
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
+    else wire();
+    setTimeout(wire, 800);
 })();
