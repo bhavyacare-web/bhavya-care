@@ -10865,3 +10865,122 @@ function syncWalkinPayBtnLabel() {
         btn.style.background = "";
     }
 }
+
+async function bhvTriggerVipCommission(kind, targetId) {
+    try {
+        const tid = String(targetId || "").trim();
+        if (!tid) return;
+        const res = await bhavyaCallWalletOps({ action: "credit_vip_commission", kind: kind || "vip_new", targetId: tid });
+        if (res && res.credited && Number(res.amount || 0) > 0) {
+            showAdminToast(`VIP Referral Commission ₹${res.amount} (5%) auto-credited!`, "success");
+            const refPat = Array.isArray(allPatients) ? allPatients.find(p => p.uid === res.referrerUid) : null;
+            if (typeof queuePushNotification === "function") {
+                queuePushNotification({
+                    uid: res.referrerUid || "",
+                    mobile: (refPat && (refPat.mobile || refPat.mobile_number)) || "",
+                    title: `₹${res.amount} VIP Referral Commission Credited!`,
+                    body: `You earned 5% commission on a paid VIP Membership. Added to your Withdrawable Wallet.`,
+                    url: "/referral/share.html",
+                    type: "wallet"
+                });
+            }
+        }
+    } catch (e) {
+        console.warn("VIP commission check note:", e && e.message);
+    }
+}
+
+async function reviewProfileEditRequest(targetUid, decision) {
+    if (currentStaff.role !== "super_admin") return;
+    let remarks = "";
+    if (decision === "reject") {
+        remarks = prompt("Enter rejection reason for this profile edit request:") || "";
+        if (remarks.trim().length < 3) return;
+    } else if (!confirm("Approve these updated UPI / Profile details?")) {
+        return;
+    }
+    try {
+        const res = await bhavyaCallWalletOps({
+            action: "admin_review_profile_edit",
+            targetUid,
+            decision,
+            remarks: remarks.trim()
+        });
+        if (!res || !res.ok) throw new Error(res?.message || "Failed to review edit.");
+        showAdminToast(decision === "approve" ? "Profile Edit Approved!" : "Profile Edit Rejected!", "success");
+    } catch (err) {
+        showMsg("Error: " + err.message, "Profile Edit Error");
+    }
+}
+
+async function adminDirectEditUpi(targetUid, currentUpi) {
+    if (currentStaff.role !== "super_admin") return;
+    const newUpi = prompt("Enter updated UPI ID for this approved partner (e.g. name@okaxis):", currentUpi || "");
+    if (!newUpi || !newUpi.trim()) return;
+    try {
+        const res = await bhavyaCallWalletOps({
+            action: "admin_edit_withdraw_profile",
+            targetUid,
+            upiId: newUpi.trim()
+        });
+        if (!res || !res.ok) throw new Error(res?.message || "Failed to update UPI.");
+        showAdminToast("UPI ID updated securely!", "success");
+    } catch (err) {
+        showMsg("Update failed: " + err.message, "UPI Update Error");
+    }
+}
+
+async function adminAllowReKyc(targetUid) {
+    if (currentStaff.role !== "super_admin") return;
+    const reason = prompt("Reset this partner for Re-KYC?\nTheir Withdraw Access will pause until they submit fresh KYC details & you approve again.\n\nReason / Note:", "Please submit updated KYC & UPI details.");
+    if (!reason || reason.trim().length < 3) return;
+    try {
+        const res = await bhavyaCallWalletOps({
+            action: "admin_edit_withdraw_profile",
+            targetUid,
+            resetToReKyc: true,
+            remarks: reason.trim()
+        });
+        if (!res || !res.ok) throw new Error(res?.message || "Failed to reset for Re-KYC.");
+        showAdminToast("User reset to Re-KYC mode!", "success");
+    } catch (err) {
+        showMsg("Re-KYC reset failed: " + err.message, "Re-KYC Error");
+    }
+}
+
+async function openAdminJoinedMembers(targetUid, ownerName) {
+    try {
+        showAdminToast("Loading joined members...", "info");
+        const res = await bhavyaCallWalletOps({ action: "get_joined_members", targetUid });
+        if (!res || !res.ok) throw new Error(res?.message || "Could not load joined members.");
+        const list = Array.isArray(res.members) ? res.members : [];
+        const fmt = (ms) => ms ? new Date(ms).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "-";
+
+        let existing = document.getElementById("adminJoinedMembersOverlay");
+        if (existing) existing.remove();
+        const ov = document.createElement("div");
+        ov.id = "adminJoinedMembersOverlay";
+        ov.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.65);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;";
+        const rowsHtml = list.length === 0
+            ? '<div style="text-align:center;padding:24px;color:#64748b;font-weight:700;">No members joined via this user\'s QR / Link yet.</div>'
+            : `<table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+                <thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;">Member</th><th style="padding:8px;">Mobile / Plan</th><th style="padding:8px;">Joined / Validity</th><th style="padding:8px;text-align:right;">Orders / Earned</th></tr></thead>
+                <tbody>${list.map(m => `<tr style="border-bottom:1px solid #e2e8f0;">
+                    <td style="padding:8px;"><b>${escapeHtml(m.name)}</b><br><small style="color:#64748b;">${escapeHtml(m.userId || "")}</small></td>
+                    <td style="padding:8px;">${escapeHtml(m.mobile || "-")}<br><small style="font-weight:700;color:#0369a1;">${escapeHtml(m.plan || "BASIC")}</small></td>
+                    <td style="padding:8px;">${fmt(m.joinedAtMs)}<br><small style="font-weight:700;color:${m.isActiveWindow ? "#059669" : "#94a3b8"};">${m.isActiveWindow ? (m.daysLeft + "d left") : "1-Yr Expired"}</small></td>
+                    <td style="padding:8px;text-align:right;"><b>₹${Number(m.earnedInr || 0)}</b><br><small style="color:#64748b;">${m.ordersCount} order(s)</small></td>
+                </tr>`).join("")}</tbody>
+              </table>`;
+        ov.innerHTML = `<div style="background:#fff;width:100%;max-width:660px;max-height:85vh;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,0.3);">
+            <div style="background:#0f172a;color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
+                <div><div style="font-size:15.5px;font-weight:900;">Joined Members — ${escapeHtml(ownerName || "User")}</div><div style="font-size:12px;opacity:0.85;">Total Joined: ${list.length} &bull; Total Commission Earned: ₹${Number(res.totalEarned || 0).toLocaleString("en-IN")}</div></div>
+                <button type="button" onclick="document.getElementById('adminJoinedMembersOverlay').remove()" style="background:rgba(255,255,255,0.2);color:#fff;border:none;width:30px;height:30px;border-radius:50%;font-size:16px;cursor:pointer;">&times;</button>
+            </div>
+            <div style="padding:12px 16px;overflow-y:auto;flex:1;">${rowsHtml}</div>
+        </div>`;
+        document.body.appendChild(ov);
+    } catch (err) {
+        showMsg("Could not load joined members: " + err.message, "Error");
+    }
+}
