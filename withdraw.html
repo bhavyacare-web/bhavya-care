@@ -788,6 +788,143 @@ button:disabled{cursor:not-allowed}
                 btn.disabled = false;
             }
         });
-    </script>
+    
+        // === BHAVYA PARTNER PROFILE / UPI EDIT HANDLERS ===
+        function toggleProfileEditForm(forceOpen) {
+            const wrap = document.getElementById('profileEditFormWrap');
+            if (!wrap) return;
+            const currentlyOpen = wrap.style.display === 'block';
+            const willOpen = typeof forceOpen === 'boolean' ? forceOpen : !currentlyOpen;
+            wrap.style.display = willOpen ? 'block' : 'none';
+
+            const btn = document.querySelector('#editProfileSection button[onclick*="toggleProfileEditForm"]');
+            if (btn) btn.innerText = willOpen ? 'Close' : 'Edit UPI / Profile';
+
+            if (willOpen) {
+                const upiEl = document.getElementById('editProfUpi');
+                const nameEl = document.getElementById('editProfName');
+                const profEl = document.getElementById('editProfProfession');
+                const kyc = (typeof currentKycDoc === 'object' && currentKycDoc) ? currentKycDoc : {};
+                const pat = (typeof currentPatientDoc === 'object' && currentPatientDoc) ? currentPatientDoc : {};
+                if (upiEl && !upiEl.value.trim()) upiEl.value = String(kyc.upi_id || '');
+                if (nameEl && !nameEl.value.trim()) nameEl.value = String(kyc.full_name || pat.name || pat.patient_name || '');
+                if (profEl && !profEl.value.trim()) profEl.value = String(kyc.profession || '');
+            }
+        }
+
+        async function submitProfileEditRequest() {
+            const btn = document.getElementById('btnSubmitProfileEdit');
+            const upiId = String(document.getElementById('editProfUpi')?.value || '').trim();
+            const fullName = String(document.getElementById('editProfName')?.value || '').trim();
+            const profession = String(document.getElementById('editProfProfession')?.value || '').trim();
+            const qrInput = document.getElementById('editProfQrFile');
+            const qrFile = qrInput && qrInput.files && qrInput.files[0] ? qrInput.files[0] : null;
+
+            if (!currentUser || !currentUser.uid) {
+                alert('Please login again to submit a profile edit request.');
+                return;
+            }
+            if (!upiId && !fullName && !profession && !qrFile) {
+                alert('Please enter at least one updated detail (UPI ID, Name, Profession, or QR Image).');
+                return;
+            }
+            if (upiId && (/\s/.test(upiId) || !/^[^\s@]{2,}@[^\s@]{2,}$/.test(upiId))) {
+                alert('Please enter a valid UPI ID (for example: name@okaxis).');
+                return;
+            }
+            if (qrFile) {
+                if (!String(qrFile.type || '').startsWith('image/')) {
+                    alert('Please upload a valid image file for the UPI QR code.');
+                    return;
+                }
+                if (qrFile.size > 5 * 1024 * 1024) {
+                    alert('QR image size must be under 5 MB.');
+                    return;
+                }
+            }
+
+            const prevTxt = btn ? btn.innerText : 'Submit Edit Request for Admin Approval';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = qrFile ? 'Uploading QR & Submitting...' : 'Submitting...';
+            }
+
+            try {
+                let qrCodeUrl = '';
+                if (qrFile) {
+                    const stInst = (typeof storage !== 'undefined' && storage && typeof storage.ref === 'function')
+                        ? storage
+                        : ((typeof firebase !== 'undefined' && firebase.storage) ? firebase.storage() : null);
+                    if (!stInst) throw new Error('File storage is unavailable right now. Please try without the image or refresh.');
+                    const safeName = String(qrFile.name || 'qr.png').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 60);
+                    const sRef = stInst.ref('withdrawal_kyc/' + currentUser.uid + '/edit_qr_' + Date.now() + '_' + safeName);
+                    await sRef.put(qrFile);
+                    qrCodeUrl = await sRef.getDownloadURL();
+                }
+
+                const token = await currentUser.getIdToken(true);
+                const res = await fetch('https://asia-south1-bhavya-care.cloudfunctions.net/walletOps', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + token
+                    },
+                    body: JSON.stringify({
+                        action: 'request_profile_edit',
+                        upiId: upiId,
+                        fullName: fullName,
+                        profession: profession,
+                        qrCodeUrl: qrCodeUrl,
+                        note: ''
+                    }),
+                    cache: 'no-store'
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.ok) {
+                    throw new Error(data.message || data.error || 'Could not submit profile edit request.');
+                }
+
+                const admMail = 'contact@bhavyadiagnostics.com';
+                if (admMail && typeof sendAutoEmail === 'function') {
+                    const pUid = (currentPatientDoc && currentPatientDoc.user_id) || currentUser.uid;
+                    sendAutoEmail({
+                        to: admMail,
+                        subject: 'Partner UPI / Profile Edit Request (' + pUid + ')',
+                        html: '<p>A KYC-approved partner submitted a UPI / Profile Edit request for review in Admin Panel.</p>'
+                            + '<ul><li><b>User ID:</b> ' + escapeHtml(String(pUid)) + '</li>'
+                            + '<li><b>Requested UPI:</b> ' + escapeHtml(upiId || '-') + '</li>'
+                            + '<li><b>Name:</b> ' + escapeHtml(fullName || '-') + '</li>'
+                            + '<li><b>Profession:</b> ' + escapeHtml(profession || '-') + '</li></ul>'
+                    }).catch(() => {});
+                }
+
+                if (qrInput) qrInput.value = '';
+                toggleProfileEditForm(false);
+
+                const peBanner = document.getElementById('pendingEditBanner');
+                if (peBanner) {
+                    peBanner.style.display = 'block';
+                    peBanner.style.background = '#fef3c7';
+                    peBanner.style.color = '#92400e';
+                    const shownUpi = upiId || (currentKycDoc && currentKycDoc.upi_id) || '-';
+                    peBanner.innerHTML = '<i class="fas fa-clock"></i> Profile Edit Request Pending Admin Approval (Requested UPI: <b>' + escapeHtml(shownUpi) + '</b>)';
+                }
+
+                if (typeof loadWalletDashboard === 'function') {
+                    try { await loadWalletDashboard(currentUser); } catch (_e) {}
+                }
+
+                alert('Your UPI / Profile edit request has been sent for Admin Approval. Your existing UPI remains active until approved.');
+            } catch (err) {
+                alert('Error: ' + ((err && err.message) ? err.message : 'Could not submit edit request.'));
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = prevTxt;
+                }
+            }
+        }
+
+</script>
 </body>
 </html>
