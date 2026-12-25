@@ -1398,6 +1398,7 @@ function startLiveCampConfigListener() {
         } else if (currentView === "cart" && cart.length > 0) {
             renderSelectedPackagesSection();
             renderStep3AddressMode();
+            initDefaultStep4DateSlots();
             calculateFinalBill();
         }
     }, (err) => console.warn("Camp config listener:", err.message));
@@ -1406,6 +1407,287 @@ function startLiveCampConfigListener() {
 function goToCampVipFromBooking() {
     try { sessionStorage.setItem("bhavya_vip_camp_mode", "true"); } catch (e) {}
     window.location.href = "../vip/vip_member.html?mode=camp";
+}
+
+
+// === BHAVYA CAMP MODE: VENUE ADDRESS & CAMP TIMING HELPERS (ONLY CAMP MODE) ===
+function isCampBookingActiveNow() {
+    return !!(typeof isCampBookingMode !== "undefined" && isCampBookingMode && typeof campConfig !== "undefined" && campConfig && campConfig.active === true);
+}
+
+function bhvCampPad2(n) {
+    return String(Math.max(0, Math.floor(Number(n) || 0))).padStart(2, "0");
+}
+
+function bhvCampIsIsoDate(s) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(String(s || "").trim());
+}
+
+function bhvCampFormatIsoShort(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "").trim());
+    if (!m) return String(iso || "");
+    const mons = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return `${parseInt(m[3], 10)} ${mons[parseInt(m[2], 10) - 1] || m[2]}`;
+}
+
+function bhvCampMinsTo12(totalMins) {
+    const mins = Math.max(0, Math.min(24 * 60, Math.round(Number(totalMins) || 0)));
+    const h24 = Math.floor(mins / 60) % 24;
+    const mm = mins % 60;
+    const ap = h24 >= 12 ? "PM" : "AM";
+    const h12 = (h24 % 12) === 0 ? 12 : (h24 % 12);
+    return `${bhvCampPad2(h12)}:${bhvCampPad2(mm)} ${ap}`;
+}
+
+function bhvCampParse24(hhmm) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || "").trim());
+    if (!m) return null;
+    const h = parseInt(m[1], 10);
+    const mi = parseInt(m[2], 10);
+    if (h < 0 || h > 23 || mi < 0 || mi > 59) return null;
+    return h * 60 + mi;
+}
+
+function bhvCampParseLegacyTimeRange(rawText) {
+    const txt = String(rawText || "");
+    const re = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/gi;
+    const found = [];
+    let m;
+    while ((m = re.exec(txt)) !== null) {
+        let h = parseInt(m[1], 10);
+        const mi = m[2] ? parseInt(m[2], 10) : 0;
+        const ap = m[3].toLowerCase();
+        if (h < 1 || h > 12 || mi < 0 || mi > 59) continue;
+        if (ap === "am") {
+            if (h === 12) h = 0;
+        } else if (h !== 12) {
+            h += 12;
+        }
+        found.push(h * 60 + mi);
+    }
+    if (found.length >= 2 && found[1] > found[0]) {
+        return { startMins: found[0], endMins: found[1] };
+    }
+    return null;
+}
+
+function getCampPincode() {
+    const cfg = (typeof campConfig !== "undefined" && campConfig) ? campConfig : {};
+    const direct = String(cfg.camp_pincode || "").replace(/\D/g, "");
+    if (direct.length === 6) return direct;
+    const addr = String(cfg.camp_address || "");
+    const pm = addr.match(/\b([1-9]\d{5})\b/);
+    if (pm) return pm[1];
+    return "124507";
+}
+
+function getCampFullAddressText() {
+    const cfg = (typeof campConfig !== "undefined" && campConfig) ? campConfig : {};
+    const area = String(cfg.area_name || "Health Camp").trim();
+    const rawAddr = String(cfg.camp_address || "").trim();
+    const pin = String(cfg.camp_pincode || "").replace(/\D/g, "");
+    if (rawAddr) {
+        if (pin.length === 6 && !rawAddr.includes(pin)) {
+            return `${rawAddr} - ${pin}`;
+        }
+        return rawAddr;
+    }
+    return `${area} (Health Camp Venue)`;
+}
+
+function getCampDateBounds() {
+    const cfg = (typeof campConfig !== "undefined" && campConfig) ? campConfig : {};
+    const sd = bhvCampIsIsoDate(cfg.camp_start_date) ? String(cfg.camp_start_date).trim() : "";
+    const rawEd = bhvCampIsIsoDate(cfg.camp_end_date) ? String(cfg.camp_end_date).trim() : "";
+    const ed = (sd && rawEd && rawEd >= sd) ? rawEd : sd;
+    return { startDate: sd, endDate: ed, hasDates: !!sd };
+}
+
+function getCampTimeWindow() {
+    const cfg = (typeof campConfig !== "undefined" && campConfig) ? campConfig : {};
+    const s24 = bhvCampParse24(cfg.camp_start_time);
+    const e24 = bhvCampParse24(cfg.camp_end_time);
+    if (s24 !== null && e24 !== null && e24 > s24) {
+        const s12 = bhvCampMinsTo12(s24);
+        const e12 = bhvCampMinsTo12(e24);
+        return { startMins: s24, endMins: e24, start12: s12, end12: e12, displayTime: `${s12} – ${e12}`, isFallbackDefault: false, source: "structured" };
+    }
+    const legacy = bhvCampParseLegacyTimeRange(cfg.camp_date);
+    if (legacy) {
+        const s12 = bhvCampMinsTo12(legacy.startMins);
+        const e12 = bhvCampMinsTo12(legacy.endMins);
+        return { startMins: legacy.startMins, endMins: legacy.endMins, start12: s12, end12: e12, displayTime: `${s12} – ${e12}`, isFallbackDefault: false, source: "legacy_text" };
+    }
+    return { startMins: 420, endMins: 1200, start12: "07:00 AM", end12: "08:00 PM", displayTime: "07:00 AM – 08:00 PM", isFallbackDefault: true, source: "default" };
+}
+
+function getCampTimingSummaryText() {
+    const cfg = (typeof campConfig !== "undefined" && campConfig) ? campConfig : {};
+    const bounds = getCampDateBounds();
+    const twin = getCampTimeWindow();
+    if (bounds.hasDates) {
+        const dPart = (bounds.endDate && bounds.endDate !== bounds.startDate)
+            ? `${bhvCampFormatIsoShort(bounds.startDate)} – ${bhvCampFormatIsoShort(bounds.endDate)}`
+            : bhvCampFormatIsoShort(bounds.startDate);
+        return `${dPart} • ${twin.displayTime}`;
+    }
+    const rawLbl = String(cfg.camp_date || "").trim();
+    return rawLbl || twin.displayTime;
+}
+
+function getCampBookableDateBounds(todayIso) {
+    const bounds = getCampDateBounds();
+    if (!bounds.hasDates) {
+        return { hasDates: false, minDate: todayIso, maxDate: "", campEnded: false, singleDay: false };
+    }
+    const campEnded = bounds.endDate < todayIso;
+    const minDate = bounds.startDate > todayIso ? bounds.startDate : (campEnded ? bounds.endDate : todayIso);
+    return {
+        hasDates: true,
+        minDate,
+        maxDate: bounds.endDate,
+        campEnded,
+        singleDay: bounds.startDate === bounds.endDate
+    };
+}
+
+function generateCampSlotLabels(dateStr, nowDate, todayIsoOverride) {
+    const todayIso = todayIsoOverride || getLocalIsoDateOffset(0);
+    const bounds = getCampDateBounds();
+    const twin = getCampTimeWindow();
+    if (bounds.hasDates) {
+        if (bounds.endDate < todayIso) {
+            return { slots: [], status: "past_date", window: twin, bounds };
+        }
+        if (dateStr < bounds.startDate || dateStr > bounds.endDate) {
+            return { slots: [], status: "outside_dates", window: twin, bounds };
+        }
+    }
+    const now = nowDate || new Date();
+    const isToday = (dateStr === todayIso);
+    const currentMins = (now.getHours() * 60) + now.getMinutes();
+    const totalDur = twin.endMins - twin.startMins;
+    const stepMins = totalDur <= 120 ? 30 : 60;
+    const slots = [];
+    for (let s = twin.startMins; s < twin.endMins; s += stepMins) {
+        const e = Math.min(twin.endMins, s + stepMins);
+        if (e <= s) break;
+        if (isToday && e <= currentMins + 5) continue;
+        slots.push(`${bhvCampMinsTo12(s)} - ${bhvCampMinsTo12(e)}`);
+    }
+    let status = "ok";
+    if (slots.length === 0) {
+        status = (bounds.hasDates && bounds.endDate > todayIso && isToday) ? "ended_today_more_days" : "ended_today";
+    }
+    return { slots, status, window: twin, bounds };
+}
+
+function buildCampTimeSlotsHtml(dateStr, selectedSlotStr, clickHandlerName) {
+    const res = generateCampSlotLabels(dateStr);
+    if (res.status === "past_date") {
+        return `<div style="grid-column:1/-1; font-size:12px; color:#dc2626; font-weight:700; padding:6px 0;">This Health Camp (${escapeHtml(getCampTimingSummaryText())}) has ended.</div>`;
+    }
+    if (res.status === "outside_dates") {
+        const dTxt = res.bounds.startDate === res.bounds.endDate
+            ? bhvCampFormatIsoShort(res.bounds.startDate)
+            : `${bhvCampFormatIsoShort(res.bounds.startDate)} – ${bhvCampFormatIsoShort(res.bounds.endDate)}`;
+        return `<div style="grid-column:1/-1; font-size:12px; color:#dc2626; font-weight:700; padding:6px 0;">Please select the Health Camp date (${escapeHtml(dTxt)}) to view available slots.</div>`;
+    }
+    if (res.slots.length === 0) {
+        if (res.status === "ended_today_more_days") {
+            return `<div style="grid-column:1/-1; font-size:12px; color:#dc2626; font-weight:700; padding:6px 0;">No more Health Camp slots left for Today (${escapeHtml(res.window.displayTime)}). Please choose another camp date.</div>`;
+        }
+        return `<div style="grid-column:1/-1; font-size:12px; color:#dc2626; font-weight:700; padding:6px 0;">Health Camp timing (${escapeHtml(res.window.displayTime)}) has ended for today.</div>`;
+    }
+    return res.slots.map(label => {
+        const isSel = selectedSlotStr === label;
+        const safeLbl = escapeHtml(label);
+        return `<button type="button" class="slot-btn ${isSel ? "selected" : ""}" onclick="${clickHandlerName}('${label}')">${safeLbl}</button>`;
+    }).join("");
+}
+
+function renderCampVenueCard() {
+    const card = document.getElementById("campVenueAddressCard");
+    if (!card) return;
+    const areaLbl = String((campConfig && campConfig.area_name) || "Health Camp").trim();
+    const fullAddr = getCampFullAddressText();
+    const timeSummary = getCampTimingSummaryText();
+    card.innerHTML = `<div style="display:flex; align-items:flex-start; gap:11px;">
+        <div style="width:42px; height:42px; border-radius:11px; background:#059669; color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0;">
+            <i class="fas fa-campground"></i>
+        </div>
+        <div style="min-width:0; flex:1;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                <strong style="font-size:14.5px; color:#064e3b;">Health Camp &bull; ${escapeHtml(areaLbl)}</strong>
+                <span style="background:#dcfce7; color:#166534; font-size:10px; font-weight:800; padding:2px 8px; border-radius:999px; border:1px solid #86efac;">Camp Venue Selected ✓</span>
+            </div>
+            <div style="font-size:12.5px; color:#0f172a; font-weight:700; margin-top:4px; line-height:1.45;">
+                <i class="fas fa-map-pin" style="color:#dc2626;"></i> ${escapeHtml(fullAddr)}
+            </div>
+            <div style="font-size:11.5px; color:#065f46; font-weight:700; margin-top:5px; display:flex; flex-wrap:wrap; gap:10px;">
+                <span><i class="far fa-clock" style="color:#059669;"></i> ${escapeHtml(timeSummary)}</span>
+                <span><i class="fas fa-phone-alt" style="color:var(--primary);"></i> +91 89501 12467</span>
+            </div>
+            <div style="margin-top:6px; font-size:11px; color:#047857; font-weight:700;">
+                Sample collection &amp; payment take place at this Health Camp venue only.
+            </div>
+        </div>
+    </div>`;
+}
+
+function syncCampStep4Ui(campActive) {
+    const box = document.getElementById("regularDateTimeBox");
+    if (!box) return;
+    let strip = document.getElementById("campStep4VenueStrip");
+    const todayChip = document.getElementById("chipDateToday");
+    const tomorrowChip = document.getElementById("chipDateTomorrow");
+    const dateInp = document.getElementById("step4DateInput");
+    const hdrBadge = box.querySelector('span[style*="background:#dcfce7"]');
+    const slotSub = box.querySelector('div[style*="Select Preferred Time Slot"]') || Array.from(box.querySelectorAll("div")).find(d => /Select (?:Preferred|Camp) Time Slot/i.test(d.textContent || "") && d.children.length === 0);
+
+    if (!campActive) {
+        if (strip) strip.style.display = "none";
+        if (todayChip) todayChip.style.display = "";
+        if (tomorrowChip) tomorrowChip.style.display = "";
+        if (dateInp) dateInp.removeAttribute("max");
+        if (hdrBadge) hdrBadge.innerText = "All Selected Labs";
+        if (slotSub) slotSub.innerText = "Select Preferred Time Slot (Same for All Selected Labs):";
+        return;
+    }
+
+    const todayIso = getLocalIsoDateOffset(0);
+    const tomorrowIso = getLocalIsoDateOffset(1);
+    const bkBounds = getCampBookableDateBounds(todayIso);
+    const twin = getCampTimeWindow();
+    const areaLbl = String((campConfig && campConfig.area_name) || "Health Camp").trim();
+
+    if (hdrBadge) hdrBadge.innerText = "Health Camp Timing";
+    if (slotSub) slotSub.innerText = `Select Camp Time Slot (${twin.displayTime}):`;
+
+    if (dateInp) {
+        dateInp.min = bkBounds.minDate;
+        if (bkBounds.maxDate) dateInp.max = bkBounds.maxDate;
+        else dateInp.removeAttribute("max");
+    }
+    if (todayChip) {
+        const showToday = !bkBounds.hasDates || (!bkBounds.campEnded && todayIso >= bkBounds.minDate && todayIso <= bkBounds.maxDate);
+        todayChip.style.display = showToday ? "" : "none";
+    }
+    if (tomorrowChip) {
+        const showTom = !bkBounds.hasDates || (!bkBounds.campEnded && tomorrowIso >= bkBounds.minDate && tomorrowIso <= bkBounds.maxDate);
+        tomorrowChip.style.display = showTom ? "" : "none";
+    }
+
+    if (!strip) {
+        strip = document.createElement("div");
+        strip.id = "campStep4VenueStrip";
+        strip.style.cssText = "background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:8px 10px; border-radius:9px; font-size:11.5px; font-weight:700; margin-bottom:9px; line-height:1.4;";
+        const firstBar = box.querySelector(".dob-visible-bar");
+        if (firstBar) box.insertBefore(strip, firstBar);
+        else box.prepend(strip);
+    }
+    strip.innerHTML = `<i class="fas fa-campground"></i> <strong>${escapeHtml(areaLbl)}:</strong> ${escapeHtml(getCampFullAddressText())}<br><i class="far fa-clock"></i> <strong>Camp Hours:</strong> ${escapeHtml(getCampTimingSummaryText())}`;
+    strip.style.display = "block";
 }
 
 function applyCampModeState() {
@@ -1469,6 +1751,7 @@ function exitCampMode() {
     if (currentView === "cart" && cart.length > 0) {
         renderSelectedPackagesSection();
         renderStep3AddressMode();
+        initDefaultStep4DateSlots();
         calculateFinalBill();
     }
 }
@@ -3649,10 +3932,12 @@ function renderStep3AddressMode() {
     const box = document.getElementById("step3CollectionModeBox");
     const patientWrap = document.getElementById("patientAddressSectionWrap");
     const centreCard = document.getElementById("centreVisitAddressCard");
+    const campCard = document.getElementById("campVenueAddressCard");
+    const step3Title = document.querySelector("#accStep3 .acc-title");
     if (!box) return;
 
     renderedLabClusters = buildSmartLabClusters();
-    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const campActive = isCampBookingActiveNow();
     const activeAddr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
     const activePin = (activeAddr && activeAddr.pincode) || document.getElementById("headerPincodeInput")?.value || bookingData.pincode || "";
     const canHomeAtPin = !campActive && (activePin.length !== 6 || isPincodeServiceable(activePin));
@@ -3663,7 +3948,7 @@ function renderStep3AddressMode() {
     let html = "";
     if (campActive) {
         html += `<div style="background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:9px 12px; border-radius:10px; font-size:12px; font-weight:700; margin-bottom:10px;">
-            <i class="fas fa-campground"></i> Health Camp (${escapeHtml(campConfig.area_name || "Camp")}) — Sample collected at Camp Desk
+            <i class="fas fa-campground"></i> Health Camp (${escapeHtml(campConfig.area_name || "Camp")}) — Sample collected at Camp Venue below
         </div>`;
     } else if (allItemsHomeCapable) {
         const homeBtnClick = canHomeAtPin ? `setGlobalFulfillment('home')` : `openChangeAddressFromCenter()`;
@@ -3685,19 +3970,61 @@ function renderStep3AddressMode() {
 
     box.innerHTML = html;
 
+    if (step3Title) {
+        step3Title.innerHTML = campActive
+            ? '<i class="fas fa-campground"></i> Camp Venue Address'
+            : '<i class="fas fa-map-marker-alt"></i> Address';
+    }
+
     if (isHomeSelected) {
         forceShowPatientAddressBox = false;
         if (patientWrap) patientWrap.style.display = "block";
         if (centreCard) centreCard.style.display = "none";
+        if (campCard) campCard.style.display = "none";
         injectChangeAddressAboveCentreCard(false);
+    } else if (campActive) {
+        if (centreCard) centreCard.style.display = "none";
+        if (campCard) {
+            renderCampVenueCard();
+            campCard.style.display = "block";
+        }
+        injectChangeAddressAboveCentreCard(false);
+        if (patientWrap) patientWrap.style.display = "none";
+        const sum3 = document.getElementById("accSum3");
+        if (sum3) sum3.innerText = `Health Camp • ${String(campConfig.area_name || "Camp").trim()}`;
     } else {
+        if (campCard) campCard.style.display = "none";
         if (centreCard) centreCard.style.display = "block";
-        injectChangeAddressAboveCentreCard(!campActive && allItemsHomeCapable);
+        injectChangeAddressAboveCentreCard(allItemsHomeCapable);
         if (patientWrap) patientWrap.style.display = forceShowPatientAddressBox ? "block" : "none";
         const sum3 = document.getElementById("accSum3");
         if (sum3) sum3.innerText = "Centre Visit • Main Jhajjar Road";
     }
 }
+
+
+// Wrap updateStep3AddressPreviewCard for Camp Mode preview
+(function wrapStep3PreviewForCamp() {
+    if (typeof updateStep3AddressPreviewCard !== "function" || updateStep3AddressPreviewCard.__bhvCampWrap) return;
+    const __origPreviewFn = updateStep3AddressPreviewCard;
+    updateStep3AddressPreviewCard = function (addr, opts = {}) {
+        if ((opts && opts.campActive) || (isCampBookingActiveNow() && !addr)) {
+            const box = document.getElementById("accStep3AddressPreview");
+            if (!box) return;
+            const areaLbl = (opts && opts.campArea) || (campConfig && campConfig.area_name) || "Health Camp";
+            const fullAddr = getCampFullAddressText();
+            const timeLbl = getCampTimingSummaryText();
+            box.innerHTML = `<div class="acc-addr-preview-main">
+                <div class="acc-addr-preview-title"><i class="fas fa-campground" style="color:#059669;"></i> Health Camp &bull; ${escapeHtml(areaLbl)}</div>
+                <div class="acc-addr-preview-line">${escapeHtml(fullAddr)}${timeLbl ? " • " + escapeHtml(timeLbl) : ""}</div>
+            </div><span class="acc-addr-preview-edit">View</span>`;
+            box.style.display = "flex";
+            return;
+        }
+        return __origPreviewFn.apply(this, arguments);
+    };
+    updateStep3AddressPreviewCard.__bhvCampWrap = true;
+})();
 
 function setGlobalFulfillment(mode) {
     if (mode === "home") {
@@ -4033,7 +4360,21 @@ function confirmStep3Address() {
     const campActive = isCampBookingMode && campConfig && campConfig.active;
     const isCentreMode = campActive || selectedFulfillmentGlobal === "center" || !hasNonVipEcgItemsInCart();
 
-    if (isCentreMode) {
+    if (campActive) {
+        const campAreaLbl = String((campConfig && campConfig.area_name) || "Health Camp").trim();
+        const campVenueAddr = getCampFullAddressText();
+        bookingData.area = campAreaLbl;
+        bookingData.city = "bahadurgarh";
+        bookingData.pincode = getCampPincode();
+        bookingData.address = campVenueAddr;
+        bookingData.lat = "";
+        bookingData.lng = "";
+        bookingData.map_link = "";
+        forceShowPatientAddressBox = false;
+        document.getElementById("accStep3").classList.add("done");
+        updateStep3AddressPreviewCard(null, { campActive: true, campArea: campAreaLbl, isCenter: false });
+        document.getElementById("accSum3").innerText = `Health Camp • ${campAreaLbl}`;
+    } else if (isCentreMode) {
         bookingData.area = "Main Jhajjar Road";
         bookingData.city = "bahadurgarh";
         bookingData.pincode = "124507";
@@ -4099,12 +4440,38 @@ function renderStep4DateTimeVisibility() {
 function initDefaultStep4DateSlots() {
     const todayIso = getLocalIsoDateOffset(0);
     const tomorrowIso = getLocalIsoDateOffset(1);
+    const campActive = isCampBookingActiveNow();
 
     renderStep4DateTimeVisibility();
+    syncCampStep4Ui(campActive);
 
     const dateInp = document.getElementById("step4DateInput");
-    if (dateInp) dateInp.min = todayIso;
-    if (!selectedCollectionDate) selectedCollectionDate = todayIso;
+    if (campActive) {
+        const bkBounds = getCampBookableDateBounds(todayIso);
+        if (dateInp) {
+            dateInp.min = bkBounds.minDate;
+            if (bkBounds.maxDate) dateInp.max = bkBounds.maxDate;
+            else dateInp.removeAttribute("max");
+        }
+        if (bkBounds.hasDates) {
+            if (!selectedCollectionDate || selectedCollectionDate < bkBounds.minDate || selectedCollectionDate > bkBounds.maxDate) {
+                selectedCollectionDate = bkBounds.minDate;
+                selectedCollectionTime = "";
+            }
+        } else if (!selectedCollectionDate || selectedCollectionDate < todayIso) {
+            selectedCollectionDate = todayIso;
+        }
+        if (selectedCollectionTime) {
+            const avail = generateCampSlotLabels(selectedCollectionDate).slots;
+            if (!avail.includes(selectedCollectionTime)) selectedCollectionTime = "";
+        }
+    } else {
+        if (dateInp) {
+            dateInp.min = todayIso;
+            dateInp.removeAttribute("max");
+        }
+        if (!selectedCollectionDate) selectedCollectionDate = todayIso;
+    }
     if (dateInp) dateInp.value = selectedCollectionDate;
 
     updateQuickDateChipHighlight(todayIso, tomorrowIso);
@@ -4146,6 +4513,15 @@ function selectQuickDateChip(which) {
 
 function onStep4DateInputChange(val) {
     if (!val) return;
+    if (isCampBookingActiveNow()) {
+        const bkBounds = getCampBookableDateBounds(getLocalIsoDateOffset(0));
+        if (bkBounds.hasDates && (val < bkBounds.minDate || (bkBounds.maxDate && val > bkBounds.maxDate))) {
+            showToast("Please select a date within the Health Camp schedule.", "error");
+            val = bkBounds.minDate;
+            const dateInp = document.getElementById("step4DateInput");
+            if (dateInp) dateInp.value = val;
+        }
+    }
     selectedCollectionDate = val;
     selectedCollectionTime = "";
     updateQuickDateChipHighlight(getLocalIsoDateOffset(0), getLocalIsoDateOffset(1));
@@ -4208,7 +4584,9 @@ function buildTimeSlotsHtml(dateStr, selectedSlotStr, clickHandlerName) {
 function renderStep4TimeSlots(dateStr) {
     const grid = document.getElementById("step4TimeSlotsGrid");
     if (!grid || !dateStr) return;
-    grid.innerHTML = buildTimeSlotsHtml(dateStr, selectedCollectionTime, "selectStep4TimeSlot");
+    grid.innerHTML = isCampBookingActiveNow()
+        ? buildCampTimeSlotsHtml(dateStr, selectedCollectionTime, "selectStep4TimeSlot")
+        : buildTimeSlotsHtml(dateStr, selectedCollectionTime, "selectStep4TimeSlot");
     if (typeof syncStep4After4PmWarning === "function") syncStep4After4PmWarning();
 }
 
@@ -4295,6 +4673,19 @@ function confirmStep4DateTime() {
     const hasRegular = hasNonVipEcgItemsInCart();
     const hasVipEcg = hasVipEcgPftInCart();
 
+    if (hasRegular && isCampBookingActiveNow()) {
+        const bkBounds = getCampBookableDateBounds(getLocalIsoDateOffset(0));
+        if (bkBounds.campEnded) {
+            return showMsg("This Health Camp has ended. Please exit Camp Mode to place a regular booking.", "Camp Ended");
+        }
+        if (bkBounds.hasDates && (selectedCollectionDate < bkBounds.minDate || selectedCollectionDate > bkBounds.maxDate)) {
+            return showMsg("Please select a valid Health Camp date.", "Camp Date Required");
+        }
+        const validCampSlots = generateCampSlotLabels(selectedCollectionDate).slots;
+        if (!selectedCollectionTime || !validCampSlots.includes(selectedCollectionTime)) {
+            return showMsg("Please select an available Health Camp time slot.", "Camp Time Slot Required");
+        }
+    }
     if (hasRegular && (!selectedCollectionDate || !selectedCollectionTime)) {
         return showMsg("Please select Date and Time Slot for your lab tests.", "Date & Time Required");
     }
@@ -5544,6 +5935,8 @@ async function v8mSaveBooking() {
             user_id: customUserId,
             booking_source: campActive ? "camp" : "online",
             camp_area: campActive ? (campConfig.area_name || "") : "",
+            camp_address: campActive ? getCampFullAddressText() : "",
+            camp_timing: campActive ? getCampTimingSummaryText() : "",
             patient_name: singleMember.name,
             patient_dob: singleMember.dob || "",
             patient_age: primaryAge,
