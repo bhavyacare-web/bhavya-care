@@ -212,6 +212,10 @@ window.waSetFilter = function (f) {
 
 window.waCloseMobileChat = function () {
     document.getElementById('waBodyGrid').classList.remove('chat-open');
+    if (typeof waClearMediaViewer === 'function') waClearMediaViewer();
+    document.getElementById('waQuoteDrawer')?.classList.remove('open');
+    document.getElementById('waBtnQuoteDrawer')?.classList.remove('active');
+    if (typeof window.__bhvSyncQuotePopupState === 'function') window.__bhvSyncQuotePopupState(false);
 };
 
 window.waToggleDrawer = function (which) {
@@ -230,7 +234,13 @@ window.waToggleDrawer = function (which) {
     }
     if (target === 'quote' && typeof waEnsureQuoteCatalog === 'function') {
         waEnsureQuoteCatalog(false);
-        setTimeout(() => document.getElementById('waQuoteSearchInp')?.focus(), 80);
+        const rxOpenNow = !!document.getElementById('waMediaDrawer')?.classList.contains('open');
+        if (window.innerWidth > 820 && !rxOpenNow) {
+            setTimeout(() => document.getElementById('waQuoteSearchInp')?.focus(), 100);
+        }
+    }
+    if (typeof window.__bhvSyncQuotePopupState === 'function') {
+        window.__bhvSyncQuotePopupState(true);
     }
 };
 
@@ -1906,3 +1916,255 @@ window.waResumeBot = async function (phone) {
         setStatus('Could not resume bot: ' + e.message, true);
     }
 };
+
+
+// =======================================================
+// PHASE 4A-V3: FLOATING QUOTE POPUP + MOBILE RX SPLIT VIEW
+// =======================================================
+(function initBhvQuotePopupV3() {
+    let quotePopupSize = 'split'; // 'split' | 'rx_big' | 'full' | 'mini'
+    let rxZoomPct = 100;
+
+    function findLatestRxMessageIndex() {
+        const msgs = (typeof state !== 'undefined' && Array.isArray(state.activeMessages)) ? state.activeMessages : [];
+        for (let i = msgs.length - 1; i >= 0; i--) {
+            const m = msgs[i];
+            if (!m || m.direction !== 'incoming' || !m.media || !m.media.mime) continue;
+            const mime = String(m.media.mime).toLowerCase();
+            if (mime.startsWith('image/') || mime === 'application/pdf') return i;
+        }
+        return -1;
+    }
+
+    function updateMiniSummary() {
+        const el = document.getElementById('waQuoteMiniSummary');
+        const emptyEl = document.getElementById('waQuotePrevEmpty');
+        const prevEl = document.getElementById('waQuotePreview');
+        const cnt = (typeof state !== 'undefined' && state.quote && Array.isArray(state.quote.items)) ? state.quote.items.length : 0;
+        if (el) {
+            let totalTxt = '';
+            if (cnt > 0 && typeof waComputeQuote === 'function') {
+                try {
+                    const q = waComputeQuote(state.quote.items, state.quote.mode, state.quote.includeHomeColl, state.quote.rules);
+                    totalTxt = ' • ₹' + Number(q.payable || 0).toLocaleString('en-IN');
+                } catch {}
+            }
+            el.textContent = cnt + ' Selected' + totalTxt;
+        }
+        if (emptyEl && prevEl) {
+            emptyEl.style.display = (prevEl.style.display === 'block' && prevEl.textContent.trim()) ? 'none' : 'block';
+        }
+    }
+
+    function applyZoomUi() {
+        document.documentElement.style.setProperty('--wa-rx-zoom', rxZoomPct + '%');
+        const lbl = document.getElementById('waMediaZoomPct');
+        if (lbl) lbl.textContent = rxZoomPct + '%';
+    }
+
+    function syncQuoteLayout() {
+        const qd = document.getElementById('waQuoteDrawer');
+        const md = document.getElementById('waMediaDrawer');
+        const qOpen = !!(qd && qd.classList.contains('open'));
+        const rxOpen = !!(md && md.classList.contains('open'));
+
+        const vv = window.visualViewport;
+        const vvH = Math.round((vv && vv.height) ? vv.height : window.innerHeight);
+        const vvTop = Math.round((vv && vv.offsetTop) ? vv.offsetTop : 0);
+        const vvBottom = Math.max(0, Math.round(window.innerHeight - (vvH + vvTop)));
+        const isMob = window.innerWidth <= 820;
+
+        document.documentElement.style.setProperty('--wa-vv-h', vvH + 'px');
+        document.documentElement.style.setProperty('--wa-vv-top', vvTop + 'px');
+        document.documentElement.style.setProperty('--wa-vv-bottom', vvBottom + 'px');
+
+        const topBar = document.querySelector('.wa-topbar');
+        const sideBar = document.querySelector('.wa-sidebar');
+        const topH = topBar ? Math.round(topBar.getBoundingClientRect().bottom) : 56;
+        const sideW = (!isMob && sideBar) ? Math.round(sideBar.getBoundingClientRect().right) : 0;
+        document.documentElement.style.setProperty('--wa-desk-top-h', Math.max(40, topH) + 'px');
+        document.documentElement.style.setProperty('--wa-desk-side-w', Math.max(0, sideW) + 'px');
+
+        document.body.classList.toggle('wa-quote-open', qOpen);
+        document.body.classList.toggle('wa-rx-split', qOpen && rxOpen);
+        document.body.classList.toggle('wa-quote-mini', qOpen && quotePopupSize === 'mini');
+        document.body.classList.toggle('wa-quote-full', qOpen && quotePopupSize === 'full');
+
+        // Compute clean pixel heights so Rx top half & Quote bottom half never overlap
+        let rxPx = 0;
+        let qPx = 420;
+        if (isMob) {
+            const kbOpen = vvH < 540;
+            if (qOpen && rxOpen) {
+                if (quotePopupSize === 'mini') { qPx = 50; rxPx = Math.max(140, vvH - qPx); }
+                else if (quotePopupSize === 'full') { qPx = Math.round(vvH * 0.90); rxPx = 0; }
+                else if (quotePopupSize === 'rx_big') { rxPx = kbOpen ? Math.round(vvH * 0.42) : Math.round(vvH * 0.60); qPx = Math.max(185, vvH - rxPx); }
+                else { rxPx = kbOpen ? Math.max(106, Math.round(vvH * 0.27)) : Math.round(vvH * 0.42); qPx = Math.max(210, vvH - rxPx); }
+            } else if (qOpen) {
+                if (quotePopupSize === 'mini') qPx = 50;
+                else if (quotePopupSize === 'full') qPx = Math.round(vvH * 0.88);
+                else qPx = kbOpen ? Math.round(vvH * 0.84) : Math.round(vvH * 0.66);
+            }
+        } else {
+            const availH = Math.max(300, vvH - Math.max(40, topH));
+            if (qOpen && rxOpen) {
+                if (quotePopupSize === 'mini') { qPx = 50; rxPx = Math.max(180, availH - qPx - 18); }
+                else if (quotePopupSize === 'full') { qPx = Math.min(Math.round(availH * 0.86), 760); rxPx = 0; }
+                else if (quotePopupSize === 'rx_big') { rxPx = Math.round(availH * 0.56); qPx = Math.max(250, availH - rxPx - 18); }
+                else { qPx = Math.min(Math.round(availH * 0.52), 480); rxPx = Math.max(180, availH - qPx - 18); }
+            } else if (qOpen) {
+                if (quotePopupSize === 'mini') qPx = 50;
+                else if (quotePopupSize === 'full') qPx = Math.min(Math.round(availH * 0.84), 760);
+                else qPx = Math.min(Math.round(availH * 0.58), 540);
+            }
+        }
+        document.documentElement.style.setProperty('--wa-rx-px', rxPx + 'px');
+        document.documentElement.style.setProperty('--wa-q-px', qPx + 'px');
+
+        document.querySelectorAll('#waQuoteDrawer .size-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.qsize === quotePopupSize);
+        });
+
+        // Show/hide 1-tap Rx shortcut button inside Quote popup header
+        const rxBtn = document.getElementById('waQuoteRxBtn');
+        if (rxBtn) {
+            const rxIdx = findLatestRxMessageIndex();
+            rxBtn.style.display = rxIdx >= 0 ? 'inline-flex' : 'none';
+            if (rxIdx >= 0) {
+                rxBtn.innerHTML = rxOpen
+                    ? '<i class="fas fa-eye-slash"></i> Hide Rx'
+                    : '<i class="fas fa-file-medical"></i> Rx';
+            }
+        }
+
+        updateMiniSummary();
+    }
+
+    window.__bhvSyncQuotePopupState = function (resetSizeOnOpen) {
+        const qd = document.getElementById('waQuoteDrawer');
+        if (resetSizeOnOpen && qd && qd.classList.contains('open')) {
+            if (quotePopupSize === 'mini') quotePopupSize = 'split';
+        }
+        syncQuoteLayout();
+    };
+
+    window.waSetQuotePopupSize = function (mode) {
+        if (!['split', 'rx_big', 'full', 'mini'].includes(mode)) return;
+        quotePopupSize = mode;
+        syncQuoteLayout();
+    };
+
+    window.waOpenLatestRxFromQuote = function () {
+        const md = document.getElementById('waMediaDrawer');
+        if (md && md.classList.contains('open')) {
+            if (typeof waClearMediaViewer === 'function') waClearMediaViewer();
+            if (quotePopupSize === 'rx_big') quotePopupSize = 'split';
+            syncQuoteLayout();
+            return;
+        }
+        const idx = findLatestRxMessageIndex();
+        if (idx < 0) {
+            if (typeof setStatus === 'function') setStatus('No image/PDF prescription found in this chat.', true);
+            return;
+        }
+        if (quotePopupSize === 'full' || quotePopupSize === 'mini') quotePopupSize = 'split';
+        if (typeof window.waViewMedia === 'function') {
+            window.waViewMedia(idx);
+            setTimeout(syncQuoteLayout, 80);
+        }
+    };
+
+    window.waRxZoom = function (action) {
+        if (action === 'in') rxZoomPct = Math.min(300, rxZoomPct + 35);
+        else if (action === 'out') rxZoomPct = Math.max(75, rxZoomPct - 35);
+        else rxZoomPct = 100;
+        applyZoomUi();
+    };
+
+    // Wrap waRenderQuoteUI so mini summary & preview empty placeholder stay synced
+    if (typeof window.waRenderQuoteUI === 'function' && !window.waRenderQuoteUI.__bhvV3Wrap) {
+        const origRender = window.waRenderQuoteUI;
+        window.waRenderQuoteUI = function () {
+            const r = origRender.apply(this, arguments);
+            updateMiniSummary();
+            return r;
+        };
+        window.waRenderQuoteUI.__bhvV3Wrap = true;
+    }
+
+    // Wrap waSelectChat so previous patient's prescription never lingers
+    if (typeof window.waSelectChat === 'function' && !window.waSelectChat.__bhvV3Wrap) {
+        const origSelect = window.waSelectChat;
+        window.waSelectChat = async function () {
+            const prevPhone = (typeof state !== 'undefined') ? state.selectedPhone : null;
+            const res = await origSelect.apply(this, arguments);
+            if (prevPhone && typeof state !== 'undefined' && state.selectedPhone !== prevPhone) {
+                rxZoomPct = 100;
+                applyZoomUi();
+            }
+            setTimeout(syncQuoteLayout, 80);
+            return res;
+        };
+        window.waSelectChat.__bhvV3Wrap = true;
+    }
+
+    // Wrap waDeskLogout so floating popup hides on logout
+    if (typeof window.waDeskLogout === 'function' && !window.waDeskLogout.__bhvV3Wrap) {
+        const origLogout = window.waDeskLogout;
+        window.waDeskLogout = async function () {
+            document.getElementById('waQuoteDrawer')?.classList.remove('open');
+            document.getElementById('waBtnQuoteDrawer')?.classList.remove('active');
+            syncQuoteLayout();
+            return origLogout.apply(this, arguments);
+        };
+        window.waDeskLogout.__bhvV3Wrap = true;
+    }
+
+    // Observe drawer class toggles & message list updates
+    const obs = new MutationObserver(() => syncQuoteLayout());
+    ['waQuoteDrawer', 'waMediaDrawer'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) obs.observe(el, { attributes: true, attributeFilter: ['class'] });
+    });
+    const msgBox = document.getElementById('waMessagesBox');
+    if (msgBox) {
+        let msgTick = null;
+        new MutationObserver(() => {
+            clearTimeout(msgTick);
+            msgTick = setTimeout(syncQuoteLayout, 60);
+        }).observe(msgBox, { childList: true });
+    }
+
+    // Viewport / keyboard resize listeners
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncQuoteLayout);
+        window.visualViewport.addEventListener('scroll', syncQuoteLayout);
+    }
+    window.addEventListener('resize', syncQuoteLayout);
+    window.addEventListener('orientationchange', () => setTimeout(syncQuoteLayout, 180));
+    document.addEventListener('focusin', (e) => {
+        if (e.target && e.target.id === 'waQuoteSearchInp') {
+            setTimeout(syncQuoteLayout, 120);
+            setTimeout(syncQuoteLayout, 360);
+        }
+    });
+    document.addEventListener('focusout', (e) => {
+        if (e.target && e.target.id === 'waQuoteSearchInp') {
+            setTimeout(syncQuoteLayout, 150);
+        }
+    });
+
+    // Escape closes Info modal FIRST; only if Info modal closed does it close Quote popup
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const infoModal = document.getElementById('waQuoteInfoModal');
+        if (infoModal && infoModal.classList.contains('open')) return;
+        const qd = document.getElementById('waQuoteDrawer');
+        if (qd && qd.classList.contains('open') && typeof waToggleDrawer === 'function') {
+            waToggleDrawer('none');
+        }
+    });
+
+    applyZoomUi();
+    syncQuoteLayout();
+})();
