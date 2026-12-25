@@ -1693,8 +1693,39 @@ table.responsive-table td small{line-height:1.45}
                             <input type="text" id="campAreaInput" class="full-input" placeholder="e.g. Sector-6 Park, Bahadurgarh">
                         </div>
                         <div>
-                            <label class="form-label">Camp Date &amp; Timing</label>
-                            <input type="text" id="campDateInput" class="full-input" placeholder="e.g. Sunday, 6 Dec • 7:00 AM – 12:00 PM">
+                            <label class="form-label">Display Label (Date &amp; Timing — Optional)</label>
+                            <input type="text" id="campDateInput" class="full-input" placeholder="Auto-filled from date &amp; time below">
+                        </div>
+                    </div>
+
+                    <div style="margin-top:10px;">
+                        <label class="form-label">Complete Camp Venue Address (Shown on Checkout instead of Centre Address) *</label>
+                        <textarea id="campAddressInput" rows="2" class="full-input" placeholder="e.g. Sector-6 Community Park, Near Water Tank, Bahadurgarh, Haryana - 124507"></textarea>
+                    </div>
+
+                    <div class="three-col-grid" style="margin-top:10px;">
+                        <div>
+                            <label class="form-label">Camp Start Date *</label>
+                            <input type="date" id="campStartDateInput" class="full-input">
+                        </div>
+                        <div>
+                            <label class="form-label">Camp End Date (Multi-day Optional)</label>
+                            <input type="date" id="campEndDateInput" class="full-input">
+                        </div>
+                        <div>
+                            <label class="form-label">Camp Pincode (Optional)</label>
+                            <input type="tel" id="campPincodeInput" maxlength="6" inputmode="numeric" class="full-input" placeholder="e.g. 124507" oninput="this.value=this.value.replace(/\D/g,'').slice(0,6)">
+                        </div>
+                    </div>
+
+                    <div class="two-col-grid" style="margin-top:10px;">
+                        <div>
+                            <label class="form-label">Camp Start Time (Booking Slots Start) *</label>
+                            <input type="time" id="campStartTimeInput" class="full-input">
+                        </div>
+                        <div>
+                            <label class="form-label">Camp End Time (Booking Slots End) *</label>
+                            <input type="time" id="campEndTimeInput" class="full-input">
                         </div>
                     </div>
 
@@ -3315,7 +3346,7 @@ table.responsive-table td small{line-height:1.45}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="custom-alert.js"></script>
     <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
-    <script src="admin.js?v=c3c1"></script>
+    <script src="admin.js?v=c3g1"></script>
     <script src="admin-whatsapp.js?v=8"></script>
 
     <!-- WALK-IN DOB/DIRECT AGE (YRS/MOS/DAYS) & PUSH BANNER PREVIEW HELPERS -->

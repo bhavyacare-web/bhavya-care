@@ -1255,6 +1255,18 @@ function renderCampSettingsUI() {
     }
     if (areaEl && document.activeElement !== areaEl) areaEl.value = currentCampSettings.area_name || "";
     if (dateEl && document.activeElement !== dateEl) dateEl.value = currentCampSettings.camp_date || "";
+    const addrEl = document.getElementById("campAddressInput");
+    const pinEl = document.getElementById("campPincodeInput");
+    const sdEl = document.getElementById("campStartDateInput");
+    const edEl = document.getElementById("campEndDateInput");
+    const stEl = document.getElementById("campStartTimeInput");
+    const etEl = document.getElementById("campEndTimeInput");
+    if (addrEl && document.activeElement !== addrEl) addrEl.value = currentCampSettings.camp_address || "";
+    if (pinEl && document.activeElement !== pinEl) pinEl.value = currentCampSettings.camp_pincode || "";
+    if (sdEl && document.activeElement !== sdEl) sdEl.value = currentCampSettings.camp_start_date || "";
+    if (edEl && document.activeElement !== edEl) edEl.value = currentCampSettings.camp_end_date || "";
+    if (stEl && document.activeElement !== stEl) stEl.value = currentCampSettings.camp_start_time || "";
+    if (etEl && document.activeElement !== etEl) etEl.value = currentCampSettings.camp_end_time || "";
     if (v1El && document.activeElement !== v1El) v1El.value = currentCampSettings.vip_1_price || "";
     if (v2El && document.activeElement !== v2El) v2El.value = currentCampSettings.vip_2_price || "";
     if (vExtraEl && document.activeElement !== vExtraEl) vExtraEl.value = currentCampSettings.vip_extra_member_price || 1600;
@@ -1264,13 +1276,70 @@ async function saveCampModeSettings(turnOn) {
     if (!hasTabAccess("camp")) return;
 
     const area = document.getElementById("campAreaInput").value.trim();
-    const campDate = document.getElementById("campDateInput").value.trim();
+    let campDate = document.getElementById("campDateInput").value.trim();
+    const campAddress = (document.getElementById("campAddressInput")?.value || "").trim();
+    const campPincode = (document.getElementById("campPincodeInput")?.value || "").replace(/\D/g, "").slice(0, 6);
+    const campStartDate = (document.getElementById("campStartDateInput")?.value || "").trim();
+    const rawEndDate = (document.getElementById("campEndDateInput")?.value || "").trim();
+    const campEndDate = rawEndDate || campStartDate;
+    const campStartTime = (document.getElementById("campStartTimeInput")?.value || "").trim();
+    const campEndTime = (document.getElementById("campEndTimeInput")?.value || "").trim();
     const vip1 = Number(document.getElementById("campVip1Input").value || 0);
     const vip2 = Number(document.getElementById("campVip2Input").value || 0);
     const vipExtra = Number(document.getElementById("campVipExtraInput")?.value || 1600) || 1600;
 
-    if (turnOn && !area) {
-        return showMsg("Please enter the Camp Area / Location Name before turning Camp ON.", "Area Name Required");
+    const toMins24 = (hhmm) => {
+        const m = /^(\d{2}):(\d{2})$/.exec(hhmm || "");
+        if (!m) return null;
+        return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    };
+    const fmt12 = (hhmm) => {
+        const mins = toMins24(hhmm);
+        if (mins === null) return "";
+        const h24 = Math.floor(mins / 60);
+        const mm = String(mins % 60).padStart(2, "0");
+        const ap = h24 >= 12 ? "PM" : "AM";
+        const h12 = (h24 % 12) === 0 ? 12 : (h24 % 12);
+        return `${String(h12).padStart(2, "0")}:${mm} ${ap}`;
+    };
+    const fmtShortDate = (iso) => {
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+        if (!m) return iso || "";
+        const mons = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+        return `${parseInt(m[3], 10)} ${mons[parseInt(m[2], 10) - 1] || m[2]}`;
+    };
+
+    if (turnOn) {
+        if (!area) {
+            return showMsg("Please enter the Camp Area / Location Name before turning Camp ON.", "Area Name Required");
+        }
+        if (!campAddress) {
+            return showMsg("Please enter the Complete Camp Venue Address so patients see it on checkout instead of the Centre address.", "Camp Address Required");
+        }
+        if (campPincode && campPincode.length !== 6) {
+            return showMsg("Please enter a valid 6-digit Camp Pincode or leave it blank.", "Invalid Pincode");
+        }
+        if (!campStartDate) {
+            return showMsg("Please select the Camp Start Date.", "Camp Date Required");
+        }
+        if (campEndDate && campEndDate < campStartDate) {
+            return showMsg("Camp End Date cannot be earlier than Camp Start Date.", "Invalid Camp Dates");
+        }
+        const sMins = toMins24(campStartTime);
+        const eMins = toMins24(campEndTime);
+        if (sMins === null || eMins === null) {
+            return showMsg("Please select both Camp Start Time and Camp End Time.", "Camp Timing Required");
+        }
+        if (eMins <= sMins) {
+            return showMsg("Camp End Time must be later than Camp Start Time.", "Invalid Camp Timing");
+        }
+    }
+
+    if (!campDate && campStartDate && campStartTime && campEndTime) {
+        const dPart = (campEndDate && campEndDate !== campStartDate)
+            ? `${fmtShortDate(campStartDate)} – ${fmtShortDate(campEndDate)}`
+            : fmtShortDate(campStartDate);
+        campDate = `${dPart} • ${fmt12(campStartTime)} – ${fmt12(campEndTime)}`;
     }
 
     const btnOn = document.getElementById("btnTurnCampOn");
@@ -1283,6 +1352,12 @@ async function saveCampModeSettings(turnOn) {
             active: turnOn === true,
             area_name: area,
             camp_date: campDate,
+            camp_address: campAddress,
+            camp_pincode: campPincode,
+            camp_start_date: campStartDate,
+            camp_end_date: campEndDate,
+            camp_start_time: campStartTime,
+            camp_end_time: campEndTime,
             vip_1_price: vip1,
             vip_2_price: vip2,
             vip_extra_member_price: vipExtra,
@@ -1696,7 +1771,7 @@ function buildBookingRowHtml(b, isCampView = false) {
 
     const addressFull = [b.address, b.pincode].filter(Boolean).join(" - ");
     const slotColContent = isCampView
-        ? `<span class="badge b-sample">${escapeHtml(b.camp_area || "Health Camp")}</span><small style="font-weight:700; display:block; margin-top:4px;">${escapeHtml(slotTxt)}</small>${vipEcgLine}${rescheduledBadgeHtml}`
+        ? `<span class="badge b-sample">${escapeHtml(b.camp_area || "Health Camp")}</span><small style="font-weight:700; display:block; margin-top:4px;">${escapeHtml(slotTxt)}</small>${b.camp_address ? `<small style="display:block; color:#065f46; font-weight:600; margin-top:2px; line-height:1.3;">${escapeHtml(b.camp_address)}</small>` : ""}${vipEcgLine}${rescheduledBadgeHtml}`
         : `<span class="badge b-confirmed">${escapeHtml(String(b.fulfillment || "home").toUpperCase())}</span><small style="font-weight:700; display:block; margin-top:4px;">${escapeHtml(slotTxt)}</small>${clubbedBadgeHtml}${rescheduledBadgeHtml}${vipEcgLine}`;
 
     const mainRowHtml = `
