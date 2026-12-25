@@ -5504,6 +5504,7 @@ async function v8mSaveBooking() {
                 }],
                 assigned_member_names: singleMember.name,
                 vip_target_member: isVipFreePackage(sidUp) ? singleMember.name : "",
+                vip_target_member_id: isVipFreePackage(sidUp) ? String(singleMember.id || "") : "",
                 is_duplicate_covered: !!covPkg,
                 included_in_package: covPkg ? covPkg.service_name : "",
                 included_in_package_id: covPkg ? covPkg.service_id : "",
@@ -5617,26 +5618,16 @@ async function v8mSaveBooking() {
             hasUsedReferralBefore = true;
         }
 
-        if (newlyClaimedBlood.length > 0) {
-            const finalBloodClaimed = [...new Set([...vipBloodClaimedBy, ...newlyClaimedBlood])];
-            const remBlood = Math.max(0, vipMembersList.length - finalBloodClaimed.length);
-            patientUpdateObj.vip_blood_claimed_by = finalBloodClaimed;
-            patientUpdateObj.vip_blood_pkg_remaining = remBlood;
-            if (remBlood === 0) {
-                patientUpdateObj.vip_blood_pkg_claimed = true;
-                patientUpdateObj.vip_blood_pkg_status = "completed";
-                patientUpdateObj.vip_package_claimed = true;
-            }
-        }
-
-        if (newlyClaimedEcg.length > 0) {
-            const finalEcgClaimed = [...new Set([...vipEcgPftClaimedBy, ...newlyClaimedEcg])];
-            const remEcg = Math.max(0, vipMembersList.length - finalEcgClaimed.length);
-            patientUpdateObj.vip_ecg_pft_claimed_by = finalEcgClaimed;
-            patientUpdateObj.vip_ecg_pft_pkg_remaining = remEcg;
-            if (remEcg === 0) {
-                patientUpdateObj.vip_ecg_pft_pkg_claimed = true;
-                patientUpdateObj.vip_ecg_pft_pkg_status = "completed";
+        if (newlyClaimedBlood.length > 0 || newlyClaimedEcg.length > 0) {
+            try {
+                await bhavyaCallWalletOps({
+                    action: "sync_vip_booking_quota",
+                    orderId,
+                    mode: "reserve"
+                });
+            } catch (vqErr) {
+                console.warn("VIP quota server reserve warning:", vqErr.message);
+                showToast("VIP package verification warning: " + (vqErr.message || "Please call 89501 12467."), "error");
             }
         }
 
