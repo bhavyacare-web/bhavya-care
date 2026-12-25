@@ -290,6 +290,114 @@ async function autoExpireVipIfPastEndDate(user, patient) {
     }
 }
 
+
+// === BHAVYA VIP: AUTO-PREFILL EDITABLE AGE/DOB FROM LOGIN & BOOKING PROFILE ===
+function bhvVipComputeDobFromAge(y, m, d) {
+    const yrs = Math.max(0, Math.min(120, parseInt(y || "0", 10) || 0));
+    const mos = Math.max(0, Math.min(11, parseInt(m || "0", 10) || 0));
+    const dys = Math.max(0, Math.min(31, parseInt(d || "0", 10) || 0));
+    if (yrs === 0 && mos === 0 && dys === 0) return "";
+    const dt = new Date();
+    dt.setFullYear(dt.getFullYear() - yrs);
+    dt.setMonth(dt.getMonth() - mos);
+    dt.setDate(dt.getDate() - dys);
+    if (dt.getTime() > Date.now()) return "";
+    const yyyy = dt.getFullYear();
+    const mm = String(dt.getMonth() + 1).padStart(2, "0");
+    const dd = String(dt.getDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+}
+
+function bhvVipAgePartsFromDob(dobStr) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dobStr || "").trim())) {
+        return { years: "", months: "", days: "" };
+    }
+    const [yy, mm, dd] = String(dobStr).trim().split("-").map(n => parseInt(n, 10));
+    const birth = new Date(yy, mm - 1, dd);
+    const now = new Date();
+    if (isNaN(birth.getTime()) || birth > now) return { years: "", months: "", days: "" };
+    let years = now.getFullYear() - birth.getFullYear();
+    let months = now.getMonth() - birth.getMonth();
+    let days = now.getDate() - birth.getDate();
+    if (days < 0) {
+        months -= 1;
+        const prevMonthDays = new Date(now.getFullYear(), now.getMonth(), 0).getDate();
+        days += prevMonthDays;
+    }
+    if (months < 0) {
+        years -= 1;
+        months += 12;
+    }
+    if (years < 0 || years > 120) return { years: "", months: "", days: "" };
+    return { years, months, days };
+}
+
+function bhvVipParseAgeDisplay(str) {
+    const s = String(str || "");
+    const ym = s.match(/(\d+)\s*(?:yr|yrs|year|years|y)\b/i);
+    const mm = s.match(/(\d+)\s*(?:mo|mos|month|months|m)\b/i);
+    const dm = s.match(/(\d+)\s*(?:day|days|d)\b/i);
+    if (!ym && !mm && !dm) return null;
+    return {
+        y: ym ? parseInt(ym[1], 10) : 0,
+        m: mm ? parseInt(mm[1], 10) : 0,
+        d: dm ? parseInt(dm[1], 10) : 0
+    };
+}
+
+function bhvVipResolvePrimaryAge(patient, primaryName) {
+    if (!patient || typeof patient !== "object") {
+        return { dob: "", years: "", months: "", days: "", source: "none" };
+    }
+    const lowName = String(primaryName || "").trim().toLowerCase();
+    const savedList = Array.isArray(patient.saved_members) ? patient.saved_members : [];
+    const selfMem = savedList.find(m => m && (
+        (lowName && String(m.name || "").trim().toLowerCase() === lowName) ||
+        String(m.id || "") === "self_mem_1"
+    )) || null;
+
+    const pickDob = (obj) => {
+        const d = obj && obj.dob ? String(obj.dob).trim() : "";
+        return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "";
+    };
+    const dob = pickDob(patient) || pickDob(selfMem);
+
+    const pickAgeParts = (obj) => {
+        if (!obj) return null;
+        const rawY = obj.age_years !== undefined && obj.age_years !== "" ? obj.age_years : obj.age;
+        const rawM = obj.age_months !== undefined && obj.age_months !== "" ? obj.age_months : 0;
+        const rawD = obj.age_days !== undefined && obj.age_days !== "" ? obj.age_days : 0;
+        const y = parseInt(rawY, 10);
+        const m = parseInt(rawM, 10) || 0;
+        const d = parseInt(rawD, 10) || 0;
+        if (!isNaN(y) && y >= 0 && y <= 120 && (y > 0 || m > 0 || d > 0)) {
+            return { y, m: Math.max(0, Math.min(11, m)), d: Math.max(0, Math.min(31, d)) };
+        }
+        return bhvVipParseAgeDisplay(obj.age_display);
+    };
+
+    const partsObj = pickAgeParts(patient) || pickAgeParts(selfMem);
+
+    if (dob) {
+        const fromDob = bhvVipAgePartsFromDob(dob);
+        if (fromDob.years !== "") {
+            // Use saved explicit age parts only if consistent with DOB
+            if (partsObj && Math.abs(partsObj.y - fromDob.years) <= 1) {
+                return { dob, years: partsObj.y, months: partsObj.m, days: partsObj.d, source: "dob" };
+            }
+            return { dob, years: fromDob.years, months: fromDob.months, days: fromDob.days, source: "dob" };
+        }
+    }
+
+    if (partsObj) {
+        const calcDob = bhvVipComputeDobFromAge(partsObj.y, partsObj.m, partsObj.d);
+        if (calcDob) {
+            return { dob: calcDob, years: partsObj.y, months: partsObj.m, days: partsObj.d, source: "age" };
+        }
+    }
+    return { dob: "", years: "", months: "", days: "", source: "none" };
+}
+
 function startPatientAndRequestListeners(user) {
     if (!db || !user) return;
 
@@ -303,7 +411,9 @@ function startPatientAndRequestListeners(user) {
 
         const plan = String(currentPatient.current_plan_status || currentPatient.plan || "basic").toLowerCase().trim();
         const pName = currentPatient.name || currentPatient.patient_name || localStorage.getItem("bhavya_name") || "";
-        const pDob = currentPatient.dob || "";
+        const _bhvPrimaryAge = bhvVipResolvePrimaryAge(currentPatient, pName);
+        window.__bhvVipPrimaryAge = _bhvPrimaryAge;
+        const pDob = _bhvPrimaryAge.dob || "";
         const pGender = currentPatient.gender || "";
         const pMobile = String(currentPatient.mobile || currentPatient.mobile_number || user.phoneNumber || "").replace(/^\+91/, "");
         const pEmail = currentPatient.email || "";
@@ -378,6 +488,20 @@ function startPatientAndRequestListeners(user) {
         if (pinEl && !pinEl.value && pPin) {
             pinEl.value = pPin;
             verifyVipPincode(true);
+        }
+
+        // Auto-fill Member 1 DOB/Age from login or booking profile when untouched (patient can still edit freely)
+        if (plan !== "vip" && plan !== "pending" && pDob && !window.__bhvVipMember1DobTouched) {
+            if (typeof vipMembersDraft !== "undefined" && Array.isArray(vipMembersDraft)) {
+                if (!vipMembersDraft[0]) vipMembersDraft[0] = { name: pName, dob: "", gender: pGender };
+                if (!String(vipMembersDraft[0].dob || "").trim()) {
+                    vipMembersDraft[0].dob = pDob;
+                    if (typeof renderVipMembersFields === "function") renderVipMembersFields();
+                }
+            }
+            if (typeof window.__bhvSyncVipDirectAge === "function") {
+                setTimeout(() => window.__bhvSyncVipDirectAge(), 40);
+            }
         }
 
         if (plan === "vip" || plan === "pending") {
@@ -1918,10 +2042,6 @@ async function submitVipApplication() {
             vipMembers: membersNamesArray,
             vip_member_count: totalMembers,
             vip_entitlements: defaultEntitlements,
-            vip_blood_claimed_by: [],
-            vip_ecg_pft_claimed_by: [],
-            vip_blood_pkg_remaining: totalMembers,
-            vip_ecg_pft_pkg_remaining: totalMembers,
             vip_details: vipDetailsObj,
             updated_at: firebase.firestore.FieldValue.serverTimestamp()
         };
@@ -2318,17 +2438,53 @@ The new family member has been added to your Active VIP Plan and ID Card!`, "ðŸŽ
         return `${yyyy}-${mm}-${dd}`;
     }
 
-    // 3. Inject "OR Direct Age (Years / Months / Days)" inside every .dob-easy-card
+    // 3. Inject editable "OR Direct Age (Years / Months / Days)" synced with prefilled DOB/Age
+    function fillAgeInputsFromDate(card, dateInp, yEl, mEl, dEl, force) {
+        if (!card || !dateInp || !yEl || !mEl || !dEl) return;
+        if (card.dataset.bhvAgeSyncing === "1") return;
+        if (!force && card.dataset.bhvAgeEdited === "1") return;
+        const dobVal = String(dateInp.value || "").trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dobVal)) return;
+        if (!force && card.dataset.bhvPrefilledDob === dobVal && (yEl.value !== "" || mEl.value !== "" || dEl.value !== "")) return;
+
+        let parts = null;
+        if (dateInp.id === "vipMemDob_0" && window.__bhvVipPrimaryAge && window.__bhvVipPrimaryAge.dob === dobVal && window.__bhvVipPrimaryAge.years !== "") {
+            parts = {
+                years: window.__bhvVipPrimaryAge.years,
+                months: window.__bhvVipPrimaryAge.months || 0,
+                days: window.__bhvVipPrimaryAge.days || 0
+            };
+        } else if (typeof bhvVipAgePartsFromDob === "function") {
+            parts = bhvVipAgePartsFromDob(dobVal);
+        }
+        if (!parts || parts.years === "") return;
+        yEl.value = String(parts.years);
+        mEl.value = parts.months > 0 ? String(parts.months) : "";
+        dEl.value = parts.days > 0 ? String(parts.days) : "";
+        card.dataset.bhvPrefilledDob = dobVal;
+    }
+
     function enhanceDobCardsWithDirectAge() {
         document.querySelectorAll(".dob-easy-card").forEach((card) => {
-            if (card.querySelector(".vip-direct-age-wrap")) return;
             const dateInp = card.querySelector('input[type="date"]');
             if (!dateInp) return;
 
-            const wrap = document.createElement("div");
+            let wrap = card.querySelector(".vip-direct-age-wrap");
+            if (wrap) {
+                fillAgeInputsFromDate(
+                    card, dateInp,
+                    wrap.querySelector(".vip-age-y"),
+                    wrap.querySelector(".vip-age-m"),
+                    wrap.querySelector(".vip-age-d"),
+                    false
+                );
+                return;
+            }
+
+            wrap = document.createElement("div");
             wrap.className = "vip-direct-age-wrap";
             wrap.innerHTML = `
-                <div class="vip-direct-age-divider"><i></i><span>OR ENTER DIRECT AGE</span><i></i></div>
+                <div class="vip-direct-age-divider"><i></i><span>OR ENTER / EDIT AGE DIRECTLY</span><i></i></div>
                 <div class="vip-direct-age-grid">
                     <div><label>Years</label><input type="number" class="vip-age-y" inputmode="numeric" min="0" max="120" placeholder="e.g. 32"></div>
                     <div><label>Months</label><input type="number" class="vip-age-m" inputmode="numeric" min="0" max="11" placeholder="0"></div>
@@ -2342,16 +2498,44 @@ The new family member has been added to your Active VIP Plan and ID Card!`, "ðŸŽ
             const dEl = wrap.querySelector(".vip-age-d");
 
             const onAgeType = () => {
+                card.dataset.bhvAgeEdited = "1";
+                if (dateInp.id === "vipMemDob_0") window.__bhvVipMember1DobTouched = true;
                 const dobStr = computeDobFromAgeParts(yEl.value, mEl.value, dEl.value);
                 if (!dobStr) return;
-                dateInp.value = dobStr;
-                dateInp.dispatchEvent(new Event("change", { bubbles: true }));
-                dateInp.dispatchEvent(new Event("input", { bubbles: true }));
+                card.dataset.bhvAgeSyncing = "1";
+                try {
+                    dateInp.value = dobStr;
+                    card.dataset.bhvPrefilledDob = dobStr;
+                    dateInp.dispatchEvent(new Event("change", { bubbles: true }));
+                    dateInp.dispatchEvent(new Event("input", { bubbles: true }));
+                } finally {
+                    card.dataset.bhvAgeSyncing = "";
+                }
             };
 
             [yEl, mEl, dEl].forEach(el => el.addEventListener("input", onAgeType));
+
+            dateInp.addEventListener("change", (ev) => {
+                if (card.dataset.bhvAgeSyncing === "1") return;
+                if (ev && ev.isTrusted && dateInp.id === "vipMemDob_0") {
+                    window.__bhvVipMember1DobTouched = true;
+                }
+                fillAgeInputsFromDate(card, dateInp, yEl, mEl, dEl, true);
+            });
+
+            if (dateInp.id === "vipMemDob_0") {
+                card.querySelectorAll("select").forEach(sel => {
+                    sel.addEventListener("change", () => {
+                        window.__bhvVipMember1DobTouched = true;
+                        setTimeout(() => fillAgeInputsFromDate(card, dateInp, yEl, mEl, dEl, true), 20);
+                    });
+                });
+            }
+
+            fillAgeInputsFromDate(card, dateInp, yEl, mEl, dEl, false);
         });
     }
+    window.__bhvSyncVipDirectAge = enhanceDobCardsWithDirectAge;
 
     function runAll() {
         guardReferralCodeInput();
