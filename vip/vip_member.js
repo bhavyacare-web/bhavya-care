@@ -1202,11 +1202,13 @@ function applyCampVipPricingUI() {
     const codeWrap = document.getElementById("vipCodeInputWrap");
     if (noStackNote && codeWrap) {
         noStackNote.style.display = campVipActive ? "block" : "none";
-        codeWrap.style.display = campVipActive ? "none" : "block";
+        codeWrap.style.display = "block";
     }
 
     if (campVipActive) {
-        appliedPromo = null;
+        if (appliedPromo && appliedPromo.allow_camp !== true && appliedPromo.apply_on !== "camp") {
+            appliedPromo = null;
+        }
         appliedReferral = null;
     }
 
@@ -1366,7 +1368,7 @@ function handleVipCenterVisitToggle() {
 // 7. PROMO CODE & VIP REFERRAL (NORMAL MODE)
 // =======================================================
 async function applyVipPromoOrRef() {
-    if (isCampVipActiveNow()) return;
+    const campVipNow = isCampVipActiveNow();
 
     const input = document.getElementById("vipCodeInput");
     const code = input.value.trim().toUpperCase();
@@ -1390,14 +1392,30 @@ async function applyVipPromoOrRef() {
         const promoDoc = await db.collection("promo_codes").doc(code).get();
         if (promoDoc.exists) {
             const p = promoDoc.data();
-            const st = String(p.status || "inactive").toLowerCase();
-            const applyOn = String(p.apply_on || "all").toLowerCase();
+            const st = String(p.status || "inactive").toLowerCase().trim();
+            const applyOn = String(p.apply_on || "all").toLowerCase().trim();
+            const allowCamp = p.allow_camp === true || applyOn === "camp";
+            const userFilter = String(p.user_filter || "all").toLowerCase().trim();
+            const usageRule = String(p.usage_rule || "unlimited").toLowerCase().trim();
             const minOrder = Number(p.min_order || 0);
 
-            if (st !== "active" || (applyOn !== "vip" && applyOn !== "all")) {
+            if (st !== "active") {
                 msg.style.color = "var(--danger)";
-                msg.innerText = "This promo code is expired or not valid for VIP Membership.";
+                msg.innerText = "This promo code is expired or inactive.";
                 return;
+            }
+            if (campVipNow) {
+                if (!allowCamp) {
+                    msg.style.color = "var(--danger)";
+                    msg.innerText = "This promo code is not valid for Health Camp VIP Plans.";
+                    return;
+                }
+            } else {
+                if (applyOn !== "vip" && applyOn !== "all") {
+                    msg.style.color = "var(--danger)";
+                    msg.innerText = "This promo code is not valid for VIP Membership.";
+                    return;
+                }
             }
             if (billPreview.grossFee < minOrder) {
                 msg.style.color = "var(--danger)";
@@ -1405,8 +1423,72 @@ async function applyVipPromoOrRef() {
                 return;
             }
 
+            const uid = currentUser ? currentUser.uid : (firebase.auth().currentUser?.uid || "");
+            const patPlan = String(currentPatient?.current_plan_status || currentPatient?.plan || "basic").toLowerCase().trim();
+            const isVipUser = patPlan === "vip";
+
+            if ((userFilter !== "all" || usageRule !== "unlimited") && !uid) {
+                msg.style.color = "var(--danger)";
+                msg.innerText = "Please login first to use this promo code.";
+                return;
+            }
+            if (userFilter === "vip" && !isVipUser) {
+                msg.style.color = "var(--danger)";
+                msg.innerText = "This promo code is only for Active VIP Members.";
+                return;
+            }
+            if (userFilter === "basic" && isVipUser) {
+                msg.style.color = "var(--danger)";
+                msg.innerText = "This promo code is only for Basic (Non-VIP) users.";
+                return;
+            }
+            if (userFilter === "withdrawal_accepted") {
+                let kycOk = String(currentPatient?.withdraw || "").toLowerCase() === "active" || currentPatient?.kyc_verified === true;
+                if (!kycOk && uid) {
+                    try {
+                        const ks = await db.collection("withdrawal_profiles").doc(uid).get();
+                        if (ks.exists && String(ks.data()?.status || "").toLowerCase() === "approved") kycOk = true;
+                    } catch (e) {}
+                }
+                if (!kycOk) {
+                    msg.style.color = "var(--danger)";
+                    msg.innerText = "This promo code is only for Withdrawal-Accepted (KYC Approved) partners.";
+                    return;
+                }
+            }
+            if (usageRule === "one_time" || usageRule === "first_order") {
+                const bSnap = await db.collection("bookings").where("uid", "==", uid).get();
+                const nonCancelled = [];
+                bSnap.forEach(d => {
+                    const row = d.data() || {};
+                    if (String(row.status || "").toLowerCase() !== "cancelled") nonCancelled.push(row);
+                });
+                const vs = await db.collection("vip_requests").doc(uid).get().catch(() => null);
+                const vd = (vs && vs.exists) ? (vs.data() || {}) : null;
+                const hasPriorVip = vd && ["active", "expired"].includes(String(vd.status || "").toLowerCase());
+
+                if (usageRule === "first_order" && (nonCancelled.length > 0 || hasPriorVip)) {
+                    msg.style.color = "var(--danger)";
+                    msg.innerText = "This promo code is valid for First Order / New Customers only.";
+                    return;
+                }
+                if (usageRule === "one_time") {
+                    const usedBefore = nonCancelled.some(r => String(r.promo_code || "").toUpperCase() === code) ||
+                        (vd && String(vd.status || "").toLowerCase() !== "rejected" && String(vd.promo_code_used || "").toUpperCase() === code);
+                    if (usedBefore) {
+                        msg.style.color = "var(--danger)";
+                        msg.innerText = "You have already used this one-time promo code.";
+                        return;
+                    }
+                }
+            }
+
             appliedPromo = {
                 code: code,
+                apply_on: applyOn,
+                allow_camp: allowCamp,
+                user_filter: userFilter,
+                usage_rule: usageRule,
                 discount_type: String(p.discount_type || "flat").toLowerCase(),
                 discount_value: Number(p.discount_value || 0),
                 min_order: minOrder
@@ -1462,17 +1544,27 @@ function getComputedVipBill() {
     if (hasCampRate) {
         const baseFee = campRate;
         const extraFee = extraMemberCount * activeExtraRate;
-        const finalPayable = baseFee + extraFee;
+        const grossFee = baseFee + extraFee;
         const regularRefGross = (selectedBasePlan === 2 ? regularPrice2 : regularPrice1) + (extraMemberCount * regularExtraMemberPrice);
+        let campDisc = 0;
+        let campDiscLbl = "";
+        if (appliedPromo && (appliedPromo.allow_camp === true || appliedPromo.apply_on === "camp") && grossFee >= Number(appliedPromo.min_order || 0)) {
+            campDisc = appliedPromo.discount_type === "percent"
+                ? Math.round((grossFee * appliedPromo.discount_value) / 100)
+                : appliedPromo.discount_value;
+            campDisc = Math.min(Math.max(0, campDisc), grossFee);
+            campDiscLbl = `Camp Promo (${appliedPromo.code})`;
+        }
+        const finalPayable = Math.max(0, grossFee - campDisc);
 
         return {
             baseFee,
             extraFee,
             extraRate: activeExtraRate,
-            grossFee: finalPayable,
+            grossFee,
             regularRefGross,
-            discount: 0,
-            discountLabel: "",
+            discount: campDisc,
+            discountLabel: campDiscLbl,
             finalPayable,
             isCampRateApplied: true
         };
