@@ -1250,6 +1250,35 @@
 .bhv-vip-exp-banner.urgent .bhv-vip-exp-btn { background: #dc2626; }
 </style>
 
+<style id="bhvPartnerRewardsDashCss">
+    .pmr-banner-strip { border-radius:12px; padding:11px 13px; margin-bottom:12px; font-size:12.5px; line-height:1.5; font-weight:600; }
+    .pmr-strip-ok { background:#ecfdf5; border:1px solid #86efac; color:#065f46; }
+    .pmr-strip-wait { background:#fffbeb; border:1px solid #fde68a; color:#92400e; }
+    .pmr-strip-kyc { background:#f8fafc; border:1px solid #cbd5e1; color:#334155; }
+    .pmr-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:11px; }
+    .pmr-card { border-radius:14px; padding:13px; border:1.5px solid #e2e8f0; background:#ffffff; display:flex; flex-direction:column; justify-content:space-between; gap:8px; }
+    .pmr-card.is-unlocked { border-color:#10b981; background:linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%); box-shadow:0 4px 14px rgba(16,185,129,0.12); }
+    .pmr-card.is-claimed { border-color:#bfdbfe; background:#f8fafc; }
+    .pmr-card.is-locked { background:#fafafa; }
+    .pmr-top { display:flex; justify-content:space-between; align-items:flex-start; gap:6px; }
+    .pmr-title { font-size:13.5px; font-weight:800; color:#0f172a; line-height:1.3; }
+    .pmr-pkg { font-size:12px; font-weight:700; color:#0759b8; margin-top:2px; }
+    .pmr-badge { font-size:10px; font-weight:800; padding:3px 7px; border-radius:999px; white-space:nowrap; }
+    .pmr-b-lock { background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; }
+    .pmr-b-open { background:#10b981; color:#ffffff; }
+    .pmr-b-done { background:#dbeafe; color:#1d4ed8; }
+    .pmr-prog-track { width:100%; height:7px; border-radius:999px; background:#e2e8f0; overflow:hidden; margin:4px 0; }
+    .pmr-prog-fill { height:100%; background:linear-gradient(90deg, #0056b3, #10b981); border-radius:999px; transition:width 0.3s; }
+    .pmr-reason { font-size:11.5px; color:#475569; font-weight:600; }
+    .pmr-claim-btn { width:100%; border:none; border-radius:9px; padding:9px 12px; font-size:12.5px; font-weight:800; cursor:pointer; background:#059669; color:#ffffff; display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:38px; }
+    .pmr-claim-btn:hover { background:#047857; }
+    .pmr-claim-btn:disabled { background:#cbd5e1; color:#64748b; cursor:not-allowed; }
+    .pmr-modal-bg { display:none; position:fixed; inset:0; background:rgba(15,23,42,0.58); z-index:9999; align-items:center; justify-content:center; padding:14px; }
+    .pmr-modal-bg.active { display:flex; }
+    .pmr-modal-box { background:#ffffff; border-radius:16px; max-width:450px; width:100%; max-height:90vh; overflow-y:auto; padding:18px; position:relative; box-shadow:0 20px 45px rgba(15,23,42,0.28); }
+    .pmr-m-inp { width:100%; padding:10px 12px; border:1.5px solid #cbd5e1; border-radius:10px; font-size:14px; font-weight:600; margin-bottom:10px; background:#f8fafc; }
+    @media (max-width: 520px) { .pmr-grid { grid-template-columns:1fr; } }
+</style>
 </head>
 <body>
 
@@ -1782,6 +1811,16 @@
                     <li><b>Withdrawable vs. Booking-Only Balance &amp; Min ₹500 Payout:</b> Only verified QR/Link referral earnings go into your <b>Withdrawable Balance</b>. Welcome Bonus and Admin-added credits are strictly <b>Non-Withdrawable (Booking-Only)</b>. Direct UPI withdrawal requires Admin approval (Min <b>₹500</b>); any UPI/KYC profile edit requires Admin approval.</li>
                 </ul>
             </div>
+            </div>
+
+            <!-- PARTNER MILESTONE REWARDS (LOCKED / UNLOCKED FREE PACKAGES) -->
+            <div class="data-box" id="partnerMilestoneRewardsBox" style="display:none; border-color:#86efac; background:linear-gradient(180deg,#ffffff 0%,#f0fdf4 100%);">
+                <div class="section-title" style="margin-bottom:10px;">
+                    <span><i class="fas fa-gift" style="color:#d97706;"></i> Partner Milestone Free Rewards</span>
+                    <button type="button" onclick="loadPartnerMilestoneRewards(true)" style="background:#eff6ff;color:#0759b8;border:1px solid #bfdbfe;border-radius:8px;padding:4px 9px;font-size:11px;font-weight:800;cursor:pointer;"><i class="fas fa-sync-alt"></i> Refresh</button>
+                </div>
+                <div id="partnerRewardsBannerStrip"></div>
+                <div id="partnerRewardsGrid" class="pmr-grid"></div>
             </div>
 
             <div class="data-box" style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:#eff6ff; border-color:#bfdbfe; padding:13px 16px;">
@@ -2377,7 +2416,7 @@
     <script src="../custom-alert.js"></script>
     <script src="../bhavya-utils.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-    <script src="patient_dashboard.js?v=p3qr1"></script>
+    <script src="patient_dashboard.js?v=b2pr1"></script>
 
     <!-- DASHBOARD MENU SYNC, DOB/DIRECT AGE (YRS/MOS/DAYS) & BELL HELPERS -->
     <script>
@@ -2627,6 +2666,55 @@
             </div>
         </div>
     </div>
+
+
+<!-- MODAL: CLAIM FREE PARTNER MILESTONE REWARD -->
+<div id="partnerRewardClaimModal" class="pmr-modal-bg">
+    <div class="pmr-modal-box">
+        <button type="button" onclick="closePartnerRewardClaimModal()" style="position:absolute;right:12px;top:12px;border:none;background:#f1f5f9;width:32px;height:32px;border-radius:50%;font-size:18px;font-weight:800;cursor:pointer;">&times;</button>
+        <h3 style="margin:0 0 8px;font-size:16.5px;color:#065f46;font-weight:900;"><i class="fas fa-gift" style="color:#d97706;"></i> Claim FREE Milestone Reward</h3>
+        <div id="pmrModalSummary" style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#065f46;margin-bottom:12px;line-height:1.5;"></div>
+        <input type="hidden" id="pmrClaimRewardId" value="">
+        <input type="hidden" id="pmrClaimRewardKind" value="">
+
+        <div id="pmrPkgFieldsWrap">
+            <label style="display:block;font-size:12px;font-weight:800;color:#334155;margin-bottom:4px;">Patient Name *</label>
+            <input type="text" id="pmrClaimName" class="pmr-m-inp" placeholder="Full Name">
+
+            <label style="display:block;font-size:12px;font-weight:800;color:#334155;margin-bottom:4px;">Collection Mode (As approved by Admin) *</label>
+            <select id="pmrClaimFulfillment" class="pmr-m-inp" onchange="togglePmrAddressField()">
+                <option value="center">🏥 Center Visit — Main Jhajjar Road, Bahadurgarh</option>
+                <option value="home">🏠 Free Home Collection</option>
+            </select>
+
+            <div id="pmrHomeAddrWrap" style="display:none;">
+                <label style="display:block;font-size:12px;font-weight:800;color:#334155;margin-bottom:4px;">Home Collection Address *</label>
+                <textarea id="pmrClaimAddress" rows="2" class="pmr-m-inp" placeholder="House No, Street, Sector/Area, Bahadurgarh"></textarea>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <div>
+                    <label style="display:block;font-size:12px;font-weight:800;color:#334155;margin-bottom:4px;">Date *</label>
+                    <input type="date" id="pmrClaimDate" class="pmr-m-inp">
+                </div>
+                <div>
+                    <label style="display:block;font-size:12px;font-weight:800;color:#334155;margin-bottom:4px;">Time Slot *</label>
+                    <select id="pmrClaimTime" class="pmr-m-inp">
+                        <option value="07:00 AM - 08:00 AM">07:00 - 08:00 AM</option>
+                        <option value="08:00 AM - 09:00 AM" selected>08:00 - 09:00 AM</option>
+                        <option value="09:00 AM - 10:00 AM">09:00 - 10:00 AM</option>
+                        <option value="10:00 AM - 12:00 PM">10:00 - 12:00 PM</option>
+                        <option value="04:00 PM - 06:00 PM">04:00 - 06:00 PM</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <button type="button" id="btnSubmitPmrClaim" class="pmr-claim-btn" style="margin-top:6px;padding:12px;font-size:14px;" onclick="submitPartnerRewardClaim()">
+            <i class="fas fa-check-circle"></i> Confirm ₹0 Free Claim
+        </button>
+    </div>
+</div>
 
 </body>
 </html>

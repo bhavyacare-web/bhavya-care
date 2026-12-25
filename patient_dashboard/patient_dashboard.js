@@ -5977,3 +5977,207 @@ window.addEventListener("pageshow", () => { if (typeof updateGlobalCartBadge ===
         });
     }
 })();
+
+
+// =======================================================
+// BATCH 2: PARTNER MILESTONE REWARDS UI (WALLET TAB)
+// =======================================================
+let bhvPartnerRewardsState = null;
+
+window.loadPartnerMilestoneRewards = async function (showSpin = false) {
+    const box = document.getElementById("partnerMilestoneRewardsBox");
+    const strip = document.getElementById("partnerRewardsBannerStrip");
+    const grid = document.getElementById("partnerRewardsGrid");
+    if (!box || !strip || !grid) return;
+
+    const user = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
+    if (!user) return;
+
+    if (showSpin) {
+        grid.innerHTML = `<div style="font-size:12.5px;color:#475569;padding:8px;"><i class="fas fa-spinner fa-spin"></i> Checking milestone rewards...</div>`;
+    }
+    try {
+        const res = await bhavyaCallWalletOps({ action: "get_partner_rewards_status" });
+        bhvPartnerRewardsState = res;
+        if (!res.enabled || !Array.isArray(res.rewards) || res.rewards.length === 0) {
+            box.style.display = "none";
+            return;
+        }
+        box.style.display = "block";
+        const p = res.partner || {};
+        const modeLabel = p.gift_collection_mode === "home_approved"
+            ? "🏠 Free Home Collection Approved"
+            : "🏥 Center Visit Only (Main Jhajjar Road, Bahadurgarh)";
+
+        if (!p.kyc_approved) {
+            strip.className = "pmr-banner-strip pmr-strip-kyc";
+            strip.innerHTML = `<strong><i class="fas fa-lock"></i> Partner Rewards Locked:</strong> Apna Withdrawal KYC approve karwaiye aur shop par Banner/QR lagwa kar FREE health packages unlock kijiye. <a href="../withdraw.html" style="color:#0759b8;font-weight:800;margin-left:4px;">Setup KYC →</a>`;
+        } else if (!p.banner_verified) {
+            strip.className = "pmr-banner-strip pmr-strip-wait";
+            strip.innerHTML = `<strong><i class="fas fa-hourglass-half"></i> KYC Approved! Banner Verification Pending:</strong> Apne Banner / QR Standee ki photo WhatsApp (+91 89501 12467) par bhejiye — Admin verify karte hi aapka Starter Gift unlock aur Home/Center collection confirm kar denge. <span style="display:inline-block;margin-left:4px;"><strong>Paid Referrals:</strong> ${Number(p.qualified_paid_referrals || 0)}</span>`;
+        } else {
+            strip.className = "pmr-banner-strip pmr-strip-ok";
+            strip.innerHTML = `<strong><i class="fas fa-check-circle"></i> Banner Verified!</strong> &bull; <strong>Gift Collection Rule:</strong> ${modeLabel} &bull; <strong>Paid Referrals:</strong> ${Number(p.qualified_paid_referrals || 0)}${p.banner_admin_note ? `<div style="margin-top:4px;font-size:11.5px;color:#047857;"><b>Admin Note:</b> ${escapeHtml(p.banner_admin_note)}</div>` : ""}`;
+        }
+
+        grid.innerHTML = res.rewards.map(r => {
+            const isOpen = r.state === "unlocked";
+            const isDone = r.state === "claimed";
+            const cls = isOpen ? "is-unlocked" : (isDone ? "is-claimed" : "is-locked");
+            const badge = isOpen
+                ? `<span class="pmr-badge pmr-b-open"><i class="fas fa-unlock"></i> UNLOCKED • ₹0</span>`
+                : (isDone ? `<span class="pmr-badge pmr-b-done"><i class="fas fa-check"></i> CLAIMED</span>` : `<span class="pmr-badge pmr-b-lock"><i class="fas fa-lock"></i> LOCKED</span>`);
+
+            let progHtml = "";
+            if (r.unlock_type === "referral_count" && r.target_count > 0) {
+                const pct = Math.min(100, Math.round((Number(r.qualified_count || 0) / Number(r.target_count)) * 100));
+                progHtml = `<div class="pmr-prog-track"><div class="pmr-prog-fill" style="width:${pct}%;"></div></div>`;
+            }
+
+            const mrpBadge = r.linked_service_mrp > 0 ? `<span style="text-decoration:line-through;color:#94a3b8;font-size:11px;margin-left:4px;">₹${r.linked_service_mrp}</span> <strong style="color:#059669;">FREE</strong>` : `<strong style="color:#059669;">FREE</strong>`;
+            const btnHtml = isOpen
+                ? `<button type="button" class="pmr-claim-btn" onclick="openPartnerRewardClaimModal('${escapeHtml(r.reward_id)}')"><i class="fas fa-gift"></i> Claim Free Reward →</button>`
+                : (isDone
+                    ? `<button type="button" class="pmr-claim-btn" disabled><i class="fas fa-check-circle"></i> ${escapeHtml(r.lock_reason || "Claimed")}</button>`
+                    : `<button type="button" class="pmr-claim-btn" disabled><i class="fas fa-lock"></i> Locked</button>`);
+
+            return `<div class="pmr-card ${cls}">
+                <div>
+                    <div class="pmr-top">
+                        <div class="pmr-title">${escapeHtml(r.title)}</div>
+                        ${badge}
+                    </div>
+                    <div class="pmr-pkg">${escapeHtml(r.linked_service_name || r.linked_service_id)} ${mrpBadge}</div>
+                    ${progHtml}
+                    <div class="pmr-reason">${escapeHtml(r.lock_reason || "")}</div>
+                </div>
+                ${btnHtml}
+            </div>`;
+        }).join("");
+    } catch (err) {
+        console.warn("Partner rewards load:", err.message);
+    }
+};
+
+window.togglePmrAddressField = function () {
+    const sel = document.getElementById("pmrClaimFulfillment");
+    const wrap = document.getElementById("pmrHomeAddrWrap");
+    if (wrap) wrap.style.display = (sel && sel.value === "home") ? "block" : "none";
+};
+
+window.openPartnerRewardClaimModal = function (rewardId) {
+    if (!bhvPartnerRewardsState) return;
+    const r = (bhvPartnerRewardsState.rewards || []).find(x => x.reward_id === rewardId);
+    const p = bhvPartnerRewardsState.partner || {};
+    if (!r) return;
+
+    document.getElementById("pmrClaimRewardId").value = r.reward_id;
+    document.getElementById("pmrClaimRewardKind").value = r.reward_kind;
+
+    const isPkg = r.reward_kind === "service_package";
+    const pkgWrap = document.getElementById("pmrPkgFieldsWrap");
+    if (pkgWrap) pkgWrap.style.display = isPkg ? "block" : "none";
+
+    const homeAllowed = p.gift_collection_mode === "home_approved";
+    const modeMsg = homeAllowed
+        ? "🏠 <b>Home Collection Approved</b> (You can choose Home or Center Visit)"
+        : "🏥 <b>Center Visit Only</b> (Set by Admin — visit Main Jhajjar Road, Bahadurgarh)";
+
+    document.getElementById("pmrModalSummary").innerHTML =
+        `<strong>${escapeHtml(r.title)}</strong><br>` +
+        `Package: <b>${escapeHtml(r.linked_service_name)}</b> (<b>₹0 FREE</b>)<br>` +
+        (isPkg ? `${modeMsg}${p.banner_admin_note ? `<br><i>Admin Note: ${escapeHtml(p.banner_admin_note)}</i>` : ""}` : "Admin will verify your members and activate your FREE 6-Month VIP Plan.");
+
+    const nameEl = document.getElementById("pmrClaimName");
+    if (nameEl) nameEl.value = p.name || localStorage.getItem("bhavya_name") || "";
+
+    const sel = document.getElementById("pmrClaimFulfillment");
+    if (sel) {
+        const homeOpt = sel.querySelector('option[value="home"]');
+        if (homeOpt) {
+            homeOpt.disabled = !homeAllowed;
+            homeOpt.text = homeAllowed ? "🏠 Free Home Collection (Approved)" : "🏠 Home Collection (Not Enabled — Center Only)";
+        }
+        sel.value = homeAllowed ? "home" : "center";
+        togglePmrAddressField();
+    }
+
+    const addrEl = document.getElementById("pmrClaimAddress");
+    if (addrEl && !addrEl.value && Array.isArray(dashSavedAddresses) && dashSavedAddresses.length > 0) {
+        const a0 = dashSavedAddresses[0];
+        addrEl.value = [a0.address_line || a0.address || "", a0.area || "", a0.city || "Bahadurgarh", a0.pincode || ""].filter(Boolean).join(", ");
+    }
+
+    const dateEl = document.getElementById("pmrClaimDate");
+    if (dateEl) {
+        const t = new Date();
+        const ymd = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+        dateEl.min = ymd;
+        dateEl.value = ymd;
+    }
+
+    const modal = document.getElementById("partnerRewardClaimModal");
+    if (modal) modal.classList.add("active");
+};
+
+window.closePartnerRewardClaimModal = function () {
+    const modal = document.getElementById("partnerRewardClaimModal");
+    if (modal) modal.classList.remove("active");
+};
+
+window.submitPartnerRewardClaim = async function () {
+    const rewardId = String(document.getElementById("pmrClaimRewardId")?.value || "").trim();
+    const rewardKind = String(document.getElementById("pmrClaimRewardKind")?.value || "service_package");
+    const fulfillment = String(document.getElementById("pmrClaimFulfillment")?.value || "center");
+    const collectionDate = String(document.getElementById("pmrClaimDate")?.value || "").trim();
+    const collectionTime = String(document.getElementById("pmrClaimTime")?.value || "08:00 AM - 09:00 AM");
+    const memberName = String(document.getElementById("pmrClaimName")?.value || "").trim();
+    const address = String(document.getElementById("pmrClaimAddress")?.value || "").trim();
+    const btn = document.getElementById("btnSubmitPmrClaim");
+
+    if (rewardKind === "service_package") {
+        if (!memberName) return showToast("Please enter Patient Name.", "error");
+        if (!collectionDate) return showToast("Please select a collection date.", "error");
+        if (fulfillment === "home" && !address) return showToast("Please enter your home collection address.", "error");
+    }
+
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing ₹0 Claim...'; }
+    try {
+        const res = await bhavyaCallWalletOps({
+            action: "claim_partner_reward",
+            rewardId,
+            fulfillment,
+            collectionDate,
+            collectionTime,
+            memberName,
+            address
+        });
+        closePartnerRewardClaimModal();
+        if (res.kind === "service_package") {
+            showToast(`FREE Booking Confirmed! Order #${res.orderId}`, "success");
+        } else {
+            showToast("FREE VIP Reward Claimed! Admin will activate shortly.", "success");
+        }
+        loadPartnerMilestoneRewards(true);
+    } catch (err) {
+        showToast(err.message || "Could not claim reward.", "error");
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-check-circle"></i> Confirm ₹0 Free Claim'; }
+    }
+};
+
+// Auto-load Partner Milestone Rewards after login & on Wallet tab switch
+(function bindPartnerRewardsAutoLoad() {
+    if (typeof firebase !== "undefined" && firebase.auth) {
+        firebase.auth().onAuthStateChanged((user) => {
+            if (user) setTimeout(() => loadPartnerMilestoneRewards(false), 650);
+        });
+    }
+    const origSwitch = window.switchTab || (typeof switchTab === "function" ? switchTab : null);
+    if (typeof origSwitch === "function") {
+        window.switchTab = function (tabId, clickedEl) {
+            origSwitch(tabId, clickedEl);
+            if (tabId === "wallet") loadPartnerMilestoneRewards(false);
+        };
+    }
+})();
