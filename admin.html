@@ -1283,6 +1283,24 @@ table.responsive-table td small{line-height:1.45}
         .lr-pill { font-size:10px; padding:2px 5px; }
     }
 </style>
+<style id="bhvPartnerRewardsAdminCss">
+    .pr-adm-card { background:#ffffff; border:1px solid #d7e3ed; border-radius:14px; padding:16px; margin-bottom:14px; box-shadow:0 3px 12px rgba(15,52,80,.05); }
+    .pr-adm-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px; }
+    .pr-adm-head h3 { margin:0; font-size:16px; font-weight:800; color:#0f172a; display:flex; align-items:center; gap:8px; }
+    .pr-rule-row { display:grid; grid-template-columns:95px 1.3fr 130px 75px 85px 135px 120px 85px 40px; gap:7px; align-items:center; padding:8px; border:1px solid #e2e8f0; border-radius:10px; margin-bottom:8px; background:#f8fafc; }
+    .pr-rule-row input, .pr-rule-row select { width:100%; padding:6px 8px; border:1px solid #cbd5e1; border-radius:7px; font-size:12px; font-weight:700; background:#fff; min-height:34px; }
+    .pr-rule-lbl { display:none; font-size:10px; font-weight:800; color:#64748b; text-transform:uppercase; margin-bottom:2px; }
+    .pr-banner-pill { display:inline-block; font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:6px; margin-top:4px; }
+    .pr-b-ok { background:#dcfce7; color:#166534; border:1px solid #86efac; }
+    .pr-b-pend { background:#fef3c7; color:#92400e; border:1px solid #fde68a; }
+    .pr-b-rej { background:#fee2e2; color:#991b1b; border:1px solid #fecaca; }
+    .pr-m-home { background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; }
+    .pr-m-center { background:#f3e8ff; color:#6b21a8; border:1px solid #e9d5ff; }
+    @media (max-width: 1050px) {
+        .pr-rule-row { grid-template-columns:1fr 1fr; }
+        .pr-rule-lbl { display:block; }
+    }
+</style>
 </head>
 <body>
 <div id="bhvAdminRestoreSplash" aria-live="polite"><div class="bhv-ars-spin"></div><div style="font-size:15px;font-weight:700;letter-spacing:0.2px;">Restoring Admin Session…</div></div>
@@ -2118,6 +2136,7 @@ table.responsive-table td small{line-height:1.45}
                 <div class="sub-tabs">
                     <button class="sub-tab active" id="subtab-kyc" onclick="switchWithdrawSubTab('kyc')">1. KYC Approvals <span id="kycCountBadge" class="tab-count-badge amber" style="display:none;">0</span></button>
                     <button class="sub-tab" id="subtab-payouts" onclick="switchWithdrawSubTab('payouts')">2. Payout Requests <span id="payoutCountBadge" class="tab-count-badge" style="display:none;">0</span></button>
+                    <button class="sub-tab" id="subtab-rewards" onclick="switchWithdrawSubTab('rewards')">3. Partner Rewards <i class="fas fa-gift" style="color:#d97706;"></i></button>
                 </div>
 
                 <div class="toolbar">
@@ -2133,6 +2152,51 @@ table.responsive-table td small{line-height:1.45}
                         <thead id="withdrawTableHead"></thead>
                         <tbody id="withdrawTableBody"></tbody>
                     </table>
+                </div>
+                <div id="subpanel-rewards" style="display:none;">
+                    <div class="pr-adm-card">
+                        <div class="pr-adm-head">
+                            <h3><i class="fas fa-gift" style="color:#d97706;"></i> Partner Milestone Rewards Settings (<code>settings/partner_rewards</code>)</h3>
+                            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                                <label style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:800; color:#065f46; background:#ecfdf5; border:1px solid #86efac; padding:6px 11px; border-radius:9px; cursor:pointer;">
+                                    <input type="checkbox" id="prMasterEnabled" checked style="width:16px; height:16px; accent-color:#059669;"> Program ON
+                                </label>
+                                <button type="button" class="btn-act btn-outline" style="margin:0;" onclick="addPartnerRewardRuleRow()"><i class="fas fa-plus"></i> Add Level</button>
+                                <button type="button" id="btnSavePrSettings" class="btn-act btn-green" style="margin:0;" onclick="savePartnerRewardsSettings()"><i class="fas fa-save"></i> Save Settings</button>
+                            </div>
+                        </div>
+                        <p style="font-size:12px; color:#475569; margin:0 0 10px; line-height:1.5;">
+                            Set milestones (Banner Gift, 10, 25, 50, 100 Paid &amp; Completed referrals). Enter existing Sheet <b>Service ID</b> (e.g. <code>HP123</code>, <code>HP934</code>, <code>HP378</code>) for packages, or choose Free VIP Plan. Home vs Center collection is decided per partner during Banner Verification.
+                        </p>
+                        <div style="display:grid; grid-template-columns:95px 1.3fr 130px 75px 85px 135px 120px 85px 40px; gap:7px; padding:0 8px 6px; font-size:10.5px; font-weight:800; color:#64748b; text-transform:uppercase;" class="pr-hdr-row">
+                            <span>ID</span><span>Reward Title</span><span>Unlock By</span><span>Target</span><span>Min ₹</span><span>Reward Kind</span><span>Service ID</span><span>Status</span><span></span>
+                        </div>
+                        <div id="prRulesEditorBody"></div>
+                    </div>
+
+                    <div class="pr-adm-card">
+                        <div class="pr-adm-head">
+                            <h3><i class="fas fa-store" style="color:#0759b8;"></i> Approved Partners — Banner, Collection Mode &amp; Claims</h3>
+                            <button type="button" class="btn-act btn-blue" style="margin:0;" onclick="loadAdminPartnerRewardsSummary()"><i class="fas fa-sync-alt"></i> Refresh Partners</button>
+                        </div>
+                        <div class="table-card" style="box-shadow:none; margin:0;">
+                            <table class="responsive-table">
+                                <thead>
+                                    <tr>
+                                        <th>Partner &amp; ID</th>
+                                        <th>Banner Status</th>
+                                        <th>Gift Collection Rule</th>
+                                        <th>Paid Referrals</th>
+                                        <th>Claimed Rewards</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="prPartnersSummaryBody">
+                                    <tr><td colspan="6" style="text-align:center; padding:18px; color:#64748b;">Click "Refresh Partners" or open this tab to load partner progress.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             </section>
 
@@ -3236,7 +3300,7 @@ table.responsive-table td small{line-height:1.45}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="custom-alert.js"></script>
     <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
-    <script src="admin.js?v=b1reg2"></script>
+    <script src="admin.js?v=b2pr1"></script>
     <script src="admin-whatsapp.js?v=8"></script>
 
     <!-- WALK-IN DOB/DIRECT AGE (YRS/MOS/DAYS) & PUSH BANNER PREVIEW HELPERS -->
@@ -3748,6 +3812,38 @@ table.responsive-table td small{line-height:1.45}
             </div>
         </div>
     </div>
+
+
+<!-- MODAL: ADMIN PARTNER BANNER VERIFICATION & HOME/CENTER RULE -->
+<div class="modal-backdrop" id="bannerVerifyModal" style="z-index:10085;">
+    <div class="modal-box" style="max-width:470px;">
+        <button class="modal-close" type="button" onclick="closeBannerVerifyModal()">&times;</button>
+        <h3 style="margin-top:0; color:#0f766e; font-size:17px;"><i class="fas fa-award"></i> Banner Verification &amp; Gift Collection Rule</h3>
+        <div id="bvPartnerMeta" style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; padding:10px 12px; font-size:12.5px; color:#0f172a; margin-bottom:12px;"></div>
+        <input type="hidden" id="bvTargetUid" value="">
+
+        <label class="form-label">1. Banner / QR Standee Verification Status *</label>
+        <select id="bvStatusSelect" class="full-input" style="margin-bottom:10px;">
+            <option value="verified">✅ Verified — Unlock Starter Gift</option>
+            <option value="pending">⏳ Pending Verification (Keep Locked)</option>
+            <option value="rejected">❌ Rejected / Not Installed</option>
+        </select>
+
+        <label class="form-label">2. Free Gift Package Collection Rule (Admin Decision) *</label>
+        <select id="bvCollectionModeSelect" class="full-input" style="margin-bottom:10px;">
+            <option value="home_approved">🏠 Home Collection Approved (Partner is nearby)</option>
+            <option value="center_only">🏥 Center Visit Only (Partner is far — must visit center)</option>
+        </select>
+
+        <label class="form-label">3. Note / Reason shown to Partner (Optional)</label>
+        <textarea id="bvAdminNoteInput" rows="2" class="full-input" placeholder="e.g. Location Bahadurgarh ke paas hai, Free Home Collection approved / Door hone ke karan Center aana hoga."></textarea>
+
+        <div style="display:flex; gap:8px; margin-top:14px;">
+            <button type="button" class="btn-act btn-outline" style="flex:1; margin:0;" onclick="closeBannerVerifyModal()">Cancel</button>
+            <button type="button" id="btnSaveBannerVerify" class="btn-act btn-green" style="flex:2; margin:0;" onclick="submitPartnerBannerVerification()"><i class="fas fa-check-circle"></i> Save &amp; Notify Partner</button>
+        </div>
+    </div>
+</div>
 
 </body>
 </html>

@@ -5466,13 +5466,18 @@ function renderWithdrawalsTable() {
                 <td data-label="UPI & Documents">UPI: <strong>${escapeHtml(req.upi_id || req.upiId || "-")}</strong><br><small>${req.user_image ? `<a href="${escapeHtml(req.user_image)}" target="_blank">Photo</a> | ` : ""}${req.prof_doc ? `<a href="${escapeHtml(req.prof_doc)}" target="_blank">Doc</a> | ` : ""}${req.qr_code ? `<a href="${escapeHtml(req.qr_code)}" target="_blank">QR</a>` : ""}</small></td>
                 <td data-label="Status">
                     <span class="badge ${isApproved ? "b-completed" : "b-pending"}">${escapeHtml(st)}</span>
+                    ${isApproved ? (
+                        req.banner_verified === true
+                            ? `<br><span class="pr-banner-pill pr-b-ok">Banner Verified</span> <span class="pr-banner-pill ${req.gift_collection_mode === "home_approved" ? "pr-m-home" : "pr-m-center"}">${req.gift_collection_mode === "home_approved" ? "Home OK" : "Center Only"}</span>`
+                            : `<br><span class="pr-banner-pill pr-b-pend">Banner Pending</span>`
+                    ) : ""}
                     ${String(req.pending_edit?.status || "").toLowerCase() === "pending" ? `<div style="margin-top:5px; padding:5px 7px; background:#fef3c7; border:1px solid #fde68a; border-radius:7px; font-size:11px; color:#92400e;"><b>Edit Req:</b> UPI <code>${escapeHtml(req.pending_edit.upi_id || "-")}</code>${req.pending_edit.full_name ? " • " + escapeHtml(req.pending_edit.full_name) : ""}${req.pending_edit.qr_code ? ` • <a href="${escapeHtml(req.pending_edit.qr_code)}" target="_blank">New QR</a>` : ""}</div>` : ""}
                 </td>
                 <td data-label="Action">
                     <div class="actions-wrap">
                         ${!isApproved ? `<button class="btn-act btn-blue" onclick="approveKycProfile('${escapeHtml(req.docId)}', '${escapeHtml(req.uid || "")}')">Approve KYC</button>` : ""}
                         ${String(req.pending_edit?.status || "").toLowerCase() === "pending" ? `<button class="btn-act btn-green" onclick="reviewProfileEditRequest('${escapeHtml(req.uid || req.docId)}', 'approve')">Approve Edit</button><button class="btn-act btn-red" onclick="reviewProfileEditRequest('${escapeHtml(req.uid || req.docId)}', 'reject')">Reject Edit</button>` : ""}
-                        ${isApproved ? `<button class="btn-act btn-blue" onclick="adminDirectEditUpi('${escapeHtml(req.uid || req.docId)}', '${escapeHtml(req.upi_id || "")}')">Edit UPI</button><button class="btn-act btn-red" onclick="adminAllowReKyc('${escapeHtml(req.uid || req.docId)}')">Allow Re-KYC</button>` : ""}
+                        ${isApproved ? `<button class="btn-act btn-green" onclick="openBannerVerifyModal('${escapeHtml(req.uid || req.docId)}', '${escapeHtml(req.full_name || req.fullName || "Partner")}', '${escapeHtml(req.user_id || req.userId || "")}', '${escapeHtml(req.banner_status || (req.banner_verified ? "verified" : "pending"))}', '${escapeHtml(req.gift_collection_mode || "center_only")}', '${escapeHtml(String(req.banner_admin_note || "").replace(/'/g, ""))}')">${req.banner_verified ? "Edit Banner" : "Verify Banner"}</button><button class="btn-act btn-blue" onclick="adminDirectEditUpi('${escapeHtml(req.uid || req.docId)}', '${escapeHtml(req.upi_id || "")}')">Edit UPI</button><button class="btn-act btn-red" onclick="adminAllowReKyc('${escapeHtml(req.uid || req.docId)}')">Allow Re-KYC</button>` : ""}
                     </div>
                 </td>
             </tr>`;
@@ -11723,4 +11728,233 @@ window.renderLabRegisterTable = function () {
             <td><span class="lr-pill ${stInfo.cls}">${stInfo.label}</span></td>
         </tr>`;
     }).join("");
+};
+
+
+// =======================================================
+// BATCH 2: PARTNER MILESTONE REWARDS & BANNER VERIFICATION (SUPER ADMIN)
+// =======================================================
+const BHV_DEFAULT_PR_RULES = [
+    { reward_id: "PRW-00", title: "Banner Partner Starter Gift", unlock_type: "banner_verified", target_count: 0, min_order_amount: 0, reward_kind: "service_package", linked_service_id: "HP123", status: "active" },
+    { reward_id: "PRW-10", title: "Level 1 Milestone Reward", unlock_type: "referral_count", target_count: 10, min_order_amount: 200, reward_kind: "service_package", linked_service_id: "HP934", status: "active" },
+    { reward_id: "PRW-25", title: "Level 2 Milestone Reward", unlock_type: "referral_count", target_count: 25, min_order_amount: 200, reward_kind: "service_package", linked_service_id: "HP378", status: "active" },
+    { reward_id: "PRW-50", title: "Free 6-Month VIP Plan (1 Member)", unlock_type: "referral_count", target_count: 50, min_order_amount: 200, reward_kind: "vip_plan_1m", linked_service_id: "", status: "active" },
+    { reward_id: "PRW-100", title: "Free 6-Month Family VIP (2 Members)", unlock_type: "referral_count", target_count: 100, min_order_amount: 200, reward_kind: "vip_plan_2m", linked_service_id: "", status: "active" }
+];
+let bhvPrSettingsLoaded = false;
+
+(function wrapWithdrawSubTabForRewards() {
+    const origFn = window.switchWithdrawSubTab || (typeof switchWithdrawSubTab === "function" ? switchWithdrawSubTab : null);
+    window.switchWithdrawSubTab = function (sub) {
+        const panel = document.getElementById("panel-withdrawals");
+        const rewPanel = document.getElementById("subpanel-rewards");
+        const rewBtn = document.getElementById("subtab-rewards");
+        const kycBtn = document.getElementById("subtab-kyc");
+        const payBtn = document.getElementById("subtab-payouts");
+        const tblCard = panel ? panel.querySelector(":scope > .table-card") : null;
+        const tbar = panel ? panel.querySelector(":scope > .toolbar") : null;
+
+        if (sub === "rewards") {
+            if (kycBtn) kycBtn.classList.remove("active");
+            if (payBtn) payBtn.classList.remove("active");
+            if (rewBtn) rewBtn.classList.add("active");
+            if (tblCard) tblCard.style.display = "none";
+            if (tbar) tbar.style.display = "none";
+            if (rewPanel) rewPanel.style.display = "block";
+            loadPartnerRewardsSettingsUI();
+            loadAdminPartnerRewardsSummary();
+            return;
+        }
+        if (rewBtn) rewBtn.classList.remove("active");
+        if (rewPanel) rewPanel.style.display = "none";
+        if (tblCard) tblCard.style.display = "block";
+        if (tbar) tbar.style.display = "flex";
+        if (typeof origFn === "function") origFn(sub);
+    };
+})();
+
+function bhvBuildPrRuleRowHtml(r) {
+    const rid = escapeHtml(r.reward_id || "");
+    const title = escapeHtml(r.title || "");
+    const ut = String(r.unlock_type || "referral_count") === "banner_verified" ? "banner_verified" : "referral_count";
+    const tgt = Number(r.target_count || 0);
+    const minO = Number(r.min_order_amount || 0);
+    const rk = String(r.reward_kind || "service_package");
+    const sid = escapeHtml(r.linked_service_id || "");
+    const st = String(r.status || "active") === "inactive" ? "inactive" : "active";
+    const svcMatch = sid && Array.isArray(allCatalogServices)
+        ? allCatalogServices.find(s => String(s.service_id || "").toUpperCase() === sid.toUpperCase())
+        : null;
+    const svcHint = svcMatch ? `<div style="font-size:10px;color:#059669;font-weight:700;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(svcMatch.service_name)}">${escapeHtml(svcMatch.service_name)}</div>` : "";
+    return `<div class="pr-rule-row">
+        <div><span class="pr-rule-lbl">ID</span><input type="text" class="pr-f-id" value="${rid}" placeholder="PRW-10" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9_-]/g,'')"></div>
+        <div><span class="pr-rule-lbl">Title</span><input type="text" class="pr-f-title" value="${title}" placeholder="Reward Title"></div>
+        <div><span class="pr-rule-lbl">Unlock By</span><select class="pr-f-ut"><option value="banner_verified" ${ut==="banner_verified"?"selected":""}>Banner Verified</option><option value="referral_count" ${ut==="referral_count"?"selected":""}>Paid Referrals</option></select></div>
+        <div><span class="pr-rule-lbl">Target</span><input type="number" class="pr-f-tgt" min="0" value="${tgt}"></div>
+        <div><span class="pr-rule-lbl">Min Order ₹</span><input type="number" class="pr-f-min" min="0" value="${minO}"></div>
+        <div><span class="pr-rule-lbl">Reward Kind</span><select class="pr-f-kind"><option value="service_package" ${rk==="service_package"?"selected":""}>Lab Package</option><option value="vip_plan_1m" ${rk==="vip_plan_1m"?"selected":""}>Free VIP (1M)</option><option value="vip_plan_2m" ${rk==="vip_plan_2m"?"selected":""}>Free VIP (2M)</option></select></div>
+        <div><span class="pr-rule-lbl">Service ID</span><input type="text" class="pr-f-sid" value="${sid}" placeholder="HP123" oninput="this.value=this.value.toUpperCase().trim()">${svcHint}</div>
+        <div><span class="pr-rule-lbl">Status</span><select class="pr-f-st"><option value="active" ${st==="active"?"selected":""}>Active</option><option value="inactive" ${st==="inactive"?"selected":""}>Inactive</option></select></div>
+        <div><button type="button" class="btn-act btn-red" style="padding:6px 8px;margin:0;min-height:34px;" onclick="this.closest('.pr-rule-row').remove()" title="Remove"><i class="fas fa-trash"></i></button></div>
+    </div>`;
+}
+
+window.addPartnerRewardRuleRow = function () {
+    const body = document.getElementById("prRulesEditorBody");
+    if (!body) return;
+    body.insertAdjacentHTML("beforeend", bhvBuildPrRuleRowHtml({
+        reward_id: "PRW-" + Math.floor(10 + Math.random() * 89),
+        title: "New Milestone Reward",
+        unlock_type: "referral_count",
+        target_count: 15,
+        min_order_amount: 200,
+        reward_kind: "service_package",
+        linked_service_id: "",
+        status: "active"
+    }));
+};
+
+window.loadPartnerRewardsSettingsUI = async function () {
+    if (currentStaff.role !== "super_admin") return;
+    const body = document.getElementById("prRulesEditorBody");
+    const masterEl = document.getElementById("prMasterEnabled");
+    if (!body) return;
+    try {
+        const snap = await db.collection("settings").doc("partner_rewards").get();
+        let enabled = true;
+        let rules = BHV_DEFAULT_PR_RULES;
+        if (snap.exists) {
+            const d = snap.data() || {};
+            enabled = d.enabled !== false;
+            if (Array.isArray(d.rules) && d.rules.length > 0) rules = d.rules;
+        }
+        if (masterEl) masterEl.checked = enabled;
+        body.innerHTML = rules.map(bhvBuildPrRuleRowHtml).join("");
+        bhvPrSettingsLoaded = true;
+    } catch (err) {
+        body.innerHTML = `<div style="color:#dc2626;font-size:12.5px;">Failed to load settings: ${escapeHtml(err.message)}</div>`;
+    }
+};
+
+window.savePartnerRewardsSettings = async function () {
+    if (currentStaff.role !== "super_admin") return;
+    const btn = document.getElementById("btnSavePrSettings");
+    const enabled = Boolean(document.getElementById("prMasterEnabled")?.checked);
+    const rows = Array.from(document.querySelectorAll("#prRulesEditorBody .pr-rule-row"));
+    const rules = [];
+    const seen = new Set();
+    for (const row of rows) {
+        const rid = String(row.querySelector(".pr-f-id")?.value || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+        const title = String(row.querySelector(".pr-f-title")?.value || "").trim();
+        const ut = String(row.querySelector(".pr-f-ut")?.value || "referral_count");
+        const rawTgt = Math.max(0, Math.round(Number(row.querySelector(".pr-f-tgt")?.value || 0)));
+        const minO = Math.max(0, Math.round(Number(row.querySelector(".pr-f-min")?.value || 0)));
+        const rk = String(row.querySelector(".pr-f-kind")?.value || "service_package");
+        const sid = rk === "service_package" ? String(row.querySelector(".pr-f-sid")?.value || "").trim().toUpperCase() : "";
+        const st = String(row.querySelector(".pr-f-st")?.value || "active");
+        if (!rid || !title) return showMsg("Each rule must have a Reward ID and Title.", "Invalid Rule");
+        if (seen.has(rid)) return showMsg(`Duplicate Reward ID: ${rid}`, "Duplicate ID");
+        if (ut === "referral_count" && rawTgt < 1) return showMsg(`${rid}: Paid Referrals target must be at least 1.`, "Invalid Target");
+        if (rk === "service_package" && !sid) return showMsg(`${rid}: Enter a valid Service ID (e.g. HP123) for Lab Package reward.`, "Missing Service ID");
+        seen.add(rid);
+        rules.push({
+            reward_id: rid, title, unlock_type: ut,
+            target_count: ut === "banner_verified" ? 0 : rawTgt,
+            min_order_amount: minO, reward_kind: rk, linked_service_id: sid, status: st
+        });
+    }
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...'; }
+    try {
+        await db.collection("settings").doc("partner_rewards").set({
+            enabled,
+            rules,
+            updated_by: currentStaff.name || currentStaff.email || "Super Admin",
+            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        showAdminToast("Partner Milestone Rewards settings saved!", "success");
+        loadPartnerRewardsSettingsUI();
+    } catch (err) {
+        showMsg("Could not save settings: " + err.message, "Error");
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-save"></i> Save Settings'; }
+    }
+};
+
+window.loadAdminPartnerRewardsSummary = async function () {
+    const tbody = document.getElementById("prPartnersSummaryBody");
+    if (!tbody || currentStaff.role !== "super_admin") return;
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:18px; color:#64748b;"><i class="fas fa-spinner fa-spin"></i> Loading partner progress...</td></tr>`;
+    try {
+        const res = await bhavyaCallWalletOps({ action: "admin_get_partner_rewards_summary" });
+        const list = Array.isArray(res.partners) ? res.partners : [];
+        if (list.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:18px; color:#64748b;">No KYC-approved partners found yet.</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = list.map(p => {
+            const bPill = p.banner_verified
+                ? `<span class="pr-banner-pill pr-b-ok">Verified</span>`
+                : (p.banner_status === "rejected" ? `<span class="pr-banner-pill pr-b-rej">Rejected</span>` : `<span class="pr-banner-pill pr-b-pend">Pending</span>`);
+            const mPill = p.gift_collection_mode === "home_approved"
+                ? `<span class="pr-banner-pill pr-m-home">Home Approved</span>`
+                : `<span class="pr-banner-pill pr-m-center">Center Only</span>`;
+            const noteHtml = p.banner_admin_note ? `<div style="font-size:11px;color:#475569;margin-top:3px;">${escapeHtml(p.banner_admin_note)}</div>` : "";
+            const claimsHtml = p.claimed_ids.length > 0
+                ? p.claimed_ids.map(cid => `<span class="badge b-completed" style="margin:1px;">${escapeHtml(cid)}</span>`).join(" ")
+                : `<span style="color:#64748b;font-size:12px;">None</span>`;
+            const safeNote = escapeHtml(String(p.banner_admin_note || "").replace(/'/g, ""));
+            return `<tr>
+                <td data-label="Partner"><strong>${escapeHtml(p.full_name)}</strong><br><small style="color:#64748b;">${escapeHtml(p.user_id || p.uid.slice(0, 8))}${p.profession ? " • " + escapeHtml(p.profession) : ""}</small></td>
+                <td data-label="Banner">${bPill}</td>
+                <td data-label="Gift Collection">${mPill}${noteHtml}</td>
+                <td data-label="Paid Referrals"><strong style="font-size:14px;color:#0f766e;">${Number(p.qualified_paid_referrals || 0)}</strong> <small style="color:#64748b;">/ ${Number(p.total_joined || 0)} joined</small></td>
+                <td data-label="Claimed">${claimsHtml}</td>
+                <td data-label="Action"><button type="button" class="btn-act btn-green" onclick="openBannerVerifyModal('${escapeHtml(p.uid)}','${escapeHtml(p.full_name)}','${escapeHtml(p.user_id || "")}','${escapeHtml(p.banner_status)}','${escapeHtml(p.gift_collection_mode)}','${safeNote}')"><i class="fas fa-award"></i> ${p.banner_verified ? "Edit" : "Verify Banner"}</button></td>
+            </tr>`;
+        }).join("");
+    } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:18px; color:#dc2626;">${escapeHtml(err.message)}</td></tr>`;
+    }
+};
+
+window.openBannerVerifyModal = function (uid, name, userId, bannerStatus, collectionMode, note) {
+    if (currentStaff.role !== "super_admin") return;
+    document.getElementById("bvTargetUid").value = uid || "";
+    document.getElementById("bvPartnerMeta").innerHTML = `<strong>Partner:</strong> ${escapeHtml(name || "Partner")} ${userId ? `(${escapeHtml(userId)})` : ""}`;
+    document.getElementById("bvStatusSelect").value = ["verified", "pending", "rejected"].includes(bannerStatus) ? bannerStatus : "verified";
+    document.getElementById("bvCollectionModeSelect").value = collectionMode === "home_approved" ? "home_approved" : "center_only";
+    document.getElementById("bvAdminNoteInput").value = note || "";
+    const m = document.getElementById("bannerVerifyModal");
+    if (m) m.classList.add("active");
+};
+
+window.closeBannerVerifyModal = function () {
+    const m = document.getElementById("bannerVerifyModal");
+    if (m) m.classList.remove("active");
+};
+
+window.submitPartnerBannerVerification = async function () {
+    const targetUid = String(document.getElementById("bvTargetUid")?.value || "").trim();
+    const bannerStatus = String(document.getElementById("bvStatusSelect")?.value || "verified");
+    const giftCollectionMode = String(document.getElementById("bvCollectionModeSelect")?.value || "center_only");
+    const adminNote = String(document.getElementById("bvAdminNoteInput")?.value || "").trim();
+    const btn = document.getElementById("btnSaveBannerVerify");
+    if (!targetUid) return;
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...'; }
+    try {
+        await bhavyaCallWalletOps({
+            action: "admin_set_partner_banner",
+            targetUid,
+            bannerStatus,
+            giftCollectionMode,
+            adminNote
+        });
+        closeBannerVerifyModal();
+        showAdminToast("Banner status & Gift collection rule saved!", "success");
+        loadAdminPartnerRewardsSummary();
+    } catch (err) {
+        showMsg("Could not save banner status: " + err.message, "Error");
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-check-circle"></i> Save & Notify Partner'; }
+    }
 };
