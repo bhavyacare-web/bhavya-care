@@ -2793,7 +2793,14 @@ function v8mBill(row) {
     const paid = ["PAID","COMPLETE","COMPLETED","VERIFIED"].includes(status);
     const method = String(row.cashfree_method || row.payment_method || "").trim();
     const label = ["UPI","Cash","Card","Net Banking","Wallet"].includes(method) ? method : "";
-    if (!Number.isFinite(total) || total < 0 || row.refund_status || row.refund_id || row.refund_amount || Object.prototype.hasOwnProperty.call(row,"payment_lock") ||
+    if (row.refund_status) {
+        const rs = String(row.refund_status).trim().toUpperCase();
+        if (rs === "SUCCESS") return "REFUNDED";
+        if (["PENDING", "ONHOLD", "INITIATING", "PENDING_CHECK"].includes(rs)) return "REFUND PENDING";
+        if (rs === "FAILED" || rs === "CANCELLED") return "REFUND " + rs;
+        return "REFUND REVIEW";
+    }
+    if (!Number.isFinite(total) || total < 0 || row.refund_id || row.refund_amount || Object.prototype.hasOwnProperty.call(row,"payment_lock") ||
         (gateway && (!paid || !row.cf_payment_id || !row.cf_order_id ||
         row.payment_gateway !== "Cashfree" || row.cashfree_paid_inr !== total))) return "REVIEW";
     if (paid) return "PAID" + (label ? " · " + label : "");
@@ -2803,11 +2810,17 @@ function v8mBill(row) {
 function v8mBalance(bill, total, locked=false) {
     const paid = bill.startsWith("PAID");
     const due = bill === "DUE";
-    const color = paid ? "#04634d" : "#8a4808";
+    const isRefundDone = bill === "REFUNDED";
+    const isRefundWait = bill === "REFUND PENDING";
+    const isRefundIssue = bill === "REFUND FAILED" || bill === "REFUND CANCELLED" || bill === "REFUND REVIEW";
+    const color = paid ? "#04634d" : (isRefundDone ? "#0f172a" : (isRefundIssue ? "#991b1b" : "#8a4808"));
     const amount = Number(total).toLocaleString("en-IN",{maximumFractionDigits:2});
     const detail = locked ? "Payment verification in progress" : paid ? "✓ Paid ₹" + amount + bill.slice(4) : due ? "Payment pending (Due)" :
+        isRefundDone ? ("↩ Refund completed · ₹" + amount) :
+        isRefundWait ? ("⏳ Refund in progress (not yet credited) · ₹" + amount) :
+        isRefundIssue ? ("⚠ Refund needs centre review — call 89501 12467") :
         bill === "CANCELLED" ? "Booking cancelled" : "Check payment with centre";
-    const right = paid ? "Balance ₹0" : due ? "Balance ₹" + amount : "Do not pay";
+    const right = paid ? "Balance ₹0" : due ? "Balance ₹" + amount : (isRefundDone ? "REFUNDED" : (isRefundWait ? "REFUND PENDING" : (isRefundIssue ? "CALL CENTRE" : "Do not pay")));
     return `<div style="display:flex;gap:6px 12px;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:8px 10px;margin-top:7px;border-radius:8px;font-size:12px;line-height:1.5;font-weight:700;background:${paid ? '#e7f7f1' : '#fff5e2'};color:${color}"><span>${detail}</span><strong>${right}</strong></div>`;
 }
 
