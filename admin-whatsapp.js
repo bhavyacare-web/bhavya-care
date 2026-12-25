@@ -456,7 +456,10 @@ function templatePreview(name,params){
     list.replaceChildren();
     if(!shown.length)list.append(make('p',items.length?'No matching conversations.':'No conversations yet.'));
     for(const c of shown){
-      const b=button((c.name||'WhatsApp contact')+' · +'+c.phone+(c.optedOut?' · Opted out':''));
+      const tierLbl=c.patientTier==='vip'?' [VIP]':c.patientTier==='pending'?' [VIP Pending]':c.patientTier==='expired'?' [VIP Expired]':c.patientTier==='basic'?' [Basic]':c.patientTier==='new'?' [New]':'';
+      const ordLbl=c.patientKind==='old'&&c.totalOrders>0?' ['+c.totalOrders+' Orders]':'';
+      const staffLbl=(c.needsStaff||c.tag==='needs_staff')?' [NEEDS STAFF]':'';
+      const b=button((c.name||'WhatsApp contact')+' · +'+c.phone+tierLbl+ordLbl+staffLbl+(c.optedOut?' · Opted out':''));
       b.dataset.unread=String(c.unreadCount>0);
       if(c.unreadCount>0)b.append(make('span',c.unreadCount+' unread message'+(c.unreadCount===1?'':'s'),'wa-new'));
       else if(mode==='unread'&&c.phone===selected)b.append(make('span','Open chat · read','wa-new'));

@@ -257,13 +257,30 @@ window.waRenderList = function () {
         box.innerHTML = `<div class="wa-empty-list">${msg}</div>`;
         return;
     }
+    list = [...list].sort((a, b) => ((b.needsStaff || b.tag === 'needs_staff') ? 1 : 0) - ((a.needsStaff || a.tag === 'needs_staff') ? 1 : 0) || ((b.lastActivityAt || 0) - (a.lastActivityAt || 0)));
     box.innerHTML = list.map(c => {
-        const name = c.name || ('+' + c.phone);
+        const name = c.name || c.patientName || ('+' + c.phone);
         const init = name.replace(/[^A-Za-z0-9]/g, '').slice(0, 1).toUpperCase() || 'P';
         const isSel = c.phone === state.selectedPhone;
         const winTxt = c.optedOut ? 'Opted Out' : (isWindowOpen(c) ? '24h Active' : 'Template Only');
         const tagHtml = typeof waTagBadgeHtml === 'function' ? waTagBadgeHtml(c.tag) : '';
-        return `<button type="button" class="wa-chat-item ${isSel ? 'active' : ''} ${c.unreadCount > 0 ? 'unread' : ''}" onclick="waSelectChat('${esc(c.phone)}')">
+        const cachedCrm = state.crmCache ? state.crmCache.get(c.phone)?.data : null;
+        const tier = c.patientTier || (cachedCrm?.vip?.tier || '');
+        const orders = Number.isFinite(Number(c.totalOrders)) ? Number(c.totalOrders) : (cachedCrm ? Number(cachedCrm.totalOrders || 0) : null);
+        const kind = c.patientKind || (orders !== null ? (orders > 0 ? 'old' : 'new') : '');
+        const needStaff = c.needsStaff === true || c.tag === 'needs_staff';
+        const botPaused = c.botPausedUntil && c.botPausedUntil > Date.now();
+        let metaPills = '';
+        if (needStaff) metaPills += '<span class="wa-ls-pill wa-ls-staff">Needs Staff</span>';
+        if (tier === 'vip') metaPills += '<span class="wa-ls-pill wa-ls-vip">VIP</span>';
+        else if (tier === 'pending') metaPills += '<span class="wa-ls-pill wa-ls-pending">VIP Pending</span>';
+        else if (tier === 'expired') metaPills += '<span class="wa-ls-pill wa-ls-expired">VIP Expired</span>';
+        else if (tier === 'basic') metaPills += '<span class="wa-ls-pill wa-ls-basic">Basic</span>';
+        else if (tier === 'new') metaPills += '<span class="wa-ls-pill wa-ls-new">New</span>';
+        if (kind === 'old' && orders > 0) metaPills += `<span class="wa-ls-pill wa-ls-old">Old (${orders})</span>`;
+        else if (kind === 'new' && tier !== 'new') metaPills += '<span class="wa-ls-pill wa-ls-new">New</span>';
+        if (botPaused && !needStaff) metaPills += '<span class="wa-ls-pill wa-ls-paused">Bot Paused</span>';
+        return `<button type="button" class="wa-chat-item ${isSel ? 'active' : ''} ${c.unreadCount > 0 ? 'unread' : ''} ${needStaff ? 'needs-staff' : ''}" onclick="waSelectChat('${esc(c.phone)}')">
             <div class="wa-avatar">${esc(init)}</div>
             <div class="wa-ci-mid">
                 <div class="wa-ci-top">
@@ -274,6 +291,7 @@ window.waRenderList = function () {
                     <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">+${esc(c.phone)} &bull; ${winTxt}</span>
                     <span class="wa-ci-tags">${tagHtml}${c.unreadCount > 0 ? `<span class="wa-ci-badge">${c.unreadCount}</span>` : ''}</span>
                 </div>
+                ${metaPills ? `<div class="wa-list-status-row">${metaPills}</div>` : ''}
             </div>
         </button>`;
     }).join('');
@@ -405,6 +423,14 @@ window.waSendTextReply = async function () {
     setStatus('Sending reply...');
     try {
         await waApi('whatsappReply', { method: 'POST', body: { phone: state.selectedPhone, text, requestId: makeReqId() } });
+        const sentConv = state.conversations.find(c => c.phone === state.selectedPhone);
+        if (sentConv) {
+            sentConv.needsStaff = false;
+            sentConv.botPausedUntil = Date.now() + 4 * 60 * 60 * 1000;
+            if (sentConv.tag === 'needs_staff') sentConv.tag = '';
+            waRenderList();
+            waPaintCrmBadges(sentConv.phone, state.crmCache?.get(sentConv.phone)?.data || null, false);
+        }
         inp.value = '';
         waAutoResizeDraft(inp);
         setStatus('');
@@ -763,6 +789,8 @@ function waHandleDeepLinkPhone() {
 // PHASE 3: SHARED CHAT STATUS TAGS + MINI-CRM INFO STRIP
 // =======================================================
 const WA_TAG_DEFS = Object.freeze([
+    { id: 'needs_staff', label: 'Needs Staff' },
+    { id: 'rate_checked', label: 'Rate Checked' },
     { id: 'new_lead', label: 'New Lead' },
     { id: 'prescription', label: 'Prescription' },
     { id: 'booked', label: 'Booked' },
@@ -830,6 +858,7 @@ window.waSetChatTag = async function (nextTag) {
     const prevBy = conv.tagBy || '';
     conv.tag = targetTag;
     conv.tagBy = targetTag ? (state.user?.email || '') : '';
+    if (targetTag !== 'needs_staff') conv.needsStaff = false;
     waRenderList();
     waRenderCrmTagRow(phone);
     try {
@@ -880,17 +909,21 @@ function waTsToMs(v) {
 
 function waExtractVipInfo(p) {
     if (!p) return { tier: 'new', label: 'New / Unregistered', expiry: '' };
-    const plan = String(p.plan || '').trim().toLowerCase();
+    const plan = String(p.current_plan_status || p.plan || '').trim().toLowerCase();
     const pStatus = String(p.current_plan_status || p.status || '').trim().toLowerCase();
-    const rawExp = p.vip_expiry || p.plan_expiry || p.vip_valid_till || p.vip_end_date || '';
-    const isExpired = pStatus.includes('expir') || pStatus === 'inactive';
+    const vd = (p.vip_details && typeof p.vip_details === 'object') ? p.vip_details : {};
+    const rawExp = vd.end_date || vd.vip_end_date || p.vip_expiry || p.plan_expiry || p.vip_valid_till || p.vip_end_date || '';
+    const isExpired = pStatus.includes('expir') || String(vd.vip_status || '').toLowerCase() === 'expired' || pStatus === 'inactive';
+    if (plan === 'pending' || pStatus === 'pending') {
+        return { tier: 'pending', label: 'VIP Pending', expiry: '' };
+    }
     const isVip = (plan.includes('vip') || pStatus === 'vip' || pStatus.includes('vip_active')) && !isExpired;
     if (isVip) {
         const expTxt = rawExp ? ` (till ${String(rawExp).slice(0, 10)})` : '';
         return { tier: 'vip', label: 'VIP Member' + expTxt, expiry: String(rawExp || '') };
     }
-    if (plan.includes('vip') && isExpired) {
-        return { tier: 'basic', label: 'Basic (VIP Expired)', expiry: '' };
+    if ((plan.includes('vip') || vd.end_date) && isExpired) {
+        return { tier: 'expired', label: 'Basic (VIP Expired)', expiry: String(rawExp || '') };
     }
     return { tier: 'basic', label: 'Basic Member', expiry: '' };
 }
@@ -964,7 +997,10 @@ function waPaintCrmBadges(phone, data, loading = false) {
     if (!badgesEl || !actsEl) return;
     const l10 = waGetLocal10(phone);
 
+    const curConv = state.conversations.find(c => c.phone === phone);
+    const showResume = !!(curConv && (curConv.needsStaff || curConv.tag === 'needs_staff' || (curConv.botPausedUntil && curConv.botPausedUntil > Date.now())));
     actsEl.innerHTML =
+        (showResume ? `<button type="button" class="wa-crm-act wa-resume-bot-btn" onclick="waResumeBot('${esc(phone)}')" title="Resume WhatsApp Chatbot"><i class="fas fa-robot"></i> <span>Resume Bot</span></button>` : '') +
         `<button type="button" class="wa-crm-act" onclick="waRenderCrmBar('${esc(phone)}', true)" title="Refresh patient info"><i class="fas fa-sync-alt"></i></button>` +
         `<button type="button" class="wa-crm-act" onclick="waCopyPhoneNumber('${esc(l10)}')" title="Copy 10-digit number"><i class="far fa-copy"></i> <span>Copy</span></button>` +
         `<a class="wa-crm-act wa-crm-act-primary" href="admin.html?wa_action=walkin&phone=${encodeURIComponent(l10)}" target="_blank" rel="noopener"><i class="fas fa-plus-circle"></i> <span>Book / Walk-in</span></a>` +
@@ -978,7 +1014,7 @@ function waPaintCrmBadges(phone, data, loading = false) {
         badgesEl.innerHTML = `<span class="wa-crm-chip chip-muted">CRM info unavailable for this role</span>`;
         return;
     }
-    const vipCls = data.vip.tier === 'vip' ? 'chip-vip' : (data.vip.tier === 'basic' ? 'chip-basic' : 'chip-new');
+    const vipCls = data.vip.tier === 'vip' ? 'chip-vip' : (data.vip.tier === 'pending' ? 'chip-vip' : (data.vip.tier === 'basic' ? 'chip-basic' : 'chip-new'));
     const vipIcon = data.vip.tier === 'vip' ? '<i class="fas fa-crown"></i> ' : '';
     let html = `<span class="wa-crm-chip ${vipCls}">${vipIcon}${esc(data.vip.label)}</span>`;
     if (data.found) {
@@ -1010,6 +1046,13 @@ window.waRenderCrmBar = async function (phone, force = false) {
     }
     waPaintCrmBadges(phone, null, true);
     const data = await waFetchCrmData(phone, force);
+    const cObj = state.conversations.find(c => c.phone === phone);
+    if (cObj && data && !data.permDenied) {
+        if (!cObj.patientTier && data.vip?.tier) cObj.patientTier = data.vip.tier;
+        if (!Number.isFinite(Number(cObj.totalOrders))) cObj.totalOrders = Number(data.totalOrders || 0);
+        if (!cObj.patientKind) cObj.patientKind = Number(data.totalOrders || 0) > 0 ? 'old' : 'new';
+        waRenderList();
+    }
     if (state.selectedPhone === phone) {
         waPaintCrmBadges(phone, data, false);
         if (typeof waSyncQuoteTierFromCrm === 'function') waSyncQuoteTierFromCrm(phone, data);
@@ -1838,3 +1881,28 @@ window.waSendQuoteToChat = async function () {
     }
 };
 
+
+
+window.waResumeBot = async function (phone) {
+    if (!phone) return;
+    try {
+        setStatus('Resuming chatbot...');
+        const res = await waApi('whatsappInbox', { method: 'POST', body: { action: 'resume_bot', phone } });
+        const conv = state.conversations.find(c => c.phone === phone);
+        if (conv) {
+            conv.needsStaff = false;
+            conv.botPausedUntil = null;
+            conv.botMode = '';
+            if (res && res.clearedTag && conv.tag === 'needs_staff') conv.tag = '';
+        }
+        waRenderList();
+        if (state.selectedPhone === phone) {
+            waRenderCrmTagRow(phone);
+            waPaintCrmBadges(phone, state.crmCache?.get(phone)?.data || null, false);
+        }
+        setStatus('Chatbot resumed for this contact.');
+        setTimeout(() => setStatus(''), 2200);
+    } catch (e) {
+        setStatus('Could not resume bot: ' + e.message, true);
+    }
+};

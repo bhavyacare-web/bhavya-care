@@ -515,6 +515,24 @@
             #waQuoteDrawer { max-height: 46dvh; }
         }
     </style>
+    <style id="bhvWaBotV2Css">
+        .wa-tag-pill.tag-needs_staff { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+        .wa-tag-pill.tag-rate_checked { background: #ccfbf1; color: #0f766e; }
+        .wa-tag-btn.tag-needs_staff.active { background: #dc2626; border-color: #dc2626; color: #fff; }
+        .wa-tag-btn.tag-rate_checked.active { background: #0f766e; border-color: #0f766e; color: #fff; }
+        .wa-chat-item.needs-staff { border-left: 4px solid #dc2626 !important; background: #fff7ed; }
+        .wa-list-status-row { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+        .wa-ls-pill { font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px; line-height: 1.3; white-space: nowrap; }
+        .wa-ls-vip { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+        .wa-ls-pending { background: #ffedd5; color: #c2410c; border: 1px solid #fdba74; }
+        .wa-ls-expired { background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; }
+        .wa-ls-basic { background: #e0f2fe; color: #075985; border: 1px solid #bae6fd; }
+        .wa-ls-new { background: #f3f4f6; color: #4b5563; border: 1px solid #d1d5db; }
+        .wa-ls-old { background: #dcfce7; color: #166534; }
+        .wa-ls-staff { background: #dc2626; color: #fff; }
+        .wa-ls-paused { background: #fef9c3; color: #854d0e; }
+        .wa-resume-bot-btn { background: #059669 !important; border-color: #059669 !important; color: #fff !important; }
+    </style>
 </head>
 <body>
     <!-- LOGIN GATE -->
@@ -708,7 +726,7 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
-    <script src="wa_desk.js?v=c3h1"></script>
+    <script src="wa_desk.js?v=c3i1"></script>
     <!-- MODAL: WHATSAPP DESK TEST / PACKAGE INCLUDED TESTS INFO -->
     <div id="waQuoteInfoModal" class="wa-qinfo-modal-bg" role="dialog" aria-modal="true" aria-label="Test and Package Details">
         <div class="wa-qinfo-box">
