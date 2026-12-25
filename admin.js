@@ -11422,7 +11422,7 @@ async function bhvCheckStaffVipOnlineStatus() {
 
 
 // =======================================================
-// COMPACT SINGLE-LINE LAB REGISTER (ALL STAFF & ADMIN)
+// COMPACT SINGLE-LINE LAB REGISTER v2 (ALL STAFF & ADMIN)
 // =======================================================
 function bhvLocalYmd(dt) {
     if (!dt || isNaN(dt.getTime())) return "";
@@ -11433,32 +11433,75 @@ function bhvLocalYmd(dt) {
 }
 
 function bhvFormatShortAge(b) {
-    const rawDisp = String(b.patient_age_display || "").trim();
+    const rawDisp = String(b?.patient_age_display || "").trim();
     if (rawDisp) {
         const mY = rawDisp.match(/(\d+)\s*Yr/i);
-        if (mY && Number(mY[1]) > 0) return `${mY[1]}Y`;
+        if (mY && Number(mY[1]) > 0) return `${mY[1]} Yr`;
         const mM = rawDisp.match(/(\d+)\s*Mo/i);
-        if (mM && Number(mM[1]) > 0) return `${mM[1]}M`;
+        if (mM && Number(mM[1]) > 0) return `${mM[1]} Mo`;
         const mD = rawDisp.match(/(\d+)\s*Day/i);
-        if (mD && Number(mD[1]) > 0) return `${mD[1]}D`;
-        return rawDisp.slice(0, 8);
+        if (mD && Number(mD[1]) > 0) return `${mD[1]} Day`;
+        const numOnly = rawDisp.match(/^(\d+)\s*$/);
+        if (numOnly && Number(numOnly[1]) > 0) return `${numOnly[1]} Yr`;
+        return rawDisp.slice(0, 10);
     }
-    const rawAge = String(b.patient_age || "").trim();
+    const rawAge = String(b?.patient_age || "").trim();
     if (rawAge) {
+        const mM = rawAge.match(/(\d+)\s*Mo/i);
+        if (mM && Number(mM[1]) > 0) return `${mM[1]} Mo`;
+        const mD = rawAge.match(/(\d+)\s*Day/i);
+        if (mD && Number(mD[1]) > 0) return `${mD[1]} Day`;
         const num = rawAge.match(/\d+/);
-        return num ? `${num[0]}Y` : rawAge.slice(0, 8);
+        if (num && Number(num[0]) > 0) return `${num[0]} Yr`;
+        return rawAge.slice(0, 10);
     }
-    return "-";
+    return "";
 }
 
 function bhvGetBookingTypeInfo(b) {
     if (typeof isCampBookingRecord === "function" && isCampBookingRecord(b)) {
-        return { key: "camp", label: "Camp", cls: "lr-type-camp" };
+        return { key: "camp", tab: "camp", label: "Camp", tabLabel: "Health Camp", cls: "lr-type-camp" };
     }
     if (typeof isDeskWalkinBookingRecord === "function" && isDeskWalkinBookingRecord(b)) {
-        return { key: "walkin", label: "Walk-in", cls: "lr-type-walkin" };
+        return { key: "walkin", tab: "walkin", label: "Walk", tabLabel: "Walk-in & Self", cls: "lr-type-walkin" };
     }
-    return { key: "online", label: "Online", cls: "lr-type-online" };
+    return { key: "online", tab: "bookings", label: "Online", tabLabel: "Online Bookings", cls: "lr-type-online" };
+}
+
+function bhvGetCollectionTypeInfo(b) {
+    const items = Array.isArray(b?.cart_items) ? b.cart_items : [];
+    let hasHome = false, hasCenter = false, hasCampItem = false;
+    items.forEach(it => {
+        const f = String(it?.fulfillment || "").toLowerCase().trim();
+        if (!f) return;
+        if (f.includes("home")) hasHome = true;
+        else if (f.includes("center") || f.includes("centre") || f.includes("visit") || f.includes("clinic")) hasCenter = true;
+        else if (f.includes("camp")) hasCampItem = true;
+    });
+    if (hasHome && hasCenter) return { key: "mixed", label: "Home+Center", cls: "lr-col-mixed" };
+    if (hasHome) return { key: "home", label: "Home", cls: "lr-col-home" };
+    if (hasCenter) return { key: "center", label: "Center", cls: "lr-col-center" };
+    if (hasCampItem) return { key: "camp", label: "Camp", cls: "lr-col-camp" };
+
+    const raw = String(b?.fulfillment || b?.collection_type || b?.visit_type || "").toLowerCase().trim();
+    if (raw) {
+        if (raw === "mixed" || (raw.includes("home") && (raw.includes("center") || raw.includes("centre")))) {
+            return { key: "mixed", label: "Home+Center", cls: "lr-col-mixed" };
+        }
+        if (raw.includes("home")) return { key: "home", label: "Home", cls: "lr-col-home" };
+        if (raw.includes("center") || raw.includes("centre") || raw.includes("visit") || raw.includes("clinic") || raw.includes("desk")) {
+            return { key: "center", label: "Center", cls: "lr-col-center" };
+        }
+        if (raw.includes("camp")) return { key: "camp", label: "Camp", cls: "lr-col-camp" };
+    }
+
+    if (typeof isCampBookingRecord === "function" && isCampBookingRecord(b)) {
+        return { key: "camp", label: "Camp", cls: "lr-col-camp" };
+    }
+    if (typeof isDeskWalkinBookingRecord === "function" && isDeskWalkinBookingRecord(b)) {
+        return { key: "center", label: "Center", cls: "lr-col-center" };
+    }
+    return { key: "na", label: "-", cls: "lr-col-na" };
 }
 
 function bhvGetShortStatusInfo(rawSt) {
@@ -11469,6 +11512,124 @@ function bhvGetShortStatusInfo(rawSt) {
     if (s.includes("cancel")) return { label: "Cancelled", cls: "lr-st-cancelled" };
     return { label: "Pending", cls: "lr-st-pending" };
 }
+
+function bhvFindBookingRowEl(panel, docId, orderId) {
+    if (!panel) return null;
+    const keys = Array.from(new Set([String(docId || "").trim(), String(orderId || "").trim()].filter(Boolean)));
+    for (const k of keys) {
+        const safeK = (typeof CSS !== "undefined" && CSS.escape) ? CSS.escape(k) : k.replace(/"/g, '\\"');
+        const byAttr = panel.querySelector(`tr[data-doc-id="${safeK}"], tr[data-order-id="${safeK}"]`);
+        if (byAttr) return byAttr;
+    }
+    const rows = Array.from(panel.querySelectorAll("tbody tr"));
+    for (const r of rows) {
+        if (r.querySelector(".empty-row-cell")) continue;
+        const txt = r.innerText || "";
+        const html = r.innerHTML || "";
+        for (const k of keys) {
+            const esc = k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const tokRe = new RegExp(`(^|[^A-Za-z0-9])${esc}([^A-Za-z0-9]|$)`);
+            if (tokRe.test(txt) || html.includes(`'${k}'`) || html.includes(`"${k}"`)) {
+                return r;
+            }
+        }
+    }
+    return null;
+}
+
+function bhvResetTargetTabFilters(targetTab) {
+    if (targetTab === "bookings") {
+        if (typeof resetBookingFilters === "function") {
+            try { resetBookingFilters(); } catch (e) {}
+        }
+        const s = document.getElementById("bookingSearchInput"); if (s) s.value = "";
+        const st = document.getElementById("bookingStatusFilter"); if (st) st.value = "ALL";
+        const dt = document.getElementById("bookingDateFilter"); if (dt) dt.value = "";
+        const hc = document.getElementById("bookingHcFilter"); if (hc) hc.value = "ALL";
+    }
+    const panel = document.getElementById(`panel-${targetTab}`);
+    if (panel) {
+        panel.querySelectorAll('.toolbar input[type="text"], .toolbar input[type="search"], .toolbar input[type="date"], .mob-f-search-box input').forEach(el => {
+            el.value = "";
+        });
+        panel.querySelectorAll('.toolbar select').forEach(sel => {
+            const allOpt = Array.from(sel.options).find(o => String(o.value).toUpperCase() === "ALL" || o.value === "");
+            if (allOpt) sel.value = allOpt.value;
+        });
+        panel.querySelectorAll('.mob-chip').forEach(chip => {
+            chip.classList.toggle("active", String(chip.getAttribute("data-val") || "").toUpperCase() === "ALL");
+        });
+        const clrBtn = document.getElementById(`mobSearchClr_${targetTab}`);
+        if (clrBtn) clrBtn.style.display = "none";
+    }
+    if (typeof resetMobExtraState === "function") {
+        try { resetMobExtraState(targetTab); } catch (e) {}
+    }
+    if (targetTab === "bookings" && typeof renderBookingsTable === "function") renderBookingsTable();
+    else if (targetTab === "walkin" && typeof renderWalkinBookingsTable === "function") renderWalkinBookingsTable();
+    else if (targetTab === "camp" && typeof renderCampBookingsTable === "function") renderCampBookingsTable();
+}
+
+function bhvPulseRow(row) {
+    document.querySelectorAll("tr.bhv-jump-highlight").forEach(el => el.classList.remove("bhv-jump-highlight"));
+    row.classList.add("bhv-jump-highlight");
+    row.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => row.classList.remove("bhv-jump-highlight"), 3500);
+}
+
+window.jumpToBookingFromRegister = async function (docId, orderId, srcKey) {
+    const targetTab = srcKey === "camp" ? "camp" : (srcKey === "walkin" ? "walkin" : "bookings");
+    if (typeof hasTabAccess === "function" && !hasTabAccess(targetTab)) {
+        if (typeof showAdminToast === "function") {
+            showAdminToast("Your role does not have permission to open that booking tab.", "error");
+        }
+        return;
+    }
+
+    switchMainTab(targetTab);
+    bhvResetTargetTabFilters(targetTab);
+
+    const panel = document.getElementById(`panel-${targetTab}`);
+    const tryLocate = () => bhvFindBookingRowEl(panel, docId, orderId);
+
+    setTimeout(async () => {
+        let row = tryLocate();
+        if (row) {
+            bhvPulseRow(row);
+            return;
+        }
+        // Fallback 1: narrow via tab search box if pagination or JS state hid it
+        const q = String(orderId || docId || "").trim();
+        const searchEl = panel?.querySelector('.toolbar input[type="text"], .toolbar input[type="search"]');
+        if (searchEl && q) {
+            searchEl.value = q;
+            searchEl.dispatchEvent(new Event("input", { bubbles: true }));
+            searchEl.dispatchEvent(new Event("keyup", { bubbles: true }));
+            if (targetTab === "bookings" && typeof renderBookingsTable === "function") renderBookingsTable();
+            else if (targetTab === "walkin" && typeof renderWalkinBookingsTable === "function") renderWalkinBookingsTable();
+            else if (targetTab === "camp" && typeof renderCampBookingsTable === "function") renderCampBookingsTable();
+            row = tryLocate();
+            if (row) {
+                bhvPulseRow(row);
+                return;
+            }
+        }
+        // Fallback 2: load full history once if older than 45 days
+        if (typeof adminAllHistoryLoaded !== "undefined" && !adminAllHistoryLoaded && typeof loadAllBookingHistory === "function") {
+            await loadAllBookingHistory();
+            if (searchEl) searchEl.value = "";
+            bhvResetTargetTabFilters(targetTab);
+            row = tryLocate();
+            if (row) {
+                bhvPulseRow(row);
+                return;
+            }
+        }
+        if (typeof showAdminToast === "function") {
+            showAdminToast(`Could not locate booking #${q} in tab.`, "info");
+        }
+    }, 90);
+};
 
 window.setLabRegisterQuickDate = function (mode) {
     const inp = document.getElementById("regDateFilter");
@@ -11542,17 +11703,21 @@ window.renderLabRegisterTable = function () {
 
     tbody.innerHTML = rows.map(b => {
         const name = escapeHtml(b.patient_name || "Patient");
-        const age = escapeHtml(bhvFormatShortAge(b));
+        const ageStr = bhvFormatShortAge(b);
+        const ageHtml = ageStr ? `<span class="lr-age-inline">(${escapeHtml(ageStr)})</span>` : "";
+        const docId = String(b.docId || b.order_id || "");
+        const orderId = String(b.order_id || b.docId || "");
         const tInfo = bhvGetBookingTypeInfo(b);
+        const colInfo = bhvGetCollectionTypeInfo(b);
         const rate = Math.round(Number(b.final_total || 0));
         const isPaid = String(b.payment_status || "DUE").toUpperCase() === "PAID";
         const payCls = isPaid ? "lr-pay-paid" : "lr-pay-due";
         const payTxt = isPaid ? "PAID" : "DUE";
         const stInfo = bhvGetShortStatusInfo(b.status);
         return `<tr>
-            <td><span class="lr-name" title="${name}">${name}</span></td>
-            <td class="lr-age">${age}</td>
+            <td><button type="button" class="lr-name-link" data-doc-id="${escapeHtml(docId)}" data-order-id="${escapeHtml(orderId)}" data-src="${tInfo.key}" onclick="jumpToBookingFromRegister(this.dataset.docId, this.dataset.orderId, this.dataset.src)" title="Open #${escapeHtml(orderId)} in ${tInfo.tabLabel}"><span class="lr-name-txt">${name}</span>${ageHtml}</button></td>
             <td><span class="lr-pill ${tInfo.cls}">${tInfo.label}</span></td>
+            <td><span class="lr-pill ${colInfo.cls}">${colInfo.label}</span></td>
             <td class="lr-rate">₹${rate}</td>
             <td><span class="lr-pill ${payCls}">${payTxt}</span></td>
             <td><span class="lr-pill ${stInfo.cls}">${stInfo.label}</span></td>
