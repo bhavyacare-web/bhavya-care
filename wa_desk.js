@@ -257,8 +257,8 @@ window.waRenderList = function () {
         box.innerHTML = `<div class="wa-empty-list">${msg}</div>`;
         return;
     }
-    list = [...list].sort((a, b) => ((b.needsStaff || b.tag === 'needs_staff') ? 1 : 0) - ((a.needsStaff || a.tag === 'needs_staff') ? 1 : 0) || ((b.lastActivityAt || 0) - (a.lastActivityAt || 0)));
-    box.innerHTML = list.map(c => {
+    const sortedList = [...list].sort((a, b) => ((b.needsStaff || b.tag === 'needs_staff') ? 1 : 0) - ((a.needsStaff || a.tag === 'needs_staff') ? 1 : 0) || ((b.lastActivityAt || 0) - (a.lastActivityAt || 0)));
+    box.innerHTML = sortedList.map(c => {
         const name = c.name || c.patientName || ('+' + c.phone);
         const init = name.replace(/[^A-Za-z0-9]/g, '').slice(0, 1).toUpperCase() || 'P';
         const isSel = c.phone === state.selectedPhone;
