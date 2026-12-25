@@ -7369,13 +7369,16 @@ window.v8m11InitiateRefund = async function (kind, targetId, paidInr) {
             reason: reason
         });
         const arnTxt = out.refund_arn ? ("\nBank ARN: " + out.refund_arn) : "";
-        showAdminToast("Cashfree Refund " + (out.refund_status || "PENDING") + " (₹" + Number(out.refund_amount || paidInr).toLocaleString("en-IN") + ")", "success");
+        const rsnTxt = out.reason ? ("\nDiscrepancy: " + out.reason) : "";
+        const tKind = out.state === "REFUNDED" ? "success" : (["NEEDS_REVIEW","REFUND_FAILED","REFUND_CANCELLED"].includes(out.state) ? "error" : "info");
+        const mTitle = out.state === "REFUNDED" ? "Refund Completed" : (out.state === "NEEDS_REVIEW" ? "Refund Needs Review" : (out.state === "REFUND_FAILED" ? "Refund Failed" : "Refund Pending"));
+        showAdminToast("Cashfree Refund " + (out.refund_status || out.state || "PENDING") + " (₹" + Number(out.refund_amount || paidInr).toLocaleString("en-IN") + ")", tKind);
         await showMsg(
-            "Cashfree Refund Initiated!\n\n" +
+            "Cashfree Refund Status\n\n" +
             "Status: " + (out.refund_status || out.state) + "\n" +
             "Amount: ₹" + Number(out.refund_amount || paidInr).toLocaleString("en-IN") + "\n" +
-            "Refund ID: " + (out.refund_id || "-") + arnTxt,
-            "Refund Submitted"
+            "Refund ID: " + (out.refund_id || "-") + arnTxt + rsnTxt,
+            mTitle
         );
     } catch (e) {
         const code = e.state || e.message || "HOLD";
@@ -7384,6 +7387,11 @@ window.v8m11InitiateRefund = async function (kind, targetId, paidInr) {
             VIP_BENEFIT_USED: "Complimentary VIP package has already been claimed by a member. Refund blocked.",
             ALREADY_REFUNDED: "A refund already exists for this payment.",
             NOT_CASHFREE_PAID: "Only verified Cashfree online payments can be refunded here.",
+            NEEDS_REVIEW: "Refund discrepancy detected — check Cashfree dashboard and review.",
+            REFUND_FAILED: "Refund failed at gateway — review before retrying.",
+            REFUND_CANCELLED: "Refund was cancelled at gateway.",
+            UNAUTHORIZED_DISCOUNT: "Unauthorized manual discount on this booking — Super Admin review needed.",
+            RATE_LIMITED: "Too many requests — please wait 60 seconds and try again.",
             FORBIDDEN: "Only Super Admin is authorized for direct refunds."
         }[code] || ("Could not complete refund (" + code + "). Check Cashfree dashboard or retry.");
         showAdminToast("Refund blocked/failed: " + code, "error");
@@ -7401,13 +7409,15 @@ window.v8m11CheckRefundStatus = async function (kind, targetId) {
     try {
         const out = await v8m11AdminApi("/admin-refund-status", { kind: kind, target: targetId });
         const arnTxt = out.refund_arn ? ("\nBank ARN: " + out.refund_arn) : "";
-        showAdminToast("Refund Status: " + (out.refund_status || out.state), out.state === "REFUNDED" ? "success" : "info");
+        const rsnTxt = out.reason ? ("\nDiscrepancy: " + out.reason) : "";
+        const tKind = out.state === "REFUNDED" ? "success" : (["NEEDS_REVIEW","REFUND_FAILED","REFUND_CANCELLED"].includes(out.state) ? "error" : "info");
+        showAdminToast("Refund Status: " + (out.refund_status || out.state), tKind);
         await showMsg(
             "Live Cashfree Refund Status\n\n" +
             "Status: " + (out.refund_status || out.state) + "\n" +
             "Amount: ₹" + Number(out.refund_amount || 0).toLocaleString("en-IN") + "\n" +
-            "Refund ID: " + (out.refund_id || "-") + arnTxt,
-            "Refund Status"
+            "Refund ID: " + (out.refund_id || "-") + arnTxt + rsnTxt,
+            out.state === "NEEDS_REVIEW" ? "Refund Needs Review" : "Refund Status"
         );
     } catch (e) {
         showAdminToast("Status check failed: " + (e.state || e.message), "error");
@@ -11120,7 +11130,10 @@ function bhvVipPayBadge(v) {
     if (v.refund_status) {
         const rs = String(v.refund_status).trim().toUpperCase();
         const txt = rs === "SUCCESS" ? "REFUNDED" : ("REFUND " + rs);
-        return `<span style="display:inline-block;margin:3px 0;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:800;background:#fef3c7;color:#92400e;border:1px solid #fde68a;">${escapeHtml(txt)}</span>`;
+        const bg = rs === "SUCCESS" ? "#e2e8f0" : (["FAILED","CANCELLED","NEEDS_REVIEW"].includes(rs) ? "#fee2e2" : "#fef3c7");
+        const fg = rs === "SUCCESS" ? "#0f172a" : (["FAILED","CANCELLED","NEEDS_REVIEW"].includes(rs) ? "#991b1b" : "#92400e");
+        const bd = rs === "SUCCESS" ? "#cbd5e1" : (["FAILED","CANCELLED","NEEDS_REVIEW"].includes(rs) ? "#fca5a5" : "#fde68a");
+        return `<span style="display:inline-block;margin:3px 0;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:800;background:${bg};color:${fg};border:1px solid ${bd};">${escapeHtml(txt)}</span>`;
     }
     const paidAmt = Number(v.amount_paid || 0);
     if (v.camp_mode_applied === true && paidAmt === 0) {
@@ -11933,5 +11946,70 @@ window.submitPartnerBannerVerification = async function () {
         showMsg("Could not save banner status: " + err.message, "Error");
     } finally {
         if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-check-circle"></i> Save & Notify Partner'; }
+    }
+};
+
+
+// =======================================================
+// C3.2: SUPER ADMIN SECURITY, PAYMENT & REFUND ALERTS
+// =======================================================
+window.bhvCheckRefundFromAlert = async function (kind, target) {
+    if (typeof window.v8m11CheckRefundStatus !== "function") return;
+    await window.v8m11CheckRefundStatus(kind, target);
+    setTimeout(() => { if (typeof window.loadAdminSecurityAlerts === "function") window.loadAdminSecurityAlerts(); }, 400);
+};
+
+window.loadAdminSecurityAlerts = async function () {
+    if (currentStaff.role !== "super_admin") return;
+    const sumEl = document.getElementById("secAlertsSummaryBar");
+    const wrapEl = document.getElementById("secAlertsTableWrap");
+    const btn = document.getElementById("btnRefreshSecAlerts");
+    if (!sumEl || !wrapEl) return;
+
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Scanning...'; }
+    try {
+        const res = await bhavyaCallWalletOps({ action: "admin_get_security_alerts" });
+        const s = res.summary || {};
+        const kpi = (lbl, val, bad) => `<div style="background:#fff;border:1px solid ${bad && val > 0 ? "#fca5a5" : "#e2e8f0"};border-radius:10px;padding:9px 11px;">
+            <div style="font-size:10.5px;font-weight:800;color:#64748b;text-transform:uppercase;">${escapeHtml(lbl)}</div>
+            <div style="font-size:20px;font-weight:900;color:${bad && val > 0 ? "#b91c1c" : "#0f172a"};">${Number(val || 0)}</div>
+        </div>`;
+        sumEl.innerHTML =
+            kpi("Expired Locks", s.expired_locks, true) +
+            kpi("Active Locks", s.active_locks, false) +
+            kpi("Refund Issues", s.pending_or_issue_refunds, true) +
+            kpi("Late Pay Review", s.late_success_reviews, true) +
+            kpi("Comm. Reviews", s.open_commission_reviews, true) +
+            kpi("Wallet Mismatch", s.wallet_anomalies, true);
+
+        const alerts = Array.isArray(res.alerts) ? res.alerts : [];
+        if (alerts.length === 0) {
+            wrapEl.innerHTML = `<div style="font-size:12.5px;font-weight:700;color:#065f46;background:#ecfdf5;border:1px solid #86efac;padding:12px;border-radius:10px;"><i class="fas fa-check-circle"></i> All clear — no active payment locks, refund discrepancies, commission reviews or wallet anomalies found.</div>`;
+            return;
+        }
+        const rows = alerts.map(a => {
+            const bg = a.severity === "HIGH" ? "#fee2e2" : (a.severity === "WARN" ? "#fef3c7" : "#e0f2fe");
+            const fg = a.severity === "HIGH" ? "#991b1b" : (a.severity === "WARN" ? "#92400e" : "#0369a1");
+            const act = a.can_check_refund
+                ? `<button type="button" class="btn-act btn-amber" style="margin:0;padding:5px 9px;font-size:11px;" onclick="bhvCheckRefundFromAlert('${escapeHtml(a.kind)}','${escapeHtml(a.target)}')"><i class="fas fa-sync-alt"></i> Check Cashfree</button>`
+                : `<span style="font-size:11px;color:#64748b;">Manual Review</span>`;
+            return `<tr>
+                <td data-label="Severity"><span style="display:inline-block;padding:2px 7px;border-radius:6px;font-size:10.5px;font-weight:800;background:${bg};color:${fg};">${escapeHtml(a.severity)}</span></td>
+                <td data-label="Category"><strong>${escapeHtml(a.category)}</strong><br><small style="color:#64748b;">${escapeHtml(a.kind)}</small></td>
+                <td data-label="Target"><code>${escapeHtml(a.target)}</code></td>
+                <td data-label="Status"><b>${escapeHtml(a.status)}</b>${a.amount ? ` &bull; ₹${Number(a.amount).toLocaleString("en-IN")}` : ""}</td>
+                <td data-label="Detail" style="font-size:12px;color:#334155;">${escapeHtml(a.detail || "")}</td>
+                <td data-label="Action">${act}</td>
+            </tr>`;
+        }).join("");
+        const truncNote = Object.entries(res.truncated || {}).filter(([, v]) => v).map(([k]) => k).join(", ");
+        wrapEl.innerHTML = `<table class="responsive-table" style="min-width:600px;background:#fff;border-radius:10px;overflow:hidden;">
+            <thead><tr><th>Level</th><th>Alert</th><th>Target</th><th>Status / Amt</th><th>Note</th><th>Action</th></tr></thead>
+            <tbody>${rows}</tbody>
+        </table>${truncNote ? `<div style="font-size:11px;color:#92400e;margin-top:6px;">Scan cap reached on: ${escapeHtml(truncNote)}</div>` : ""}`;
+    } catch (err) {
+        wrapEl.innerHTML = `<div style="color:#dc2626;font-size:12.5px;padding:10px;background:#fff;border:1px solid #fecaca;border-radius:10px;">${escapeHtml(err.message || "Could not load alerts.")}</div>`;
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-sync-alt"></i> Scan Alerts'; }
     }
 };
