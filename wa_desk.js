@@ -1309,35 +1309,248 @@ function waQuoteModeLabel(mode) {
     return 'Basic Rates';
 }
 
+function bhvParseSubTestLines(raw) {
+    if (raw === null || raw === undefined) return [];
+    let s = Array.isArray(raw) ? raw.join("\n") : String(raw);
+    if (!s.trim()) return [];
+    s = s.replace(/<style[\s\S]*?<\/style>/gi, " ")
+         .replace(/<script[\s\S]*?<\/script>/gi, " ")
+         .replace(/<br\s*\/?>/gi, "\n")
+         .replace(/<\/(li|p|div|tr|h[1-6])>/gi, "\n")
+         .replace(/<[^>]+>/g, " ")
+         .replace(/&nbsp;/gi, " ")
+         .replace(/&amp;/gi, "&")
+         .replace(/&lt;/gi, "<")
+         .replace(/&gt;/gi, ">")
+         .replace(/&#39;/gi, "'")
+         .replace(/&quot;/gi, '"');
+    const cleanLead = (x) => String(x || "").replace(/^(?:[•*\-–—]+|\d+[.)]\s+)\s*/, "").replace(/\s+/g, " ").trim();
+    const rawLines = s.split(/\r?\n|\s*\|\s*/).map(cleanLead).filter(Boolean);
+    if (rawLines.length === 1 && /[,;]/.test(rawLines[0])) {
+        return rawLines[0].split(/\s*[,;]\s*/).map(cleanLead).filter(Boolean);
+    }
+    return rawLines;
+}
+
+function bhvGetServiceIncludedTests(svc) {
+    if (!svc || typeof svc !== "object") return [];
+    const cands = [svc.included_tests, svc.test_list, svc.parameters, svc.description];
+    for (let i = 0; i < cands.length; i++) {
+        const items = bhvParseSubTestLines(cands[i]);
+        if (items.length > 0) return items;
+    }
+    return [];
+}
+
+function bhvSplitQuoteForWhatsApp(fullText, maxBodyLen) {
+    const text = String(fullText || "").trim();
+    const hardLimit = 3950;
+    const chunkCap = Math.min(3750, Number(maxBodyLen || 3700));
+    if (!text) return [];
+    if (text.length <= hardLimit) return [text];
+
+    const lines = text.split("\n");
+    const rawChunks = [];
+    let cur = "";
+
+    const pushPiece = (piece) => {
+        if (!piece) return;
+        if (!cur) {
+            cur = piece;
+        } else if ((cur.length + 1 + piece.length) <= chunkCap) {
+            cur += "\n" + piece;
+        } else {
+            rawChunks.push(cur);
+            cur = piece;
+        }
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+        const ln = lines[i];
+        if (ln.length <= chunkCap) {
+            pushPiece(ln);
+        } else {
+            let rem = ln;
+            while (rem.length > chunkCap) {
+                let cut = rem.lastIndexOf(" ", chunkCap);
+                if (cut < Math.floor(chunkCap * 0.5)) cut = chunkCap;
+                pushPiece(rem.slice(0, cut).trimEnd());
+                rem = rem.slice(cut).trimStart();
+            }
+            if (rem) pushPiece(rem);
+        }
+    }
+    if (cur) rawChunks.push(cur);
+
+    const total = rawChunks.length;
+    if (total === 1) return rawChunks;
+    return rawChunks.map((body, idx) => {
+        const head = idx === 0
+            ? `(Part 1/${total})\n`
+            : `(Part ${idx + 1}/${total} — Bhavya Diagnostics Quote)\n`;
+        return head + body;
+    });
+}
+
 function waBuildQuoteText(q) {
-    const lines = [
-        'Bhavya Diagnostics — Rate Quotation',
-        'Plan: ' + waQuoteModeLabel(q.mode),
-        '--------------------------------'
-    ];
+    const lines = [];
+    lines.push('Bhavya Diagnostics — Rate Quotation');
+    lines.push('Plan: ' + waQuoteModeLabel(q.mode));
+    lines.push('--------------------------------');
     q.rows.forEach((row, i) => {
         const label = (i + 1) + '. ' + row.svc.service_name;
         if (row.coveredByName) {
             lines.push(label + ' — ₹0 (Included in ' + row.coveredByName + ')');
         } else {
-            lines.push(label + ' — ₹' + row.effective.toLocaleString('en-IN') + (row.campFallback ? ' (Basic)' : ''));
+            const tag = row.campFallback ? ' (Basic)' : '';
+            lines.push(label + ' — ₹' + row.effective.toLocaleString('en-IN') + tag);
+            if (row.isPkg) {
+                const subTests = bhvGetServiceIncludedTests(row.svc);
+                if (subTests.length > 0) {
+                    lines.push('   Included Tests (' + subTests.length + '):');
+                    subTests.forEach(t => lines.push('   • ' + t));
+                }
+            }
         }
     });
     lines.push('--------------------------------');
-    if (q.totalMrp > q.subtotal) lines.push('Total MRP: ₹' + q.totalMrp.toLocaleString('en-IN'));
+    if (q.totalMrp > q.subtotal) {
+        lines.push('TOTAL ' + q.totalMrp.toLocaleString('en-IN') + ' ka hai, ' + q.subtotal.toLocaleString('en-IN') + ' me ho jayega');
+        lines.push('Total MRP: ₹' + q.totalMrp.toLocaleString('en-IN'));
+    }
     lines.push('Tests Subtotal: ₹' + q.subtotal.toLocaleString('en-IN'));
-    if (q.mode === 'camp') lines.push('Collection: Camp Desk Only (₹0)');
-    else lines.push('Collection Charge: ' + (q.homeCollFee > 0 ? '₹' + q.homeCollFee : 'FREE (₹0)'));
+    if (q.mode === 'camp') {
+        lines.push('Collection: Camp Desk Only (₹0)');
+    } else {
+        lines.push('Collection Charge: ' + (q.homeCollFee > 0 ? '₹' + q.homeCollFee : 'FREE (₹0)'));
+    }
     lines.push('Estimated Total Payable: ₹' + q.payable.toLocaleString('en-IN'));
-    if (q.savingsVsMrp > 0) lines.push('Total Savings vs MRP: ₹' + q.savingsVsMrp.toLocaleString('en-IN') + ' (' + q.mrpPct + '% OFF)');
-    if (q.mode !== 'basic' && q.extraVsBasic > 0) lines.push('Extra Savings vs Basic: ₹' + q.extraVsBasic.toLocaleString('en-IN'));
-    if (q.dupAvoidedTotal > 0) lines.push('Duplicate Test Saved: ₹' + q.dupAvoidedTotal.toLocaleString('en-IN') + ' (' + q.dupCount + ' included free)');
+    if (q.savingsVsMrp > 0) {
+        lines.push('Total Savings vs MRP: ₹' + q.savingsVsMrp.toLocaleString('en-IN') + ' (' + q.mrpPct + '% OFF)');
+    }
+    if (q.mode !== 'basic' && q.extraVsBasic > 0) {
+        lines.push('Extra Savings vs Basic: ₹' + q.extraVsBasic.toLocaleString('en-IN'));
+    }
+    if (q.dupAvoidedTotal > 0) {
+        lines.push('Duplicate Test Saved: ₹' + q.dupAvoidedTotal.toLocaleString('en-IN') + ' (' + q.dupCount + ' included free)');
+    }
     lines.push('');
     lines.push('Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh');
     lines.push('Call / WhatsApp: 89501 12467');
     lines.push('bhavyadiagnostics.com');
     return lines.join('\n');
 }
+
+let waLastQuoteInfoCopy = '';
+
+window.waOpenQuoteInfoModal = function (serviceId) {
+    const sid = String(serviceId || '').trim();
+    if (!sid) return;
+    const svc = (state.quote.catalog || []).find(x => String(x.service_id) === sid)
+        || (state.quote.items || []).find(x => String(x.service_id) === sid);
+    const modal = document.getElementById('waQuoteInfoModal');
+    const body = document.getElementById('waQuoteInfoBody');
+    if (!svc || !modal || !body) return;
+
+    const matcher = window.bhvRateCalcMatcher || { isPackageCatalogItem: () => /package|profile/i.test(String(svc.service_type || '')) };
+    const isPkg = matcher.isPackageCatalogItem(svc);
+    const mrp = Math.round(Number(svc.service_price || svc.basic_price || 0) || 0);
+    const basic = Math.round(Number(svc.basic_price || svc.service_price || 0) || 0);
+    const vip = Math.round(Number(svc.vip_price || basic) || 0);
+    const campRaw = Math.round(Number(svc.camp_price || 0) || 0);
+    const camp = campRaw > 0 ? campRaw : basic;
+    const fasting = String(svc.fasting || 'Not specified').trim();
+    const fastingReq = !!(fasting && !/^(not required|not specified|no|none)$/i.test(fasting));
+    const reportTime = String(svc.reporting_time || svc.report_time || 'As per lab schedule').trim();
+    const sampleType = String(svc.sample_type || svc.specimen || svc.sample || '').trim();
+    const testCount = String(svc.number_of_test || svc.test_count || '').trim();
+    const labs = String(svc.labs || svc.lab_name || 'Bhavya Diagnostics Partner Lab').trim();
+    const category = String(svc.service_category || (isPkg ? 'Health Package' : 'Pathology Test')).trim();
+    const secondName = String(svc.second_name || '').trim();
+    const prepNote = String(svc.preparation || svc.pre_test_note || '').trim();
+    const includedItems = bhvGetServiceIncludedTests(svc);
+
+    waLastQuoteInfoCopy = [
+        String(svc.service_name || 'Service') + (testCount ? ' (' + testCount + ')' : ''),
+        'Category: ' + category,
+        'Fasting: ' + fasting,
+        'Reporting Time: ' + reportTime,
+        sampleType ? 'Sample: ' + sampleType : '',
+        'Rates — MRP: ₹' + mrp + ' | Basic: ₹' + basic + ' | VIP: ₹' + vip + ' | Camp: ₹' + camp + (campRaw <= 0 ? ' (Basic)' : ''),
+        includedItems.length ? 'Included Tests (' + includedItems.length + '):\n• ' + includedItems.join('\n• ') : ''
+    ].filter(Boolean).join('\n');
+
+    const incHtml = includedItems.length > 0
+        ? '<ul>' + includedItems.map(it => '<li>' + esc(it) + '</li>').join('') + '</ul>'
+        : '<div style="font-size:12px;color:#475569;">No extra included test list available in Google Sheet for this item.</div>';
+
+    body.innerHTML =
+        '<div style="margin-bottom:4px;">' +
+            '<span class="wa-qpkg-badge">' + (isPkg ? 'PACKAGE / PROFILE' : 'SINGLE TEST') + '</span> ' +
+            '<span style="font-size:10.5px;font-weight:800;color:#475569;">' + esc(sid) + '</span>' +
+        '</div>' +
+        '<h3 class="wa-qi-title">' + esc(svc.service_name || 'Service') + '</h3>' +
+        (secondName ? '<div class="wa-qi-sub">Also known as: ' + esc(secondName) + '</div>' : '<div style="margin-bottom:8px;"></div>') +
+        '<div class="wa-qi-rates">' +
+            '<div class="wa-qi-rcell"><small>MRP</small><strong>₹' + mrp.toLocaleString('en-IN') + '</strong></div>' +
+            '<div class="wa-qi-rcell"><small>Basic</small><strong>₹' + basic.toLocaleString('en-IN') + '</strong></div>' +
+            '<div class="wa-qi-rcell vip"><small>VIP</small><strong>₹' + vip.toLocaleString('en-IN') + '</strong></div>' +
+            '<div class="wa-qi-rcell camp"><small>Camp' + (campRaw <= 0 ? ' (B)' : '') + '</small><strong>₹' + camp.toLocaleString('en-IN') + '</strong></div>' +
+        '</div>' +
+        '<div class="wa-qi-meta">' +
+            '<div class="wa-qi-mcard' + (fastingReq ? ' fast' : '') + '"><small>Fasting</small><strong>' + esc(fasting) + '</strong></div>' +
+            '<div class="wa-qi-mcard"><small>Reporting Time</small><strong>' + esc(reportTime) + '</strong></div>' +
+            (testCount ? '<div class="wa-qi-mcard"><small>Total Tests / Params</small><strong>' + esc(testCount) + '</strong></div>' : '') +
+            (sampleType ? '<div class="wa-qi-mcard"><small>Sample Type</small><strong>' + esc(sampleType) + '</strong></div>' : '') +
+            '<div class="wa-qi-mcard"><small>Partner Lab(s)</small><strong>' + esc(labs) + '</strong></div>' +
+            '<div class="wa-qi-mcard"><small>Category</small><strong>' + esc(category) + '</strong></div>' +
+        '</div>' +
+        (prepNote ? '<div class="wa-qi-mcard fast" style="margin-bottom:10px;"><small>Preparation Note</small>' + esc(prepNote) + '</div>' : '') +
+        '<div class="wa-qi-inc">' +
+            '<div class="wa-qi-inc-head"><i class="fas fa-list-ul"></i> ' + (isPkg ? 'Included Tests &amp; Profile Details' : 'Test Details &amp; Parameters') + (includedItems.length ? ' (' + includedItems.length + ')' : '') + '</div>' +
+            incHtml +
+        '</div>' +
+        '<div class="wa-qi-actions">' +
+            '<button type="button" class="wa-tool-btn" style="flex:1;justify-content:center;" onclick="waCopyQuoteInfoDetails()"><i class="far fa-copy"></i> Copy Details</button>' +
+            '<button type="button" class="wa-tool-btn" style="flex:1;justify-content:center;" onclick="waCloseQuoteInfoModal()">Close</button>' +
+        '</div>';
+
+    modal.classList.add('open');
+};
+
+window.waCloseQuoteInfoModal = function () {
+    const modal = document.getElementById('waQuoteInfoModal');
+    if (modal) modal.classList.remove('open');
+};
+
+window.waCopyQuoteInfoDetails = async function () {
+    if (!waLastQuoteInfoCopy) return;
+    try {
+        await navigator.clipboard.writeText(waLastQuoteInfoCopy);
+        setStatus('Test / profile details copied.');
+    } catch {
+        setStatus('Copy blocked on this browser.', true);
+    }
+};
+
+document.addEventListener('click', function (e) {
+    const infoBtn = e.target && e.target.closest ? e.target.closest('[data-wq-info]') : null;
+    if (infoBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        window.waOpenQuoteInfoModal(infoBtn.getAttribute('data-wq-info'));
+        return;
+    }
+    const modal = document.getElementById('waQuoteInfoModal');
+    if (modal && e.target === modal) window.waCloseQuoteInfoModal();
+}, true);
+
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        const modal = document.getElementById('waQuoteInfoModal');
+        if (modal && modal.classList.contains('open')) window.waCloseQuoteInfoModal();
+    }
+});
 
 window.waEnsureQuoteCatalog = async function (force = false) {
     if (!force && !state.quote.loaded) {
@@ -1466,10 +1679,13 @@ window.waRenderQuoteSearch = function () {
         const p = waGetUnitPrice(s, state.quote.mode);
         const added = state.quote.items.some(x => String(x.service_id) === String(s.service_id));
         const pkgBadge = matcher.isPackageCatalogItem(s) ? '<span class="wa-qpkg-badge">PKG</span> ' : '';
-        return `<button type="button" class="wa-qres-row" onclick="waQuoteAddItem('${esc(s.service_id)}')" ${added ? 'disabled' : ''}>
-            <span class="wa-qres-name">${pkgBadge}${esc(s.service_name)}</span>
-            <span class="wa-qres-price">₹${p.price.toLocaleString('en-IN')} ${added ? '✓' : '+'}</span>
-        </button>`;
+        return `<div class="wa-qres-row">
+            <button type="button" class="wa-qres-main" onclick="waQuoteAddItem('${esc(s.service_id)}')" ${added ? 'disabled' : ''}>
+                <span class="wa-qres-name">${pkgBadge}${esc(s.service_name)}</span>
+                <span class="wa-qres-price">₹${p.price.toLocaleString('en-IN')} ${added ? '✓' : '+'}</span>
+            </button>
+            <button type="button" class="wa-qinfo-btn" data-wq-info="${esc(s.service_id)}" title="View included tests &amp; details" aria-label="View included tests and details">i</button>
+        </div>`;
     }).join('');
     box.style.display = 'block';
 };
@@ -1506,7 +1722,7 @@ window.waRenderQuoteUI = function () {
                     ? `<span class="wa-qdup-note">₹0 • Included in ${esc(row.coveredByName)}</span>`
                     : `<span class="wa-qitem-price">₹${row.effective.toLocaleString('en-IN')}${row.campFallback ? ' (Basic)' : ''}</span>`;
                 return `<div class="wa-qsel-row">
-                    <div class="wa-qsel-left">${row.isPkg ? '<span class="wa-qpkg-badge">PKG</span> ' : ''}${esc(row.svc.service_name)} ${sub}</div>
+                    <div class="wa-qsel-left">${row.isPkg ? '<span class="wa-qpkg-badge">PKG</span>' : ''}<span>${esc(row.svc.service_name)}</span> ${sub} <button type="button" class="wa-qinfo-btn" data-wq-info="${esc(row.svc.service_id)}" title="View included tests &amp; details" aria-label="View included tests and details">i</button></div>
                     <button type="button" class="wa-qrem-btn" onclick="waQuoteRemoveItem(${idx})" title="Remove">&times;</button>
                 </div>`;
             }).join('');
@@ -1538,7 +1754,10 @@ window.waRenderQuoteUI = function () {
         if (!conv) hintEl.textContent = 'Select a chat to send.';
         else if (conv.optedOut) hintEl.textContent = 'Opted out — Copy Quote only.';
         else if (!isWindowOpen(conv)) hintEl.textContent = '24h window closed — use Copy Quote or Template.';
-        else hintEl.textContent = hasItems ? `Total Payable: ₹${q.payable.toLocaleString('en-IN')}` : 'Add tests to enable send.';
+        else {
+            const pCnt = hasItems ? bhvSplitQuoteForWhatsApp(prevEl ? prevEl.textContent : waBuildQuoteText(q)).length : 0;
+            hintEl.textContent = hasItems ? `Total Payable: ₹${q.payable.toLocaleString('en-IN')}${pCnt > 1 ? ` (${pCnt} msgs)` : ''}` : 'Add tests to enable send.';
+        }
     }
     waRenderQuoteSearch();
 };
@@ -1557,13 +1776,17 @@ window.waCopyQuoteText = async function () {
 window.waInsertQuoteToDraft = function () {
     if (!state.quote.items.length) return;
     const txt = waBuildQuoteText(waComputeQuote(state.quote.items, state.quote.mode, state.quote.includeHomeColl, state.quote.rules));
+    const parts = bhvSplitQuoteForWhatsApp(txt);
     const inp = document.getElementById('waDraftInput');
     if (!inp) return;
     waSetComposerMode('reply');
-    inp.value = txt;
+    inp.value = parts.length > 1 ? parts[0] : txt;
     waAutoResizeDraft(inp);
     waToggleDrawer('none');
     inp.focus();
+    if (parts.length > 1) {
+        setStatus(`Quote has ${parts.length} parts (over 4096 chars). Inserted Part 1 — use "Send Quote" to auto-send all ${parts.length} parts, or Copy for full text.`);
+    }
 };
 
 window.waSendQuoteToChat = async function () {
@@ -1572,27 +1795,39 @@ window.waSendQuoteToChat = async function () {
     if (!conv || conv.optedOut || !isWindowOpen(conv)) {
         return setStatus('Cannot send quote: 24-hour reply window is closed or patient opted out.', true);
     }
-    const text = waBuildQuoteText(waComputeQuote(state.quote.items, state.quote.mode, state.quote.includeHomeColl, state.quote.rules));
-    if (text.length > 4096) return setStatus('Quote too long for one WhatsApp message. Please split items.', true);
-    const reqKey = state.selectedPhone + '|' + text;
+    const fullText = waBuildQuoteText(waComputeQuote(state.quote.items, state.quote.mode, state.quote.includeHomeColl, state.quote.rules));
+    const parts = bhvSplitQuoteForWhatsApp(fullText);
+    const reqKey = state.selectedPhone + '|' + fullText;
     if (state.quote.reqKey !== reqKey || !state.quote.reqId) {
         state.quote.reqKey = reqKey;
         state.quote.reqId = makeReqId();
+        state.quote.sentParts = {};
     }
+    if (!state.quote.sentParts) state.quote.sentParts = {};
+    const baseReqId = String(state.quote.reqId || makeReqId()).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 88);
+
     state.sending = true;
     waRenderQuoteUI();
     updateActiveHeader();
-    setStatus('Sending rate quote to chat...');
+    setStatus(parts.length > 1 ? `Sending rate quote (${parts.length} parts)...` : 'Sending rate quote to chat...');
     try {
-        await waApi('whatsappReply', {
-            method: 'POST',
-            body: { phone: state.selectedPhone, text, requestId: state.quote.reqId }
-        });
+        for (let i = 0; i < parts.length; i++) {
+            if (state.quote.sentParts[i]) continue;
+            if (parts.length > 1) setStatus(`Sending quote Part ${i + 1} of ${parts.length}...`);
+            let partReqId = parts.length === 1 ? baseReqId : (baseReqId + '_p' + (i + 1));
+            if (partReqId.length < 16) partReqId = partReqId.padEnd(16, '0');
+            await waApi('whatsappReply', {
+                method: 'POST',
+                body: { phone: state.selectedPhone, text: parts[i], requestId: partReqId }
+            });
+            state.quote.sentParts[i] = true;
+        }
         state.quote.items = [];
         state.quote.reqKey = '';
         state.quote.reqId = '';
+        state.quote.sentParts = {};
         waToggleDrawer('none');
-        setStatus('Rate quote sent to WhatsApp chat.');
+        setStatus(parts.length > 1 ? `Full rate quote (${parts.length} parts) sent to WhatsApp chat.` : 'Rate quote sent to WhatsApp chat.');
         await loadActiveMessages(true);
     } catch (e) {
         setStatus('Quote send failed: ' + e.message, true);

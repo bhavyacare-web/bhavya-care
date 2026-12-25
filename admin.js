@@ -8105,6 +8105,89 @@ return { isPackageCatalogItem, isSingleCoveredByPackage };
         return "Basic Rates";
     }
 
+    function bhvParseSubTestLines(raw) {
+        if (raw === null || raw === undefined) return [];
+        let s = Array.isArray(raw) ? raw.join("\n") : String(raw);
+        if (!s.trim()) return [];
+        s = s.replace(/<style[\s\S]*?<\/style>/gi, " ")
+             .replace(/<script[\s\S]*?<\/script>/gi, " ")
+             .replace(/<br\s*\/?>/gi, "\n")
+             .replace(/<\/(li|p|div|tr|h[1-6])>/gi, "\n")
+             .replace(/<[^>]+>/g, " ")
+             .replace(/&nbsp;/gi, " ")
+             .replace(/&amp;/gi, "&")
+             .replace(/&lt;/gi, "<")
+             .replace(/&gt;/gi, ">")
+             .replace(/&#39;/gi, "'")
+             .replace(/&quot;/gi, '"');
+        const cleanLead = (x) => String(x || "").replace(/^(?:[•*\-–—]+|\d+[.)]\s+)\s*/, "").replace(/\s+/g, " ").trim();
+        const rawLines = s.split(/\r?\n|\s*\|\s*/).map(cleanLead).filter(Boolean);
+        if (rawLines.length === 1 && /[,;]/.test(rawLines[0])) {
+            return rawLines[0].split(/\s*[,;]\s*/).map(cleanLead).filter(Boolean);
+        }
+        return rawLines;
+    }
+    
+    function bhvGetServiceIncludedTests(svc) {
+        if (!svc || typeof svc !== "object") return [];
+        const cands = [svc.included_tests, svc.test_list, svc.parameters, svc.description];
+        for (let i = 0; i < cands.length; i++) {
+            const items = bhvParseSubTestLines(cands[i]);
+            if (items.length > 0) return items;
+        }
+        return [];
+    }
+    
+    function bhvSplitQuoteForWhatsApp(fullText, maxBodyLen) {
+        const text = String(fullText || "").trim();
+        const hardLimit = 3950;
+        const chunkCap = Math.min(3750, Number(maxBodyLen || 3700));
+        if (!text) return [];
+        if (text.length <= hardLimit) return [text];
+    
+        const lines = text.split("\n");
+        const rawChunks = [];
+        let cur = "";
+    
+        const pushPiece = (piece) => {
+            if (!piece) return;
+            if (!cur) {
+                cur = piece;
+            } else if ((cur.length + 1 + piece.length) <= chunkCap) {
+                cur += "\n" + piece;
+            } else {
+                rawChunks.push(cur);
+                cur = piece;
+            }
+        };
+    
+        for (let i = 0; i < lines.length; i++) {
+            const ln = lines[i];
+            if (ln.length <= chunkCap) {
+                pushPiece(ln);
+            } else {
+                let rem = ln;
+                while (rem.length > chunkCap) {
+                    let cut = rem.lastIndexOf(" ", chunkCap);
+                    if (cut < Math.floor(chunkCap * 0.5)) cut = chunkCap;
+                    pushPiece(rem.slice(0, cut).trimEnd());
+                    rem = rem.slice(cut).trimStart();
+                }
+                if (rem) pushPiece(rem);
+            }
+        }
+        if (cur) rawChunks.push(cur);
+    
+        const total = rawChunks.length;
+        if (total === 1) return rawChunks;
+        return rawChunks.map((body, idx) => {
+            const head = idx === 0
+                ? `(Part 1/${total})\n`
+                : `(Part ${idx + 1}/${total} — Bhavya Diagnostics Quote)\n`;
+            return head + body;
+        });
+    }
+
     function buildQuoteShareText(q) {
         const lines = [];
         lines.push("Bhavya Diagnostics — Rate Quotation");
@@ -8117,10 +8200,18 @@ return { isPackageCatalogItem, isSingleCoveredByPackage };
             } else {
                 const tag = row.campFallback ? " (Basic)" : "";
                 lines.push(label + " — ₹" + row.effective.toLocaleString("en-IN") + tag);
+                if (row.isPkg) {
+                    const subTests = bhvGetServiceIncludedTests(row.svc);
+                    if (subTests.length > 0) {
+                        lines.push("   Included Tests (" + subTests.length + "):");
+                        subTests.forEach(t => lines.push("   • " + t));
+                    }
+                }
             }
         });
         lines.push("--------------------------------");
         if (q.totalMrp > q.subtotal) {
+            lines.push("TOTAL " + q.totalMrp.toLocaleString("en-IN") + " ka hai, " + q.subtotal.toLocaleString("en-IN") + " me ho jayega");
             lines.push("Total MRP: ₹" + q.totalMrp.toLocaleString("en-IN"));
         }
         lines.push("Tests Subtotal: ₹" + q.subtotal.toLocaleString("en-IN"));
@@ -8450,12 +8541,17 @@ return { isPackageCatalogItem, isSingleCoveredByPackage };
         if (rcState.items.length === 0) return;
         const q = computeQuoteForMode(rcState.items, rcState.mode, rcState.includeHomeColl, sheetRules);
         const txt = buildQuoteShareText(q);
+        const parts = bhvSplitQuoteForWhatsApp(txt);
+        const shareTxt = parts.length > 1 ? parts[0] : txt;
         const digits = String(document.getElementById("rcWaMobileInput")?.value || "").replace(/\D/g, "");
         const mob10 = digits.length >= 10 ? digits.slice(-10) : "";
         const url = /^[6-9]\d{9}$/.test(mob10)
-            ? "https://wa.me/91" + mob10 + "?text=" + encodeURIComponent(txt)
-            : "https://wa.me/?text=" + encodeURIComponent(txt);
+            ? "https://wa.me/91" + mob10 + "?text=" + encodeURIComponent(shareTxt)
+            : "https://wa.me/?text=" + encodeURIComponent(shareTxt);
         window.open(url, "_blank", "noopener,noreferrer");
+        if (parts.length > 1 && typeof showAdminToast === "function") {
+            showAdminToast("Quote is long (" + parts.length + " parts). Opened Part 1 — use Copy Quote for full text or Send via API.", "info");
+        }
     };
 
     window.shareRateCalcWhatsApp = async function () {
@@ -8474,8 +8570,8 @@ return { isPackageCatalogItem, isSingleCoveredByPackage };
         }
 
         const q = computeQuoteForMode(rcState.items, rcState.mode, rcState.includeHomeColl, sheetRules);
-        let txt = buildQuoteShareText(q);
-        if (txt.length > 4000) txt = txt.slice(0, 3995) + "...";
+        const fullTxt = buildQuoteShareText(q);
+        const parts = bhvSplitQuoteForWhatsApp(fullTxt);
 
         const user = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
         if (!user) {
@@ -8484,74 +8580,103 @@ return { isPackageCatalogItem, isSingleCoveredByPackage };
         }
 
         const phone = "91" + mob10;
-        const reqKey = phone + "|" + txt;
+        const reqKey = phone + "|" + fullTxt;
         if (rcState.lastReqKey !== reqKey || !rcState.lastReqId) {
             rcState.lastReqKey = reqKey;
             rcState.lastReqId = rcMakeRequestId();
+            rcState.sentPartIndexes = {};
         }
-        const requestId = rcState.lastReqId;
+        if (!rcState.sentPartIndexes) rcState.sentPartIndexes = {};
+        const baseReqId = String(rcState.lastReqId || rcMakeRequestId()).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 88);
 
         const waBtn = document.getElementById("rcWaBtn");
         rcState.waSending = true;
         if (waBtn) {
             waBtn.disabled = true;
-            waBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending via API...';
+            waBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ' + (parts.length > 1 ? "Sending " + parts.length + " parts..." : "Sending via API...");
         }
-        rcSetWaStatus("info", "Checking 24-hour WhatsApp API window &amp; sending to +91 " + escapeHtml(mob10) + "...");
+        rcSetWaStatus("info", "Checking 24-hour WhatsApp API window &amp; sending" + (parts.length > 1 ? " (" + parts.length + " parts)" : "") + " to +91 " + escapeHtml(mob10) + "...");
+
+        const fallbackButtons =
+            '<div class="rc-wa-fallback-row">' +
+                '<button type="button" class="rc-wa-fallback-btn" onclick="openRateCalcNormalWhatsApp()"><i class="fab fa-whatsapp"></i> Send via Normal WhatsApp (+91 ' + escapeHtml(mob10) + ')</button>' +
+                '<button type="button" class="rc-wa-retry-btn" onclick="shareRateCalcWhatsApp()"><i class="fas fa-redo-alt"></i> Retry API</button>' +
+            '</div>';
 
         try {
             const token = await user.getIdToken();
-            const res = await fetch(RC_WA_REPLY_URL, {
-                method: "POST",
-                cache: "no-store",
-                credentials: "omit",
-                headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-                body: JSON.stringify({ phone, text: txt, requestId }),
-                signal: AbortSignal.timeout(45000)
-            });
-            let data = {};
-            try { data = await res.json(); } catch {}
+            for (let i = 0; i < parts.length; i++) {
+                if (rcState.sentPartIndexes[i]) continue;
+                if (parts.length > 1) {
+                    rcSetWaStatus("info", "Sending Part " + (i + 1) + " of " + parts.length + " via WhatsApp API to +91 " + escapeHtml(mob10) + "...");
+                }
+                let partReqId = parts.length === 1 ? baseReqId : (baseReqId + "_p" + (i + 1));
+                if (partReqId.length < 16) partReqId = partReqId.padEnd(16, "0");
 
-            if (res.ok && data.status === "accepted") {
-                rcState.lastReqKey = "";
-                rcState.lastReqId = "";
-                rcSetWaStatus("ok", '<i class="fas fa-check-circle"></i> Quotation sent via <strong>Official WhatsApp API</strong> to +91 ' + escapeHtml(mob10) + '!');
-                if (typeof showAdminToast === "function") showAdminToast("Quotation sent via WhatsApp API to +91 " + mob10, "success");
+                const res = await fetch(RC_WA_REPLY_URL, {
+                    method: "POST",
+                    cache: "no-store",
+                    credentials: "omit",
+                    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+                    body: JSON.stringify({ phone, text: parts[i], requestId: partReqId }),
+                    signal: AbortSignal.timeout(45000)
+                });
+                let data = {};
+                try { data = await res.json(); } catch {}
+
+                if (res.ok && data.status === "accepted") {
+                    rcState.sentPartIndexes[i] = true;
+                    continue;
+                }
+
+                const code = String(data.error || ("HTTP_" + res.status));
+                if (code === "WINDOW_CLOSED") {
+                    rcState.lastReqKey = "";
+                    rcState.lastReqId = "";
+                    rcState.sentPartIndexes = {};
+                    rcSetWaStatus("warn",
+                        '<div><i class="fas fa-clock"></i> <strong>24-hour WhatsApp API window is closed</strong> for +91 ' + escapeHtml(mob10) + '. Ask the patient to send <strong>"Hi"</strong> to your WhatsApp API number (then tap Retry API), or send from your normal WhatsApp account:</div>' +
+                        fallbackButtons
+                    );
+                    return;
+                }
+                if (code === "NOT_CONTACTABLE") {
+                    rcState.lastReqKey = "";
+                    rcState.lastReqId = "";
+                    rcState.sentPartIndexes = {};
+                    rcSetWaStatus("warn",
+                        '<div><i class="fas fa-info-circle"></i> <strong>No active WhatsApp API chat found</strong> for +91 ' + escapeHtml(mob10) + ' (new number or opted out). Ask the patient to send <strong>"Hi"</strong> first (then tap Retry API), or send from your normal WhatsApp account:</div>' +
+                        fallbackButtons
+                    );
+                    return;
+                }
+                if (code === "SEND_OUTCOME_UNKNOWN") {
+                    rcSetWaStatus("err",
+                        '<div><i class="fas fa-exclamation-triangle"></i> Send outcome unknown on Part ' + (i + 1) + '/' + parts.length + ' — please check WhatsApp Inbox before resending to avoid duplicate messages.</div>'
+                    );
+                    return;
+                }
+                if (i === 0) {
+                    rcState.lastReqKey = "";
+                    rcState.lastReqId = "";
+                    rcState.sentPartIndexes = {};
+                }
+                rcSetWaStatus("err",
+                    '<div>WhatsApp API could not send Part ' + (i + 1) + '/' + parts.length + ' (' + escapeHtml(code) + '). You can retry API or send via normal WhatsApp:</div>' +
+                    fallbackButtons
+                );
                 return;
             }
 
-            const code = String(data.error || ("HTTP_" + res.status));
-            const fallbackButtons =
-                '<div class="rc-wa-fallback-row">' +
-                    '<button type="button" class="rc-wa-fallback-btn" onclick="openRateCalcNormalWhatsApp()"><i class="fab fa-whatsapp"></i> Send via Normal WhatsApp (+91 ' + escapeHtml(mob10) + ')</button>' +
-                    '<button type="button" class="rc-wa-retry-btn" onclick="shareRateCalcWhatsApp()"><i class="fas fa-redo-alt"></i> Retry API</button>' +
-                '</div>';
-
-            if (code === "WINDOW_CLOSED") {
-                rcState.lastReqKey = "";
-                rcState.lastReqId = "";
-                rcSetWaStatus("warn",
-                    '<div><i class="fas fa-clock"></i> <strong>24-hour WhatsApp API window is closed</strong> for +91 ' + escapeHtml(mob10) + '. Ask the patient to send <strong>"Hi"</strong> to your WhatsApp API number (then tap Retry API), or send from your normal WhatsApp account:</div>' +
-                    fallbackButtons
-                );
-            } else if (code === "NOT_CONTACTABLE") {
-                rcState.lastReqKey = "";
-                rcState.lastReqId = "";
-                rcSetWaStatus("warn",
-                    '<div><i class="fas fa-info-circle"></i> <strong>No active WhatsApp API chat found</strong> for +91 ' + escapeHtml(mob10) + ' (new number or opted out). Ask the patient to send <strong>"Hi"</strong> first (then tap Retry API), or send from your normal WhatsApp account:</div>' +
-                    fallbackButtons
-                );
-            } else if (code === "SEND_OUTCOME_UNKNOWN") {
-                rcSetWaStatus("err",
-                    '<div><i class="fas fa-exclamation-triangle"></i> Send outcome unknown — please check WhatsApp Inbox before resending to avoid duplicate messages.</div>'
-                );
-            } else {
-                rcState.lastReqKey = "";
-                rcState.lastReqId = "";
-                rcSetWaStatus("err",
-                    '<div>WhatsApp API could not send (' + escapeHtml(code) + '). You can send via your normal WhatsApp account instead:</div>' +
-                    fallbackButtons
-                );
+            rcState.lastReqKey = "";
+            rcState.lastReqId = "";
+            rcState.sentPartIndexes = {};
+            const sentNote = parts.length > 1
+                ? "Full quotation (" + parts.length + " parts with all included tests) sent via <strong>Official WhatsApp API</strong> to +91 " + escapeHtml(mob10) + "!"
+                : "Quotation sent via <strong>Official WhatsApp API</strong> to +91 " + escapeHtml(mob10) + "!";
+            rcSetWaStatus("ok", '<i class="fas fa-check-circle"></i> ' + sentNote);
+            if (typeof showAdminToast === "function") {
+                showAdminToast("Quotation sent via WhatsApp API to +91 " + mob10 + (parts.length > 1 ? " (" + parts.length + " parts)" : ""), "success");
             }
         } catch (err) {
             rcSetWaStatus("err",
@@ -9342,9 +9467,10 @@ function rcStripHtmlToLines(raw) {
          .replace(/&gt;/gi, ">")
          .replace(/&#39;/gi, "'")
          .replace(/&quot;/gi, '"');
-    const rawLines = s.split(/\r?\n/).map(x => x.replace(/^[•*\-\d.)\s]+/, "").trim()).filter(Boolean);
-    if (rawLines.length === 1 && /[,;|]/.test(rawLines[0]) && rawLines[0].length > 24) {
-        return rawLines[0].split(/\s*[,;|]\s*/).map(x => x.trim()).filter(Boolean);
+    const cleanLead = (x) => String(x || "").replace(/^(?:[•*\-–—]+|\d+[.)]\s+)\s*/, "").replace(/\s+/g, " ").trim();
+    const rawLines = s.split(/\r?\n|\s*\|\s*/).map(cleanLead).filter(Boolean);
+    if (rawLines.length === 1 && /[,;]/.test(rawLines[0])) {
+        return rawLines[0].split(/\s*[,;]\s*/).map(cleanLead).filter(Boolean);
     }
     return rawLines;
 }
@@ -9367,8 +9493,14 @@ function rcBuildServiceDetailsPayload(s) {
     const category = String(s?.service_category || (isPkg ? "Health Package" : "Pathology Test")).trim();
     const secondName = String(s?.second_name || "").trim();
     const prepNote = String(s?.preparation || s?.pre_test_note || "").trim();
-    const rawIncluded = s?.included_tests || s?.test_list || s?.parameters || s?.description || "";
-    const includedItems = rcStripHtmlToLines(rawIncluded);
+    const includedItems = (() => {
+        const cands = [s?.included_tests, s?.test_list, s?.parameters, s?.description];
+        for (let i = 0; i < cands.length; i++) {
+            const arr = rcStripHtmlToLines(cands[i]);
+            if (arr.length > 0) return arr;
+        }
+        return [];
+    })();
     return {
         sid: String(s?.service_id || ""),
         name: String(s?.service_name || "Service"),
