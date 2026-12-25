@@ -174,11 +174,11 @@ async function runAdminVipAutoExpirySweep(patientsList) {
 }
 
 const ROLE_PERMISSIONS = {
-    super_admin: ["bookings", "walkin", "camp", "supersearch", "patients", "retests", "support", "push", "promos", "withdrawals", "pnl", "staff"],
-    booking_staff: ["bookings", "walkin", "camp", "supersearch", "retests", "support"],
-    report_staff: ["bookings", "walkin", "retests"],
-    phlebo_staff: ["bookings", "walkin", "camp"],
-    vip_staff: ["supersearch", "patients"]
+    super_admin: ["bookings", "walkin", "camp", "supersearch", "patients", "retests", "support", "push", "promos", "withdrawals", "pnl", "staff", "register"],
+    booking_staff: ["bookings", "walkin", "camp", "supersearch", "retests", "support", "register"],
+    report_staff: ["bookings", "walkin", "retests", "register"],
+    phlebo_staff: ["bookings", "walkin", "camp", "register"],
+    vip_staff: ["supersearch", "patients", "register"]
 };
 
 // Global State
@@ -883,6 +883,7 @@ function switchMainTab(tabName) {
     document.querySelectorAll(".section-panel").forEach(p => p.classList.remove("active"));
     const target = document.getElementById(`panel-${tabName}`);
     if (target) target.classList.add("active");
+    if (tabName === "register" && typeof renderLabRegisterTable === "function") renderLabRegisterTable();
 }
 
 function closeAllModals() {
@@ -1003,6 +1004,7 @@ function rebuildMergedBookingsAndRender() {
 
     updateBookingHistoryScopeUI();
     if (allowed.includes("bookings")) renderBookingsTable();
+    if (allowed.includes("register") && typeof renderLabRegisterTable === "function") renderLabRegisterTable();
     if (allowed.includes("camp")) renderCampBookingsTable();
     if (allowed.includes("support")) renderPatientReviewsTable();
     if (allowed.includes("pnl")) calculateProfitAndLoss();
@@ -1044,7 +1046,7 @@ function startRealtimeAdminListeners() {
     initialBookingsLoaded = false;
     const allowed = ROLE_PERMISSIONS[currentStaff.role] || [];
 
-    if (allowed.includes("bookings") || allowed.includes("camp") || allowed.includes("pnl") || allowed.includes("supersearch")) {
+    if (allowed.includes("bookings") || allowed.includes("register") || allowed.includes("camp") || allowed.includes("pnl") || allowed.includes("supersearch")) {
         const cutoffDate = new Date(Date.now() - ADMIN_BOOKING_LIVE_DAYS * 24 * 60 * 60 * 1000);
         const cutoffTs = (typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.Timestamp)
             ? firebase.firestore.Timestamp.fromDate(cutoffDate)
@@ -2872,37 +2874,102 @@ async function applyWalkinPromoOrRef() {
     const code = String(inp?.value || "").trim().toUpperCase();
     if (!code) return;
 
-    if (document.getElementById("wkSource").value === "camp") {
-        if (msg) { msg.style.color = "#dc2626"; msg.innerText = "Promo code cannot be used with Camp Rates."; }
-        return;
-    }
+    const isCampSrc = String(document.getElementById("wkSource")?.value || "").toLowerCase() === "camp";
 
     try {
         const promoSnap = await db.collection("promo_codes").doc(code).get();
-        if (promoSnap.exists) {
-            const p = promoSnap.data();
-            if (String(p.status || "").toLowerCase() !== "active" || (p.apply_on !== "tests" && p.apply_on !== "all")) {
-                if (msg) { msg.style.color = "#dc2626"; msg.innerText = "Coupon inactive or not valid for tests."; }
-                return;
-            }
-            walkinAppliedPromo = {
-                code: code,
-                discount_type: String(p.discount_type || "flat").toLowerCase(),
-                discount_value: Number(p.discount_value || 0),
-                min_order: Number(p.min_order || 0)
-            };
-            walkinAppliedRef = { code: "", referrerUid: "", referrerUserId: "", discount: 0 };
-            if (msg) { msg.style.color = "#059669"; msg.innerText = `Coupon ${code} applied!`; }
-            if (inp) inp.readOnly = true;
-            if (btnApply) btnApply.style.display = "none";
-            if (btnRem) btnRem.style.display = "inline-flex";
-            renderWalkinSelected();
+        if (!promoSnap.exists) {
+            if (msg) { msg.style.color = "#dc2626"; msg.innerText = "Code not found."; }
             return;
         }
+        const p = promoSnap.data();
+        const st = String(p.status || "").toLowerCase().trim();
+        const applyOn = String(p.apply_on || "all").toLowerCase().trim();
+        const allowCamp = p.allow_camp === true || applyOn === "camp";
+        const userFilter = String(p.user_filter || "all").toLowerCase().trim();
+        const usageRule = String(p.usage_rule || "unlimited").toLowerCase().trim();
 
-        // Legacy walk-in referral lookup removed (Promo codes only)
+        if (st !== "active") {
+            if (msg) { msg.style.color = "#dc2626"; msg.innerText = "Coupon is inactive."; }
+            return;
+        }
+        if (isCampSrc) {
+            if (!allowCamp) {
+                if (msg) { msg.style.color = "#dc2626"; msg.innerText = "This promo code is not valid for Health Camp bookings."; }
+                return;
+            }
+        } else {
+            if (applyOn !== "tests" && applyOn !== "all") {
+                if (msg) { msg.style.color = "#dc2626"; msg.innerText = "Coupon not valid for regular test bookings."; }
+                return;
+            }
+        }
 
-        if (msg) { msg.style.color = "#dc2626"; msg.innerText = "Code not found."; }
+        const linkedPat = walkinLinkedPatient || null;
+        const patUid = String(linkedPat?.uid || "").trim();
+        const patMob = String(document.getElementById("wkMobile")?.value || "").replace(/\D/g, "").slice(-10);
+        const patPlan = String(linkedPat?.current_plan_status || linkedPat?.plan || "basic").toLowerCase().trim();
+        const isPatVip = patPlan === "vip";
+
+        if (userFilter === "vip" && !isPatVip) {
+            if (msg) { msg.style.color = "#dc2626"; msg.innerText = "This promo code is only for Active VIP members."; }
+            return;
+        }
+        if (userFilter === "basic" && isPatVip) {
+            if (msg) { msg.style.color = "#dc2626"; msg.innerText = "This promo code is only for Basic (Non-VIP) patients."; }
+            return;
+        }
+        if (userFilter === "withdrawal_accepted") {
+            let kycOk = String(linkedPat?.withdraw || "").toLowerCase() === "active" || linkedPat?.kyc_verified === true;
+            if (!kycOk && patUid) {
+                const kRec = allKycProfiles.find(k => k.docId === patUid || k.uid === patUid);
+                if (kRec && String(kRec.status || "").toLowerCase() === "approved") kycOk = true;
+                if (!kycOk) {
+                    try {
+                        const ks = await db.collection("withdrawal_profiles").doc(patUid).get();
+                        if (ks.exists && String(ks.data()?.status || "").toLowerCase() === "approved") kycOk = true;
+                    } catch (e) {}
+                }
+            }
+            if (!kycOk) {
+                if (msg) { msg.style.color = "#dc2626"; msg.innerText = "This promo code is only for Withdrawal-Accepted (KYC Approved) partners."; }
+                return;
+            }
+        }
+
+        if (usageRule === "one_time" || usageRule === "first_order") {
+            const patOrders = allBookings.filter(b => {
+                const bSt = String(b.status || "").toLowerCase();
+                if (bSt === "cancelled") return false;
+                const bMob = String(b.mobile || "").replace(/\D/g, "").slice(-10);
+                return (patUid && b.uid === patUid) || (patMob.length === 10 && bMob === patMob);
+            });
+            if (usageRule === "first_order" && patOrders.length > 0) {
+                if (msg) { msg.style.color = "#dc2626"; msg.innerText = "This promo code is valid on First Order only."; }
+                return;
+            }
+            if (usageRule === "one_time" && patOrders.some(b => String(b.promo_code || "").toUpperCase() === code)) {
+                if (msg) { msg.style.color = "#dc2626"; msg.innerText = "This patient has already used this one-time promo code."; }
+                return;
+            }
+        }
+
+        walkinAppliedPromo = {
+            code: code,
+            apply_on: applyOn,
+            allow_camp: allowCamp,
+            user_filter: userFilter,
+            usage_rule: usageRule,
+            discount_type: String(p.discount_type || "flat").toLowerCase(),
+            discount_value: Number(p.discount_value || 0),
+            min_order: Number(p.min_order || 0)
+        };
+        walkinAppliedRef = { code: "", referrerUid: "", referrerUserId: "", discount: 0 };
+        if (msg) { msg.style.color = "#059669"; msg.innerText = `Coupon ${code} applied!`; }
+        if (inp) inp.readOnly = true;
+        if (btnApply) btnApply.style.display = "none";
+        if (btnRem) btnRem.style.display = "inline-flex";
+        renderWalkinSelected();
     } catch (e) {
         if (msg) { msg.style.color = "#dc2626"; msg.innerText = "Could not verify code."; }
     }
@@ -3127,7 +3194,7 @@ function renderWalkinSelected() {
     }
 
     let promoDiscount = 0;
-    if (!isCamp && walkinAppliedPromo && subtotal >= walkinAppliedPromo.min_order) {
+    if (walkinAppliedPromo && (!isCamp || walkinAppliedPromo.allow_camp === true || walkinAppliedPromo.apply_on === "camp") && subtotal >= walkinAppliedPromo.min_order) {
         promoDiscount = walkinAppliedPromo.discount_type === "percent"
             ? Math.round((subtotal * walkinAppliedPromo.discount_value) / 100)
             : walkinAppliedPromo.discount_value;
@@ -5127,6 +5194,32 @@ async function submitAdminWalletAdjustment() {
 // =======================================================
 // 10. PROMO CODE MANAGER & PUSH BROADCAST (WITH BANNER IMAGE)
 // =======================================================
+function formatPromoRuleBadges(p) {
+    const applyOn = String(p.apply_on || "all").toLowerCase();
+    const allowCamp = p.allow_camp === true || applyOn === "camp";
+    const uf = String(p.user_filter || "all").toLowerCase();
+    const ur = String(p.usage_rule || "unlimited").toLowerCase();
+    const applyMap = { all: "TESTS + VIP", tests: "TESTS ONLY", vip: "VIP ONLY", camp: "CAMP ONLY" };
+    const userMap = {
+        all: "All Users",
+        withdrawal_accepted: "Withdrawal KYC Only",
+        vip: "VIP Only",
+        basic: "Basic Only"
+    };
+    const useMap = {
+        unlimited: "Unlimited",
+        one_time: "1x Per User",
+        first_order: "First Order Only"
+    };
+    let chips = `<span class="badge b-confirmed">${escapeHtml(applyMap[applyOn] || applyOn.toUpperCase())}</span>`;
+    chips += `<div class="promo-meta-chips">`;
+    if (allowCamp && applyOn !== "camp") chips += `<span class="promo-chip c-camp">+ Camp Allowed</span>`;
+    if (uf !== "all") chips += `<span class="promo-chip c-user">${escapeHtml(userMap[uf] || uf)}</span>`;
+    if (ur !== "unlimited") chips += `<span class="promo-chip c-use">${escapeHtml(useMap[ur] || ur)}</span>`;
+    chips += `</div>`;
+    return chips;
+}
+
 function renderPromoTable() {
     const tbody = document.getElementById("promoTableBody");
     if (!tbody) return;
@@ -5139,48 +5232,94 @@ function renderPromoTable() {
     tbody.innerHTML = allPromoCodes.map(p => {
         const isActive = String(p.status || "inactive").toLowerCase() === "active";
         const discTxt = p.discount_type === "percent" ? `${p.discount_value}% OFF` : `₹${p.discount_value} OFF`;
+        const cEsc = escapeHtml(p.code);
         return `
         <tr>
-            <td data-label="Promo Code"><strong style="color:var(--primary); letter-spacing:0.5px;">${escapeHtml(p.code)}</strong></td>
-            <td data-label="Applies On"><span class="badge b-confirmed">${escapeHtml(String(p.apply_on || "all").toUpperCase())}</span></td>
+            <td data-label="Promo Code"><strong style="color:var(--primary); letter-spacing:0.5px;">${cEsc}</strong></td>
+            <td data-label="Applies On">${formatPromoRuleBadges(p)}</td>
             <td data-label="Discount"><strong>${escapeHtml(discTxt)}</strong><br><small style="color:#64748b;">Min: ₹${Number(p.min_order || 0)}</small></td>
             <td data-label="Times Used"><strong>${Number(p.used_count || 0)}</strong></td>
             <td data-label="Status"><span class="badge ${isActive ? "b-completed" : "b-cancelled"}">${isActive ? "ACTIVE" : "INACTIVE"}</span></td>
             <td data-label="Actions">
                 <div class="actions-wrap">
-                    <button class="btn-act ${isActive ? "btn-amber" : "btn-green"}" onclick="togglePromoStatus('${escapeHtml(p.code)}', '${isActive ? "inactive" : "active"}')">${isActive ? "Turn OFF" : "Turn ON"}</button>
-                    <button class="btn-act btn-red" onclick="deletePromoCode('${escapeHtml(p.code)}')"><i class="fas fa-trash"></i> Delete</button>
+                    <button class="btn-act btn-blue" onclick="editPromoCode('${cEsc}')"><i class="fas fa-edit"></i> Edit</button>
+                    <button class="btn-act ${isActive ? "btn-amber" : "btn-green"}" onclick="togglePromoStatus('${cEsc}', '${isActive ? "inactive" : "active"}')">${isActive ? "Turn OFF" : "Turn ON"}</button>
+                    <button class="btn-act btn-red" onclick="deletePromoCode('${cEsc}')"><i class="fas fa-trash"></i> Delete</button>
                 </div>
             </td>
         </tr>`;
     }).join("");
 }
 
+window.editPromoCode = function (code) {
+    if (currentStaff.role !== "super_admin") return;
+    const p = allPromoCodes.find(x => String(x.code) === String(code));
+    if (!p) return;
+    const codeEl = document.getElementById("promoCodeInput");
+    if (codeEl) { codeEl.value = p.code; codeEl.focus(); }
+    const ao = document.getElementById("promoApplyOn");
+    if (ao) ao.value = String(p.apply_on || "all").toLowerCase();
+    const ac = document.getElementById("promoAllowCamp");
+    if (ac) ac.checked = p.allow_camp === true || String(p.apply_on || "").toLowerCase() === "camp";
+    const uf = document.getElementById("promoUserFilter");
+    if (uf) uf.value = String(p.user_filter || "all").toLowerCase();
+    const ur = document.getElementById("promoUsageRule");
+    if (ur) ur.value = String(p.usage_rule || "unlimited").toLowerCase();
+    const dt = document.getElementById("promoDiscType");
+    if (dt) dt.value = String(p.discount_type || "flat").toLowerCase();
+    const dv = document.getElementById("promoDiscVal");
+    if (dv) dv.value = Number(p.discount_value || 0);
+    const mo = document.getElementById("promoMinOrder");
+    if (mo) mo.value = Number(p.min_order || 0);
+    const rst = document.getElementById("btnResetPromoForm");
+    if (rst) rst.style.display = "inline-flex";
+    showAdminToast(`Editing ${p.code} — update filters & Save`, "info");
+};
+
+window.resetPromoForm = function () {
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setVal("promoCodeInput", "");
+    setVal("promoApplyOn", "all");
+    const ac = document.getElementById("promoAllowCamp"); if (ac) ac.checked = false;
+    setVal("promoUserFilter", "all");
+    setVal("promoUsageRule", "unlimited");
+    setVal("promoDiscType", "flat");
+    setVal("promoDiscVal", "");
+    setVal("promoMinOrder", "0");
+    const rst = document.getElementById("btnResetPromoForm"); if (rst) rst.style.display = "none";
+};
+
 async function savePromoCode() {
     if (currentStaff.role !== "super_admin") return;
     const code = document.getElementById("promoCodeInput").value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
     const applyOn = document.getElementById("promoApplyOn").value;
+    const allowCamp = Boolean(document.getElementById("promoAllowCamp")?.checked) || applyOn === "camp";
+    const userFilter = String(document.getElementById("promoUserFilter")?.value || "all").toLowerCase();
+    const usageRule = String(document.getElementById("promoUsageRule")?.value || "unlimited").toLowerCase();
     const discType = document.getElementById("promoDiscType").value;
     const discVal = Number(document.getElementById("promoDiscVal").value || 0);
     const minOrder = Number(document.getElementById("promoMinOrder").value || 0);
 
     if (!code || discVal <= 0) return showMsg("Enter a valid Promo Code and Discount Value.", "Invalid Input");
 
+    const existing = allPromoCodes.find(x => String(x.code) === code);
     await db.collection("promo_codes").doc(code).set({
         code: code,
         apply_on: applyOn,
+        allow_camp: allowCamp,
+        user_filter: userFilter,
+        usage_rule: usageRule,
         discount_type: discType,
         discount_value: discVal,
         min_order: minOrder,
         status: "active",
-        used_count: 0,
-        created_by: currentStaff.email,
-        updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        used_count: existing ? Number(existing.used_count || 0) : 0,
+        updated_at: firebase.firestore.FieldValue.serverTimestamp(),
+        created_at: existing?.created_at || firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
 
-    document.getElementById("promoCodeInput").value = "";
-    document.getElementById("promoDiscVal").value = "";
-    showAdminToast(`✅ Promo Code ${code} Activated!`, "success");
+    resetPromoForm();
+    showAdminToast(`Promo Code ${code} saved & activated!`, "success");
 }
 
 async function togglePromoStatus(code, nextStatus) {
@@ -11280,3 +11419,143 @@ async function bhvCheckStaffVipOnlineStatus() {
         bhvStaffVipBusy = false;
     }
 }
+
+
+// =======================================================
+// COMPACT SINGLE-LINE LAB REGISTER (ALL STAFF & ADMIN)
+// =======================================================
+function bhvLocalYmd(dt) {
+    if (!dt || isNaN(dt.getTime())) return "";
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, "0");
+    const d = String(dt.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+}
+
+function bhvFormatShortAge(b) {
+    const rawDisp = String(b.patient_age_display || "").trim();
+    if (rawDisp) {
+        const mY = rawDisp.match(/(\d+)\s*Yr/i);
+        if (mY && Number(mY[1]) > 0) return `${mY[1]}Y`;
+        const mM = rawDisp.match(/(\d+)\s*Mo/i);
+        if (mM && Number(mM[1]) > 0) return `${mM[1]}M`;
+        const mD = rawDisp.match(/(\d+)\s*Day/i);
+        if (mD && Number(mD[1]) > 0) return `${mD[1]}D`;
+        return rawDisp.slice(0, 8);
+    }
+    const rawAge = String(b.patient_age || "").trim();
+    if (rawAge) {
+        const num = rawAge.match(/\d+/);
+        return num ? `${num[0]}Y` : rawAge.slice(0, 8);
+    }
+    return "-";
+}
+
+function bhvGetBookingTypeInfo(b) {
+    if (typeof isCampBookingRecord === "function" && isCampBookingRecord(b)) {
+        return { key: "camp", label: "Camp", cls: "lr-type-camp" };
+    }
+    if (typeof isDeskWalkinBookingRecord === "function" && isDeskWalkinBookingRecord(b)) {
+        return { key: "walkin", label: "Walk-in", cls: "lr-type-walkin" };
+    }
+    return { key: "online", label: "Online", cls: "lr-type-online" };
+}
+
+function bhvGetShortStatusInfo(rawSt) {
+    const s = String(rawSt || "Pending").toLowerCase().trim();
+    if (s.includes("complete")) return { label: "Completed", cls: "lr-st-completed" };
+    if (s.includes("sample") || s.includes("collect")) return { label: "Collected", cls: "lr-st-collected" };
+    if (s.includes("confirm")) return { label: "Confirmed", cls: "lr-st-confirmed" };
+    if (s.includes("cancel")) return { label: "Cancelled", cls: "lr-st-cancelled" };
+    return { label: "Pending", cls: "lr-st-pending" };
+}
+
+window.setLabRegisterQuickDate = function (mode) {
+    const inp = document.getElementById("regDateFilter");
+    const bToday = document.getElementById("regBtnToday");
+    const bYest = document.getElementById("regBtnYest");
+    const bAll = document.getElementById("regBtnAll");
+    [bToday, bYest, bAll].forEach(x => x && x.classList.remove("active"));
+
+    if (mode === "today") {
+        if (inp) inp.value = bhvLocalYmd(new Date());
+        if (bToday) bToday.classList.add("active");
+    } else if (mode === "yesterday") {
+        const d = new Date();
+        d.setDate(d.getDate() - 1);
+        if (inp) inp.value = bhvLocalYmd(d);
+        if (bYest) bYest.classList.add("active");
+    } else {
+        if (inp) inp.value = "";
+        if (bAll) bAll.classList.add("active");
+    }
+    renderLabRegisterTable();
+};
+
+window.onLabRegisterDateChange = function () {
+    const val = String(document.getElementById("regDateFilter")?.value || "").trim();
+    const todayStr = bhvLocalYmd(new Date());
+    const yest = new Date(); yest.setDate(yest.getDate() - 1);
+    const yestStr = bhvLocalYmd(yest);
+    const bToday = document.getElementById("regBtnToday");
+    const bYest = document.getElementById("regBtnYest");
+    const bAll = document.getElementById("regBtnAll");
+    if (bToday) bToday.classList.toggle("active", val === todayStr);
+    if (bYest) bYest.classList.toggle("active", val === yestStr);
+    if (bAll) bAll.classList.toggle("active", !val);
+    renderLabRegisterTable();
+};
+
+window.renderLabRegisterTable = function () {
+    const tbody = document.getElementById("labRegisterBody");
+    const countEl = document.getElementById("regCountInfo");
+    const badgeEl = document.getElementById("registerCountBadge");
+    const histBtn = document.getElementById("regLoadHistoryBtn");
+    if (!tbody) return;
+
+    if (histBtn) histBtn.style.display = adminAllHistoryLoaded ? "none" : "inline-flex";
+
+    const dateFilter = String(document.getElementById("regDateFilter")?.value || "").trim();
+    const typeFilter = String(document.getElementById("regTypeFilter")?.value || "ALL").toLowerCase();
+
+    const rows = allBookings.filter(b => {
+        const tInfo = bhvGetBookingTypeInfo(b);
+        if (typeFilter !== "all" && tInfo.key !== typeFilter) return false;
+        if (dateFilter) {
+            const cDate = String(b.collection_date || "").slice(0, 10);
+            const createdDate = b.tsMillis ? bhvLocalYmd(new Date(b.tsMillis)) : "";
+            if (cDate !== dateFilter && createdDate !== dateFilter) return false;
+        }
+        return true;
+    });
+
+    if (countEl) countEl.innerText = `${rows.length} ${rows.length === 1 ? "Entry" : "Entries"}`;
+    if (badgeEl) {
+        badgeEl.innerText = allBookings.length;
+        badgeEl.style.display = allBookings.length > 0 ? "inline-block" : "none";
+    }
+
+    if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:20px; color:#64748b; font-weight:600;">No entries found for selected date.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = rows.map(b => {
+        const name = escapeHtml(b.patient_name || "Patient");
+        const age = escapeHtml(bhvFormatShortAge(b));
+        const tInfo = bhvGetBookingTypeInfo(b);
+        const rate = Math.round(Number(b.final_total || 0));
+        const isPaid = String(b.payment_status || "DUE").toUpperCase() === "PAID";
+        const payCls = isPaid ? "lr-pay-paid" : "lr-pay-due";
+        const payTxt = isPaid ? "PAID" : "DUE";
+        const stInfo = bhvGetShortStatusInfo(b.status);
+        return `<tr>
+            <td><span class="lr-name" title="${name}">${name}</span></td>
+            <td class="lr-age">${age}</td>
+            <td><span class="lr-pill ${tInfo.cls}">${tInfo.label}</span></td>
+            <td class="lr-rate">₹${rate}</td>
+            <td><span class="lr-pill ${payCls}">${payTxt}</span></td>
+            <td><span class="lr-pill ${stInfo.cls}">${stInfo.label}</span></td>
+        </tr>`;
+    }).join("");
+};

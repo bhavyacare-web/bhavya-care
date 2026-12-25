@@ -82,7 +82,7 @@ function templatePreview(name,params){
   fab.type = 'button';
   fab.innerHTML = '<i class="fab fa-whatsapp" style="font-size:18px;"></i><span>WhatsApp Desk</span><span class="fab-badge">0</span>';
   fab.addEventListener('click', () => { window.location.href = 'wa_desk.html'; });
-  document.body.append(fab);
+  /* Bottom floating WhatsApp Desk removed; top header #bh-wa-open remains active */
   const syncWaFab = () => {
     const visible = !open.hidden && open.style.display !== 'none';
     fab.classList.toggle('show-fab', visible);
@@ -101,6 +101,7 @@ function templatePreview(name,params){
   }, true);
 
   const style = make('style', `
+    #bhvWaMobileFab{display:none!important}
     #bh-wa-open .bh-wa-badge{display:inline-block;margin-left:7px;padding:2px 7px;border-radius:999px;background:#fff;color:#087c5a;font-size:12px;font-weight:800;min-width:18px;text-align:center}
     #bh-wa-open .bh-wa-badge[data-active=true]{background:#b91c1c;color:#fff}
     #bh-wa-dialog .wa-filter{border:1px solid #cbd5e1;border-radius:8px;padding:9px;font:inherit;background:white;color:#172b35}

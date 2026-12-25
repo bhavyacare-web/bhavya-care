@@ -1192,6 +1192,73 @@ table.responsive-table td small{line-height:1.45}
   } catch (e) {}
 </script>
 
+<style id="bhvLabRegisterStyles">
+    .tab-src-dot.dot-register { background:#0f766e; box-shadow:0 0 0 2px rgba(15,118,110,0.22); }
+    .lab-reg-bar {
+        display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;
+        background:#ffffff; border:1px solid #d7e3ed; border-radius:12px; padding:10px 12px; margin-bottom:10px;
+    }
+    .lab-reg-left { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+    .lab-reg-date {
+        border:1.5px solid #cbd5e1; border-radius:8px; padding:6px 9px; font-size:13px; font-weight:700;
+        color:#0f172a; background:#f8fafc; min-height:36px;
+    }
+    .lab-reg-qbtn {
+        border:1px solid #cbd5e1; background:#f8fafc; color:#334155; border-radius:8px;
+        padding:6px 10px; font-size:12px; font-weight:700; cursor:pointer; min-height:34px;
+    }
+    .lab-reg-qbtn.active { background:#0f766e; color:#ffffff; border-color:#0f766e; }
+    .lab-reg-count {
+        font-size:12px; font-weight:800; color:#0f766e; background:#f0fdfa;
+        border:1px solid #99f6e4; padding:5px 10px; border-radius:999px; white-space:nowrap;
+    }
+    .lab-reg-wrap {
+        background:#ffffff; border:1px solid #d7e3ed; border-radius:12px;
+        overflow-x:auto; -webkit-overflow-scrolling:touch; box-shadow:0 3px 12px rgba(15,52,80,.05);
+    }
+    table.lab-reg-table {
+        width:100%; border-collapse:collapse; table-layout:auto; font-size:12.5px; white-space:nowrap;
+    }
+    table.lab-reg-table thead th {
+        background:#f1f5f9; color:#334155; font-size:11px; font-weight:800; text-transform:uppercase;
+        letter-spacing:0.35px; padding:8px 10px; text-align:left; border-bottom:1.5px solid #cbd5e1;
+        position:sticky; top:0; z-index:2;
+    }
+    table.lab-reg-table tbody td {
+        padding:7px 10px; border-bottom:1px solid #eef2f6; color:#0f172a; vertical-align:middle;
+        white-space:nowrap; line-height:1.25;
+    }
+    table.lab-reg-table tbody tr:nth-child(even) { background:#fafcff; }
+    table.lab-reg-table tbody tr:hover { background:#eff6ff; }
+    .lr-name { font-weight:800; max-width:210px; overflow:hidden; text-overflow:ellipsis; display:inline-block; vertical-align:middle; }
+    .lr-age { color:#475569; font-weight:700; }
+    .lr-rate { font-weight:900; color:#0f172a; font-variant-numeric:tabular-nums; }
+    .lr-pill {
+        display:inline-block; font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:6px; line-height:1.3;
+    }
+    .lr-type-online { background:#dbeafe; color:#1d4ed8; }
+    .lr-type-walkin { background:#dcfce7; color:#047857; }
+    .lr-type-camp { background:#fef3c7; color:#b45309; }
+    .lr-pay-paid { background:#dcfce7; color:#15803d; border:1px solid #bbf7d0; }
+    .lr-pay-due { background:#fee2e2; color:#b91c1c; border:1px solid #fecaca; }
+    .lr-st-pending { background:#fef3c7; color:#92400e; }
+    .lr-st-confirmed { background:#e0f2fe; color:#0369a1; }
+    .lr-st-collected { background:#ede9fe; color:#6d28d9; }
+    .lr-st-completed { background:#dcfce7; color:#166534; }
+    .lr-st-cancelled { background:#f1f5f9; color:#64748b; text-decoration:line-through; }
+    .promo-meta-chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+    .promo-chip { display:inline-block; font-size:10px; font-weight:800; padding:2px 6px; border-radius:5px; background:#f1f5f9; color:#334155; border:1px solid #e2e8f0; }
+    .promo-chip.c-camp { background:#fffbeb; color:#b45309; border-color:#fde68a; }
+    .promo-chip.c-user { background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe; }
+    .promo-chip.c-use { background:#f0fdf4; color:#15803d; border-color:#bbf7d0; }
+    @media (max-width: 768px) {
+        table.lab-reg-table { font-size:11.5px; }
+        table.lab-reg-table thead th { padding:7px 7px; font-size:10px; }
+        table.lab-reg-table tbody td { padding:6px 7px; }
+        .lr-name { max-width:130px; }
+        .lr-pill { font-size:10px; padding:2px 5px; }
+    }
+</style>
 </head>
 <body>
 <div id="bhvAdminRestoreSplash" aria-live="polite"><div class="bhv-ars-spin"></div><div style="font-size:15px;font-weight:700;letter-spacing:0.2px;">Restoring Admin Session…</div></div>
@@ -1279,6 +1346,7 @@ table.responsive-table td small{line-height:1.45}
             <button class="main-tab-btn active tab-src-online" data-tab="bookings" onclick="switchMainTab('bookings')"><span class="tab-src-dot dot-online"></span><i class="fas fa-globe"></i> Online Bookings <span id="onlineCountBadge" class="tab-count-badge blue" style="display:none;">0</span></button>
             <button class="main-tab-btn tab-src-walkin" data-tab="walkin" onclick="switchMainTab('walkin')"><span class="tab-src-dot dot-walkin"></span><i class="fas fa-store-alt"></i> Walk-in &amp; Self <span id="walkinCountBadge" class="tab-count-badge green" style="display:none;">0</span></button>
             <button class="main-tab-btn tab-src-camp" data-tab="camp" onclick="switchMainTab('camp')"><span class="tab-src-dot dot-camp"></span><i class="fas fa-campground"></i> Health Camp <span id="campCountBadge" class="tab-count-badge amber" style="display:none;">0</span></button>
+            <button class="main-tab-btn tab-src-register" data-tab="register" onclick="switchMainTab('register')"><span class="tab-src-dot dot-register"></span><i class="fas fa-clipboard-list"></i> Lab Register <span id="registerCountBadge" class="tab-count-badge green" style="display:none;">0</span></button>
             <span class="tab-group-divider" id="tabDivGroup1" aria-hidden="true"></span>
             <button class="main-tab-btn" data-tab="supersearch" onclick="switchMainTab('supersearch')"><i class="fas fa-search-plus"></i> Super Search (A–Z)</button>
             <button class="main-tab-btn" data-tab="patients" onclick="switchMainTab('patients')"><i class="fas fa-crown"></i> Patients &amp; VIP <span id="vipEditMainBadge" class="tab-count-badge amber" style="display:none;">0</span></button>
@@ -1297,6 +1365,48 @@ table.responsive-table td small{line-height:1.45}
             <!-- =================================================== -->
             <!-- TAB 1: REGULAR BOOKINGS & PATIENT / WALK-IN BOOKING -->
             <!-- =================================================== -->
+                        <!-- =================================================== -->
+            <!-- TAB 0: LAB REGISTER (SINGLE-LINE ALL STAFF VIEW)    -->
+            <!-- =================================================== -->
+            <section id="panel-register" class="section-panel">
+                <div class="lab-reg-bar">
+                    <div class="lab-reg-left">
+                        <strong style="font-size:14px; color:#0f172a; margin-right:4px;"><i class="fas fa-clipboard-list" style="color:#0f766e;"></i> Lab Register</strong>
+                        <input type="date" id="regDateFilter" class="lab-reg-date" onchange="onLabRegisterDateChange()">
+                        <button type="button" class="lab-reg-qbtn" id="regBtnToday" onclick="setLabRegisterQuickDate('today')">Today</button>
+                        <button type="button" class="lab-reg-qbtn" id="regBtnYest" onclick="setLabRegisterQuickDate('yesterday')">Yesterday</button>
+                        <button type="button" class="lab-reg-qbtn active" id="regBtnAll" onclick="setLabRegisterQuickDate('all')">All Dates</button>
+                        <select id="regTypeFilter" class="lab-reg-date" style="font-size:12px;" onchange="renderLabRegisterTable()">
+                            <option value="ALL">All Types</option>
+                            <option value="online">Online</option>
+                            <option value="walkin">Walk-in</option>
+                            <option value="camp">Camp</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <span id="regCountInfo" class="lab-reg-count">0 Entries</span>
+                        <button type="button" id="regLoadHistoryBtn" class="lab-reg-qbtn" onclick="loadAllBookingHistory()" title="Load older than 45 days"><i class="fas fa-history"></i> Full History</button>
+                    </div>
+                </div>
+                <div class="lab-reg-wrap">
+                    <table class="lab-reg-table">
+                        <thead>
+                            <tr>
+                                <th>Patient Name</th>
+                                <th>Age</th>
+                                <th>Type</th>
+                                <th>Rate</th>
+                                <th>Pay</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="labRegisterBody">
+                            <tr><td colspan="6" style="text-align:center; padding:18px; color:#64748b; font-weight:600;">Loading register...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
             <section id="panel-bookings" class="section-panel active">
                 <div class="bhv-source-strip strip-online">
                     <span><i class="fas fa-globe"></i> <strong>Viewing: Online Bookings Only</strong> &bull; Website &amp; Patient Portal Orders</span>
@@ -1784,12 +1894,38 @@ table.responsive-table td small{line-height:1.45}
                         <label class="form-label">Promo Code (No Spaces) *</label>
                         <input type="text" id="promoCodeInput" class="full-input" placeholder="e.g. CAMP500 or HEALTH20" oninput="this.value=this.value.toUpperCase().replace(/\s+/g,'')">
 
-                        <label class="form-label">Apply On</label>
+                        <label class="form-label">Apply On (Where Allowed)</label>
                         <select id="promoApplyOn" class="full-input">
                             <option value="all">Both Tests &amp; VIP Plans</option>
-                            <option value="vip">Only VIP Membership</option>
                             <option value="tests">Only Lab Tests / Packages</option>
+                            <option value="vip">Only VIP Membership</option>
+                            <option value="camp">Only Health Camp</option>
                         </select>
+
+                        <label style="display:flex; align-items:center; gap:8px; margin:9px 0 4px; font-size:12px; font-weight:700; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:7px 10px; cursor:pointer;">
+                            <input type="checkbox" id="promoAllowCamp" style="width:16px; height:16px; accent-color:#d97706;">
+                            <span>Also allow this code in Health Camp Mode</span>
+                        </label>
+
+                        <div class="two-col-grid" style="margin-top:6px;">
+                            <div>
+                                <label class="form-label">Eligible Users</label>
+                                <select id="promoUserFilter" class="full-input">
+                                    <option value="all">All Users</option>
+                                    <option value="withdrawal_accepted">Only Withdrawal Accepted (KYC Partner)</option>
+                                    <option value="vip">Only Active VIP Members</option>
+                                    <option value="basic">Only Basic (Non-VIP) Users</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="form-label">Usage Rule</label>
+                                <select id="promoUsageRule" class="full-input">
+                                    <option value="unlimited">Unlimited Uses</option>
+                                    <option value="one_time">One-Time Per User</option>
+                                    <option value="first_order">First Order Only</option>
+                                </select>
+                            </div>
+                        </div>
 
                         <div class="two-col-grid">
                             <div>
@@ -1808,9 +1944,12 @@ table.responsive-table td small{line-height:1.45}
                         <label class="form-label">Minimum Order Amount (₹)</label>
                         <input type="number" id="promoMinOrder" class="full-input" value="0" placeholder="0">
 
-                        <button id="btnSavePromo" onclick="savePromoCode()" class="btn-act btn-green" style="width:100%; padding:12px; margin:14px 0 0; font-size:14px;">
-                            <i class="fas fa-save"></i> Save &amp; Activate Promo Code
-                        </button>
+                        <div style="display:flex; gap:8px; margin-top:14px;">
+                            <button id="btnSavePromo" onclick="savePromoCode()" class="btn-act btn-green" style="flex:1; padding:12px; margin:0; font-size:14px;">
+                                <i class="fas fa-save"></i> Save &amp; Activate Promo Code
+                            </button>
+                            <button type="button" id="btnResetPromoForm" onclick="resetPromoForm()" class="btn-act btn-outline" style="padding:12px 14px; margin:0; display:none;">Reset</button>
+                        </div>
                     </div>
 
                     <div class="table-card">
@@ -3073,8 +3212,8 @@ table.responsive-table td small{line-height:1.45}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="custom-alert.js"></script>
     <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
-    <script src="admin.js?v=cvip1"></script>
-    <script src="admin-whatsapp.js?v=7"></script>
+    <script src="admin.js?v=b1reg1"></script>
+    <script src="admin-whatsapp.js?v=8"></script>
 
     <!-- WALK-IN DOB/DIRECT AGE (YRS/MOS/DAYS) & PUSH BANNER PREVIEW HELPERS -->
     <script>
