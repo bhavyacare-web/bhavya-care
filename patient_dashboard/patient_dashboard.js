@@ -6007,10 +6007,10 @@ window.loadPartnerMilestoneRewards = async function (showSpin = false) {
 
         if (!p.kyc_approved) {
             strip.className = "pmr-banner-strip pmr-strip-kyc";
-            strip.innerHTML = `<strong><i class="fas fa-lock"></i> Partner Rewards Locked:</strong> Apna Withdrawal KYC approve karwaiye aur shop par Banner/QR lagwa kar FREE health packages unlock kijiye. <a href="../withdraw.html" style="color:#0759b8;font-weight:800;margin-left:4px;">Setup KYC →</a>`;
+            strip.innerHTML = `<strong><i class="fas fa-lock"></i> Partner Rewards Locked:</strong> Get your Withdrawal KYC approved and display our Banner/QR standee at your shop to unlock FREE health packages. <a href="../withdraw.html" style="color:#0759b8;font-weight:800;margin-left:4px;">Setup KYC →</a>`;
         } else if (!p.banner_verified) {
             strip.className = "pmr-banner-strip pmr-strip-wait";
-            strip.innerHTML = `<strong><i class="fas fa-hourglass-half"></i> KYC Approved! Banner Verification Pending:</strong> Apne Banner / QR Standee ki photo WhatsApp (+91 89501 12467) par bhejiye — Admin verify karte hi aapka Starter Gift unlock aur Home/Center collection confirm kar denge. <span style="display:inline-block;margin-left:4px;"><strong>Paid Referrals:</strong> ${Number(p.qualified_paid_referrals || 0)}</span>`;
+            strip.innerHTML = `<strong><i class="fas fa-hourglass-half"></i> KYC Approved! Banner Verification Pending:</strong> Please send a photo of your installed Banner / QR Standee on WhatsApp (+91 89501 12467). Once verified by Admin, your Starter Gift will unlock and your Home/Center collection mode will be confirmed. <span style="display:inline-block;margin-left:4px;"><strong>Paid Referrals:</strong> ${Number(p.qualified_paid_referrals || 0)}</span>`;
         } else {
             strip.className = "pmr-banner-strip pmr-strip-ok";
             strip.innerHTML = `<strong><i class="fas fa-check-circle"></i> Banner Verified!</strong> &bull; <strong>Gift Collection Rule:</strong> ${modeLabel} &bull; <strong>Paid Referrals:</strong> ${Number(p.qualified_paid_referrals || 0)}${p.banner_admin_note ? `<div style="margin-top:4px;font-size:11.5px;color:#047857;"><b>Admin Note:</b> ${escapeHtml(p.banner_admin_note)}</div>` : ""}`;
