@@ -1,0 +1,30 @@
+{
+  "name": "Bhavya Diagnostics Admin",
+  "short_name": "Bhavya Admin",
+  "start_url": "/admin.html?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#0056b3",
+  "background_color": "#ffffff",
+  "id": "/admin.html",
+  "icons": [
+    {
+      "src": "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "maskable"
+    }
+  ]
+}
