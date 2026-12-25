@@ -4047,30 +4047,13 @@ async function submitCancelOrder() {
             }
 
             const items = Array.isArray(oData.cart_items) ? oData.cart_items : [];
-            const membersTotal = Number(pData.vip_member_count || (Array.isArray(pData.vipMembers) ? pData.vipMembers.length : 1) || 1);
-
-            items.forEach(item => {
-                const sid = String(item.service_id || "").toUpperCase();
-                const targetM = String(item.vip_target_member || oData.patient_name || "").trim().toLowerCase();
-                if (sid === "VIP-FREE-001" && Array.isArray(pData.vip_blood_claimed_by)) {
-                    const updatedList = pData.vip_blood_claimed_by.filter(m => String(m).trim().toLowerCase() !== targetM);
-                    updates.vip_blood_claimed_by = updatedList;
-                    updates.vip_blood_pkg_remaining = Math.max(0, membersTotal - updatedList.length);
-                    updates.vip_blood_pkg_claimed = false;
-                    updates.vip_blood_pkg_status = "pending";
-                    updates.vip_package_claimed = false;
+            const hasVipFree = items.some(it => /^VIP-FREE-00[12]$/i.test(String(it?.service_id || "").trim()));
+            if (hasVipFree) {
+                try {
+                    await bhavyaCallWalletOps({ action: "sync_vip_booking_quota", orderId: orderId, mode: "restore" });
+                } catch (vqErr) {
+                    console.warn("VIP quota restore warning:", vqErr.message);
                 }
-                if (sid === "VIP-FREE-002" && Array.isArray(pData.vip_ecg_pft_claimed_by)) {
-                    const updatedList = pData.vip_ecg_pft_claimed_by.filter(m => String(m).trim().toLowerCase() !== targetM);
-                    updates.vip_ecg_pft_claimed_by = updatedList;
-                    updates.vip_ecg_pft_pkg_remaining = Math.max(0, membersTotal - updatedList.length);
-                    updates.vip_ecg_pft_pkg_claimed = false;
-                    updates.vip_ecg_pft_pkg_status = "pending";
-                }
-            });
-
-            if (Object.keys(updates).length > 0) {
-                await patientRef.update(updates);
             }
         }
 
