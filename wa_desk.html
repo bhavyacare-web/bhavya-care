@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="theme-color" content="#075e54">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>WhatsApp Desk — Bhavya Diagnostics</title>
@@ -451,6 +451,70 @@
             .wa-bubble { max-width: 90%; }
         }
     </style>
+    <style id="bhvWaMobileComposerFix">
+        html, body { height: 100%; height: 100dvh; overflow: hidden; }
+        #waDeskApp { height: 100%; height: var(--wa-app-h, 100dvh); min-height: 0; overflow: hidden; }
+        .wa-topbar { flex-shrink: 0; }
+        .wa-body { min-height: 0; min-width: 0; grid-template-rows: minmax(0, 1fr); }
+        .wa-sidebar, .wa-stage { min-height: 0; min-width: 0; overflow: hidden; }
+        .wa-chat-head, .wa-crm-strip, .wa-quick-bar, .wa-status-strip, .wa-mode-row, .wa-composer { flex-shrink: 0; }
+        .wa-messages { min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
+        .wa-drawer.open { flex: 0 1 auto; max-height: 44vh; max-height: 44dvh; overflow-y: auto; }
+        .wa-composer {
+            position: relative;
+            z-index: 16;
+            padding: 9px 10px calc(9px + env(safe-area-inset-bottom, 0px));
+            background: #f0f2f5;
+        }
+        .wa-draft {
+            display: block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            min-height: 44px;
+            font-size: 16px;
+        }
+        @media (max-width: 820px) {
+            .wa-body {
+                display: flex !important;
+                flex-direction: column;
+                min-height: 0;
+                overflow: hidden;
+            }
+            .wa-body:not(.chat-open) .wa-sidebar { flex: 1 1 auto; min-height: 0; width: 100%; }
+            .wa-body.chat-open .wa-stage {
+                display: flex !important;
+                flex: 1 1 auto;
+                min-height: 0;
+                width: 100%;
+                height: 100%;
+            }
+            .wa-topbar { padding: 7px 10px; gap: 6px; flex-wrap: nowrap; }
+            .wa-top-brand img { width: 30px; height: 30px; }
+            .wa-top-title { font-size: 14px; }
+            .wa-top-actions { gap: 4px; flex-shrink: 0; flex-wrap: nowrap; }
+            .wa-pill-btn { padding: 6px 8px; font-size: 11.5px; }
+            .wa-pill-btn span { display: none; }
+            .wa-chat-head { padding: 8px 10px; gap: 6px; }
+            .wa-ch-name { font-size: 14px; }
+            .wa-ch-meta { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .wa-tool-btn { padding: 6px 8px; }
+            .wa-crm-strip { padding: 6px 9px; gap: 4px; max-height: 106px; overflow-y: auto; }
+            .wa-crm-badges { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+            .wa-crm-badges::-webkit-scrollbar { display: none; }
+            .wa-quick-bar { padding: 5px 8px; }
+            .wa-mode-row { padding: 5px 8px 0; gap: 5px; }
+            .wa-cm-btn { padding: 4px 9px; font-size: 11px; }
+            .wa-composer {
+                position: sticky;
+                bottom: 0;
+                padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+                border-top: 1.5px solid #cbd5e1;
+                box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.08);
+            }
+            .wa-send-btn { height: 44px; padding: 0 13px; }
+            #waQuoteDrawer { max-height: 46dvh; }
+        }
+    </style>
 </head>
 <body>
     <!-- LOGIN GATE -->
@@ -652,5 +716,38 @@
             <div id="waQuoteInfoBody"></div>
         </div>
     </div>
+    <script id="bhvWaViewportFix">
+(function () {
+    var app = document.getElementById('waDeskApp');
+    if (!app) return;
+    function syncViewport() {
+        var h = (window.visualViewport && window.visualViewport.height)
+            ? Math.round(window.visualViewport.height)
+            : window.innerHeight;
+        if (h > 180) app.style.setProperty('--wa-app-h', h + 'px');
+        if (window.visualViewport && window.visualViewport.offsetTop > 0) {
+            window.scrollTo(0, 0);
+        }
+        var active = document.activeElement;
+        if (active && active.id === 'waDraftInput') {
+            var box = document.getElementById('waMessagesBox');
+            if (box) setTimeout(function () { box.scrollTop = box.scrollHeight; }, 40);
+        }
+    }
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncViewport);
+        window.visualViewport.addEventListener('scroll', syncViewport);
+    }
+    window.addEventListener('resize', syncViewport);
+    window.addEventListener('orientationchange', function () { setTimeout(syncViewport, 150); });
+    document.addEventListener('focusin', function (e) {
+        if (e.target && e.target.id === 'waDraftInput') {
+            setTimeout(syncViewport, 120);
+            setTimeout(syncViewport, 350);
+        }
+    });
+    syncViewport();
+})();
+    </script>
 </body>
 </html>
