@@ -4907,11 +4907,7 @@ function updateDailyWalletHintNote(dailyLimit, remainingDailyLimit) {
 
 async function applyCodeOrReferral() {
     const msg = document.getElementById("refMessage");
-    if (isCampBookingMode && campConfig && campConfig.active) {
-        msg.innerHTML = `<i class="fas fa-info-circle"></i> Special Camp Rates are already applied on this booking.`;
-        msg.style.color = "#047857";
-        return;
-    }
+    /* Camp-specific promo codes are checked inside bhvValidatePromoRulesForBooking */
 
     const input = document.getElementById("refCodeInput");
     const code = input.value.trim().toUpperCase();
@@ -4934,27 +4930,20 @@ async function applyCodeOrReferral() {
         const promoSnap = await db.collection("promo_codes").doc(code).get();
         if (promoSnap.exists) {
             const promo = promoSnap.data();
-            const status = String(promo.status || "inactive").toLowerCase().trim();
-            const applyOn = String(promo.apply_on || "all").toLowerCase().trim();
-            const minOrder = Number(promo.min_order || 0);
+            const campActiveNow = Boolean(isCampBookingMode && campConfig && campConfig.active);
+            const vRes = await bhvValidatePromoRulesForBooking(code, promo, {
+                campActive: campActiveNow,
+                subtotal: Number(finalBill.subtotal || 0),
+                isVip: (typeof isCurrentOrderVipEligible === "function") ? isCurrentOrderVipEligible() : Boolean(bookingData?.isVip)
+            });
 
-            if (status !== "active" || (applyOn !== "tests" && applyOn !== "all")) {
-                msg.innerHTML = `<i class="fas fa-times-circle"></i> Coupon expired or not valid on test bookings.`;
-                msg.style.color = "var(--danger)";
-                return;
-            }
-            if (finalBill.subtotal < minOrder) {
-                msg.innerHTML = `<i class="fas fa-times-circle"></i> Minimum order of ₹${minOrder} required for this coupon.`;
+            if (!vRes.ok) {
+                msg.innerHTML = `<i class="fas fa-times-circle"></i> ${vRes.message}`;
                 msg.style.color = "var(--danger)";
                 return;
             }
 
-            appliedPromo = {
-                code: code,
-                discount_type: String(promo.discount_type || "flat").toLowerCase(),
-                discount_value: Number(promo.discount_value || 0),
-                min_order: minOrder
-            };
+            appliedPromo = vRes.promoObj;
             validReferrerUid = "";
             validReferrerUserId = "";
             finalBill.refCode = "";
@@ -5129,7 +5118,7 @@ function calculateFinalBill() {
 
     let promoDiscount = 0;
     let promoCode = "";
-    if (!campActive && appliedPromo) {
+    if (appliedPromo && (!campActive || appliedPromo.allow_camp === true || appliedPromo.apply_on === "camp")) {
         promoCode = appliedPromo.code;
         if (appliedPromo.discount_type === "percent") {
             promoDiscount = Math.round((subtotal * appliedPromo.discount_value) / 100);
@@ -7260,3 +7249,110 @@ calculateFinalBill = function () {
         });
     }
 })();
+
+
+async function bhvValidatePromoRulesForBooking(code, promo, opts) {
+    const status = String(promo.status || "inactive").toLowerCase().trim();
+    const applyOn = String(promo.apply_on || "all").toLowerCase().trim();
+    const allowCamp = promo.allow_camp === true || applyOn === "camp";
+    const userFilter = String(promo.user_filter || "all").toLowerCase().trim();
+    const usageRule = String(promo.usage_rule || "unlimited").toLowerCase().trim();
+    const minOrder = Number(promo.min_order || 0);
+
+    if (status !== "active") {
+        return { ok: false, message: "This coupon is currently inactive or expired." };
+    }
+    if (opts.campActive) {
+        if (!allowCamp) {
+            return { ok: false, message: "This promo code is not valid on Health Camp bookings." };
+        }
+    } else {
+        if (applyOn !== "tests" && applyOn !== "all") {
+            return { ok: false, message: "This promo code is not valid on regular test bookings." };
+        }
+    }
+    if (opts.subtotal < minOrder) {
+        return { ok: false, message: `Minimum order of ₹${minOrder} required for this coupon.` };
+    }
+
+    const needsAuth = userFilter !== "all" || usageRule !== "unlimited";
+    const authUser = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
+    if (needsAuth && !authUser) {
+        return { ok: false, message: "Please login first to verify eligibility for this promo code." };
+    }
+
+    if (authUser && needsAuth) {
+        let patData = null;
+        try {
+            const ps = await db.collection("patients").doc(authUser.uid).get();
+            if (ps.exists) patData = ps.data();
+        } catch (e) {}
+
+        const patPlan = String(patData?.current_plan_status || patData?.plan || (opts.isVip ? "vip" : "basic")).toLowerCase().trim();
+        const isVipUser = patPlan === "vip" || opts.isVip === true;
+
+        if (userFilter === "vip" && !isVipUser) {
+            return { ok: false, message: "This promo code is exclusively for Active VIP Members." };
+        }
+        if (userFilter === "basic" && isVipUser) {
+            return { ok: false, message: "This promo code is only for Basic (Non-VIP) users." };
+        }
+        if (userFilter === "withdrawal_accepted") {
+            let kycOk = String(patData?.withdraw || "").toLowerCase() === "active" || patData?.kyc_verified === true;
+            if (!kycOk) {
+                try {
+                    const ks = await db.collection("withdrawal_profiles").doc(authUser.uid).get();
+                    if (ks.exists && String(ks.data()?.status || "").toLowerCase() === "approved") kycOk = true;
+                } catch (e) {}
+            }
+            if (!kycOk) {
+                return { ok: false, message: "This promo code is only for Withdrawal-Accepted (KYC Approved) partners." };
+            }
+        }
+
+        if (usageRule === "one_time" || usageRule === "first_order") {
+            try {
+                const bSnap = await db.collection("bookings").where("uid", "==", authUser.uid).get();
+                const nonCancelled = [];
+                bSnap.forEach(d => {
+                    const row = d.data() || {};
+                    if (String(row.status || "").toLowerCase() !== "cancelled") nonCancelled.push(row);
+                });
+                if (usageRule === "first_order" && nonCancelled.length > 0) {
+                    return { ok: false, message: "This promo code is valid on your First Order only." };
+                }
+                if (usageRule === "one_time") {
+                    const usedInBookings = nonCancelled.some(r => String(r.promo_code || "").toUpperCase() === code);
+                    if (usedInBookings) {
+                        return { ok: false, message: "You have already used this one-time promo code." };
+                    }
+                    try {
+                        const vs = await db.collection("vip_requests").doc(authUser.uid).get();
+                        if (vs.exists) {
+                            const vd = vs.data() || {};
+                            if (String(vd.status || "").toLowerCase() !== "rejected" && String(vd.promo_code_used || "").toUpperCase() === code) {
+                                return { ok: false, message: "You have already used this one-time promo code." };
+                            }
+                        }
+                    } catch (e) {}
+                }
+            } catch (e) {
+                return { ok: false, message: "Could not verify coupon usage history. Please try again." };
+            }
+        }
+    }
+
+    return {
+        ok: true,
+        promoObj: {
+            code: code,
+            apply_on: applyOn,
+            allow_camp: allowCamp,
+            user_filter: userFilter,
+            usage_rule: usageRule,
+            discount_type: String(promo.discount_type || "flat").toLowerCase(),
+            discount_value: Number(promo.discount_value || 0),
+            min_order: minOrder
+        }
+    };
+}
