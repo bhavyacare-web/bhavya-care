@@ -1108,7 +1108,7 @@ function ensureDashVipEditModal() {
                 <i class="fas fa-user-edit" style="color:#d97706;"></i> Request VIP Member Correction
             </h3>
             <p style="margin:0 0 12px; font-size:12px; color:#64748b; line-height:1.5;">
-                VIP members are locked for security. Submit a correction request below — once approved by Admin, your Profile &amp; VIP ID Card will update automatically.
+                VIP members are locked for security. Submit a correction request below — once verified by our team, your Profile &amp; VIP ID Card will update automatically.
             </p>
 
             <input type="hidden" id="dverMemberId">
@@ -1171,7 +1171,7 @@ window.openDashVipEditRequestModal = function (memberId) {
 
     const existingReq = getLatestVipEditReqForMember(member);
     if (existingReq && String(existingReq.status || "").toLowerCase() === "pending") {
-        showToast("An edit request for this VIP member is already pending Admin approval.", "info");
+        showToast("An edit request for this VIP member is already under review by our verification team.", "info");
         return;
     }
 
@@ -1295,7 +1295,7 @@ window.submitDashVipEditRequest = async function () {
         });
 
         closeDashVipEditRequestModal();
-        showToast("Correction request sent! Admin will review & update your VIP Card.", "success");
+        showToast("Correction request sent! Our verification team will review & update your VIP Card.", "success");
     } catch (err) {
         showToast("Could not submit request: " + err.message, "error");
     } finally {
@@ -1457,7 +1457,7 @@ function renderDashProfileMembersAndAddresses() {
                         } else if (reqSt === "rejected") {
                             editStatusHtml = `
                                 <div style="margin-top:6px; background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:6px 9px; border-radius:8px; font-size:11px; font-weight:700; line-height:1.45;">
-                                    <i class="fas fa-times-circle"></i> <strong>Last Edit Rejected:</strong> ${escapeHtml(latestReq.admin_remarks || "Not approved by Admin")}
+                                    <i class="fas fa-times-circle"></i> <strong>Last Edit Rejected:</strong> ${escapeHtml(latestReq.admin_remarks || "Could not be approved during verification")}
                                 </div>`;
                         } else {
                             editStatusHtml = `<div style="font-size:10.5px; color:#92400e; font-weight:600; margin-top:3px;"><i class="fas fa-lock"></i> VIP Locked • Need spelling/DOB fix? Tap Request Edit</div>`;
@@ -2144,7 +2144,7 @@ function startRealtimeDashboard(user) {
             refreshDashNotificationBellVisibility();
 
             if (patient.status && String(patient.status).toLowerCase() === "blocked") {
-                showToast("Your account is blocked by Admin.", "error");
+                showToast("Your account is temporarily restricted. Please contact support (89501 12467).", "error");
                 await logoutDashboard();
                 return;
             }
@@ -3284,7 +3284,7 @@ function buildRetestStatusOrBtnHtml(bk) {
         if (st === "approved" || st === "recheck_in_progress") {
             return `
             <div style="margin-top:10px; padding:11px 12px; background:#ecfdf5; border:1.5px solid #10b981; border-radius:10px; font-size:12px; color:#065f46; line-height:1.5;">
-                <div style="font-weight:800; margin-bottom:3px;"><i class="fas fa-check-circle"></i> Same-Sample Re-check Approved by Super Admin</div>
+                <div style="font-weight:800; margin-bottom:3px;"><i class="fas fa-check-circle"></i> Same-Sample Re-check Approved</div>
                 ${rt && rt.test_name ? `<div><strong>Tests:</strong> ${escapeHtml(rt.test_name)}</div>` : ""}
                 ${rt && rt.admin_remarks ? `<div style="margin-top:4px; background:#ffffff; padding:7px 9px; border-radius:7px; border:1px solid #a7f3d0;"><strong>Lab Note:</strong> ${escapeHtml(rt.admin_remarks)}</div>` : ""}
             </div>`;
@@ -3292,8 +3292,8 @@ function buildRetestStatusOrBtnHtml(bk) {
 
         return `
         <div style="margin-top:10px; padding:10px 12px; background:#fffbeb; border:1.5px solid #f59e0b; border-radius:10px; font-size:12px; color:#92400e; line-height:1.5;">
-            <div style="font-weight:800;"><i class="fas fa-hourglass-half"></i> Re-check Request Pending Super Admin Approval</div>
-            <div>${rt && rt.test_name ? `<strong>Tests:</strong> ${escapeHtml(rt.test_name)} &bull; ` : ""}Awaiting Super Admin review for same-sample re-run.</div>
+            <div style="font-weight:800;"><i class="fas fa-hourglass-half"></i> Re-check Request Under Quality Review</div>
+            <div>${rt && rt.test_name ? `<strong>Tests:</strong> ${escapeHtml(rt.test_name)} &bull; ` : ""}Our Quality Team is reviewing your request for same-sample re-run.</div>
         </div>`;
     }
 
@@ -4261,7 +4261,7 @@ function updateDashRetestRuleUI() {
             rxLbl.innerText = "Doctor's Prescription (Optional for < ₹500)";
             rxBadge.className = "rt-pill ok";
             rxBadge.innerText = "Direct Request";
-            rxHint.innerText = "Below ₹500: direct same-sample re-check request allowed without prescription (subject to Super Admin approval).";
+            rxHint.innerText = "Below ₹500: direct same-sample re-check request allowed without prescription (subject to Quality Team approval).";
         }
     }
 }
@@ -4483,14 +4483,14 @@ async function submitRetestRequest() {
                 to: pEmail,
                 subject: `Same-Sample Re-check Request Received (#${orderId}) - Bhavya Diagnostics`,
                 html: `<p>Dear <b>${escapeHtml(pName)}</b>,</p>
-                       <p>We have received your Same-Sample Re-check Request for <b>${escapeHtml(testNameSummary)}</b> (Order #${escapeHtml(orderId)}). Status is currently <b>Pending Super Admin Approval</b>.</p>
-                       <p>Once approved by our Super Admin, the re-run will be performed on your preserved sample (within 48 hours of collection) and updated on your Patient Dashboard.</p>
+                       <p>We have received your Same-Sample Re-check Request for <b>${escapeHtml(testNameSummary)}</b> (Order #${escapeHtml(orderId)}). Status is currently <b>Under Quality Team Review</b>.</p>
+                       <p>Once approved by our Quality Team, the re-run will be performed on your preserved sample (within 48 hours of collection) and updated on your Patient Dashboard.</p>
                        <p style="font-size:12px;color:#64748b;">Bhavya Diagnostics Bahadurgarh • Helpline: 89501 12467</p>`
             });
         }
 
         document.getElementById("retestModal").style.display = "none";
-        showToast("Re-check request submitted! Pending Super Admin approval.", "success");
+        showToast("Re-check request submitted! Currently under Quality Team review.", "success");
     } catch (e) {
         showToast("Submission failed: " + e.message, "error");
     } finally {
@@ -6534,13 +6534,13 @@ window.loadPartnerMilestoneRewards = async function (showSpin = false) {
 
         if (!p.kyc_approved) {
             strip.className = "pmr-banner-strip pmr-strip-wait";
-            strip.innerHTML = `<strong><i class="fas fa-hourglass-half"></i> Withdrawal KYC Under Review:</strong> Your partner application is currently pending Super Admin approval. Once your KYC and shop Banner/QR standee are verified, your FREE milestone health packages below will unlock.`;
+            strip.innerHTML = `<strong><i class="fas fa-hourglass-half"></i> Withdrawal KYC Under Review:</strong> Your partner application is currently under review by our verification team. Once your KYC and shop Banner/QR standee are verified, your FREE milestone health packages below will unlock.`;
         } else if (!p.banner_verified) {
             strip.className = "pmr-banner-strip pmr-strip-wait";
-            strip.innerHTML = `<strong><i class="fas fa-hourglass-half"></i> KYC Approved! Banner Verification Pending:</strong> Please send a photo of your installed Banner / QR Standee on WhatsApp (+91 89501 12467). Once verified by Admin, your Starter Gift will unlock and your Home/Center collection mode will be confirmed. <span style="display:inline-block;margin-left:4px;"><strong>Paid Referrals:</strong> ${Number(p.qualified_paid_referrals || 0)}</span>`;
+            strip.innerHTML = `<strong><i class="fas fa-hourglass-half"></i> KYC Approved! Banner Verification Pending:</strong> Please send a photo of your installed Banner / QR Standee on WhatsApp (+91 89501 12467). Once verified by our team, your Starter Gift will unlock and your Home/Center collection mode will be confirmed. <span style="display:inline-block;margin-left:4px;"><strong>Paid Referrals:</strong> ${Number(p.qualified_paid_referrals || 0)}</span>`;
         } else {
             strip.className = "pmr-banner-strip pmr-strip-ok";
-            strip.innerHTML = `<strong><i class="fas fa-check-circle"></i> Banner Verified!</strong> &bull; <strong>Gift Collection Rule:</strong> ${modeLabel} &bull; <strong>Paid Referrals:</strong> ${Number(p.qualified_paid_referrals || 0)}${p.banner_admin_note ? `<div style="margin-top:4px;font-size:11.5px;color:#047857;"><b>Admin Note:</b> ${escapeHtml(p.banner_admin_note)}</div>` : ""}`;
+            strip.innerHTML = `<strong><i class="fas fa-check-circle"></i> Banner Verified!</strong> &bull; <strong>Gift Collection Rule:</strong> ${modeLabel} &bull; <strong>Paid Referrals:</strong> ${Number(p.qualified_paid_referrals || 0)}${p.banner_admin_note ? `<div style="margin-top:4px;font-size:11.5px;color:#047857;"><b>Official Note:</b> ${escapeHtml(p.banner_admin_note)}</div>` : ""}`;
         }
 
         grid.innerHTML = res.rewards.map(r => {
@@ -6604,12 +6604,12 @@ window.openPartnerRewardClaimModal = function (rewardId) {
     const homeAllowed = p.gift_collection_mode === "home_approved";
     const modeMsg = homeAllowed
         ? "🏠 <b>Home Collection Approved</b> (You can choose Home or Center Visit)"
-        : "🏥 <b>Center Visit Only</b> (Set by Admin — visit Main Jhajjar Road, Bahadurgarh)";
+        : "🏥 <b>Center Visit Only</b> (Verified Mode — visit Main Jhajjar Road, Bahadurgarh)";
 
     document.getElementById("pmrModalSummary").innerHTML =
         `<strong>${escapeHtml(r.title)}</strong><br>` +
         `Package: <b>${escapeHtml(r.linked_service_name)}</b> (<b>₹0 FREE</b>)<br>` +
-        (isPkg ? `${modeMsg}${p.banner_admin_note ? `<br><i>Admin Note: ${escapeHtml(p.banner_admin_note)}</i>` : ""}` : "Admin will verify your members and activate your FREE 6-Month VIP Plan.");
+        (isPkg ? `${modeMsg}${p.banner_admin_note ? `<br><i>Official Note: ${escapeHtml(p.banner_admin_note)}</i>` : ""}` : "Our team will verify your members and activate your FREE 6-Month VIP Plan.");
 
     const nameEl = document.getElementById("pmrClaimName");
     if (nameEl) nameEl.value = p.name || localStorage.getItem("bhavya_name") || "";
@@ -6679,7 +6679,7 @@ window.submitPartnerRewardClaim = async function () {
         if (res.kind === "service_package") {
             showToast(`FREE Booking Confirmed! Order #${res.orderId}`, "success");
         } else {
-            showToast("FREE VIP Reward Claimed! Admin will activate shortly.", "success");
+            showToast("FREE VIP Reward Claimed! Our team will verify and activate it shortly.", "success");
         }
         loadPartnerMilestoneRewards(true);
     } catch (err) {
