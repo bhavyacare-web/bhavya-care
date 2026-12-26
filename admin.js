@@ -3550,7 +3550,11 @@ function renderRetestsTable() {
     const tbody = document.getElementById("retestsTableBody");
     const badge = document.getElementById("retestCountBadge");
 
-    const pendingCount = allRetestRequests.filter(r => String(r.status || "pending").toLowerCase() === "pending").length;
+    const isPendingSt = (s) => {
+        const low = String(s || "pending").toLowerCase();
+        return low === "pending" || low === "pending_call_proof";
+    };
+    const pendingCount = allRetestRequests.filter(r => isPendingSt(r.status)).length;
     if (badge) {
         badge.innerText = pendingCount;
         badge.style.display = pendingCount > 0 ? "inline-block" : "none";
@@ -3558,23 +3562,37 @@ function renderRetestsTable() {
 
     if (!tbody) return;
     const filter = (document.getElementById("retestStatusFilter")?.value || "ALL").toLowerCase();
-    const list = allRetestRequests.filter(r => filter === "all" || String(r.status || "pending").toLowerCase() === filter);
+    const list = allRetestRequests.filter(r => {
+        if (filter === "all") return true;
+        if (filter === "pending") return isPendingSt(r.status);
+        return String(r.status || "pending").toLowerCase() === filter;
+    });
 
     if (list.length === 0) {
         tbody.innerHTML = `<tr><td colspan="6" class="empty-row-cell" style="text-align:center; padding:26px; color:#64748b;">No re-test requests found.</td></tr>`;
         return;
     }
 
+    const isSuper = currentStaff && currentStaff.role === "super_admin";
+
     tbody.innerHTML = list.map(r => {
         const st = String(r.status || "Pending").toLowerCase();
+        const isPend = isPendingSt(st);
         const bCls = st === "completed" ? "b-completed" : (st === "rejected" ? "b-cancelled" : (st === "approved" ? "b-confirmed" : "b-pending"));
 
-        let rxViewHtml = `<span style="color:#94a3b8; font-size:11px;">No Rx attached</span>`;
+        let rxViewHtml = r.rx_mandatory_applied === false
+            ? `<span class="badge b-completed" style="font-size:10px;">Direct (&lt; ₹500 • No Rx)</span>`
+            : `<span style="color:#94a3b8; font-size:11px;">No Rx attached</span>`;
         if (r.doctor_rx_url) {
             rxViewHtml = `<a href="${escapeHtml(r.doctor_rx_url)}" target="_blank" rel="noopener noreferrer" class="btn-act btn-gray" style="margin-bottom:4px;"><i class="fas fa-file-prescription"></i> View Doctor Rx</a>`;
         } else if (r.doctor_rx_base64) {
             rxViewHtml = `<button class="btn-act btn-gray" style="margin-bottom:4px;" onclick="viewRetestRxBase64('${escapeHtml(r.docId)}')"><i class="fas fa-image"></i> View Doctor Rx</button>`;
         }
+
+        const totalVal = Number(r.selected_total_value || 0);
+        const valPill = totalVal > 0
+            ? `<div style="margin-top:4px;"><span class="badge ${totalVal >= 500 ? "b-pending" : "b-completed"}" style="font-size:10px;">Value: ₹${totalVal.toLocaleString("en-IN")}${r.same_sample_only ? " • Same Sample" : ""}</span></div>`
+            : "";
 
         const cleanWa = String(r.mobile || "").replace(/\D/g, "").slice(-10);
         const callBtn = cleanWa.length === 10
@@ -3592,14 +3610,18 @@ function renderRetestsTable() {
         }
 
         let btns = [];
-        if (st === "pending") {
-            btns.push(`<button class="btn-act btn-blue" onclick="updateRetestStatus('${escapeHtml(r.docId)}', 'Approved')">Approve</button>`);
-        }
-        if (st !== "rejected") {
-            btns.push(`<button class="btn-act btn-green" onclick="openRetestReportModal('${escapeHtml(r.docId)}')"><i class="fas fa-upload"></i> Upload Re-test PDF</button>`);
-        }
-        if (st === "pending" || st === "approved") {
-            btns.push(`<button class="btn-act btn-red" onclick="updateRetestStatus('${escapeHtml(r.docId)}', 'Rejected')">Reject</button>`);
+        if (isSuper) {
+            if (isPend) {
+                btns.push(`<button class="btn-act btn-blue" onclick="updateRetestStatus('${escapeHtml(r.docId)}', 'Approved')">Approve</button>`);
+            }
+            if (st !== "rejected") {
+                btns.push(`<button class="btn-act btn-green" onclick="openRetestReportModal('${escapeHtml(r.docId)}')"><i class="fas fa-upload"></i> Upload Re-test PDF</button>`);
+            }
+            if (isPend || st === "approved") {
+                btns.push(`<button class="btn-act btn-red" onclick="updateRetestStatus('${escapeHtml(r.docId)}', 'Rejected')">Reject</button>`);
+            }
+        } else {
+            btns.push(`<span style="font-size:11px; color:#64748b; font-weight:800;"><i class="fas fa-lock"></i> Super Admin Only</span>`);
         }
         if (waRetestBtn) btns.push(waRetestBtn);
 
@@ -3607,7 +3629,7 @@ function renderRetestsTable() {
         <tr>
             <td data-label="Order & Date"><strong>#${escapeHtml(r.order_id || "-")}</strong><br><small style="color:#64748b;">${formatDateDisplay(r.created_at)}</small></td>
             <td data-label="Patient"><strong>${escapeHtml(r.patient_name || "Patient")}</strong><br><small>📞 ${escapeHtml(r.mobile || "-")}${callBtn}</small></td>
-            <td data-label="Doubtful Test"><strong>${escapeHtml(r.test_name || "-")}</strong></td>
+            <td data-label="Doubtful Test"><strong>${escapeHtml(r.test_name || "-")}</strong>${valPill}</td>
             <td data-label="Doctor Rx & Reason">${rxViewHtml}<br><small style="color:#475569;">${escapeHtml(r.reason || "-")}</small></td>
             <td data-label="Status & Re-test PDF">
                 <span class="badge ${bCls}">${escapeHtml(r.status || "Pending")}</span>
@@ -3632,7 +3654,7 @@ function viewRetestRxBase64(docId) {
 }
 
 async function updateRetestStatus(docId, newStatus) {
-    if (!hasTabAccess("retests")) return;
+    if (!currentStaff || currentStaff.role !== "super_admin") return showMsg("Only Super Admin can approve or reject re-check requests.", "Super Admin Only");
     const req = allRetestRequests.find(r => r.docId === docId);
     if (!req) return;
 
@@ -3683,7 +3705,7 @@ async function updateRetestStatus(docId, newStatus) {
 }
 
 function openRetestReportModal(docId) {
-    if (!hasTabAccess("retests")) return;
+    if (!currentStaff || currentStaff.role !== "super_admin") return showMsg("Only Super Admin can upload re-test reports.", "Super Admin Only");
     const r = allRetestRequests.find(x => x.docId === docId);
     if (!r) return;
     document.getElementById("rtUpDocId").value = docId;
@@ -3697,7 +3719,7 @@ function openRetestReportModal(docId) {
 }
 
 async function submitRetestReport() {
-    if (!hasTabAccess("retests")) return;
+    if (!currentStaff || currentStaff.role !== "super_admin") return showMsg("Only Super Admin can complete re-test requests.", "Super Admin Only");
     const docId = document.getElementById("rtUpDocId").value;
     const req = allRetestRequests.find(x => x.docId === docId);
     if (!req) return;
