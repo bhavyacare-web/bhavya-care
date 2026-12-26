@@ -881,7 +881,7 @@ function evaluateSelectionRulesUI() {
             rxPill.style.color = "#991b1b";
             rxPill.style.borderColor = "#fca5a5";
             rxPill.innerText = "MANDATORY";
-            if (rxDesc) rxDesc.innerHTML = `Your combined selected value is <strong>₹${evalRes.totalValue.toLocaleString("en-IN")}</strong> (₹500 – ₹1,500). Uploading a doctor's written prescription is mandatory for Super Admin approval.`;
+            if (rxDesc) rxDesc.innerHTML = `Your combined selected value is <strong>₹${evalRes.totalValue.toLocaleString("en-IN")}</strong> (₹500 – ₹1,500). Uploading a doctor's written prescription is mandatory for Quality Team approval.`;
             if (noteStar) noteStar.style.display = "none";
             if (fileStar) fileStar.style.display = "inline";
         } else {
@@ -890,7 +890,7 @@ function evaluateSelectionRulesUI() {
             rxPill.className = "cat-badge cat-stable";
             rxPill.style = "";
             rxPill.innerText = "Direct Request";
-            if (rxDesc) rxDesc.innerHTML = `Combined total below ₹500: direct same-sample re-check request allowed without prescription (requires Super Admin approval).`;
+            if (rxDesc) rxDesc.innerHTML = `Combined total below ₹500: direct same-sample re-check request allowed without prescription (requires Quality Team approval).`;
             if (noteStar) noteStar.style.display = "none";
             if (fileStar) fileStar.style.display = "none";
         }
@@ -1024,7 +1024,7 @@ async function submitStage1RetestRequest() {
                    </div>`
         });
 
-        await showMsg("Same-Sample Re-check request submitted! Pending Super Admin approval.", "🛡️ Request Submitted");
+        await showMsg("Same-Sample Re-check request submitted! Currently under Quality Team review.", "🛡️ Request Submitted");
     } catch (err) {
         console.error("Stage 1 submit error:", err);
         showMsg("Submission failed: " + err.message, "Error");
@@ -1077,7 +1077,7 @@ function renderStage2Waiting(rt) {
         <div style="margin-top:8px;"><strong>Your Reason:</strong> ${escapeHtml(rt.reason || "-")}</div>
         ${rt.doctor_consultation_note ? `<div><strong>Doctor Consultation Note:</strong> ${escapeHtml(rt.doctor_consultation_note)}</div>` : ""}
         <div style="margin-top:8px; color:#b45309; font-weight:700;">
-            <i class="fas fa-info-circle"></i> Next: Admin will call you, verify details &amp; upload the Lab Machine Run Proof. Need urgent help? Call <b>89501 12467</b>.
+            <i class="fas fa-info-circle"></i> Next: Our Quality Team will call you, verify details &amp; upload the Lab Machine Run Proof. Need urgent help? Call <b>89501 12467</b>.
         </div>`;
     sec.classList.remove("hidden");
 }
@@ -1102,7 +1102,7 @@ function getStage3OptionRules(rt) {
     if (override === "proof_only") {
         allowStored = false;
         allowFresh = false;
-        lockReason = "Admin noted that the stored sample is unstable/insufficient or this parameter only qualifies for Machine/Slide verification.";
+        lockReason = "Our Quality Team noted that the stored sample is unstable/insufficient or this parameter only qualifies for Machine/Slide verification.";
     } else if (override === "stored_only") {
         allowStored = true;
         allowFresh = false;
@@ -1178,13 +1178,13 @@ function renderStage3ProofAndDecision(rt) {
     storedPill.innerText = rules.storedFee === 0 ? "FREE (₹0)" : `₹${rules.storedFee.toLocaleString("en-IN")} Security`;
     storedPill.classList.toggle("free", rules.storedFee === 0);
     storedDesc.innerText = rules.storedFee === 0
-        ? "Admin has waived the B2B security fee! Free re-run on your preserved lab sample."
+        ? "Our Quality Team has waived the B2B security fee! Free re-run on your preserved lab sample."
         : `Refundable B2B Security Deposit (₹${rules.storedFee}). 100% refunded if variation exceeds ±15%; adjusted in lab cost if within ±15%.`;
 
     freshPill.innerText = rules.freshFee === 0 ? "FREE (₹0)" : `₹${rules.freshFee.toLocaleString("en-IN")} Security`;
     freshPill.classList.toggle("free", rules.freshFee === 0);
     freshDesc.innerText = rules.freshFee === 0
-        ? "Admin has waived the Fresh Sample re-check fee! Free fresh home collection & re-test."
+        ? "Our Quality Team has waived the Fresh Sample re-check fee! Free fresh home collection & re-test."
         : `B2B Security (₹${rules.b2b}) + ₹${FRESH_KIT_COLLECTION_CHARGE} Home Collection & Kit Charge = ₹${rules.freshFee}. 100% refunded if verified lab error (> ±15%).`;
 
     optStored.classList.toggle("locked", !rules.allowStored);
@@ -1356,7 +1356,7 @@ async function submitStage3Decision() {
             stage3SelectedDecision === "satisfied"
                 ? "Thank you! Your verification request is now closed."
                 : (payable > 0
-                    ? `Security deposit proof (₹${payable}) submitted! Admin will verify your payment and process the ${modeTxt}.`
+                    ? `Security deposit proof (₹${payable}) submitted! Our team will verify your payment and process the ${modeTxt}.`
                     : `Free ${modeTxt} confirmed! Our lab team is processing your re-check now.`),
             "Decision Saved"
         );
@@ -1403,7 +1403,7 @@ function renderStage4StatusAndVerdict(rt) {
         iconCircle.style.color = "#d97706";
         iconCircle.innerHTML = '<i class="fas fa-hourglass-half"></i>';
         titleEl.innerText = "Security Deposit Verification Pending";
-        subEl.innerText = "We received your security deposit details. Once verified by Admin, your re-check will begin immediately.";
+        subEl.innerText = "We received your security deposit details. Once verified by our team, your re-check will begin immediately.";
         extraHtml = `<div><strong>Security Deposit:</strong> ₹${feePaid} ${rt.payment_utr ? `(UTR: ${escapeHtml(rt.payment_utr)})` : "(Screenshot Attached)"}</div>`;
     } else if (st === "approved" || st === "recheck_in_progress") {
         iconCircle.style.background = "var(--primary-light)";
@@ -1448,7 +1448,7 @@ function renderStage4StatusAndVerdict(rt) {
         ${buildSelectedParamsBadgesHtml(rt)}
         <div style="margin-top:9px;"><strong>Re-check Mode:</strong> ${escapeHtml(modeLabel)}</div>
         ${extraHtml}
-        ${rt.admin_remarks ? `<div style="margin-top:8px;"><strong>Lab / Admin Remarks:</strong> ${escapeHtml(rt.admin_remarks)}</div>` : ""}`;
+        ${rt.admin_remarks ? `<div style="margin-top:8px;"><strong>Lab / Quality Team Remarks:</strong> ${escapeHtml(rt.admin_remarks)}</div>` : ""}`;
 
     actionWrap.innerHTML = btnHtml;
 }
