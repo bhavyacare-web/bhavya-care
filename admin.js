@@ -2657,6 +2657,8 @@ function openWalkinModal(defaultSource = "walkin", preselectUid = "") {
     if (hcMode) { hcMode.value = "home"; hcMode.style.display = "none"; }
     const fastBox = document.getElementById("wkFastingAlertBox");
     if (fastBox) { fastBox.style.display = "none"; fastBox.innerHTML = ""; }
+    const labSumBox = document.getElementById("wkLabSummaryBox");
+    if (labSumBox) { labSumBox.style.display = "none"; labSumBox.innerHTML = ""; }
     setTimeout(() => { if (typeof syncWalkinModePillsUI === "function") syncWalkinModePillsUI(); }, 0);
     const memWrap = document.getElementById("wkLinkedMemberWrap");
     if (memWrap) memWrap.style.display = "none";
@@ -3041,6 +3043,208 @@ function clearWalkinPromoOrRef(silent = false) {
     if (!silent) renderWalkinSelected();
 }
 
+
+// =======================================================
+// WALK-IN / CAMP PER-TEST LAB SELECTION ENGINE (MATCHES NORMAL BOOKING FLOW)
+// =======================================================
+function parseWalkinLabsFromSheet(labsRawString) {
+    const raw = String(labsRawString || "").trim();
+    const parts = raw ? raw.split(",").map(p => p.trim()).filter(Boolean) : ["Bhavya Diagnostics (NABL)"];
+    const seen = new Set();
+    const out = [];
+    for (const entry of parts) {
+        const tagMatches = [...entry.matchAll(/\(([^)]+)\)/g)].map(m => m[1].trim().toUpperCase());
+        const cleanName = entry.replace(/\([^)]*\)/g, "").trim() || "Bhavya Diagnostics";
+        const labId = cleanName.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "") || "BHAVYA_DIAGNOSTICS";
+        if (seen.has(labId)) continue;
+        seen.add(labId);
+        out.push({ lab_id: labId, lab_name: cleanName, tags: tagMatches, raw_label: entry });
+    }
+    return out.length ? out : [{ lab_id: "BHAVYA_DIAGNOSTICS", lab_name: "Bhavya Diagnostics", tags: ["NABL"], raw_label: "Bhavya Diagnostics (NABL)" }];
+}
+
+function getWalkinLabsForService(svcObj, catalogList) {
+    if (!svcObj) return parseWalkinLabsFromSheet("");
+    const sidUp = String(svcObj.service_id || "").trim().toUpperCase();
+    if (sidUp === "VIP-FREE-002") {
+        return [{
+            lab_id: "BHAVYA_DIAGNOSTICS",
+            lab_name: "Bhavya Diagnostics",
+            tags: ["ECG", "PFT", "50+ BCA"],
+            raw_label: "Bhavya Diagnostics (ECG + PFT + 50+ BCA)"
+        }];
+    }
+    const pool = Array.isArray(catalogList) ? catalogList : (typeof allCatalogServices !== "undefined" && Array.isArray(allCatalogServices) ? allCatalogServices : []);
+    const liveSvc = pool.find(s => String(s.service_id || "").trim().toUpperCase() === sidUp);
+    const labsStr = (liveSvc && liveSvc.labs) || svcObj.labs || "";
+    return parseWalkinLabsFromSheet(labsStr);
+}
+
+function isWalkinVedLab(labName, labId) {
+    return /\bved\b/i.test(String(labName || "") + " " + String(labId || "").replace(/_/g, " "));
+}
+
+function getWalkinLabTypeBadge(labObj) {
+    if (!labObj) return { cls: "nabl", text: "Partner Lab" };
+    if (isWalkinVedLab(labObj.lab_name, labObj.lab_id)) {
+        return { cls: "ved", text: "Local / Screening" };
+    }
+    const tags = Array.isArray(labObj.tags) ? labObj.tags : [];
+    if (tags.includes("NABL") || /crl|madcom|wdpl|bhavya/i.test(String(labObj.lab_name || ""))) {
+        return { cls: "nabl", text: "NABL Partner" };
+    }
+    return { cls: "nabl", text: tags[0] || "Partner Lab" };
+}
+
+function autoAssignWalkinLabs(itemsList, catalogList) {
+    const items = Array.isArray(itemsList) ? itemsList : (typeof walkinSelectedItems !== "undefined" ? walkinSelectedItems : []);
+    if (!items.length) return items;
+
+    // Ensure every item has fresh available_labs array
+    items.forEach(it => {
+        if (!Array.isArray(it.available_labs) || it.available_labs.length === 0) {
+            it.available_labs = getWalkinLabsForService(it, catalogList);
+        }
+    });
+
+    // Greedy cluster assignment for unlocked items (mirrors booking.js smart lab grouping)
+    const remaining = new Set();
+    items.forEach((it, idx) => {
+        if (!it.manual_lab_locked) remaining.add(idx);
+    });
+
+    // First, respect any manually locked lab if it can also cover unlocked items?
+    // Even better: score all labs across ALL items (locked + unlocked), prioritizing locked labs slightly to reduce splits.
+    const lockedLabBonus = new Map();
+    items.forEach(it => {
+        if (it.manual_lab_locked && it.selected_lab_id) {
+            lockedLabBonus.set(it.selected_lab_id, (lockedLabBonus.get(it.selected_lab_id) || 0) + 0.5);
+        }
+    });
+
+    while (remaining.size > 0) {
+        const counts = new Map();
+        const firstOrder = new Map();
+        const labMeta = new Map();
+        let ord = 0;
+        remaining.forEach(idx => {
+            const labs = items[idx].available_labs || [];
+            labs.forEach((l, li) => {
+                const scoreAdd = 1 + (li === 0 ? 0.01 : 0);
+                counts.set(l.lab_id, (counts.get(l.lab_id) || 0) + scoreAdd);
+                if (!firstOrder.has(l.lab_id)) firstOrder.set(l.lab_id, ord++);
+                if (!labMeta.has(l.lab_id)) labMeta.set(l.lab_id, l);
+            });
+        });
+
+        let bestId = "";
+        let bestScore = -1;
+        let bestOrd = Infinity;
+        counts.forEach((sc, lid) => {
+            const totalSc = sc + (lockedLabBonus.get(lid) || 0);
+            const o = firstOrder.get(lid) ?? Infinity;
+            if (totalSc > bestScore || (totalSc === bestScore && o < bestOrd)) {
+                bestScore = totalSc;
+                bestId = lid;
+                bestOrd = o;
+            }
+        });
+        if (!bestId) break;
+
+        const chosenMeta = labMeta.get(bestId);
+        const assignedNow = [];
+        remaining.forEach(idx => {
+            const hit = (items[idx].available_labs || []).find(l => l.lab_id === bestId);
+            if (hit) {
+                items[idx].selected_lab_id = hit.lab_id;
+                items[idx].selected_lab_name = hit.lab_name;
+                items[idx].selected_lab_label = hit.raw_label;
+                assignedNow.push(idx);
+            }
+        });
+        if (assignedNow.length === 0) break;
+        assignedNow.forEach(idx => remaining.delete(idx));
+        if (chosenMeta && !lockedLabBonus.has(bestId)) lockedLabBonus.set(bestId, 0.25);
+    }
+
+    // Fallback safety for every item
+    items.forEach(it => {
+        const labs = it.available_labs || [];
+        const matched = labs.find(l => l.lab_id === it.selected_lab_id) || labs[0];
+        if (matched) {
+            it.selected_lab_id = matched.lab_id;
+            it.selected_lab_name = matched.lab_name;
+            it.selected_lab_label = matched.raw_label;
+        }
+    });
+    return items;
+}
+
+function buildWalkinBookingLabPayload(items, collDate, collTime) {
+    const labSlots = {};
+    const uniqueNames = [];
+    (Array.isArray(items) ? items : []).forEach(it => {
+        const labs = Array.isArray(it.available_labs) && it.available_labs.length ? it.available_labs : getWalkinLabsForService(it);
+        const chosen = labs.find(l => l.lab_id === it.selected_lab_id) ||
+            labs.find(l => l.lab_name.toLowerCase() === String(it.selected_lab_name || "").toLowerCase()) ||
+            labs[0];
+        const lid = (chosen && chosen.lab_id) || it.selected_lab_id || "BHAVYA_DIAGNOSTICS";
+        const lname = (chosen && chosen.lab_name) || it.selected_lab_name || "Bhavya Diagnostics";
+        if (!labSlots[lid]) {
+            labSlots[lid] = { date: collDate, time: collTime, lab_name: lname };
+        }
+        if (lname && !uniqueNames.includes(lname)) uniqueNames.push(lname);
+    });
+    if (Object.keys(labSlots).length === 0) {
+        labSlots.BHAVYA_DIAGNOSTICS = { date: collDate, time: collTime, lab_name: "Bhavya Diagnostics" };
+        uniqueNames.push("Bhavya Diagnostics");
+    }
+    return { labSlots, labIdSummary: uniqueNames.join(", ") };
+}
+
+function changeWalkinItemLab(idx, newLabId) {
+    const it = walkinSelectedItems[idx];
+    if (!it) return;
+    const labs = Array.isArray(it.available_labs) && it.available_labs.length ? it.available_labs : getWalkinLabsForService(it);
+    const chosen = labs.find(l => l.lab_id === newLabId);
+    if (!chosen) return;
+    it.selected_lab_id = chosen.lab_id;
+    it.selected_lab_name = chosen.lab_name;
+    it.selected_lab_label = chosen.raw_label;
+    it.manual_lab_locked = true;
+    renderWalkinSelected();
+}
+
+function applyWalkinLabToCompatible(labId) {
+    if (!labId) return;
+    let changed = 0;
+    walkinSelectedItems.forEach(it => {
+        const labs = Array.isArray(it.available_labs) && it.available_labs.length ? it.available_labs : getWalkinLabsForService(it);
+        const hit = labs.find(l => l.lab_id === labId);
+        if (hit) {
+            it.selected_lab_id = hit.lab_id;
+            it.selected_lab_name = hit.lab_name;
+            it.selected_lab_label = hit.raw_label;
+            it.manual_lab_locked = true;
+            changed++;
+        }
+    });
+    if (changed > 0 && typeof showAdminToast === "function") {
+        const sample = walkinSelectedItems.find(x => x.selected_lab_id === labId);
+        showAdminToast(`Applied ${sample ? sample.selected_lab_name : "selected lab"} to ${changed} compatible test(s).`, "success");
+    }
+    renderWalkinSelected();
+}
+
+function autoOptimizeWalkinLabs() {
+    walkinSelectedItems.forEach(it => { it.manual_lab_locked = false; });
+    autoAssignWalkinLabs(walkinSelectedItems, allCatalogServices);
+    if (typeof showAdminToast === "function") {
+        showAdminToast("Labs auto-grouped to minimum partner labs.", "info");
+    }
+    renderWalkinSelected();
+}
+
 function searchWalkinServices() {
     const inp = document.getElementById("wkTestSearch");
     const box = document.getElementById("wkSearchResults");
@@ -3077,6 +3281,10 @@ function searchWalkinServices() {
             ? `<span style="color:#047857; font-weight:800;">Camp Rate</span>`
             : (isVipMem ? `<span style="color:#b45309; font-weight:800;">VIP Rate</span>` : `<span>Basic Rate</span>`);
         const strikeHtml = (basicP > appliedP) ? `<del style="color:#94a3b8;">₹${basicP}</del>` : "";
+        const availLabs = getWalkinLabsForService(s, allCatalogServices);
+        const labsPreview = availLabs.length > 1
+            ? `${availLabs[0].lab_name} (+${availLabs.length - 1} more lab${availLabs.length > 2 ? "s" : ""})`
+            : availLabs[0].lab_name;
 
         return `<div class="wk-res-item">
                     <div style="min-width:0; flex:1;">
@@ -3091,6 +3299,7 @@ function searchWalkinServices() {
                             ${rateTag}
                             ${matchedViaDesc ? `<span style="color:#2563eb;">• Includes searched test</span>` : ""}
                         </div>
+                        <div class="wk-res-labs"><i class="fas fa-hospital"></i> ${escapeHtml(labsPreview)}</div>
                     </div>
                     ${alreadyAdded
                         ? `<button type="button" class="btn-act btn-green" style="opacity:0.85;" onclick="removeWalkinTestById('${sid}')">✓ Added</button>`
@@ -3104,6 +3313,7 @@ function searchWalkinServices() {
 function removeWalkinTestById(serviceId) {
     const idx = walkinSelectedItems.findIndex(i => String(i.service_id) === String(serviceId));
     if (idx >= 0) walkinSelectedItems.splice(idx, 1);
+    autoAssignWalkinLabs(walkinSelectedItems, allCatalogServices);
     searchWalkinServices();
     renderWalkinSelected();
 }
@@ -3118,6 +3328,8 @@ function addWalkinTest(serviceId) {
     const campP = Number(svc.camp_price || 0);
     const appliedP = getWalkinEffectiveItemPrice(svc);
     const fulfillment = document.getElementById("wkFulfillmentMode")?.value || "center";
+    const availLabs = getWalkinLabsForService(svc, allCatalogServices);
+    const defLab = availLabs[0];
 
     walkinSelectedItems.push({
         service_id: String(svc.service_id),
@@ -3131,10 +3343,16 @@ function addWalkinTest(serviceId) {
         service_type: svc.service_type || "pathology",
         fasting: String(svc.fasting || "").trim(),
         reporting_time: String(svc.reporting_time || "").trim(),
-        selected_lab_name: String(svc.labs || "Bhavya Diagnostics").split(",")[0].trim(),
+        labs: String(svc.labs || "").trim(),
+        available_labs: availLabs,
+        selected_lab_id: defLab.lab_id,
+        selected_lab_name: defLab.lab_name,
+        selected_lab_label: defLab.raw_label,
+        manual_lab_locked: false,
         fulfillment: fulfillment,
         lab_cost: Number(svc.lab_cost || 0)
     });
+    autoAssignWalkinLabs(walkinSelectedItems, allCatalogServices);
     document.getElementById("wkTestSearch").value = "";
     document.getElementById("wkSearchResults").style.display = "none";
     renderWalkinSelected();
@@ -3142,6 +3360,7 @@ function addWalkinTest(serviceId) {
 
 function removeWalkinTest(idx) {
     walkinSelectedItems.splice(idx, 1);
+    autoAssignWalkinLabs(walkinSelectedItems, allCatalogServices);
     renderWalkinSelected();
 }
 
@@ -3157,13 +3376,26 @@ function renderWalkinSelected() {
     let totalMrp = 0;
     let totalBasic = 0;
 
+    const labSumBox = document.getElementById("wkLabSummaryBox");
     if (walkinSelectedItems.length === 0) {
         box.innerHTML = `<span style="color:#64748b;">No tests added yet.</span>`;
+        if (labSumBox) { labSumBox.style.display = "none"; labSumBox.innerHTML = ""; }
         if (breakupBox) breakupBox.innerHTML = "";
         document.getElementById("wkFinalTotal").innerText = "0";
         walkinLastBillSummary = null;
         return;
     }
+
+    // Ensure lab metadata exists on every selected item
+    walkinSelectedItems.forEach(it => {
+        if (!Array.isArray(it.available_labs) || it.available_labs.length === 0) {
+            it.available_labs = getWalkinLabsForService(it, allCatalogServices);
+        }
+        const cur = it.available_labs.find(l => l.lab_id === it.selected_lab_id) || it.available_labs[0];
+        it.selected_lab_id = cur.lab_id;
+        it.selected_lab_name = cur.lab_name;
+        it.selected_lab_label = cur.raw_label;
+    });
 
     box.innerHTML = walkinSelectedItems.map((it, idx) => {
         const lineP = Number(it.price || 0);
@@ -3174,14 +3406,60 @@ function renderWalkinSelected() {
         const rateBadge = (isCamp && Number(it.camp_price || 0) > 0)
             ? `<span style="font-size:10px; background:#dcfce7; color:#065f46; padding:1px 6px; border-radius:5px; font-weight:800;">Camp</span>`
             : ((!isCamp && isWalkinLinkedMemberVip()) ? `<span style="font-size:10px; background:#fef3c7; color:#92400e; padding:1px 6px; border-radius:5px; font-weight:800;">VIP</span>` : "");
-        return `<div class="wk-sel-row">
+
+        const labs = it.available_labs || [];
+        const curLab = labs.find(l => l.lab_id === it.selected_lab_id) || labs[0];
+        const lBadge = getWalkinLabTypeBadge(curLab);
+        const otherCompatCount = walkinSelectedItems.filter((o, oIdx) =>
+            oIdx !== idx && o.selected_lab_id !== curLab.lab_id && (o.available_labs || []).some(l => l.lab_id === curLab.lab_id)
+        ).length;
+
+        const labCtrlHtml = labs.length > 1
+            ? `<select class="wk-lab-select" aria-label="Select lab for ${escapeHtml(it.service_name)}" onchange="changeWalkinItemLab(${idx}, this.value)">` +
+                labs.map(l => `<option value="${escapeHtml(l.lab_id)}" ${l.lab_id === curLab.lab_id ? "selected" : ""}>🏥 ${escapeHtml(l.raw_label)}</option>`).join("") +
+              `</select>`
+            : `<span class="wk-lab-fixed"><i class="fas fa-hospital" style="color:#0056b3;"></i> ${escapeHtml(curLab.raw_label)}</span>`;
+
+        const applyAllBtn = otherCompatCount > 0
+            ? `<button type="button" class="wk-lab-apply-btn" onclick="applyWalkinLabToCompatible('${escapeHtml(curLab.lab_id)}')" title="Apply this lab to ${otherCompatCount} other compatible test(s)">Apply to +${otherCompatCount} matching</button>`
+            : "";
+
+        return `<div class="wk-sel-row" style="align-items:flex-start;">
                     <div style="min-width:0; flex:1;">
                         <div style="font-size:12.5px; font-weight:800; color:#0f172a;">${escapeHtml(it.service_name)} ${rateBadge}</div>
                         <div style="font-size:11.5px; font-weight:700; color:#059669;">₹${lineP}${lineBasic > lineP ? ` <del style="color:#94a3b8; font-weight:600;">₹${lineBasic}</del>` : ""}</div>
+                        <div class="wk-lab-row">
+                            ${labCtrlHtml}
+                            <span class="wk-lab-pill ${lBadge.cls}">${escapeHtml(lBadge.text)}</span>
+                            ${applyAllBtn}
+                        </div>
                     </div>
-                    <button type="button" onclick="removeWalkinTest(${idx})" style="border:none; background:#fee2e2; color:#dc2626; border-radius:7px; padding:4px 9px; cursor:pointer; font-weight:800;">✖</button>
+                    <button type="button" onclick="removeWalkinTest(${idx})" style="border:none; background:#fee2e2; color:#dc2626; border-radius:7px; padding:4px 9px; cursor:pointer; font-weight:800; flex-shrink:0;">✖</button>
                 </div>`;
     }).join("");
+
+    if (labSumBox) {
+        const byLab = new Map();
+        walkinSelectedItems.forEach(it => {
+            const lid = it.selected_lab_id || "BHAVYA_DIAGNOSTICS";
+            const entry = byLab.get(lid) || { id: lid, name: it.selected_lab_name || "Bhavya Diagnostics", count: 0, ved: isWalkinVedLab(it.selected_lab_name, lid) };
+            entry.count++;
+            byLab.set(lid, entry);
+        });
+        const labList = Array.from(byLab.values());
+        const isMulti = labList.length > 1;
+        const hasAnyManual = walkinSelectedItems.some(it => it.manual_lab_locked);
+        labSumBox.className = "wk-lab-summary-box" + (isMulti ? " multi" : "");
+        labSumBox.innerHTML =
+            `<div class="wk-lab-sum-head">` +
+                `<span><i class="fas fa-vials"></i> ${isMulti ? `Tests split across ${labList.length} Labs` : `Selected Lab (${walkinSelectedItems.length} test${walkinSelectedItems.length > 1 ? "s" : ""})`}</span>` +
+                (isMulti && hasAnyManual ? `<button type="button" class="wk-lab-apply-btn" onclick="autoOptimizeWalkinLabs()"><i class="fas fa-magic"></i> Auto-Club Labs</button>` : "") +
+            `</div>` +
+            `<div class="wk-lab-sum-chips">` +
+                labList.map(l => `<span class="wk-lab-sum-chip"><i class="fas fa-hospital" style="color:${l.ved ? "#059669" : "#1d4ed8"};"></i> ${escapeHtml(l.name)} <strong>(${l.count})</strong></span>`).join("") +
+            `</div>`;
+        labSumBox.style.display = "block";
+    }
 
     const fastBox = document.getElementById("wkFastingAlertBox");
     if (fastBox) {
@@ -3391,10 +3669,29 @@ async function submitWalkinBooking() {
             : (fulfillment === "center" ? BHAVYA_CENTRE_ADDRESS : ([addressLine, area].filter(Boolean).join(", ") || "Bahadurgarh"));
         const pricingTier = isCamp ? "camp" : (isWalkinLinkedMemberVip() ? "vip" : "basic");
 
-        const itemsToSave = walkinSelectedItems.map(it => ({ ...it, fulfillment: fulfillment, qty: 1 }));
-        const labSlots = {
-            BHAVYA_DIAGNOSTICS: { date: collDate, time: collTime, lab_name: itemsToSave[0]?.selected_lab_name || "Bhavya Diagnostics" }
-        };
+        const itemsToSave = walkinSelectedItems.map(it => {
+            const labs = Array.isArray(it.available_labs) && it.available_labs.length ? it.available_labs : getWalkinLabsForService(it, allCatalogServices);
+            const chosen = labs.find(l => l.lab_id === it.selected_lab_id) || labs[0];
+            return {
+                service_id: it.service_id,
+                service_name: it.service_name,
+                price: Number(it.price || 0),
+                basic_price: Number(it.basic_price || 0),
+                vip_price: Number(it.vip_price || 0),
+                camp_price: Number(it.camp_price || 0),
+                mrp_price: Number(it.mrp_price || 0),
+                qty: 1,
+                service_type: it.service_type || "pathology",
+                fasting: String(it.fasting || "").trim(),
+                reporting_time: String(it.reporting_time || "").trim(),
+                selected_lab_id: (chosen && chosen.lab_id) || it.selected_lab_id || "BHAVYA_DIAGNOSTICS",
+                selected_lab_name: (chosen && chosen.lab_name) || it.selected_lab_name || "Bhavya Diagnostics",
+                selected_lab_label: (chosen && chosen.raw_label) || it.selected_lab_label || it.selected_lab_name || "Bhavya Diagnostics",
+                fulfillment: fulfillment,
+                lab_cost: Number(it.lab_cost || 0)
+            };
+        });
+        const { labSlots, labIdSummary } = buildWalkinBookingLabPayload(itemsToSave, collDate, collTime);
 
         const initialStatus = isNormalOnlineBooking ? "Confirmed" : "Sample Collected";
 
@@ -3425,6 +3722,7 @@ async function submitWalkinBooking() {
             is_clubbed_visit: bill.isClubbedVisit,
             clubbed_with_order_id: bill.clubbedOrderId,
             cart_items: itemsToSave,
+            lab_id: labIdSummary,
             lab_slots: labSlots,
             fulfillment: fulfillment,
             collection_date: collDate,

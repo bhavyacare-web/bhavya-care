@@ -1301,6 +1301,113 @@ table.responsive-table td small{line-height:1.45}
         .pr-rule-lbl { display:block; }
     }
 </style>
+
+<style id="bhvWalkinLabFlowCss">
+    .wk-lab-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 6px;
+    }
+    .wk-lab-select {
+        padding: 4px 8px;
+        border: 1.5px solid #93c5fd;
+        border-radius: 7px;
+        background: #eff6ff;
+        color: #1e3a8a;
+        font-size: 11.5px;
+        font-weight: 800;
+        max-width: 100%;
+        cursor: pointer;
+    }
+    .wk-lab-select:focus {
+        outline: none;
+        border-color: #0056b3;
+        box-shadow: 0 0 0 2px rgba(0, 86, 179, 0.16);
+    }
+    .wk-lab-fixed {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 8px;
+        border-radius: 7px;
+        background: #f1f5f9;
+        border: 1px solid #cbd5e1;
+        color: #1e293b;
+        font-size: 11px;
+        font-weight: 800;
+    }
+    .wk-lab-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        padding: 2px 6px;
+        border-radius: 999px;
+        font-size: 9.5px;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+    .wk-lab-pill.nabl { background: #dbeafe; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .wk-lab-pill.ved { background: #ecfdf5; color: #065f46; border: 1px solid #6ee7b7; }
+    .wk-lab-apply-btn {
+        border: 1px dashed #3b82f6;
+        background: #ffffff;
+        color: #1d4ed8;
+        border-radius: 6px;
+        padding: 2px 7px;
+        font-size: 10px;
+        font-weight: 800;
+        cursor: pointer;
+    }
+    .wk-lab-apply-btn:hover { background: #eff6ff; }
+    .wk-lab-summary-box {
+        margin-top: 8px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: #f0f9ff;
+        border: 1px solid #bae6fd;
+        font-size: 11.5px;
+        color: #0c4a6e;
+    }
+    .wk-lab-summary-box.multi {
+        background: #fffbeb;
+        border-color: #fcd34d;
+        color: #92400e;
+    }
+    .wk-lab-sum-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-weight: 800;
+        margin-bottom: 5px;
+    }
+    .wk-lab-sum-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+    }
+    .wk-lab-sum-chip {
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 7px;
+        padding: 3px 8px;
+        font-size: 11px;
+        font-weight: 800;
+        color: #0f172a;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+    .wk-res-labs {
+        font-size: 10.5px;
+        font-weight: 700;
+        color: #0369a1;
+        margin-top: 2px;
+    }
+</style>
 </head>
 <body>
 <div id="bhvAdminRestoreSplash" aria-live="polite"><div class="bhv-ars-spin"></div><div style="font-size:15px;font-weight:700;letter-spacing:0.2px;">Restoring Admin Session…</div></div>
@@ -2842,6 +2949,7 @@ table.responsive-table td small{line-height:1.45}
                     <div class="walkin-selected-box" id="wkSelectedList" style="margin-top:10px;">
                         <span style="color:#64748b;">No tests added yet.</span>
                     </div>
+                    <div id="wkLabSummaryBox" class="wk-lab-summary-box" style="display:none;"></div>
                     <div id="wkFastingAlertBox" class="wk-fasting-alert" style="display:none;"></div>
                 </div>
 
@@ -3346,7 +3454,7 @@ table.responsive-table td small{line-height:1.45}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="custom-alert.js"></script>
     <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
-    <script src="admin.js?v=c3m1"></script>
+    <script src="admin.js?v=c3n1"></script>
     <script src="admin-whatsapp.js?v=8"></script>
 
     <!-- WALK-IN DOB/DIRECT AGE (YRS/MOS/DAYS) & PUSH BANNER PREVIEW HELPERS -->
