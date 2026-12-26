@@ -26,8 +26,201 @@ try {
 }
 
 const GAS_URL = "https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec";
-const MAX_PACKAGE_PARAMS = 3;
-const RX_MANDATORY_THRESHOLD = 1000;
+const MAX_PACKAGE_PARAMS = 2;
+const RX_MANDATORY_THRESHOLD = 500;
+const MAX_RETEST_TOTAL_CAP = 1500;
+
+// === BHAVYA SAME-SAMPLE RE-CHECK RULES ENGINE (MAX 2 TESTS | <500 DIRECT | 500-1500 RX | >1500 BLOCKED) ===
+const BHV_RETEST_MAX_TESTS = 2;
+const BHV_RETEST_RX_MIN_TOTAL = 500;
+const BHV_RETEST_MAX_TOTAL = 1500;
+const BHV_RETEST_WINDOW_HOURS = 48;
+
+function bhvClassifyRetestTest(name, sheetCategoryOverride) {
+    const ov = String(sheetCategoryOverride || "").trim().toLowerCase();
+    if (ov === "excluded" || ov === "non_storable" || ov === "fluctuating" || ov === "b" || ov === "c") {
+        return {
+            code: "excluded",
+            eligible: false,
+            label: "Not Eligible • Rapidly fluctuating / Sample stability limit",
+            shortReason: "Rapidly fluctuating / Sample stability limit",
+            css: "cat-excluded",
+            icon: "fa-ban"
+        };
+    }
+    if (ov === "stable" || ov === "a") {
+        return {
+            code: "stable",
+            eligible: true,
+            label: "Eligible • Same Sample (48h)",
+            shortReason: "",
+            css: "cat-stable",
+            icon: "fa-vial"
+        };
+    }
+
+    const txt = String(name || "").toLowerCase();
+
+    // 1. Non-storable / body fluids / consumed / non-pathology
+    const nonStorableRe = /\b(urine|urinalysis|stool|semen|sputum|pus|swab|fluid|microscopy|culture|sensitivity|biopsy|histopath|histopathology|cytology|fnac|allergy|genetic|karyotyp|ecg|pft|bca|body\s*composition|x-?ray|ultrasound|usg|bt\b|ct\b|bleeding\s*time|clotting\s*time)\b/i;
+    if (nonStorableRe.test(txt)) {
+        return {
+            code: "non_storable",
+            eligible: false,
+            label: "Not Eligible • Non-storable / Consumed sample",
+            shortReason: "Sample degrades rapidly or is consumed in testing",
+            css: "cat-nonstorable",
+            icon: "fa-ban"
+        };
+    }
+
+    // 2. Rapidly fluctuating blood sugar, haematology cells, electrolytes, coagulation, diurnal hormones, acute/cardiac markers
+    const rapidRe = /\b(fbs|ppbs|rbs|ogtt|blood\s*sugar|fasting\s*sugar|post\s*prandial|random\s*sugar|glucose|cbc|complete\s*blood|haemogram|hemogram|platelet|platelets|plt|esr|reticulocyte|peripheral\s*smear|wbc|tlc|dlc|rbc|hemoglobin|haemoglobin|\bhb\b|pcv|mcv|mch|mchc|rdw|mpv|aec|neutrophil|lymphocyte|eosinophil|monocyte|basophil|electrolyte|electrolytes|sodium|potassium|chloride|ionized\s*calcium|abg|pt\s*\/?\s*inr|\binr\b|prothrombin|aptt|d-?dimer|cortisol|insulin|acth|prolactin|dengue|ns1|malaria|typhoid|widal|rapid\s*antigen|troponin|ketone)\b/i;
+    if (rapidRe.test(txt) && !/\bhba1c\b/i.test(txt)) {
+        return {
+            code: "fluctuating",
+            eligible: false,
+            label: "Not Eligible • Rapidly fluctuating / Sample stability limit",
+            shortReason: "Result changes rapidly or sample unstable for 48h re-run",
+            css: "cat-fluctuating",
+            icon: "fa-wave-square"
+        };
+    }
+
+    return {
+        code: "stable",
+        eligible: true,
+        label: "Eligible • Same Sample (48h)",
+        shortReason: "",
+        css: "cat-stable",
+        icon: "fa-vial"
+    };
+}
+
+function bhvParseRetestSubTestNames(raw) {
+    if (!raw) return [];
+    let s = Array.isArray(raw) ? raw.join("\n") : String(raw);
+    s = s.replace(/<style[\s\S]*?<\/style>/gi, " ")
+         .replace(/<script[\s\S]*?<\/script>/gi, " ")
+         .replace(/<br\s*\/?>/gi, "\n")
+         .replace(/<\/(li|p|div|tr|h[1-6])>/gi, "\n")
+         .replace(/<[^>]+>/g, " ")
+         .replace(/&nbsp;/gi, " ")
+         .replace(/&amp;/gi, "&")
+         .replace(/&lt;/gi, "<")
+         .replace(/&gt;/gi, ">")
+         .replace(/&#39;/gi, "'")
+         .replace(/&quot;/gi, '"');
+    const cleanLead = (x) => String(x || "").replace(/^(?:[•*\-–—]+|\d+[.)]\s+)\s*/, "").replace(/\s+/g, " ").trim();
+    let lines = s.split(/\r?\n|\s*\|\s*/).map(cleanLead).filter(Boolean);
+    if (lines.length === 1 && /[,;]/.test(lines[0])) {
+        lines = lines[0].split(/\s*[,;]\s*/).map(cleanLead).filter(Boolean);
+    }
+    return [...new Set(lines)];
+}
+
+function bhvLookupRetestSinglePrice(paramName, catalog, fallbackPrice) {
+    const fb = Math.max(100, Math.round(Number(fallbackPrice || 200) || 200));
+    if (!paramName || !Array.isArray(catalog) || catalog.length === 0) return fb;
+    const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+    const clean = norm(paramName);
+    const cleanNoParen = norm(String(paramName).replace(/\([^)]*\)/g, " "));
+    if (!clean) return fb;
+
+    const singles = catalog.filter(s => {
+        if (!s || !s.service_name) return false;
+        const t = String(s.service_type || "").toLowerCase();
+        const sid = String(s.service_id || "").toUpperCase();
+        return t !== "package" && t !== "profile" && t !== "discount_profile" && !sid.startsWith("HP") && !sid.startsWith("VIP-FREE-");
+    });
+
+    let match = singles.find(s => norm(s.service_name) === clean || (cleanNoParen && norm(s.service_name) === cleanNoParen));
+    if (!match) {
+        match = singles.find(s => {
+            const sn = norm(s.service_name);
+            const snNoP = norm(String(s.service_name).replace(/\([^)]*\)/g, " "));
+            const sec = norm(s.second_name);
+            return (sn && (sn === clean || (clean.length >= 4 && sn.includes(clean)) || (snNoP.length >= 4 && clean.includes(snNoP)))) ||
+                   (sec && clean.length >= 3 && (sec === clean || sec.includes(clean)));
+        });
+    }
+    if (match) {
+        const p = Math.round(Number(match.basic_price || match.service_price || 0) || 0);
+        if (p > 0) return p;
+    }
+    return fb;
+}
+
+function bhvEvaluateRetestSelection(selectedArr) {
+    const list = Array.isArray(selectedArr) ? selectedArr : [];
+    let totalValue = 0;
+    let hasExcluded = false;
+    let hasOverCapSingle = false;
+    list.forEach(p => {
+        const pr = Math.max(0, Math.round(Number(p.estimatedPrice || 0) || 0));
+        totalValue += pr;
+        if (pr > BHV_RETEST_MAX_TOTAL) hasOverCapSingle = true;
+        if (!p.category || !p.category.eligible) hasExcluded = true;
+    });
+    const overMaxCount = list.length > BHV_RETEST_MAX_TESTS;
+    const overMaxTotal = totalValue > BHV_RETEST_MAX_TOTAL || hasOverCapSingle;
+    const isRxMandatory = !overMaxTotal && totalValue >= BHV_RETEST_RX_MIN_TOTAL;
+    const isDirectEligible = list.length > 0 && !overMaxCount && !overMaxTotal && !hasExcluded && totalValue < BHV_RETEST_RX_MIN_TOTAL;
+    return {
+        selected: list,
+        count: list.length,
+        totalValue,
+        hasExcluded,
+        overMaxCount,
+        overMaxTotal,
+        isRxMandatory,
+        isDirectEligible,
+        canSubmit: list.length > 0 && !overMaxCount && !overMaxTotal && !hasExcluded
+    };
+}
+
+function bhvParseRetestSlotMs(bk) {
+    if (!bk) return 0;
+    let dStr = String(bk.collection_date || "").trim();
+    let tStr = String(bk.collection_time || "").trim();
+    if ((!dStr || !tStr) && bk.slot) {
+        const dm = String(bk.slot).match(/(\d{4}-\d{2}-\d{2})/);
+        const tm = String(bk.slot).match(/(\d{1,2}:\d{2}\s*(?:AM|PM))/i);
+        if (!dStr && dm) dStr = dm[1];
+        if (!tStr && tm) tStr = tm[1];
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dStr)) return 0;
+    const [yyyy, mm, dd] = dStr.split("-").map(Number);
+    let hrs = 9, mins = 0;
+    const tm = tStr.match(/(\d+):(\d+)\s*(AM|PM)/i);
+    if (tm) {
+        hrs = parseInt(tm[1], 10);
+        mins = parseInt(tm[2], 10);
+        const ap = tm[3].toUpperCase();
+        if (ap === "PM" && hrs < 12) hrs += 12;
+        if (ap === "AM" && hrs === 12) hrs = 0;
+    }
+    const dt = new Date(yyyy, mm - 1, dd, hrs, mins, 0, 0);
+    return isNaN(dt.getTime()) ? 0 : dt.getTime();
+}
+
+function bhvGetRetestSampleBaseMs(bk, tsFn) {
+    if (!bk) return 0;
+    const toMs = typeof tsFn === "function" ? tsFn : (v) => {
+        if (!v) return 0;
+        if (typeof v === "number") return v;
+        if (typeof v.toMillis === "function") return v.toMillis();
+        if (v.seconds) return v.seconds * 1000;
+        const t = new Date(v).getTime();
+        return isNaN(t) ? 0 : t;
+    };
+    const scMs = Number(bk.sample_collected_at_ms || 0) || toMs(bk.sample_collected_at);
+    if (scMs > 0) return scMs;
+    const slotMs = bhvParseRetestSlotMs(bk);
+    if (slotMs > 0) return slotMs;
+    return Number(bk.completed_at_ms || 0) || toMs(bk.completed_at || bk.created_at || bk.date);
+}
+
 const FRESH_KIT_COLLECTION_CHARGE = 100;
 const RETEST_WINDOW_HOURS = 48;
 
@@ -134,90 +327,11 @@ function getSampleCollectionBaseMillis(bk) {
  * - 'stable'       (Category A): Full Triple Protection (Machine Proof + Stored + Fresh ±15% refund)
  */
 function classifyParameter(name, sheetCategoryOverride = "") {
-    const ov = String(sheetCategoryOverride || "").trim().toLowerCase();
-    if (ov === "non_storable" || ov === "c") {
-        return { code: "non_storable", label: "Machine / Slide Proof Only", css: "cat-nonstorable", icon: "fa-microscope", isEdta: false };
-    }
-    if (ov === "fluctuating" || ov === "b") {
-        return { code: "fluctuating", label: "Fluctuating • Stored Sample Only", css: "cat-fluctuating", icon: "fa-wave-square", isEdta: false };
-    }
-    if (ov === "stable" || ov === "a") {
-        return { code: "stable", label: "Stable • Full Triple Protection", css: "cat-stable", icon: "fa-shield-alt", isEdta: false };
-    }
-
-    const txt = String(name || "").toLowerCase();
-
-    // Category C: Rapidly degrading / non-storable / non-pathology machine tests
-    const catCRegex = /\b(urine|urinalysis|stool|esr|semen|sputum|culture|sensitivity|pus|swab|fluid|microscopy|bt|ct|bleeding time|clotting time|ecg|pft|bca|body composition|x-ray|ultrasound|usg)\b/i;
-    if (catCRegex.test(txt)) {
-        return {
-            code: "non_storable",
-            label: "Machine / Slide Proof Only",
-            css: "cat-nonstorable",
-            icon: "fa-microscope",
-            isEdta: false
-        };
-    }
-
-    // Category B: Biologically fluctuating tests (eat/drink/fever/diurnal changes)
-    const edtaRegex = /\b(cbc|complete blood|platelet|plt|wbc|tlc|dlc|rbc|hb|hemoglobin|haemoglobin|pcv|mcv|mch|rdw|mpv|aec|peripheral smear)\b/i;
-    const catBRegex = /\b(sugar|glucose|fbs|ppbs|rbs|ogtt|electrolyte|electrolytes|sodium|potassium|chloride|triglyceride|triglycerides|cortisol|insulin|prolactin|pt|inr|aptt|d-dimer|crp|dengue|malaria|widal|typhoid|bilirubin|ketone)\b/i;
-
-    if (edtaRegex.test(txt)) {
-        return {
-            code: "fluctuating",
-            label: "Fluctuating (24h EDTA) • Stored Only",
-            css: "cat-fluctuating",
-            icon: "fa-wave-square",
-            isEdta: true
-        };
-    }
-    if (catBRegex.test(txt)) {
-        return {
-            code: "fluctuating",
-            label: "Fluctuating • Stored Sample Only",
-            css: "cat-fluctuating",
-            icon: "fa-wave-square",
-            isEdta: false
-        };
-    }
-
-    // Category A: Stable parameters (HbA1c, Thyroid, Vitamins, LFT, KFT, Lipid Cholesterol, Iron, Hormones, etc.)
-    return {
-        code: "stable",
-        label: "Stable • Full Triple Protection",
-        css: "cat-stable",
-        icon: "fa-shield-alt",
-        isEdta: false
-    };
+    return bhvClassifyRetestTest(name, sheetCategoryOverride);
 }
 
 function lookupIndividualParamPrice(paramName, fallbackPrice = 200) {
-    if (!paramName || !Array.isArray(allServicesCatalog) || allServicesCatalog.length === 0) {
-        return fallbackPrice;
-    }
-    const clean = String(paramName).toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
-    if (!clean) return fallbackPrice;
-
-    // Prefer exact or starts-with match among non-package tests
-    const nonPkgs = allServicesCatalog.filter(s => {
-        const t = String(s.service_type || "").toLowerCase();
-        return t !== "package" && t !== "profile" && t !== "discount_profile";
-    });
-
-    let match = nonPkgs.find(s => String(s.service_name || "").toLowerCase().trim() === clean);
-    if (!match) {
-        match = nonPkgs.find(s => {
-            const sName = String(s.service_name || "").toLowerCase();
-            const sSec = String(s.second_name || "").toLowerCase();
-            return sName.includes(clean) || clean.includes(sName.replace(/\([^)]*\)/g, "").trim()) || sSec.includes(clean);
-        });
-    }
-    if (match) {
-        const p = Number(match.basic_price || match.service_price || 0);
-        if (p > 0) return Math.round(p);
-    }
-    return fallbackPrice;
+    return bhvLookupRetestSinglePrice(paramName, allServicesCatalog, fallbackPrice);
 }
 
 async function sendAutoEmail({ to, subject, html }) {
@@ -628,16 +742,27 @@ function renderStage1Parameters() {
     const container = document.getElementById("parametersContainer");
     if (!container) return;
 
+    const stLow = String((activeBooking && activeBooking.status) || "").toLowerCase();
+    const payUp = String((activeBooking && activeBooking.payment_status) || "DUE").toUpperCase();
+    const isPaid = payUp.startsWith("PAID") || Number((activeBooking && activeBooking.final_total) || 0) <= 0;
+    const hasRep = !!(activeBooking && (activeBooking.report_pdf || activeBooking.report_url || (Array.isArray(activeBooking.report_urls) && activeBooking.report_urls.length > 0)));
+    if (stLow === "cancelled" || !hasRep || !isPaid) {
+        container.innerHTML = `<div class="notice-box notice-danger"><i class="fas fa-lock"></i> Same-sample re-check is only eligible on <strong>Paid &amp; Completed</strong> orders after report upload.</div>`;
+        const btn = document.getElementById("btnSubmitStage1");
+        if (btn) btn.disabled = true;
+        return;
+    }
+
     if (parameterGroups.length === 0) {
         container.innerHTML = `<div class="notice-box notice-warn">No test items found in this booking.</div>`;
         return;
     }
 
+    const evalRes = getSelectionEvaluation();
+    const atMaxCount = evalRes.count >= BHV_RETEST_MAX_TESTS;
+
     let html = "";
     parameterGroups.forEach(grp => {
-        const selectedInGrp = getSelectedCountInGroup(grp.groupKey);
-        const isMaxed = grp.isPackage && selectedInGrp >= MAX_PACKAGE_PARAMS;
-
         html += `<div class="pkg-group-card">
             <div class="pkg-group-head">
                 <div>
@@ -646,26 +771,33 @@ function renderStage1Parameters() {
                         ${escapeHtml(grp.title)}
                     </div>
                     <div style="font-size:11px; color:var(--text-muted); font-weight:600; margin-top:2px;">
-                        ${grp.isPackage
-                            ? `Health Package (${grp.params.length} Parameters) • Select up to ${MAX_PACKAGE_PARAMS} doubtful parameters`
-                            : `Individual Test`}
+                        ${grp.isPackage ? `Health Package (${grp.params.length} Included Tests) • Select up to 2 eligible tests total (≤ ₹1,500)` : `Individual Test`}
                     </div>
                 </div>
-                ${grp.isPackage
-                    ? `<span class="pkg-limit-badge ${isMaxed ? "maxed" : ""}">${selectedInGrp} / ${MAX_PACKAGE_PARAMS} Selected</span>`
-                    : `<span class="pkg-limit-badge">₹${grp.basePrice.toLocaleString("en-IN")}</span>`}
+                <span class="pkg-limit-badge">${evalRes.count} / ${BHV_RETEST_MAX_TESTS} Selected</span>
             </div>`;
 
         grp.params.forEach(p => {
             const isChecked = selectedParamMap.has(p.uid);
-            const isDisabled = grp.isPackage && isMaxed && !isChecked;
+            const notElig = !p.category || !p.category.eligible;
+            const tooExp = Number(p.estimatedPrice || 0) > BHV_RETEST_MAX_TOTAL;
+            const wouldExceed = !isChecked && (evalRes.totalValue + Number(p.estimatedPrice || 0) > BHV_RETEST_MAX_TOTAL);
+            const isDisabled = !isChecked && (notElig || tooExp || atMaxCount || wouldExceed);
+
+            let badgeHtml = `<span class="cat-badge ${p.category.css}"><i class="fas ${p.category.icon}"></i> ${escapeHtml(p.category.label)}</span>`;
+            if (tooExp) {
+                badgeHtml = `<span class="cat-badge cat-nonstorable"><i class="fas fa-ban"></i> Above ₹${BHV_RETEST_MAX_TOTAL} — Not eligible for re-run</span>`;
+            } else if (wouldExceed) {
+                badgeHtml = `<span class="cat-badge cat-nonstorable"><i class="fas fa-ban"></i> Exceeds ₹${BHV_RETEST_MAX_TOTAL} combined limit</span>`;
+            }
+
             html += `
                 <label class="param-row ${isChecked ? "selected" : ""} ${isDisabled ? "disabled-row" : ""}">
                     <input type="checkbox" ${isChecked ? "checked" : ""} ${isDisabled ? "disabled" : ""} onchange="toggleParameterSelection('${p.uid}')">
                     <div class="param-main">
                         <div class="param-name">${escapeHtml(p.name)}</div>
                         <div class="param-sub">
-                            <span class="cat-badge ${p.category.css}"><i class="fas ${p.category.icon}"></i> ${escapeHtml(p.category.label)}</span>
+                            ${badgeHtml}
                             ${p.estimatedPrice > 0 ? `<span class="price-tag-mini">Ref. Rate: ₹${p.estimatedPrice.toLocaleString("en-IN")}</span>` : ""}
                         </div>
                     </div>
@@ -687,20 +819,32 @@ window.toggleParameterSelection = function (paramUid) {
     }
 
     let foundParam = null;
-    let parentGroup = null;
     for (const grp of parameterGroups) {
         const hit = grp.params.find(p => p.uid === paramUid);
-        if (hit) { foundParam = hit; parentGroup = grp; break; }
+        if (hit) { foundParam = hit; break; }
     }
-    if (!foundParam || !parentGroup) return;
+    if (!foundParam) return;
 
-    if (parentGroup.isPackage) {
-        const countInPkg = getSelectedCountInGroup(parentGroup.groupKey);
-        if (countInPkg >= MAX_PACKAGE_PARAMS) {
-            showMsg(`Maximum ${MAX_PACKAGE_PARAMS} parameters can be selected from "${parentGroup.title}". Deselect one to choose another.`, "Max 3 Parameters Limit");
-            renderStage1Parameters();
-            return;
-        }
+    if (!foundParam.category || !foundParam.category.eligible) {
+        showMsg("Rapidly fluctuating or non-storable tests cannot be selected for same-sample re-run.", "Test Not Eligible");
+        renderStage1Parameters();
+        return;
+    }
+    if (Number(foundParam.estimatedPrice || 0) > BHV_RETEST_MAX_TOTAL) {
+        showMsg(`Tests above ₹${BHV_RETEST_MAX_TOTAL} are not eligible for re-run.`, "Price Limit Exceeded");
+        renderStage1Parameters();
+        return;
+    }
+    if (selectedParamMap.size >= BHV_RETEST_MAX_TESTS) {
+        showMsg(`Maximum ${BHV_RETEST_MAX_TESTS} tests can be selected per booking. Deselect one to pick another.`, "Max 2 Tests Limit");
+        renderStage1Parameters();
+        return;
+    }
+    const cur = getSelectionEvaluation();
+    if (cur.totalValue + Number(foundParam.estimatedPrice || 0) > BHV_RETEST_MAX_TOTAL) {
+        showMsg(`Combined selected test total cannot exceed ₹${BHV_RETEST_MAX_TOTAL}.`, "₹1,500 Combined Limit");
+        renderStage1Parameters();
+        return;
     }
 
     selectedParamMap.set(paramUid, foundParam);
@@ -708,24 +852,8 @@ window.toggleParameterSelection = function (paramUid) {
 };
 
 function getSelectionEvaluation() {
-    const selected = Array.from(selectedParamMap.values());
-    let totalValue = 0;
-    let hasStable = false;
-    let hasFluctuating = false;
-    let hasEdta = false;
-    let hasNonStorable = false;
-
-    selected.forEach(p => {
-        totalValue += Number(p.estimatedPrice || 0);
-        if (p.category.code === "stable") hasStable = true;
-        else if (p.category.code === "fluctuating") {
-            hasFluctuating = true;
-            if (p.category.isEdta) hasEdta = true;
-        } else if (p.category.code === "non_storable") hasNonStorable = true;
-    });
-
-    const isRxMandatory = totalValue > RX_MANDATORY_THRESHOLD;
-    return { selected, totalValue, hasStable, hasFluctuating, hasEdta, hasNonStorable, isRxMandatory };
+    const r = bhvEvaluateRetestSelection(Array.from(selectedParamMap.values()));
+    return { ...r, hasStable: r.count > 0 && !r.hasExcluded, hasFluctuating: false, hasEdta: false, hasNonStorable: false };
 }
 
 function evaluateSelectionRulesUI() {
@@ -733,30 +861,10 @@ function evaluateSelectionRulesUI() {
 
     const priceBadge = document.getElementById("selectedTotalPriceBadge");
     if (priceBadge) {
-        priceBadge.innerText = `Selected Value: ₹${evalRes.totalValue.toLocaleString("en-IN")}`;
-        priceBadge.classList.toggle("maxed", evalRes.isRxMandatory);
+        priceBadge.innerText = `Selected (${evalRes.count}/2): ₹${evalRes.totalValue.toLocaleString("en-IN")}`;
+        priceBadge.classList.toggle("maxed", evalRes.isRxMandatory || evalRes.overMaxTotal);
     }
 
-    // Dynamic Category Notices
-    const catBox = document.getElementById("categoryNoticeBox");
-    if (catBox) {
-        let notices = [];
-        if (evalRes.hasNonStorable) {
-            notices.push(`<div class="notice-box notice-purple"><i class="fas fa-microscope"></i> <strong>Non-Storable Sample Notice:</strong> Urine, Stool, ESR, Culture, ECG/PFT samples degrade quickly and cannot be re-run from stored vials. You will receive <strong>Lab QC / Machine / Slide Verification Proof</strong>. Any repeat test will be a fresh paid booking.</div>`);
-        }
-        if (evalRes.hasFluctuating) {
-            notices.push(`<div class="notice-box notice-warn"><i class="fas fa-wave-square"></i> <strong>Biological Fluctuation Notice:</strong> Sugar, Platelets/CBC, Electrolytes, Triglycerides, Cortisol/Insulin fluctuate naturally within hours due to food, hydration, fever or medicines. Therefore, they are eligible for <strong>Machine Proof &amp; Stored Sample Re-run only</strong>${evalRes.hasEdta ? " (CBC/EDTA valid up to 24 hrs)" : ""}. Fresh sample ±15% refund guarantee does not apply to fluctuating parameters.</div>`);
-        }
-        if (notices.length > 0) {
-            catBox.innerHTML = notices.join("");
-            catBox.classList.remove("hidden");
-        } else {
-            catBox.innerHTML = "";
-            catBox.classList.add("hidden");
-        }
-    }
-
-    // ₹1,000+ Mandatory Doctor Consultation & Prescription Rule
     const rxBox = document.getElementById("doctorRxSection");
     const rxTitle = document.getElementById("rxSectionTitle");
     const rxPill = document.getElementById("rxMandatoryPill");
@@ -767,22 +875,22 @@ function evaluateSelectionRulesUI() {
     if (rxBox && rxTitle && rxPill) {
         if (evalRes.isRxMandatory) {
             rxBox.className = "notice-box notice-danger";
-            rxTitle.innerHTML = `<i class="fas fa-user-md"></i> Doctor Consultation &amp; Prescription Mandatory (> ₹1,000 Rule)`;
+            rxTitle.innerHTML = `<i class="fas fa-user-md"></i> Doctor Prescription Mandatory (₹500 – ₹1,500 Rule)`;
             rxPill.className = "cat-badge cat-nonstorable";
             rxPill.style.background = "#fee2e2";
             rxPill.style.color = "#991b1b";
             rxPill.style.borderColor = "#fca5a5";
             rxPill.innerText = "MANDATORY";
-            if (rxDesc) rxDesc.innerHTML = `Your selected test value is <strong>₹${evalRes.totalValue.toLocaleString("en-IN")}</strong> (above ₹1,000). As per Triple Protection policy, <strong>Doctor Consultation details &amp; written Prescription</strong> are compulsory to proceed.`;
-            if (noteStar) noteStar.style.display = "inline";
+            if (rxDesc) rxDesc.innerHTML = `Your combined selected value is <strong>₹${evalRes.totalValue.toLocaleString("en-IN")}</strong> (₹500 – ₹1,500). Uploading a doctor's written prescription is mandatory for Super Admin approval.`;
+            if (noteStar) noteStar.style.display = "none";
             if (fileStar) fileStar.style.display = "inline";
         } else {
-            rxBox.className = "notice-box notice-blue";
-            rxTitle.innerHTML = `<i class="fas fa-user-md"></i> Doctor Consultation &amp; Prescription (Optional for ≤ ₹1,000)`;
+            rxBox.className = "notice-box notice-green";
+            rxTitle.innerHTML = `<i class="fas fa-user-md"></i> Doctor Prescription (Optional for &lt; ₹500)`;
             rxPill.className = "cat-badge cat-stable";
             rxPill.style = "";
-            rxPill.innerText = "Optional";
-            if (rxDesc) rxDesc.innerHTML = `For selected tests up to ₹1,000, doctor prescription is optional. If selected test value crosses <strong>₹1,000</strong>, MBBS/MD Doctor consultation &amp; prescription become mandatory.`;
+            rxPill.innerText = "Direct Request";
+            if (rxDesc) rxDesc.innerHTML = `Combined total below ₹500: direct same-sample re-check request allowed without prescription (requires Super Admin approval).`;
             if (noteStar) noteStar.style.display = "none";
             if (fileStar) fileStar.style.display = "none";
         }
@@ -792,35 +900,41 @@ function evaluateSelectionRulesUI() {
 async function submitStage1RetestRequest() {
     if (!db || !currentUser || !activeBooking) return;
     if (isWindowExpired) {
-        return showMsg("48-hour re-check window from sample collection has expired.", "Window Closed");
+        return showMsg("48-hour same-sample re-check window from sample collection has expired.", "Window Closed");
     }
 
     const evalRes = getSelectionEvaluation();
-    if (evalRes.selected.length === 0) {
-        return showMsg("Please select at least 1 doubtful test or parameter.", "Select Parameter");
+    if (evalRes.count === 0) {
+        return showMsg("Please select at least 1 eligible test from your booking.", "Select Test");
+    }
+    if (evalRes.overMaxCount) {
+        return showMsg(`Maximum ${BHV_RETEST_MAX_TESTS} tests can be selected per booking.`, "Max 2 Tests");
+    }
+    if (evalRes.hasExcluded || evalRes.overMaxTotal) {
+        return showMsg("Selected tests do not meet same-sample / ₹1,500 eligibility rules.", "Not Eligible");
     }
 
     const doctorNote = String(document.getElementById("rtDoctorName")?.value || "").trim();
     const rxFileInput = document.getElementById("rtRxFileInput");
-    const reason = String(document.getElementById("rtPatientReason")?.value || "").trim();
+    const reasonCat = String(document.getElementById("rtReasonSelect")?.value || "").trim();
+    const reasonExtra = String(document.getElementById("rtPatientReason")?.value || "").trim();
     const agreed = document.getElementById("rtPolicyAgree")?.checked;
 
-    if (evalRes.isRxMandatory) {
-        if (!doctorNote) {
-            return showMsg("For tests above ₹1,000, Doctor Name & Consultation Note is mandatory.", "Doctor Consultation Required");
-        }
-        if (!rxFileInput || !rxFileInput.files || rxFileInput.files.length === 0) {
-            return showMsg("For tests above ₹1,000, uploading MBBS/MD Doctor's Prescription is mandatory.", "Prescription Required");
-        }
+    const hasRxFile = !!(rxFileInput && rxFileInput.files && rxFileInput.files.length > 0);
+    if (evalRes.isRxMandatory && !hasRxFile) {
+        return showMsg("For combined test value ₹500 – ₹1,500, uploading a doctor's written prescription is mandatory.", "Prescription Required");
     }
-
-    if (!reason) {
-        return showMsg("Please describe your symptoms or reason for doubting this report.", "Reason Required");
+    if (!reasonCat) {
+        return showMsg("Please select a reason for re-check.", "Reason Required");
+    }
+    if (reasonCat === "Other" && !reasonExtra) {
+        return showMsg("Please explain your reason in the details box.", "Details Required");
     }
     if (!agreed) {
-        return showMsg("Please accept the Triple Protection clinical & ±15% range policy checkbox.", "Consent Required");
+        return showMsg("Please accept the 48-hour same-sample re-check policy checkbox.", "Consent Required");
     }
 
+    const reason = reasonExtra ? `${reasonCat} — ${reasonExtra}` : reasonCat;
     const btn = document.getElementById("btnSubmitStage1");
     btn.disabled = true;
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting Request...';
@@ -829,7 +943,7 @@ async function submitStage1RetestRequest() {
         let doctorRxUrl = "";
         let doctorRxBase64 = "";
 
-        if (rxFileInput && rxFileInput.files && rxFileInput.files.length > 0) {
+        if (hasRxFile) {
             const file = rxFileInput.files[0];
             if (storage) {
                 try {
@@ -862,7 +976,6 @@ async function submitStage1RetestRequest() {
             category: p.category.code,
             category_label: p.category.label
         }));
-
         const testNameSummary = cleanParamsPayload.map(p => p.name).join(", ");
 
         const payload = {
@@ -877,70 +990,47 @@ async function submitStage1RetestRequest() {
             selected_parameters: cleanParamsPayload,
             selected_total_value: evalRes.totalValue,
             rx_mandatory_applied: evalRes.isRxMandatory,
-            has_stable: evalRes.hasStable,
-            has_fluctuating: evalRes.hasFluctuating,
-            has_non_storable: evalRes.hasNonStorable,
+            same_sample_only: true,
+            super_admin_approval_required: true,
             doctor_consultation_note: doctorNote,
             doctor_rx_url: doctorRxUrl,
             doctor_rx_base64: doctorRxBase64,
+            reason_category: reasonCat,
             reason: reason,
             policy_accepted: true,
-            status: "pending_call_proof",
-            workflow_stage: 2,
-            // Stage 2 fields (to be filled by Admin)
-            admin_call_remarks: "",
-            machine_proof_url: "",
-            machine_proof_base64: "",
-            admin_b2b_cost: 0,
-            admin_waived_free: false,
-            admin_mode_override: "auto", // 'auto' | 'allow_both' | 'stored_only' | 'proof_only'
-            // Stage 3 fields (to be filled by Patient after seeing Machine Proof)
-            patient_decision: "", // 'satisfied' | 'stored_sample' | 'fresh_sample'
-            recheck_mode: "",
-            security_fee_payable: 0,
-            payment_utr: "",
-            payment_screenshot: "",
-            payment_status: "not_required",
-            // Stage 4 fields (final verdict by Admin)
-            verdict_range: "", // 'within_15_matched' | 'above_15_lab_error'
-            refund_status: "",
-            retest_report_url: "",
+            status: "Pending",
             admin_remarks: "",
+            retest_report_url: "",
             created_at: firebase.firestore.FieldValue.serverTimestamp(),
             updated_at: firebase.firestore.FieldValue.serverTimestamp()
         };
 
         await db.collection("retest_requests").doc(activeOrderId).set(payload);
 
-        db.collection("bookings").doc(activeBooking.id).set({
-            retest_status: "Pending Call & Proof"
-        }, { merge: true }).catch(() => {});
-
         await sendAutoEmail({
             to: ["report@bhavyadiagnostics.com", "contact@bhavyadiagnostics.com"],
-            subject: `🛡️ Triple Protection Re-check Request (#${activeOrderId}) — ${pName}`,
+            subject: `🛡️ Same-Sample Re-check Request (Super Admin Review) (#${activeOrderId}) — ${pName}`,
             html: `<div style="font-family:Arial,sans-serif;padding:16px;border:1px solid #e2e8f0;border-radius:10px;">
-                    <h3 style="color:#0056b3;margin-top:0;">New Triple Protection Re-check Request</h3>
+                    <h3 style="color:#0056b3;margin-top:0;">Same-Sample Re-check Request (Super Admin Approval Required)</h3>
                     <ul>
                         <li><b>Order ID:</b> #${escapeHtml(activeOrderId)}</li>
                         <li><b>Patient:</b> ${escapeHtml(pName)} (${escapeHtml(pMobile)})</li>
-                        <li><b>Selected Parameters:</b> ${escapeHtml(testNameSummary)}</li>
-                        <li><b>Estimated Value:</b> ₹${evalRes.totalValue} ${evalRes.isRxMandatory ? "(₹1,000+ Rx Mandatory Applied)" : ""}</li>
+                        <li><b>Selected Tests (${cleanParamsPayload.length}/2):</b> ${escapeHtml(testNameSummary)}</li>
+                        <li><b>Combined Value:</b> ₹${evalRes.totalValue} (${evalRes.isRxMandatory ? "₹500–₹1,500 Rx Mandatory" : "Direct Request < ₹500"})</li>
                         <li><b>Doctor Note:</b> ${escapeHtml(doctorNote || "N/A")}</li>
-                        <li><b>Patient Reason:</b> ${escapeHtml(reason)}</li>
+                        <li><b>Reason:</b> ${escapeHtml(reason)}</li>
                         ${doctorRxUrl ? `<li><b>Prescription:</b> <a href="${escapeHtml(doctorRxUrl)}">View Uploaded Rx</a></li>` : ""}
                     </ul>
-                    <p style="font-size:12px;color:#64748b;">Next Step: Call patient, upload Lab Machine Proof &amp; set B2B Security Fee (or Free) in Admin Panel.</p>
                    </div>`
         });
 
-        await showMsg("Request submitted! Our quality team will call you shortly and upload the Lab Machine Run Proof right on this page.", "🛡️ Request Submitted");
+        await showMsg("Same-Sample Re-check request submitted! Pending Super Admin approval.", "🛡️ Request Submitted");
     } catch (err) {
         console.error("Stage 1 submit error:", err);
         showMsg("Submission failed: " + err.message, "Error");
     } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Re-check Request (Free Verification Call &amp; Machine Proof)';
+        btn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Re-check Request';
     }
 }
 
@@ -1006,7 +1096,7 @@ function getStage3OptionRules(rt) {
     const allNonStorable = params.length > 0 && params.every(p => p.category === "non_storable");
 
     let allowStored = true;
-    let allowFresh = true;
+    let allowFresh = false; // Same-Sample Only policy
     let lockReason = "";
 
     if (override === "proof_only") {
@@ -1019,7 +1109,7 @@ function getStage3OptionRules(rt) {
         lockReason = "Only Stored Sample Re-check is enabled for these parameters.";
     } else if (override === "allow_both") {
         allowStored = true;
-        allowFresh = true;
+        allowFresh = false;
     } else {
         // Automatic 3-category enforcement
         if (allNonStorable) {

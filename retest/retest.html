@@ -368,12 +368,12 @@ button:disabled{cursor:not-allowed}
         <section class="tp-hero">
             <span class="tp-pill"><i class="fas fa-shield-alt"></i> Triple Protection Re-check System</span>
             <h1>Doubtful Report Value? Verify With 100% Transparency</h1>
-            <p>Select up to <strong>3 doubtful parameters</strong> per package within <strong>48 hours of sample collection</strong>. First receive a verification call &amp; actual Lab Machine Proof, then decide if you want a Stored Sample or Fresh Sample re-check.</p>
+            <p>Select up to <strong>2 eligible tests</strong> from your booking (combined total max <strong>₹1,500</strong>) within <strong>48 hours of sample collection</strong> for <strong>Same-Sample Re-check</strong>. Under ₹500: direct request; ₹500–₹1,500: Doctor's prescription mandatory. Approved strictly by <strong>Super Admin</strong>.</p>
             <div class="tp-rule-chips">
                 <span class="tp-rule-chip"><i class="fas fa-clock" style="color:#fde047;"></i> 48-Hr Window</span>
-                <span class="tp-rule-chip"><i class="fas fa-check-double" style="color:#6ee7b7;"></i> ±15% Clinical Match Rule</span>
-                <span class="tp-rule-chip"><i class="fas fa-file-medical" style="color:#93c5fd;"></i> Lab Machine Proof First</span>
-                <span class="tp-rule-chip"><i class="fas fa-undo" style="color:#fda4af;"></i> 100% Refund on Lab Error</span>
+                <span class="tp-rule-chip"><i class="fas fa-vial" style="color:#6ee7b7;"></i> Same Preserved Sample Only</span>
+                <span class="tp-rule-chip"><i class="fas fa-list-ol" style="color:#93c5fd;"></i> Max 2 Tests (≤ ₹1,500)</span>
+                <span class="tp-rule-chip"><i class="fas fa-user-shield" style="color:#fda4af;"></i> Super Admin Approval</span>
             </div>
         </section>
 
@@ -431,7 +431,7 @@ button:disabled{cursor:not-allowed}
             </h3>
 
             <div class="notice-box notice-blue" style="margin-top:0; margin-bottom:13px;">
-                <i class="fas fa-info-circle"></i> For any <strong>Health Package</strong>, you can select a maximum of <strong>3 doubtful parameters</strong>. Parameters are auto-tagged as <b>Stable</b>, <b>Fluctuating</b>, or <b>Machine Proof Only</b> based on clinical sample stability.
+                <i class="fas fa-info-circle"></i> Select up to <strong>2 eligible tests</strong> (combined total max <strong>₹1,500</strong>). Total <strong>&lt; ₹500</strong>: direct request without prescription. Total <strong>₹500–₹1,500</strong>: Doctor's prescription mandatory. Tests <strong>&gt; ₹1,500</strong> and rapidly fluctuating tests are automatically excluded.
             </div>
 
             <!-- DYNAMIC TESTS & UNPACKED PACKAGE PARAMETERS -->
@@ -443,11 +443,11 @@ button:disabled{cursor:not-allowed}
             <!-- ₹1,000+ MANDATORY DOCTOR CONSULTATION & RX SECTION -->
             <div id="doctorRxSection" class="notice-box notice-blue" style="margin-top:14px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
-                    <strong id="rxSectionTitle" style="font-size:13px;"><i class="fas fa-user-md"></i> Doctor Consultation &amp; Prescription (Optional for ≤ ₹1,000)</strong>
+                    <strong id="rxSectionTitle" style="font-size:13px;"><i class="fas fa-user-md"></i> Doctor Prescription (Optional for &lt; ₹500)</strong>
                     <span id="rxMandatoryPill" class="cat-badge cat-stable">Optional</span>
                 </div>
                 <p id="rxSectionDesc" style="margin:0 0 8px; font-size:11.8px; line-height:1.45;">
-                    For selected tests up to ₹1,000, prescription is optional. If selected test value exceeds <strong>₹1,000</strong>, an MBBS/MD doctor's consultation &amp; written prescription is mandatory.
+                    For selected tests below ₹500, direct request is allowed without prescription. If combined selected value is <strong>₹500 – ₹1,500</strong>, uploading a doctor's prescription is mandatory. Above ₹1,500 is not eligible for re-run.
                 </p>
 
                 <label class="form-label" style="margin-top:6px;">Doctor Name &amp; Consultation Note <span id="docNoteStar" style="color:var(--danger); display:none;">*</span></label>
@@ -457,7 +457,16 @@ button:disabled{cursor:not-allowed}
                 <input type="file" id="rtRxFileInput" accept="image/*,application/pdf" class="form-input" style="padding:9px;">
             </div>
 
-            <label class="form-label">Your Symptoms / Reason for Doubt <span style="color:var(--danger);">*</span></label>
+            <label class="form-label">Reason for Re-check <span style="color:var(--danger);">*</span></label>
+            <select id="rtReasonSelect" class="form-input" style="margin-bottom:8px;">
+                <option value="">-- Select Reason --</option>
+                <option value="Value much higher/lower than expected">Value much higher/lower than expected</option>
+                <option value="Doctor advised re-verification">Doctor advised re-verification</option>
+                <option value="Mismatch with recent report">Mismatch with recent report</option>
+                <option value="Symptoms do not match report">Symptoms do not match report</option>
+                <option value="Other">Other (Explain below)</option>
+            </select>
+            <label class="form-label">Additional Details / Doctor Note (Optional unless Other)</label>
             <textarea id="rtPatientReason" class="form-input" rows="3" placeholder="Explain why the result looks doubtful (e.g., different from recent report, symptoms don't match, etc.)" style="resize:vertical;"></textarea>
 
             <!-- CLINICAL & ±15% POLICY CONSENT -->
@@ -472,7 +481,7 @@ button:disabled{cursor:not-allowed}
 
             <label style="display:flex; align-items:flex-start; gap:9px; margin-top:12px; font-size:12px; font-weight:700; color:#334155; cursor:pointer; line-height:1.45;">
                 <input type="checkbox" id="rtPolicyAgree" style="width:17px; height:17px; margin-top:2px; accent-color:var(--primary); flex-shrink:0;">
-                <span>I confirm I followed proper fasting/preparation and did not start new interfering medication/IV drip between samples, and I agree to the 48-hour window &amp; ±15% clinical range policy.</span>
+                <span>I understand that re-testing is performed only on the <strong>same preserved sample within 48 hours of sample collection</strong>, subject to residual sample availability and stability at the partner lab, and requires <strong>Super Admin approval</strong>. Rapidly fluctuating tests are excluded.</span>
             </label>
 
             <button type="button" id="btnSubmitStage1" class="btn-primary" onclick="submitStage1RetestRequest()">
@@ -541,7 +550,7 @@ button:disabled{cursor:not-allowed}
             </label>
 
             <!-- OPTION C: FRESH SAMPLE / DIFFERENT LAB -->
-            <label class="decision-card" id="decOptFresh" onclick="selectStage3Decision('fresh_sample')">
+            <label class="decision-card" id="decOptFresh" style="display:none;" onclick="selectStage3Decision('fresh_sample')">
                 <input type="radio" name="stage3Decision" value="fresh_sample" id="radFresh">
                 <div style="flex:1;">
                     <div class="decision-title">
@@ -598,6 +607,6 @@ button:disabled{cursor:not-allowed}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="../custom-alert.js"></script>
     <script src="../bhavya-utils.js"></script>
-    <script src="retest.js"></script>
+    <script src="retest.js?v=c3m1"></script>
 </body>
 </html>
