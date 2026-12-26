@@ -581,68 +581,50 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
     }
 
     // =======================================================
-    // 6. 1-TOUCH ENGLISH / HINDI TRANSLATION (GOOGLE TRANSLATE)
+    // 6. 1-TOUCH CUSTOM ENGLISH / HINDI ENGINE (REPLACES GOOGLE TRANSLATE)
     // =======================================================
     function getActiveLang() {
-        const match = document.cookie.match(/(?:^|;\s*)googtrans=([^;]+)/);
-        if (match && decodeURIComponent(match[1]).includes("/hi")) return "hi";
-        return "en";
-    }
-
-    function setGoogTransCookie(val) {
-        const host = window.location.hostname;
-        document.cookie = `googtrans=${val};path=/;max-age=31536000`;
-        if (host && host.includes(".")) {
-            document.cookie = `googtrans=${val};path=/;domain=.${host.replace(/^www\./, "")};max-age=31536000`;
-            document.cookie = `googtrans=${val};path=/;domain=${host};max-age=31536000`;
+        try {
+            return localStorage.getItem("bhavya_lang") === "hi" ? "hi" : "en";
+        } catch (e) {
+            return "en";
         }
     }
 
     function clearGoogTransCookie() {
-        const host = window.location.hostname;
-        document.cookie = "googtrans=;path=/;expires=Thu, 01 Jan 1970 00:00:00 GMT";
-        if (host && host.includes(".")) {
-            document.cookie = `googtrans=;path=/;domain=.${host.replace(/^www\./, "")};expires=Thu, 01 Jan 1970 00:00:00 GMT`;
-            document.cookie = `googtrans=;path=/;domain=${host};expires=Thu, 01 Jan 1970 00:00:00 GMT`;
-        }
+        try {
+            if (!document.cookie || !document.cookie.includes("googtrans=")) return;
+            const host = window.location.hostname;
+            document.cookie = "googtrans=;path=/;expires=Thu, 01 Jan 1970 00:00:00 GMT";
+            if (host && host.includes(".")) {
+                document.cookie = `googtrans=;path=/;domain=.${host.replace(/^www\./, "")};expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+                document.cookie = `googtrans=;path=/;domain=${host};expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+            }
+        } catch (e) {}
     }
 
-    window.bhavyaToggleLanguage = function () {
-        const cur = getActiveLang();
-        if (cur === "hi") {
-            clearGoogTransCookie();
-            setGoogTransCookie("/en/en");
-            try { localStorage.setItem("bhavya_lang", "en"); } catch (e) {}
-        } else {
-            setGoogTransCookie("/en/hi");
-            try { localStorage.setItem("bhavya_lang", "hi"); } catch (e) {}
-        }
-        window.location.reload();
-    };
+    function ensureCustomLangEngine() {
+        if (isAdminPage) return;
+        clearGoogTransCookie();
+        if (typeof window.bhavyaSetLanguage === "function") return;
+        if (document.getElementById("bhavyaCustomLangScript")) return;
+        const s = document.createElement("script");
+        s.id = "bhavyaCustomLangScript";
+        s.src = "/bhavya-lang.js?v=1";
+        s.async = true;
+        document.head.appendChild(s);
+    }
 
-    window.googleTranslateElementInit = function () {
-        if (typeof google === "undefined" || !google.translate) return;
-        new google.translate.TranslateElement(
-            { pageLanguage: "en", includedLanguages: "en,hi", autoDisplay: false },
-            "google_translate_element"
-        );
-    };
-
-    function loadGoogleTranslateIfNeeded() {
-        if (getActiveLang() !== "hi") return;
-        if (!document.getElementById("google_translate_element")) {
-            const div = document.createElement("div");
-            div.id = "google_translate_element";
-            div.style.display = "none";
-            document.body.appendChild(div);
-        }
-        if (!document.getElementById("bhavyaGTransScript")) {
-            const s = document.createElement("script");
-            s.id = "bhavyaGTransScript";
-            s.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
-            s.async = true;
-            document.body.appendChild(s);
-        }
+    if (typeof window.bhavyaToggleLanguage !== "function") {
+        window.bhavyaToggleLanguage = function () {
+            const next = getActiveLang() === "hi" ? "en" : "hi";
+            try { localStorage.setItem("bhavya_lang", next); } catch (e) {}
+            if (typeof window.bhavyaSetLanguage === "function") {
+                window.bhavyaSetLanguage(next);
+            } else {
+                ensureCustomLangEngine();
+            }
+        };
     }
 
     // =======================================================
@@ -921,7 +903,7 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
         injectGlobalUtilityBar();
         applySmartViewportScale();
         detectInstalledRelatedApps();
-        loadGoogleTranslateIfNeeded();
+        ensureCustomLangEngine();
         checkQrInstallPopup();
         setupAutoPushSync();
     });

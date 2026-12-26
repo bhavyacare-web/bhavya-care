@@ -177,7 +177,7 @@ button:disabled{cursor:not-allowed}
             </div>
             <div class="status-msg">KYC Request Under Review</div>
             <p style="color: var(--text-muted); font-size: 13.5px; line-height: 1.5; margin-bottom: 22px;">
-                Your wallet withdrawal profile is currently being verified by our admin team. Once approved, you can transfer referral earnings directly to your UPI ID.
+                Your wallet withdrawal profile is currently being verified by our verification team. Once approved, you can transfer referral earnings directly to your UPI ID.
             </p>
             <a href="patient_dashboard/patient_dashboard.html" class="dash-btn"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
         </div>
@@ -213,9 +213,9 @@ button:disabled{cursor:not-allowed}
                     <li><b>Lab Test Commission (10% First / 5% Repeat):</b> Earn <b>10%</b> on the first eligible (<code>PAID + Completed</code>) lab test booking of every new patient who joins via your QR Poster or Invite Link, and <b>5%</b> on their subsequent eligible bookings.</li>
                     <li><b>VIP Membership Commission (5%):</b> Earn <b>5%</b> on the total paid amount of any non-camp <code>PAID + Active</code> VIP Membership (regardless of how many family members are included). Complimentary ₹0 VIP free packages earn 0%.</li>
                     <li><b>1-Year Commission Validity:</b> Referral commissions (Lab Tests &amp; VIP Membership) remain active for <b>1 year (365 days)</b> from the date a referred patient joins via your QR Poster or Invite Link.</li>
-                    <li><b>First-Touch Permanent Lock &amp; Special ₹200 Bonus:</b> Once a new patient logs in via your QR/Link, they stay linked to you even after logout. New patients joining via an <b>Admin Withdrawal-Approved Partner</b> receive a special <b>₹200 Welcome Bonus</b> (Booking-Only), vs. ₹100 for standard invites.</li>
+                    <li><b>First-Touch Permanent Lock &amp; Special ₹200 Bonus:</b> Once a new patient logs in via your QR/Link, they stay linked to you even after logout. New patients joining via an <b>Verified Withdrawal Partner</b> receive a special <b>₹200 Welcome Bonus</b> (Booking-Only), vs. ₹100 for standard invites.</li>
                     <li><b>Health Camp &amp; Non-Eligible Tests (0%):</b> Strictly <b>0% commission</b> applies on Health Camp bookings, VIP Free packages, and non-eligible tests. If a referred user's first order is a Camp or non-eligible test, your <b>10% first-booking reward stays preserved</b> for their first eligible paid test booking.</li>
-                    <li><b>Withdrawable vs. Booking-Only Balance &amp; Min ₹500 Payout:</b> Only verified QR/Link referral earnings go into your <b>Withdrawable Balance</b>. Welcome Bonus and Admin-added credits are strictly <b>Non-Withdrawable (Booking-Only)</b>. Direct UPI withdrawal requires Admin approval (Min <b>₹500</b>); any UPI/KYC profile edit requires Admin approval.</li>
+                    <li><b>Withdrawable vs. Booking-Only Balance &amp; Min ₹500 Payout:</b> Only verified QR/Link referral earnings go into your <b>Withdrawable Balance</b>. Welcome Bonus and promotional/official credits are strictly <b>Non-Withdrawable (Booking-Only)</b>. Direct UPI withdrawal requires verification approval (Min <b>₹500</b>); any UPI/KYC profile edit requires re-verification.</li>
                 </ul>
             </div>
 
@@ -238,7 +238,7 @@ button:disabled{cursor:not-allowed}
                 </div>
                 <div id="pendingEditBanner" style="display:none; margin-top:8px; padding:9px 11px; border-radius:9px; font-size:12px; font-weight:700;"></div>
                 <div id="profileEditFormWrap" style="display:none; margin-top:10px; border-top:1px solid #e2e8f0; padding-top:10px;">
-                    <div style="font-size:11.5px; color:#64748b; margin-bottom:8px;">Changes take effect only after <b>Admin Approval</b>. Your existing UPI remains active until approved.</div>
+                    <div style="font-size:11.5px; color:#64748b; margin-bottom:8px;">Changes take effect only after <b>Verification Approval</b>. Your existing UPI remains active until approved.</div>
                     <label style="font-size:12px; font-weight:700;">Updated UPI ID (e.g. name@okaxis)</label>
                     <input type="text" id="editProfUpi" placeholder="Enter new UPI ID">
                     <label style="font-size:12px; font-weight:700; display:block; margin-top:8px;">Updated Full Name (Optional)</label>
@@ -247,7 +247,7 @@ button:disabled{cursor:not-allowed}
                     <input type="text" id="editProfProfession" placeholder="e.g. Medical Store, Gym Owner">
                     <label style="font-size:12px; font-weight:700; display:block; margin-top:8px;">Upload New UPI QR Image (Optional)</label>
                     <input type="file" id="editProfQrFile" accept="image/*">
-                    <button type="button" id="btnSubmitProfileEdit" onclick="submitProfileEditRequest()" class="submit-btn" style="margin-top:12px; padding:11px; background:#0056b3;">Submit Edit Request for Admin Approval</button>
+                    <button type="button" id="btnSubmitProfileEdit" onclick="submitProfileEditRequest()" class="submit-btn" style="margin-top:12px; padding:11px; background:#0056b3;">Submit Edit Request for Verification</button>
                 </div>
             </div>
 
@@ -289,9 +289,9 @@ button:disabled{cursor:not-allowed}
                     <li><b>Lab Test Commission (10% First / 5% Repeat):</b> Earn <b>10%</b> on the first eligible (<code>PAID + Completed</code>) lab test booking of every new patient who joins via your QR Poster or Invite Link, and <b>5%</b> on their subsequent eligible bookings.</li>
                     <li><b>VIP Membership Commission (5%):</b> Earn <b>5%</b> on the total paid amount of any non-camp <code>PAID + Active</code> VIP Membership (regardless of how many family members are included). Complimentary ₹0 VIP free packages earn 0%.</li>
                     <li><b>1-Year Commission Validity:</b> Referral commissions (Lab Tests &amp; VIP Membership) remain active for <b>1 year (365 days)</b> from the date a referred patient joins via your QR Poster or Invite Link.</li>
-                    <li><b>First-Touch Permanent Lock &amp; Special ₹200 Bonus:</b> Once a new patient logs in via your QR/Link, they stay linked to you even after logout. New patients joining via an <b>Admin Withdrawal-Approved Partner</b> receive a special <b>₹200 Welcome Bonus</b> (Booking-Only), vs. ₹100 for standard invites.</li>
+                    <li><b>First-Touch Permanent Lock &amp; Special ₹200 Bonus:</b> Once a new patient logs in via your QR/Link, they stay linked to you even after logout. New patients joining via an <b>Verified Withdrawal Partner</b> receive a special <b>₹200 Welcome Bonus</b> (Booking-Only), vs. ₹100 for standard invites.</li>
                     <li><b>Health Camp &amp; Non-Eligible Tests (0%):</b> Strictly <b>0% commission</b> applies on Health Camp bookings, VIP Free packages, and non-eligible tests. If a referred user's first order is a Camp or non-eligible test, your <b>10% first-booking reward stays preserved</b> for their first eligible paid test booking.</li>
-                    <li><b>Withdrawable vs. Booking-Only Balance &amp; Min ₹500 Payout:</b> Only verified QR/Link referral earnings go into your <b>Withdrawable Balance</b>. Welcome Bonus and Admin-added credits are strictly <b>Non-Withdrawable (Booking-Only)</b>. Direct UPI withdrawal requires Admin approval (Min <b>₹500</b>); any UPI/KYC profile edit requires Admin approval.</li>
+                    <li><b>Withdrawable vs. Booking-Only Balance &amp; Min ₹500 Payout:</b> Only verified QR/Link referral earnings go into your <b>Withdrawable Balance</b>. Welcome Bonus and promotional/official credits are strictly <b>Non-Withdrawable (Booking-Only)</b>. Direct UPI withdrawal requires verification approval (Min <b>₹500</b>); any UPI/KYC profile edit requires re-verification.</li>
                 </ul>
             </div>
             <form id="withdrawForm">
@@ -506,7 +506,7 @@ button:disabled{cursor:not-allowed}
                         peBanner.style.display = 'block';
                         peBanner.style.background = '#fef3c7';
                         peBanner.style.color = '#92400e';
-                        peBanner.innerHTML = `<i class="fas fa-clock"></i> Profile Edit Request Pending Admin Approval (Requested UPI: <b>${escapeHtml(pe.upi_id || '-')}</b>)`;
+                        peBanner.innerHTML = `<i class="fas fa-clock"></i> Profile Edit Request Under Verification (Requested UPI: <b>${escapeHtml(pe.upi_id || '-')}</b>)`;
                     } else if (peSt === 'rejected') {
                         peBanner.style.display = 'block';
                         peBanner.style.background = '#fee2e2';
@@ -527,7 +527,7 @@ button:disabled{cursor:not-allowed}
                     document.getElementById('savedUpiDisplay').innerHTML = `Registered Payout: <b>UPI QR Code on File</b>`;
                     if (directUpiWrap) directUpiWrap.style.display = 'none';
                 } else {
-                    document.getElementById('savedUpiDisplay').innerHTML = `Direct Admin Approval Active — <b>Enter your UPI ID below to withdraw</b>`;
+                    document.getElementById('savedUpiDisplay').innerHTML = `Verified Partner Withdrawal Active — <b>Enter your UPI ID below to withdraw</b>`;
                     if (directUpiWrap) directUpiWrap.style.display = 'block';
                 }
 
@@ -590,7 +590,7 @@ button:disabled{cursor:not-allowed}
                 return;
             }
             if (amt > withdrawableBalance) {
-                alert(`Insufficient Withdrawable Balance! You can withdraw up to ₹${withdrawableBalance.toFixed(0)}. (Welcome Bonus and Admin Credits are Booking-Only.)`);
+                alert(`Insufficient Withdrawable Balance! You can withdraw up to ₹${withdrawableBalance.toFixed(0)}. (Welcome Bonus and Promotional/Official Credits are Booking-Only.)`);
                 return;
             }
             if (!currentUser) return;
@@ -639,7 +639,7 @@ button:disabled{cursor:not-allowed}
                     });
                 }
 
-                alert("Withdrawal Request Submitted Successfully! ₹" + amt + " has been held securely for Admin UPI transfer.");
+                alert("Withdrawal Request Submitted Successfully! ₹" + amt + " has been held securely for verified UPI transfer.");
                 document.getElementById('withdrawAmount').value = '';
                 await loadWalletDashboard(currentUser);
             } catch (e) {
@@ -778,7 +778,7 @@ button:disabled{cursor:not-allowed}
                            </ul>`
                 });
 
-                alert(lang === 'hi' ? "आपका विवरण एडमिन अप्रूवल के लिए भेज दिया गया है!" : "Profile submitted for Admin Approval!");
+                alert(lang === 'hi' ? "आपका विवरण वेरिफिकेशन के लिए भेज दिया गया है!" : "Profile submitted for verification!");
                 window.location.reload();
             } catch (error) {
                 console.error("KYC submit error:", error);
@@ -843,7 +843,7 @@ button:disabled{cursor:not-allowed}
                 }
             }
 
-            const prevTxt = btn ? btn.innerText : 'Submit Edit Request for Admin Approval';
+            const prevTxt = btn ? btn.innerText : 'Submit Edit Request for Verification';
             if (btn) {
                 btn.disabled = true;
                 btn.innerText = qrFile ? 'Uploading QR & Submitting...' : 'Submitting...';
@@ -907,14 +907,14 @@ button:disabled{cursor:not-allowed}
                     peBanner.style.background = '#fef3c7';
                     peBanner.style.color = '#92400e';
                     const shownUpi = upiId || (currentKycDoc && currentKycDoc.upi_id) || '-';
-                    peBanner.innerHTML = '<i class="fas fa-clock"></i> Profile Edit Request Pending Admin Approval (Requested UPI: <b>' + escapeHtml(shownUpi) + '</b>)';
+                    peBanner.innerHTML = '<i class="fas fa-clock"></i> Profile Edit Request Under Verification (Requested UPI: <b>' + escapeHtml(shownUpi) + '</b>)';
                 }
 
                 if (typeof loadWalletDashboard === 'function') {
                     try { await loadWalletDashboard(currentUser); } catch (_e) {}
                 }
 
-                alert('Your UPI / Profile edit request has been sent for Admin Approval. Your existing UPI remains active until approved.');
+                alert('Your UPI / Profile edit request has been sent for verification. Your existing UPI remains active until approved.');
             } catch (err) {
                 alert('Error: ' + ((err && err.message) ? err.message : 'Could not submit edit request.'));
             } finally {
@@ -926,5 +926,6 @@ button:disabled{cursor:not-allowed}
         }
 
 </script>
+    <script src="bhavya-lang.js?v=1"></script>
 </body>
 </html>
