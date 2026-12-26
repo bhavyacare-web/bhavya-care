@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>Bhavya VIP Membership | Bhavya Diagnostics Bahadurgarh</title>
+    <meta name="description" content="Join Bhavya 6-Month VIP Membership in Bahadurgarh for up to 50% OFF on 700+ NABL lab tests, complimentary Platinum Blood Health Package (CBC, Liver, Kidney, Vitamins, Iron, Calcium, Urine), ECG, PFT & 50+ Body Parameters for 1, 2 or more family members.">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://www.bhavyadiagnostics.com/vip/vip_member.html">
+    <link rel="manifest" href="../manifest.json">
+    <link rel="icon" href="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" type="image/jpeg">
+    <link rel="apple-touch-icon" href="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --primary: #0056b3; --primary-light: #e6f0fa; --primary-dark: #003d82;
+            --navy: #0f172a; --navy-light: #1e293b;
+            --gold: #f59e0b; --gold-bright: #facc15; --gold-soft: #fef3c7;
+            --success: #10b981; --success-dark: #059669; --success-soft: #d1fae5;
+            --danger: #ef4444; --danger-soft: #fee2e2;
+            --bg-color: #e8eff8; --card-bg: #ffffff;
+            --text-main: #0f172a; --text-muted: #64748b;
+            --border: #d8e3f0;
+        }
+        * { box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { margin: 0; padding: 0 0 64px; background: var(--bg-color); color: var(--text-main); overflow-x: clip; }
+
+        #bhavyaTopUtilityBar { display: none !important; }
+
+        /* SINGLE-LINE DESIGNER HEADER */
+        .top-header {
+            background: #ffffff; padding: 10px 16px; display: flex; justify-content: space-between;
+            align-items: center; flex-wrap: nowrap; gap: 10px; border-bottom: 1.5px solid var(--border);
+            position: sticky; top: 0; z-index: 100; box-shadow: 0 4px 14px rgba(15,23,42,0.06);
+        }
+        .brand-link { display: flex; align-items: center; gap: 9px; text-decoration: none; min-width: 0; flex: 1 1 auto; }
+        .brand-link img { height: 42px; width: 42px; border-radius: 10px; object-fit: cover; flex-shrink: 0; border: 1.5px solid #dbeafe; }
+        .brand-link h2 {
+            font-family: 'Outfit', sans-serif; margin: 0; font-size: clamp(16px, 4.3vw, 22px);
+            font-weight: 900; letter-spacing: -0.4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            background: linear-gradient(135deg, #00357a 0%, #2563eb 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .brand-link span {
+            font-family: 'Outfit', sans-serif;
+            background: linear-gradient(135deg, #047857 0%, #10b981 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .btn-back {
+            background: var(--primary-light); color: var(--primary); border: 1px solid #bfdbfe;
+            padding: 8px 13px; border-radius: 10px; font-size: 12.5px; font-weight: 800;
+            cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+            white-space: nowrap; flex-shrink: 0;
+        }
+        .btn-back:hover { background: #dbeafe; }
+
+        /* LIVE HEALTH CAMP BANNER */
+        #vipCampBanner {
+            display: none;
+            background: linear-gradient(135deg, #065f46 0%, #059669 100%);
+            color: #ffffff; padding: 13px 16px; text-align: center;
+            border-bottom: 2px solid #34d399;
+        }
+        .camp-live-tag {
+            display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.18);
+            padding: 3px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+            text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 5px;
+        }
+        .camp-dot { width: 7px; height: 7px; border-radius: 50%; background: #fde047; animation: pulseCamp 1.4s infinite; }
+        @keyframes pulseCamp { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+        .container { max-width: 780px; margin: 18px auto; padding: 0 14px; }
+
+        /* ALERT NOTICE BANNER (REJECTION / EXPIRY) */
+        .vip-top-notice {
+            display: none; border-radius: 15px; padding: 13px 15px; margin-bottom: 16px;
+            font-size: 12.5px; line-height: 1.55; font-weight: 700;
+            background: var(--danger-soft); border: 1.5px solid #f87171; color: #991b1b;
+        }
+        .vip-top-notice.expiry {
+            background: var(--gold-soft); border-color: #f59e0b; color: #92400e;
+        }
+
+        /* HERO BANNER */
+        .vip-hero {
+            background: linear-gradient(145deg, #091326 0%, #13254c 55%, #0d2b45 100%);
+            color: #ffffff; border-radius: 24px; padding: 26px 22px; margin-bottom: 20px;
+            border: 2px solid rgba(250, 204, 21, 0.5);
+            box-shadow: 0 18px 40px rgba(15, 23, 42, 0.24);
+            text-align: center; position: relative; overflow: hidden;
+        }
+        .vip-hero::before {
+            content: ""; position: absolute; top: -70px; right: -70px; width: 220px; height: 220px;
+            background: radial-gradient(circle, rgba(250, 204, 21, 0.22) 0%, transparent 70%);
+            pointer-events: none;
+        }
+        .vip-crown-pill {
+            display: inline-flex; align-items: center; gap: 7px;
+            background: linear-gradient(135deg, rgba(250, 204, 21, 0.22), rgba(245, 158, 11, 0.14));
+            color: #fde047; border: 1px solid rgba(250, 204, 21, 0.48);
+            font-size: 11px; font-weight: 800; padding: 5px 14px; border-radius: 999px;
+            text-transform: uppercase; letter-spacing: 0.7px;
+        }
+        .vip-hero h1 {
+            font-family: 'Outfit', sans-serif; margin: 10px 0 8px; font-size: 25px;
+            font-weight: 900; line-height: 1.25; letter-spacing: -0.3px;
+        }
+        .vip-hero h1 span { color: var(--gold-bright); }
+        .vip-hero p.hero-lead { margin: 0 auto 18px; max-width: 620px; font-size: 13px; color: #cbd5e1; line-height: 1.55; }
+
+        .perks-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; text-align: left; }
+        .perk-pill {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            padding: 12px 13px; border-radius: 14px;
+            display: flex; align-items: flex-start; gap: 10px; color: #f8fafc;
+            backdrop-filter: blur(4px);
+        }
+        .perk-pill.highlight-pkg {
+            background: linear-gradient(135deg, rgba(250, 204, 21, 0.14) 0%, rgba(16, 185, 129, 0.12) 100%);
+            border-color: rgba(250, 204, 21, 0.42);
+        }
+        .perk-icon-box {
+            width: 34px; height: 34px; border-radius: 10px;
+            background: rgba(250, 204, 21, 0.18); color: var(--gold-bright);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 15px; flex-shrink: 0; margin-top: 1px;
+        }
+        .perk-title { font-size: 13px; font-weight: 800; color: #ffffff; display: block; line-height: 1.3; }
+        .perk-sub-detail {
+            display: block; font-size: 11.2px; font-weight: 500; color: #cbd5e1;
+            margin-top: 4px; line-height: 1.45;
+        }
+        .perk-sub-detail strong { color: #fde047; font-weight: 700; }
+
+        /* SECTION CARDS */
+        .section-card {
+            background: var(--card-bg); border-radius: 20px; padding: 20px; margin-bottom: 18px;
+            border: 1.5px solid var(--border); box-shadow: 0 6px 20px rgba(15,23,42,0.05);
+        }
+        .card-heading {
+            margin: 0 0 15px; font-size: 16px; font-weight: 800; color: var(--text-main);
+            display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+        }
+        .step-badge-wrap { display: inline-flex; align-items: center; gap: 9px; }
+        .step-num {
+            width: 26px; height: 26px; border-radius: 8px;
+            background: linear-gradient(135deg, #0056b3 0%, #2563eb 100%);
+            color: #ffffff; font-size: 13px; font-weight: 900;
+            display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+        }
+
+        /* PLAN SELECTION CARDS */
+        .plan-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+        .plan-option {
+            border: 2px solid var(--border); border-radius: 18px; padding: 18px 15px;
+            cursor: pointer; transition: 0.22s; background: #f8fafc; position: relative;
+            display: flex; flex-direction: column; justify-content: space-between;
+        }
+        .plan-option:hover { border-color: #93c5fd; transform: translateY(-2px); }
+        .plan-option.selected {
+            border-color: var(--primary);
+            background: linear-gradient(180deg, #eff6ff 0%, #ffffff 100%);
+            box-shadow: 0 10px 24px rgba(0, 86, 179, 0.15);
+        }
+        .plan-option.camp-active.selected {
+            border-color: var(--success);
+            background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 100%);
+            box-shadow: 0 10px 24px rgba(16, 185, 129, 0.16);
+        }
+        .plan-tag {
+            position: absolute; top: -11px; right: 14px;
+            background: linear-gradient(135deg, #f59e0b 0%, #eab308 100%);
+            color: #0f172a; font-size: 10px; font-weight: 900; padding: 3px 10px;
+            border-radius: 999px; text-transform: uppercase; letter-spacing: 0.4px;
+            box-shadow: 0 3px 8px rgba(245, 158, 11, 0.3);
+        }
+        .plan-tag.camp { background: #059669; color: #ffffff; box-shadow: 0 3px 8px rgba(5, 150, 105, 0.3); }
+        .plan-name { font-family: 'Outfit', sans-serif; font-size: 16px; font-weight: 800; color: var(--text-main); margin: 0 0 5px; }
+        .plan-sub { font-size: 12px; color: var(--text-muted); margin: 0 0 8px; font-weight: 600; line-height: 1.45; }
+        .plan-pkg-mini {
+            font-size: 11px; color: #334155; background: rgba(255, 255, 255, 0.85);
+            border: 1px dashed #cbd5e1; border-radius: 9px; padding: 7px 9px;
+            margin-bottom: 11px; line-height: 1.45; font-weight: 600;
+        }
+        .plan-mrp { font-size: 12px; color: #94a3b8; font-weight: 700; text-decoration: line-through; min-height: 16px; }
+        .plan-price { font-family: 'Outfit', sans-serif; font-size: 26px; font-weight: 900; color: var(--primary); line-height: 1.15; }
+        .plan-option.camp-active .plan-price { color: #059669; }
+        .plan-save { font-size: 11.5px; font-weight: 800; color: #059669; margin-top: 4px; }
+
+        /* ADD EXTRA FAMILY MEMBERS BAR */
+        .extra-member-bar {
+            margin-top: 14px;
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+            border: 1.5px solid #f59e0b;
+            border-radius: 15px;
+            padding: 13px 15px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .extra-member-bar.camp-extra {
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+            border-color: #10b981;
+        }
+        .extra-member-info strong { font-size: 13.5px; color: #78350f; display: block; }
+        .extra-member-bar.camp-extra .extra-member-info strong { color: #065f46; }
+        .extra-member-info span { font-size: 11.5px; color: #92400e; font-weight: 600; display: block; margin-top: 2px; }
+        .extra-member-bar.camp-extra .extra-member-info span { color: #047857; }
+        .member-stepper {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #ffffff;
+            border: 1.5px solid #f59e0b;
+            border-radius: 11px;
+            padding: 4px 6px;
+        }
+        .extra-member-bar.camp-extra .member-stepper { border-color: #10b981; }
+        .stepper-btn {
+            width: 32px; height: 32px; border-radius: 8px; border: none;
+            background: var(--primary); color: #ffffff; font-size: 15px; font-weight: 900;
+            cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+        }
+        .stepper-btn:disabled { background: #cbd5e1; cursor: not-allowed; }
+        .stepper-val { min-width: 26px; text-align: center; font-size: 15px; font-weight: 900; color: var(--text-main); }
+
+        /* INDIVIDUAL VIP MEMBER INPUT CARDS */
+        .vip-lock-notice {
+            background: #eff6ff;
+            border: 1.5px solid #93c5fd;
+            color: #1e3a8a;
+            border-radius: 12px;
+            padding: 10px 13px;
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 1.5;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: flex-start;
+            gap: 9px;
+        }
+        .vip-member-card {
+            background: #f8fafc;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 15px;
+            padding: 14px;
+            margin-bottom: 13px;
+        }
+        .vip-member-card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px dashed #cbd5e1;
+        }
+        .vip-member-badge {
+            font-size: 11px;
+            font-weight: 800;
+            color: #0056b3;
+            background: #dbeafe;
+            padding: 3px 10px;
+            border-radius: 999px;
+        }
+        .vip-member-badge.extra {
+            color: #92400e;
+            background: #fef3c7;
+            border: 1px solid #fde68a;
+        }
+        .vip-lock-pill {
+            font-size: 10px;
+            font-weight: 800;
+            color: #065f46;
+            background: #d1fae5;
+            padding: 3px 8px;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* EASY DATE OF BIRTH PICKER */
+        .dob-easy-card {
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 12px;
+            padding: 10px 11px;
+            margin-top: 8px;
+        }
+        .dob-header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+        .age-pill-badge {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+            font-size: 10.5px;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+        .dob-visible-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: #eff6ff;
+            border: 1.5px solid #93c5fd;
+            border-radius: 9px;
+            padding: 8px 11px;
+            cursor: pointer;
+        }
+        .dob-visible-text {
+            font-size: 13px;
+            font-weight: 800;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .dob-visible-text.empty { color: #64748b; font-weight: 600; font-size: 12px; }
+        .dob-native-input {
+            width: 100%;
+            min-height: 40px;
+            padding: 8px 10px;
+            margin-top: 6px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 9px;
+            font-size: 13px;
+            font-weight: 800;
+            color: #0f172a;
+            background: #f8fafc;
+            cursor: pointer;
+        }
+        .dob-quick-selects {
+            display: grid;
+            grid-template-columns: 0.9fr 1.2fr 1.1fr;
+            gap: 6px;
+            margin-top: 6px;
+        }
+        .dob-quick-selects select {
+            padding: 8px 6px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 8px;
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 12px;
+            font-weight: 700;
+            outline: none;
+        }
+        .dob-quick-selects select:focus { border-color: var(--primary); }
+
+        /* FORM CONTROLS */
+        .form-label { display: block; font-size: 12px; font-weight: 700; color: var(--text-muted); margin: 11px 0 5px; }
+        .form-input {
+            width: 100%; padding: 12px 13px; border: 1.5px solid var(--border); border-radius: 11px;
+            font-size: 14px; font-weight: 600; background: #ffffff; color: var(--text-main); outline: none;
+        }
+        .form-input:focus { border-color: var(--primary); background: #ffffff; box-shadow: 0 0 0 3px var(--primary-light); }
+        .form-input[readonly] { background: #e2e8f0; color: #475569; cursor: not-allowed; }
+
+        .two-col-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .inline-row { display: flex; gap: 8px; align-items: center; }
+        .btn-inline {
+            background: var(--primary); color: #ffffff; border: none; padding: 12px 15px;
+            border-radius: 11px; font-weight: 800; font-size: 13px; cursor: pointer; white-space: nowrap;
+        }
+        .btn-inline.remove { background: var(--danger-soft); color: var(--danger); }
+
+        /* GPS BUTTON */
+        .gps-btn {
+            width: 100%; background: #eff6ff; color: var(--primary); border: 1.5px dashed #3b82f6;
+            padding: 12px 14px; border-radius: 12px; font-weight: 800; font-size: 13.5px;
+            cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s;
+            margin-top: 14px;
+        }
+        .gps-btn:hover:not(:disabled) { background: #dbeafe; }
+
+        /* CENTER VISIT FALLBACK BOX */
+        .vip-center-fallback {
+            display: none;
+            margin-top: 12px;
+            background: #fffbeb;
+            border: 1.5px solid #f59e0b;
+            border-radius: 14px;
+            padding: 14px;
+            color: #78350f;
+            font-size: 12.5px;
+            line-height: 1.55;
+        }
+        .vip-center-address-box {
+            margin-top: 10px;
+            background: #ffffff;
+            border: 1px solid #fcd34d;
+            border-radius: 11px;
+            padding: 11px 13px;
+            color: #0f172a;
+        }
+        .vip-center-choice {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 10px;
+            font-weight: 800;
+            color: #065f46;
+            background: #ecfdf5;
+            border: 1px solid #6ee7b7;
+            padding: 10px 12px;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+
+        /* PAYMENT MODE CARDS */
+        .pay-option {
+            display: flex; align-items: flex-start; gap: 11px; padding: 13px;
+            border: 1.5px solid var(--border); border-radius: 13px; margin-bottom: 10px;
+            cursor: pointer; background: #ffffff; transition: 0.2s; text-align: left;
+        }
+        .pay-option.selected { border-color: var(--primary); background: #eff6ff; }
+        .pay-option.camp-pay.selected { border-color: var(--success); background: #ecfdf5; }
+        .pay-option input[type="radio"] { margin-top: 3px; width: 17px; height: 17px; accent-color: var(--primary); flex-shrink: 0; }
+        .pay-title { font-size: 13.5px; font-weight: 800; color: var(--text-main); display: block; }
+        .pay-desc { font-size: 11.5px; color: var(--text-muted); display: block; margin-top: 2px; line-height: 1.4; }
+
+        #onlineUpiBox, #addMemUpiBox {
+            display: none; background: #f8fafc; border: 1.5px dashed #93c5fd;
+            border-radius: 13px; padding: 14px; margin: 10px 0 12px; text-align: left;
+        }
+
+        /* SUMMARY & SUBMIT */
+        .bill-row { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--text-muted); font-weight: 600; margin-bottom: 8px; }
+        .bill-total {
+            display: flex; justify-content: space-between; font-size: 17.5px; font-weight: 900;
+            color: var(--text-main); border-top: 1.5px dashed var(--border); padding-top: 12px; margin-top: 10px;
+        }
+        .btn-submit-vip {
+            width: 100%; border: none; padding: 15px; border-radius: 13px; margin-top: 16px;
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: #ffffff; font-size: 15.5px; font-weight: 900; cursor: pointer;
+            box-shadow: 0 8px 22px rgba(245, 158, 11, 0.35); transition: 0.2s;
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn-submit-vip:hover:not(:disabled) { transform: translateY(-1px); }
+        .btn-submit-vip:disabled { opacity: 0.65; cursor: not-allowed; }
+
+        /* STATUS SCREEN & ADD MEMBER TO ACTIVE VIP */
+        #vipStatusScreen { display: none; text-align: center; }
+        .status-icon-circle {
+            width: 68px; height: 68px; border-radius: 50%; margin: 0 auto 12px;
+            display: flex; align-items: center; justify-content: center; font-size: 30px;
+        }
+        .add-active-vip-box {
+            display: none; text-align: left; margin-top: 18px;
+            background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
+            border: 2px solid #f59e0b; border-radius: 18px; padding: 18px 16px;
+        }
+        .add-req-pill-card {
+            background: #f8fafc; border: 1px solid var(--border); border-left: 4px solid #f59e0b;
+            border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; font-size: 12px; line-height: 1.5;
+        }
+
+        .status-msg { font-size: 12px; font-weight: 700; margin-top: 6px; }
+
+        @media (max-width: 600px) {
+            .plan-grid { grid-template-columns: 1fr; }
+            .perks-row { grid-template-columns: 1fr; }
+            .two-col-grid { grid-template-columns: 1fr; }
+            .vip-hero { padding: 20px 16px; border-radius: 20px; }
+            .vip-hero h1 { font-size: 20.5px; }
+            .section-card { padding: 16px 14px; border-radius: 18px; }
+            .brand-link img { height: 38px; width: 38px; }
+            .brand-link h2 { font-size: 16px; }
+            .btn-back { padding: 7px 11px; font-size: 12px; }
+        }
+    </style>
+<style id="bd-presentation-v1" media="screen">
+
+:root{
+ --bd-ink:#152f49; --bd-copy:#415a71; --bd-rule:#d7e3ed;
+ --bd-paper:#f4f8fb; --bd-shadow:0 3px 12px rgba(15,52,80,.055);
+ --primary:#0759b8; --primary-hover:#074995; --primary-dark:#083f83;
+ --primary-light:#e9f3ff; --primary-soft:#f1f7ff; --teal:#007267;
+ --text-main:var(--bd-ink); --text-muted:var(--bd-copy);
+ --border:var(--bd-rule); --success-dark:#087457;
+}
+body{background-color:var(--bd-paper);-webkit-font-smoothing:antialiased}
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{
+ outline:3px solid #1667bb!important;outline-offset:3px;box-shadow:0 0 0 3px white
+}
+:where(button,a,input,select,textarea){scroll-margin-block:110px}
+button:disabled{cursor:not-allowed}
+:is(.form-input,.input-box,.full-input,.input-ctrl,.filter-input,.auth-input-wrap input){
+ border-color:#b5c9da;border-radius:10px;min-height:44px;font-size:15px;line-height:1.4
+}
+:is(.form-input,.input-box,.full-input,.input-ctrl,.filter-input):focus{
+ border-color:var(--primary);box-shadow:0 0 0 3px #e0effe
+}
+:is(.input-label,.form-label,.field-label){font-size:14px;line-height:1.45;color:#29445e}
+:is(.navbar,.top-header,.mobile-header,.desktop-header){box-shadow:0 2px 9px #133e620a;border-bottom:1px solid var(--bd-rule)}
+:is(.card,.form-card,.section-card,.data-box,.table-card,.section-packages,.section-triple,.section-hiw,.section-reviews,.section-about,.section-trust,.section-diagnostics,.acc-card,.sel-item-card,.c-card,.photo-upload-card,.saved-entity-card){
+ border-radius:16px;box-shadow:var(--bd-shadow);border-color:var(--bd-rule)
+}
+:is(.btn-primary,.btn-submit,.submit-btn,.btn-main,.action-btn,.btn-submit-vip,.btn-gate-submit,.btn-success,.btn-orange,.btn-vip,.proceed-btn,.cta-btn,.dash-btn,.btn-more-services){
+ min-height:46px;font-size:15px;line-height:1.35;font-weight:700;border-radius:11px;box-shadow:0 3px 8px #163f6414
+}
+:is(.btn-back,.back-btn,.btn-inline,.gps-btn,.btn-outline-add,.btn-outline-add-dash,.btn-get-app-cta,.btn-dash-get-app){
+ min-height:40px;align-content:center;border-radius:10px
+}
+:is(.section-title,.card-heading,.section-heading h2){letter-spacing:-.015em;line-height:1.32}
+:is(.bill-row,.bill-total,.price-box,.pkg-price-area,.cc-value,.kpi-val,.txn-table,.plan-price,.cart-summary,.wallet-card){font-variant-numeric:tabular-nums}
+:is(.dob-easy-card,.inline-subform,.dash-inline-form){border-radius:12px;box-shadow:none}
+:is(.btn-get-app-cta,.btn-dash-get-app,.btn-success):enabled{background:#08745b;color:white}
+@media(max-width:768px){
+ :is(.form-input,.input-box,.full-input,.auth-input-wrap input,.input-ctrl,.filter-input){font-size:16px;min-width:0}
+ :is(.grid-2-col,.two-col-grid,.three-col-grid,.grid-2,.direct-age-grid,.dob-quick-selects)>*{min-width:0}
+ :is(.btn-main,.btn-orange,.btn-submit,.submit-btn,.btn-submit-vip,.action-btn){white-space:normal;overflow-wrap:anywhere}
+ :is(.card,.section-card,.form-card,.data-box){border-radius:14px}
+}
+@media(max-width:420px){
+ :is(.two-col-grid,.grid-2,.grid-2-col,.three-col-grid){grid-template-columns:minmax(0,1fr)}
+}
+
+.vip-hero{background:linear-gradient(125deg,#102e4a,#164565);box-shadow:var(--bd-shadow)}
+.vip-hero p.hero-lead{font-size:15px;line-height:1.6;color:#e7f1fa}
+.perk-title,.plan-name{line-height:1.35}
+.perk-sub-detail{font-size:13px;line-height:1.55}
+.plan-option,.vip-member-card,.pay-option,.extra-member-bar{border-radius:14px;box-shadow:none}
+.plan-option.selected:not(.camp-active){border-color:#0759b8;background:#eff6ff;box-shadow:0 0 0 2px #d7eaff}
+.plan-pkg-mini,.plan-sub,.pay-desc{font-size:13px;line-height:1.5}
+.plan-price{font-size:27px}
+.stepper-btn{min-height:40px;min-width:40px}
+.bill-row{line-height:1.55;gap:10px}
+#vipPendingOnlinePayBox button{min-height:44px;font-size:14px!important}
+#btnToggleAddActiveForm{background:#864805!important;color:white}
+@media(max-width:520px){.plan-grid,.perks-row{grid-template-columns:minmax(0,1fr)}.extra-member-bar{flex-wrap:wrap;gap:10px}.section-card{padding-inline:15px}}
+</style>
+<style id="bhvGlobalMobileFit">
+    *, *::before, *::after { box-sizing: border-box; }
+    html {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: clip;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+    }
+    body {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: clip;
+    }
+    img, video, iframe, canvas { max-width: 100%; }
+    input, select, textarea, button { max-width: 100%; }
+    .container, main, section, header, footer { max-width: 100%; }
+    pre, code { overflow-x: auto; max-width: 100%; }
+    @media (max-width: 768px) {
+        .dropdown-content { max-width: calc(100vw - 24px); }
+        .modal-box, .modal-content, .modal-overlay { max-width: calc(100vw - 18px); }
+        .table-card, .ho-table-wrap, .slider-wrapper, .horizontal-slider,
+        .home-cat-nav, .sub-cat-nav, .dash-cat-nav, .rec-slider {
+            max-width: 100%;
+            -webkit-overflow-scrolling: touch;
+        }
+        p, h1, h2, h3, h4, h5, li, td, .service-name, .info-value {
+            overflow-wrap: break-word;
+        }
+        .two-col-grid, .three-col-grid, .grid-2, .grid-3 { min-width: 0; }
+        .two-col-grid > *, .three-col-grid > *, .grid-2 > *, .grid-3 > * { min-width: 0; }
+    }
+    @media (max-width: 480px) {
+        .slider-wrapper .pkg-card, .horizontal-slider .pkg-card {
+            min-width: min(84vw, 310px) !important;
+            max-width: min(88vw, 330px) !important;
+        }
+        .rec-slider .rec-card {
+            min-width: min(76vw, 240px) !important;
+            max-width: min(84vw, 260px) !important;
+        }
+    }
+</style>
+
+<style id="bhvVipProFormCss">
+/* PROFESSIONAL VIP FORM UPGRADE */
+.form-card, .card, .section-card {
+  border-radius: 18px !important;
+  border: 1px solid #dbe7f3 !important;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06) !important;
+}
+.form-input, select.form-input {
+  border-radius: 11px !important;
+  border: 1.5px solid #cbd5e1 !important;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+.form-input:focus, select.form-input:focus {
+  border-color: #0759b8 !important;
+  box-shadow: 0 0 0 3.5px rgba(7, 89, 184, 0.14) !important;
+  outline: none !important;
+}
+.step-badge-wrap {
+  font-weight: 850 !important;
+  letter-spacing: -0.2px;
+  color: #0f172a !important;
+}
+.step-num {
+  background: linear-gradient(135deg, #0759b8, #0284c7) !important;
+  box-shadow: 0 3px 8px rgba(7, 89, 184, 0.25);
+}
+.dob-easy-card {
+  background: #f8fafc !important;
+  border: 1.5px solid #e2e8f0 !important;
+  border-radius: 13px !important;
+  padding: 12px !important;
+}
+.vip-direct-age-wrap {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed #cbd5e1;
+}
+.vip-direct-age-divider {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 7px;
+}
+.vip-direct-age-divider span {
+  font-size: 10px; font-weight: 900; color: #475569;
+  background: #e2e8f0; padding: 2px 9px; border-radius: 999px; letter-spacing: 0.4px;
+}
+.vip-direct-age-divider i { flex: 1; height: 1px; background: #cbd5e1; display: block; }
+.vip-direct-age-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+}
+.vip-direct-age-grid label {
+  display: block; font-size: 10.5px; font-weight: 800; color: #475569; margin-bottom: 3px;
+}
+.vip-direct-age-grid input {
+  width: 100%; box-sizing: border-box; padding: 8px 9px;
+  border: 1.5px solid #cbd5e1; border-radius: 9px; background: #ffffff;
+  font-size: 13px; font-weight: 700; color: #0f172a; text-align: center;
+}
+.vip-direct-age-grid input:focus {
+  border-color: #0759b8; outline: none; box-shadow: 0 0 0 3px rgba(7, 89, 184, 0.12);
+}
+.vip-pro-call-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%);
+  border: 1.5px solid #bfdbfe; border-radius: 14px; padding: 10px 14px;
+  margin: 14px 0; text-decoration: none; color: #0f172a;
+}
+.vip-pro-call-cta {
+  background: #0759b8; color: #ffffff; padding: 8px 12px; border-radius: 9px;
+  font-size: 12px; font-weight: 800; white-space: nowrap; flex-shrink: 0;
+}
+@media (max-width: 480px) {
+  .vip-direct-age-grid { gap: 6px; }
+  .vip-pro-call-bar { padding: 9px 11px; }
+}
+</style>
+
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Bhavya Lab">
+</head>
+<body>
+
+    <header class="top-header">
+        <a href="../index.html" class="brand-link notranslate">
+            <img src="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" onerror="this.src='../image/logo.jpeg'" alt="Bhavya Diagnostics Logo">
+            <h2>Bhavya <span>Diagnostics</span></h2>
+        </a>
+        <a href="../patient_dashboard/patient_dashboard.html" class="btn-back">
+            <i class="fas fa-arrow-left"></i> My Dashboard
+        </a>
+    </header>
+
+    <!-- LIVE HEALTH CAMP VIP OFFER BANNER (ONLY ON ?mode=camp) -->
+    <div id="vipCampBanner">
+        <div class="camp-live-tag"><span class="camp-dot"></span> Special Health Camp VIP Offer Live</div>
+        <div id="vipCampBannerTitle" style="font-size:15px; font-weight:800;">Special Camp VIP Rates Active!</div>
+        <div id="vipCampBannerSub" style="font-size:12px; opacity:0.92; margin-top:2px;">Payment at Camp Desk only. 6-Month VIP membership activates after visiting the camp.</div>
+    </div>
+
+    <main class="container">
+
+        <!-- REJECTION / EXPIRY ALERT NOTICE -->
+        <div id="vipTopNoticeBanner" class="vip-top-notice"></div>
+
+        <!-- HERO -->
+        <section class="vip-hero">
+            <span class="vip-crown-pill" id="vipHeroBadge">
+                <i class="fas fa-crown"></i> Bhavya VIP Privilege Membership • 6 Months
+            </span>
+            <h1>Save Up to <span>50% for 6 Months</span> + Free Full Body Packages</h1>
+            <p class="hero-lead">One smart 6-month membership for Bahadurgarh families with complimentary NABL full-body blood checkups, heart &amp; lung screening, and priority VIP rates on 700+ tests.</p>
+            <div class="perks-row">
+                <div class="perk-pill highlight-pkg">
+                    <div class="perk-icon-box"><i class="fas fa-vials"></i></div>
+                    <div>
+                        <span class="perk-title">1 Free Blood Package / Member</span>
+                        <span class="perk-sub-detail">Includes <strong>CBC, Liver (LFT), Kidney (KFT), Thyroid, Lipid, HbA1c, Vitamins (D3 &amp; B12), Iron, Calcium &amp; Urine</strong> tests.</span>
+                    </div>
+                </div>
+                <div class="perk-pill highlight-pkg">
+                    <div class="perk-icon-box"><i class="fas fa-heartbeat"></i></div>
+                    <div>
+                        <span class="perk-title">1 Free ECG + PFT + 50+ BCA / Member</span>
+                        <span class="perk-sub-detail">Complete <strong>Heart ECG, Lung Function Test (PFT) &amp; 50+ Body Composition Analysis</strong> at our center.</span>
+                    </div>
+                </div>
+                <div class="perk-pill">
+                    <div class="perk-icon-box"><i class="fas fa-home"></i></div>
+                    <div>
+                        <span class="perk-title">Free Home Sample Collection</span>
+                        <span class="perk-sub-detail">Zero home-visit charges on blood tests &amp; packages across Bahadurgarh.</span>
+                    </div>
+                </div>
+                <div class="perk-pill">
+                    <div class="perk-icon-box"><i class="fas fa-gift"></i></div>
+                    <div>
+                        <span class="perk-title">Up to 50% OFF for 6 Months</span>
+                        <span class="perk-sub-detail">Exclusive VIP discounted rates on 700+ NABL lab tests valid for 6 full months.</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- EXISTING STATUS SCREEN (ACTIVE OR PENDING) + ADD NEW MEMBER TO ACTIVE VIP -->
+        <section id="vipStatusScreen" class="section-card">
+            <div id="vsIconCircle" class="status-icon-circle" style="background:var(--gold-soft); color:#d97706;">
+                <i class="fas fa-hourglass-half"></i>
+            </div>
+            <h2 id="vsTitle" style="margin:0 0 8px; font-size:20px; font-weight:900;">Checking VIP Status...</h2>
+            <p id="vsMessage" style="margin:0 0 16px; font-size:13.5px; color:var(--text-muted); line-height:1.6;"></p>
+            <div id="vsDetailsBox" style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:14px; text-align:left; font-size:13px; line-height:1.7; margin-bottom:14px;"></div>
+            <div id="vipPendingOnlinePayBox" style="display:none; background:#eff6ff; border:1.5px solid #93c5fd; border-radius:14px; padding:14px; margin-bottom:14px; text-align:left;"></div>
+
+            <!-- ADD NEW MEMBER TO EXISTING ACTIVE VIP PLAN (₹1,800) -->
+            <div id="addMemberToActiveVipBox" class="add-active-vip-box">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+                    <div>
+                        <h3 style="margin:0; font-size:16px; font-weight:900; color:#78350f;">
+                            <i class="fas fa-user-plus" style="color:#d97706;"></i> Add New Member to Your Active VIP Plan
+                        </h3>
+                        <p style="margin:3px 0 0; font-size:12px; color:#92400e; font-weight:600;">
+                            Add another family member at <strong id="addActiveVipRateTxt">₹1,800</strong> • Includes 1 Free Blood Package + 1 Free ECG/PFT/50+ BCA + Up to 50% OFF.
+                        </p>
+                    </div>
+                    <button type="button" id="btnToggleAddActiveForm" class="btn-inline" style="background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%);" onclick="toggleAddActiveMemberForm()">
+                        <i class="fas fa-plus"></i> Add VIP Member
+                    </button>
+                </div>
+
+                <!-- LIVE PENDING / RECENT ADD-MEMBER REQUESTS -->
+                <div id="pendingAddMemberReqList"></div>
+
+                <!-- EXPANDABLE ADD MEMBER FORM -->
+                <div id="addActiveMemberFormWrap" style="display:none; margin-top:12px; padding-top:12px; border-top:1.5px dashed #fcd34d;">
+                    <label class="form-label" style="margin-top:0;">New VIP Member Full Name *</label>
+                    <input type="text" id="addVipMemName" class="form-input notranslate" placeholder="Enter exact full name of new family member">
+
+                    <div class="dob-easy-card">
+                        <div class="dob-header-row">
+                            <span style="font-size:12px; font-weight:800; color:#0f172a;"><i class="fas fa-birthday-cake" style="color:var(--primary);"></i> Date of Birth <span style="color:var(--danger);">*</span></span>
+                            <span id="addVipMemAgeBadge" class="age-pill-badge" style="display:none;">0 Yrs</span>
+                        </div>
+                        <div class="dob-visible-bar notranslate" onclick="openAddVipDobPicker()">
+                            <span id="addVipMemDobLabel" class="dob-visible-text empty"><i class="far fa-calendar-alt" style="color:var(--primary);"></i> Tap to select Date of Birth</span>
+                            <span style="font-size:10.5px; font-weight:800; color:var(--primary); background:#ffffff; padding:3px 8px; border-radius:6px; border:1px solid #bfdbfe;">Calendar</span>
+                        </div>
+                        <input type="date" id="addVipMemDob" class="dob-native-input notranslate" onclick="openAddVipDobPicker()" onchange="onAddVipDobChange()">
+                        <div class="dob-quick-selects notranslate">
+                            <select id="addVipMemDobDay" onchange="syncAddVipDobDropdowns()"><option value="">Day</option></select>
+                            <select id="addVipMemDobMonth" onchange="syncAddVipDobDropdowns()"><option value="">Month</option></select>
+                            <select id="addVipMemDobYear" onchange="syncAddVipDobDropdowns()"><option value="">Year</option></select>
+                        </div>
+                    </div>
+
+                    <label class="form-label">Gender *</label>
+                    <select id="addVipMemGender" class="form-input">
+                        <option value="">Select Gender</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Other">Other</option>
+                    </select>
+
+                    <label class="form-label" style="margin-top:14px;">Payment Method (₹<span id="addVipPayFeeSpan">1,800</span>) *</label>
+                    <label class="pay-option selected" id="addPayOptUpi" onclick="selectAddMemberPayMode('online_cashfree')">
+                        <input type="radio" name="addVipPayMode" value="online_cashfree" id="radAddPayUpi" checked>
+                        <div>
+                            <span class="pay-title"><i class="fas fa-bolt" style="color:var(--primary);"></i> Pay ₹<span id="addVipUpiAmtSpan">1,800</span> Online Now (Instant Add)</span>
+                            <span class="pay-desc">Secure Cashfree Checkout (UPI / PhonePe / GPay / Paytm / Card / Net Banking). Member is added to your VIP ID Card immediately after payment.</span>
+                        </div>
+                    </label>
+
+                    <div id="addMemUpiBox" style="display:block;">
+                        <div style="background:#ecfdf5; border:1px solid #6ee7b7; border-radius:10px; padding:10px 12px; font-size:12px; color:#065f46; line-height:1.5;">
+                            <i class="fas fa-shield-alt"></i> <strong>100% Secure Instant Activation:</strong> No screenshot or UTR needed. Click the button below to pay securely via Cashfree.
+                        </div>
+                    </div>
+
+                    <label class="pay-option" id="addPayOptCenter" onclick="selectAddMemberPayMode('center_cash')">
+                        <input type="radio" name="addVipPayMode" value="center_cash" id="radAddPayCenter">
+                        <div>
+                            <span class="pay-title"><i class="fas fa-hospital" style="color:var(--success);"></i> Pay at Center / Collection (Cash / UPI)</span>
+                            <span class="pay-desc">Pay ₹1,800 at Bhavya Diagnostics Center or during sample collection.</span>
+                        </div>
+                    </label>
+
+                    <div id="addVipDiffDateExpiryNote" style="display:none; margin-top:10px; background:#fffbeb; border:1.5px solid #f59e0b; color:#92400e; border-radius:10px; padding:9px 11px; font-size:12px; font-weight:700; line-height:1.45;"></div>
+                    <button type="button" id="btnSubmitAddActiveMember" class="btn-submit-vip" style="margin-top:10px;" onclick="submitAddMemberToActiveVip()">
+                        <i class="fas fa-user-plus"></i> Submit Request to Add Member (₹<span id="addVipBtnAmtSpan">1,800</span>)
+                    </button>
+                </div>
+            </div>
+
+            <a href="../patient_dashboard/patient_dashboard.html" class="btn-submit-vip" style="text-decoration:none; background:var(--primary); box-shadow:none; margin-top:16px;">
+                <i class="fas fa-home"></i> Go to My Dashboard
+            </a>
+        </section>
+
+        <!-- MAIN VIP APPLICATION FORM -->
+        <div id="vipFormContainer">
+
+            <!-- STEP 1: SELECT PLAN + EXTRA FAMILY MEMBERS -->
+            <section class="section-card">
+                <h3 class="card-heading">
+                    <span class="step-badge-wrap"><span class="step-num">1</span> <span id="step1PlanHeading">Choose Your 6-Month VIP Plan</span></span>
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        <span id="totalCoveredMembersBadge" style="background:var(--primary-light); color:var(--primary); font-size:11px; padding:4px 10px; border-radius:999px; font-weight:800;">1 Member Selected</span>
+                        <span id="campBadgeSmall" style="display:none; background:#d1fae5; color:#065f46; font-size:11px; padding:4px 9px; border-radius:999px; font-weight:800;"><i class="fas fa-campground"></i> Camp Rate Applied</span>
+                    </div>
+                </h3>
+
+                <div class="plan-grid">
+                    <div id="planCard1" class="plan-option selected" onclick="selectVipPlan(1)">
+                        <span id="planTag1" class="plan-tag">Individual</span>
+                        <div>
+                            <h4 class="plan-name">1 Member VIP Plan</h4>
+                            <p class="plan-sub">Valid 6 Months • For 1 Person</p>
+                            <div class="plan-pkg-mini">
+                                ✓ 1 Free Blood Package (CBC, Liver, Kidney, Thyroid, Vitamins, Iron, Calcium, Urine)<br>
+                                ✓ 1 Free ECG + PFT + 50+ Body Scan
+                            </div>
+                        </div>
+                        <div>
+                            <div id="plan1Mrp" class="plan-mrp"></div>
+                            <div id="plan1Price" class="plan-price">₹2,000</div>
+                            <div id="plan1Save" class="plan-save">6 Months Full VIP Benefits</div>
+                        </div>
+                    </div>
+
+                    <div id="planCard2" class="plan-option" onclick="selectVipPlan(2)">
+                        <span id="planTag2" class="plan-tag">Best Value</span>
+                        <div>
+                            <h4 class="plan-name">2 Members Family Plan</h4>
+                            <p class="plan-sub">Valid 6 Months • Base 2 Family Members</p>
+                            <div class="plan-pkg-mini">
+                                ✓ 2 Free Blood Packages (CBC, Liver, Kidney, Thyroid, Vitamins, Iron, Calcium, Urine)<br>
+                                ✓ 2 Free ECG + PFT + 50+ Body Scans
+                            </div>
+                        </div>
+                        <div>
+                            <div id="plan2Mrp" class="plan-mrp"></div>
+                            <div id="plan2Price" class="plan-price">₹3,600</div>
+                            <div id="plan2Save" class="plan-save">Ideal for Couples / Parents</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ADD EXTRA FAMILY MEMBERS (NORMAL: +₹1,800 | CAMP 3RD+: +₹1,600) -->
+                <div class="extra-member-bar" id="extraMemberBox">
+                    <div class="extra-member-info">
+                        <strong><i class="fas fa-user-plus" style="color:#d97706;"></i> Add Extra Family Members (3rd Member Onwards)</strong>
+                        <span id="extraMemberRateLabel">+₹1,800 per extra person • 6-Month VIP benefits &amp; free packages included</span>
+                    </div>
+                    <div class="member-stepper notranslate">
+                        <button type="button" id="btnDecExtraMember" class="stepper-btn" onclick="changeExtraVipMembers(-1)" disabled aria-label="Remove Extra Member">−</button>
+                        <span id="extraMemberCount" class="stepper-val">0</span>
+                        <button type="button" id="btnIncExtraMember" class="stepper-btn" onclick="changeExtraVipMembers(1)" aria-label="Add Extra Member">+</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 2: COVERED MEMBERS (NAME + EASY DOB + GENDER) & ADDRESS -->
+            <section class="section-card">
+                <h3 class="card-heading">
+                    <span class="step-badge-wrap"><span class="step-num">2</span> Covered Member &amp; Address Details</span>
+                </h3>
+
+                <div class="vip-lock-notice">
+                    <i class="fas fa-lock" style="color:var(--primary); font-size:15px; margin-top:2px; flex-shrink:0;"></i>
+                    <div>
+                        Enter exact <strong>Name, Date of Birth &amp; Gender</strong> for each VIP member. These details will be saved directly to your <strong>My Profile, Family &amp; Address</strong> and <strong>locked</strong> after submission so VIP benefits remain strictly reserved for registered members.
+                    </div>
+                </div>
+
+                <div id="vipMembersFieldsContainer"></div>
+
+                <div class="two-col-grid">
+                    <div>
+                        <label class="form-label">Mobile Number *</label>
+                        <input type="tel" id="vipMobile" class="form-input notranslate" readonly>
+                    </div>
+                    <div>
+                        <label class="form-label">Email (For VIP Receipt &amp; Card)</label>
+                        <input type="email" id="vipEmail" class="form-input notranslate" placeholder="name@gmail.com">
+                    </div>
+                </div>
+
+                <!-- AUTOMATIC GPS LOCATION DETECTOR -->
+                <button type="button" id="btnVipDetectLocation" class="gps-btn" onclick="detectVipLocation()">
+                    <i class="fas fa-crosshairs"></i> Detect My Current Location (GPS)
+                </button>
+                <div id="vipLocationStatus" style="font-size:11.5px; margin-top:6px; font-weight:600; color:var(--text-muted);">
+                    Auto-detect via GPS or enter your Sector &amp; Address separately below.
+                </div>
+
+                <!-- SEPARATE ADDRESS FIELDS -->
+                <label class="form-label">Sector / Colony / Local Area *</label>
+                <input type="text" id="vipArea" class="form-input notranslate" placeholder="e.g. Sector-6, Model Town, Line Par">
+
+                <label class="form-label">House No, Street &amp; Landmark *</label>
+                <input type="text" id="vipAddress" class="form-input notranslate" placeholder="House No, Street & Nearby Landmark">
+
+                <div class="two-col-grid">
+                    <div>
+                        <label class="form-label">City / Town *</label>
+                        <input type="text" id="vipCity" class="form-input notranslate" placeholder="e.g. Bahadurgarh">
+                    </div>
+                    <div>
+                        <label class="form-label">District *</label>
+                        <input type="text" id="vipDistrict" class="form-input notranslate" placeholder="e.g. Jhajjar">
+                    </div>
+                </div>
+
+                <div class="two-col-grid">
+                    <div>
+                        <label class="form-label">State *</label>
+                        <input type="text" id="vipState" class="form-input notranslate" placeholder="e.g. Haryana">
+                    </div>
+                    <div>
+                        <label class="form-label">Pincode *</label>
+                        <div class="inline-row">
+                            <input type="tel" inputmode="numeric" maxlength="6" id="vipPincode" class="form-input notranslate" placeholder="124507" oninput="if(this.value.replace(/\D/g,'').length===6) verifyVipPincode(false);">
+                            <button type="button" id="btnCheckPin" class="btn-inline" onclick="verifyVipPincode(false)">Check</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="pinStatusMsg" class="status-msg"></div>
+
+                <!-- PINCODE MISMATCH CENTER VISIT FALLBACK -->
+                <div id="vipCenterFallbackBox" class="vip-center-fallback">
+                    <div>
+                        <i class="fas fa-info-circle" style="color:#d97706;"></i>
+                        <strong>Home Collection Not Available for This Pincode:</strong> You can still join <strong>Bhavya VIP Membership</strong> and complete your package/sample collection by visiting our Diagnostic Center directly.
+                    </div>
+
+                    <div class="vip-center-address-box notranslate">
+                        <div style="font-size:11px; font-weight:800; color:var(--primary); text-transform:uppercase; margin-bottom:3px;"><i class="fas fa-map-marker-alt"></i> Bhavya Diagnostics Collection Center</div>
+                        <div style="font-size:13px; font-weight:800; color:#0f172a;">Bhavya Diagnostics</div>
+                        <div style="font-size:12px; color:#334155;">Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Haryana – 124507</div>
+                        <div style="font-size:11.5px; color:#059669; font-weight:700; margin-top:3px;">Open Daily: 7:00 AM – 8:00 PM &bull; Helpline: +91 89501 12467</div>
+                    </div>
+
+                    <label class="vip-center-choice">
+                        <input type="checkbox" id="vipCenterVisitCheckbox" checked onchange="handleVipCenterVisitToggle()" style="width:17px; height:17px; accent-color:#059669;">
+                        <span>I will complete VIP / Package at Bhavya Diagnostics Center (No Home Collection)</span>
+                    </label>
+                </div>
+            </section>
+
+            
+<a href="tel:+918950112467" class="vip-pro-call-bar" aria-label="Talk to a Lab Professional on 89501 12467">
+  <span style="display:flex;align-items:center;gap:10px;min-width:0;">
+    <span style="width:34px;height:34px;border-radius:10px;background:#0759b8;color:#fff;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;"><i class="fas fa-phone-volume"></i></span>
+    <span>
+      <strong style="display:block;font-size:13px;color:#0f172a;">Questions about VIP Plan?</strong>
+      <span style="display:block;font-size:11.5px;color:#475569;font-weight:600;">Talk to a Lab Professional for instant help</span>
+    </span>
+  </span>
+  <span class="vip-pro-call-cta notranslate"><i class="fas fa-phone-alt"></i> 89501 12467</span>
+</a>
+
+<!-- STEP 3: PROMO OR REFERRAL CODE -->
+            <section class="section-card" id="vipCodeSection">
+                <h3 class="card-heading">
+                    <span class="step-badge-wrap"><span class="step-num">3</span> Promo Code (Optional)</span>
+                </h3>
+
+                <div id="campNoStackNote" style="display:none; background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; padding:11px 13px; border-radius:11px; font-size:12.5px; font-weight:700;">
+                    <i class="fas fa-check-circle"></i> Special Health Camp VIP Price is already applied! Extra promo codes cannot be combined with Camp VIP rates.
+                </div>
+
+                <div id="vipCodeInputWrap">
+                    <div class="inline-row">
+                        <input type="text" id="vipCodeInput" class="form-input notranslate" placeholder="Enter Promo Code" style="text-transform:uppercase;" oninput="this.value=this.value.toUpperCase().replace(/\s+/g,'')" autocomplete="new-password" name="vip_ref_promo_no_pin" data-lpignore="true">
+                        <button type="button" id="btnApplyVipCode" class="btn-inline" onclick="applyVipPromoOrRef()">Apply</button>
+                        <button type="button" id="btnRemoveVipCode" class="btn-inline remove" style="display:none;" onclick="removeVipCode()">Remove</button>
+                    </div>
+                    <div id="vipCodeMsg" class="status-msg"></div>
+                </div>
+            </section>
+
+            <!-- STEP 4: PAYMENT MODE & FINAL SUMMARY -->
+            <section class="section-card">
+                <h3 class="card-heading">
+                    <span class="step-badge-wrap"><span class="step-num">4</span> Payment Method &amp; Summary</span>
+                </h3>
+
+                <!-- CAMP ONLY PAYMENT OPTION -->
+                <label class="pay-option camp-pay" id="payOptCamp" style="display:none;" onclick="selectPayMode('camp_desk')">
+                    <input type="radio" name="vipPayMode" value="camp_desk" id="radioCampDesk">
+                    <div>
+                        <span class="pay-title" style="color:#065f46;"><i class="fas fa-campground"></i> Pay at Health Camp Desk Only (Cash / UPI)</span>
+                        <span class="pay-desc" id="payCampDeskDesc">Payment must be made at the Health Camp desk only. 6-Month VIP membership activates after visiting the camp.</span>
+                    </div>
+                </label>
+
+                <!-- NORMAL MODE PAYMENT OPTIONS (HIDDEN COMPLETELY IN CAMP VIP MODE) -->
+                <label class="pay-option selected" id="payOptOnline" onclick="selectPayMode('online_cashfree')">
+                    <input type="radio" name="vipPayMode" value="online_cashfree" id="radioOnlineUpi" checked>
+                    <div>
+                        <span class="pay-title"><i class="fas fa-bolt" style="color:var(--primary);"></i> Pay Online Now (Instant VIP Activation)</span>
+                        <span class="pay-desc">Pay securely via UPI (PhonePe / GPay / Paytm), Card, or Net Banking. Your 6-Month VIP Membership &amp; ID Card unlock automatically!</span>
+                    </div>
+                </label>
+
+                <div id="onlineUpiBox" style="display:block;">
+                    <div style="background:#ecfdf5; border:1px solid #6ee7b7; border-radius:10px; padding:10px 12px; font-size:12px; color:#065f46; line-height:1.5;">
+                        <i class="fas fa-shield-alt"></i> <strong>100% Secure Cashfree Checkout:</strong> No UTR or screenshot upload needed. Payment verifies automatically in seconds.
+                    </div>
+                </div>
+
+                <label class="pay-option" id="payOptCenter" onclick="selectPayMode('center_cash')">
+                    <input type="radio" name="vipPayMode" value="center_cash" id="radioCenterCash">
+                    <div>
+                        <span class="pay-title"><i class="fas fa-hospital" style="color:var(--success);"></i> Pay at Center / Collection (Cash / UPI)</span>
+                        <span class="pay-desc notranslate">Pay at Bhavya Diagnostics Center (Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh) or during collection.</span>
+                    </div>
+                </label>
+
+                <div style="background:#f8fafc; border:1.5px dashed #cbd5e1; border-radius:13px; padding:15px; margin-top:14px;">
+                    <div class="bill-row">
+                        <span>Selected Plan:</span>
+                        <strong id="sumPlanLabel" style="color:var(--text-main);">1 Member VIP Plan (6 Months)</strong>
+                    </div>
+                    <div class="bill-row">
+                        <span>Validity:</span>
+                        <strong style="color:var(--success-dark);">6 Months (Auto-reverts to Basic after expiry)</strong>
+                    </div>
+                    <div class="bill-row">
+                        <span>Collection Mode:</span>
+                        <strong id="sumCollectionMode" style="color:var(--primary);">Home / Center Eligible</strong>
+                    </div>
+                    <div class="bill-row">
+                        <span id="sumBaseLabel">Base Plan Fee:</span>
+                        <span id="sumBasePrice">₹2,000</span>
+                    </div>
+                    <div class="bill-row" id="sumExtraMembersRow" style="display:none; color:#92400e; font-weight:700;">
+                        <span id="sumExtraMembersLabel">Extra Members (0 × ₹1,800):</span>
+                        <span id="sumExtraMembersVal">+₹0</span>
+                    </div>
+                    <div class="bill-row" id="sumDiscountRow" style="display:none; color:#059669; font-weight:800;">
+                        <span id="sumDiscountLabel">Promo Discount:</span>
+                        <span id="sumDiscountVal">-₹0</span>
+                    </div>
+                    <div class="bill-total">
+                        <span>Total Payable:</span>
+                        <span style="color:var(--primary);">₹<span id="sumFinalPayable">2,000</span></span>
+                    </div>
+                </div>
+
+                <div id="vipPendingPolicyNote" style="background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:10px 12px; border-radius:10px; font-size:11.5px; line-height:1.5; margin-top:12px;">
+                    <strong>Important:</strong> After submitting, your account status becomes <b>VIP Pending</b> until payment is verified by our team. VIP Membership is valid for <b>6 Months</b> from activation and automatically converts back to <b>Basic</b> upon expiry.
+                </div>
+
+                <button id="btnSubmitVipApp" class="btn-submit-vip" onclick="submitVipApplication()">
+                    <i class="fas fa-crown"></i> Submit VIP Membership Application
+                </button>
+            </section>
+        </div>
+
+    </main>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
+    <script src="../custom-alert.js"></script>
+    <script src="../bhavya-utils.js?v=c3p1"></script>
+    <script src="vip_member.js?v=c3p1"></script>
+    <script src="../bhavya-mobile-date.js?v=1"></script>
+    <script src="../bhavya-ios-pwa.js?v=1"></script>
+    <script src="../bhavya-lang.js?v=1"></script>
+</body>
+</html>
