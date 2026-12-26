@@ -1283,6 +1283,52 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Bhavya Lab">
+
+<style id="bhvRetestAndPartnerPromoCss">
+    .pmr-promo-card {
+        background: linear-gradient(135deg, #0f2d5e 0%, #0b4a5e 100%);
+        color: #ffffff; border-radius: 14px; padding: 16px; grid-column: 1 / -1;
+        box-shadow: 0 8px 22px rgba(15, 45, 94, 0.16);
+    }
+    .pmr-promo-card h4 { margin: 0 0 6px; font-size: 15.5px; font-weight: 900; color: #fde047; display:flex; align-items:center; gap:7px; }
+    .pmr-promo-card p { margin: 0 0 10px; font-size: 12.5px; color: #e2e8f0; line-height: 1.5; }
+    .pmr-promo-list { margin: 0 0 13px; padding-left: 18px; font-size: 12px; color: #f8fafc; line-height: 1.55; }
+    .pmr-promo-list li { margin-bottom: 5px; }
+    .pmr-promo-cta {
+        display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+        width: 100%; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        color: #ffffff; text-decoration: none; font-weight: 800; font-size: 13.5px;
+        padding: 11px 14px; border-radius: 10px; box-shadow: 0 4px 12px rgba(217, 119, 6, 0.35);
+    }
+    .rt-modal-scroll { max-height: 86vh; overflow-y: auto; }
+    .rt-meta-bar {
+        display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+        background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 10px; padding: 8px 10px;
+        font-size: 11.5px; font-weight: 800; color: #0c4a6e; margin-bottom: 10px;
+    }
+    .rt-pill { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+    .rt-pill.ok { background: #dcfce7; color: #166534; }
+    .rt-pill.rx { background: #fef3c7; color: #92400e; }
+    .rt-pill.bad { background: #fee2e2; color: #991b1b; }
+    .rt-grp-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 11px; padding: 9px; margin-bottom: 9px; }
+    .rt-grp-title { font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 6px; display:flex; justify-content:space-between; gap:6px; align-items:center; flex-wrap:wrap; }
+    .rt-item-row {
+        display: flex; align-items: flex-start; gap: 8px; background: #ffffff;
+        border: 1.5px solid #e2e8f0; border-radius: 9px; padding: 8px 9px; margin-bottom: 6px;
+        cursor: pointer; transition: 0.15s;
+    }
+    .rt-item-row:last-child { margin-bottom: 0; }
+    .rt-item-row.selected { border-color: #0056b3; background: #eff6ff; }
+    .rt-item-row.disabled { opacity: 0.56; cursor: not-allowed; background: #f1f5f9; }
+    .rt-item-row input[type="checkbox"] { width: 17px; height: 17px; margin-top: 2px; accent-color: #0056b3; flex-shrink: 0; }
+    .rt-item-name { font-size: 12.5px; font-weight: 800; color: #0f172a; line-height: 1.3; }
+    .rt-item-meta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-top: 3px; font-size: 10.5px; font-weight: 700; }
+    .rt-tag { padding: 2px 6px; border-radius: 6px; font-size: 10px; font-weight: 800; }
+    .rt-tag.elig { background: #dcfce7; color: #166534; }
+    .rt-tag.excl { background: #fee2e2; color: #991b1b; }
+    .rt-tag.fluc { background: #fef3c7; color: #92400e; }
+    .rt-tag.price { background: #eff6ff; color: #1d4ed8; }
+</style>
 </head>
 <body>
 
@@ -2238,44 +2284,69 @@
     </div>
 
     <!-- TRIPLE PROTECTION RE-TEST REQUEST MODAL -->
-    <div id="retestModal" class="modal-overlay">
+    <div id="retestModal" class="modal-overlay rt-modal-scroll">
         <button class="close-btn-modal" onclick="document.getElementById('retestModal').style.display='none'">✖</button>
-        <div style="text-align: center; margin-bottom: 12px;">
-            <div style="background: #eff6ff; width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 8px;">
-                <i class="fas fa-shield-alt" style="font-size: 22px; color: var(--primary);"></i>
+        <div style="text-align: center; margin-bottom: 10px;">
+            <div style="background: #eff6ff; width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 6px;">
+                <i class="fas fa-shield-alt" style="font-size: 20px; color: var(--primary);"></i>
             </div>
-            <h3 style="margin:0; color: var(--text-main); font-size: 17.5px;">Triple Protection Re-test</h3>
-            <p style="margin:4px 0 0; font-size: 12px; color: var(--text-light);">Order <strong id="rtOrderIdTxt" style="color:var(--primary);"></strong></p>
+            <h3 style="margin:0; color: var(--text-main); font-size: 17px;">Same-Sample Re-check Request</h3>
+            <p style="margin:3px 0 0; font-size: 12px; color: var(--text-light);">Order <strong id="rtOrderIdTxt" style="color:var(--primary);"></strong> &bull; Within 48h of Sample Collection</p>
         </div>
         <input type="hidden" id="rtOrderIdHidden">
 
-        <div style="background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:10px 12px; border-radius:10px; font-size:11.5px; line-height:1.5; margin-bottom:12px;">
-            <strong>Policy:</strong> Fresh-sample re-test requires an <b>MBBS/MD Doctor's written prescription</b> within <b>48 hours</b> of report upload. If lab error is found, re-test is <b>100% Free</b>; if results match, standard charges apply.
+        <div style="background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:9px 11px; border-radius:10px; font-size:11.2px; line-height:1.48; margin-bottom:10px;">
+            <strong>Re-check Rules (Same Preserved Sample • ≤ 48 Hours):</strong>
+            <ul style="margin:4px 0 0; padding-left:16px;">
+                <li>Select up to <strong>2 eligible tests</strong> from your booking (combined total max <strong>₹1,500</strong>).</li>
+                <li>Total <strong>&lt; ₹500</strong>: Direct request (no prescription needed).</li>
+                <li>Total <strong>₹500 – ₹1,500</strong>: <strong>Doctor's prescription mandatory</strong>.</li>
+                <li>Tests <strong>&gt; ₹1,500</strong> &amp; rapidly fluctuating tests (Sugar, CBC/Platelets, Urine, ESR, Electrolytes, etc.) are excluded. All requests require <strong>Super Admin approval</strong>.</li>
+            </ul>
+        </div>
+
+        <div class="rt-meta-bar">
+            <span id="rtSelCountBadge">Selected: 0 / 2</span>
+            <span id="rtSelTotalBadge" class="rt-pill ok">Total: ₹0</span>
+            <span id="rtWindowHoursBadge" class="rt-pill ok">48h Active</span>
+        </div>
+
+        <div class="form-group" style="margin-top:6px;">
+            <label style="font-size:12px; font-weight:800; color:var(--text-main); display:block; margin-bottom:5px;">
+                Tap to Select Tests from Your Booking (Max 2) <span style="color:var(--danger);">*</span>
+            </label>
+            <div id="rtBookingTestsContainer" style="max-height:230px; overflow-y:auto; padding-right:2px;"></div>
+        </div>
+
+        <div id="rtRxSectionWrap" class="form-group" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:9px 10px; margin-top:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+                <label id="rtRxLabel" style="font-size:12px; font-weight:800; color:var(--text-main); margin:0;">Doctor's Prescription (Optional for &lt; ₹500)</label>
+                <span id="rtRxBadge" class="rt-pill ok">Optional</span>
+            </div>
+            <input type="file" id="rtDoctorRxFile" accept="image/*,application/pdf" class="input-box" style="padding:8px; margin-top:4px;">
+            <small id="rtRxHint" style="font-size:11px; color:var(--text-light); display:block; margin-top:3px;">Direct request allowed below ₹500. Mandatory if selected total is ₹500 – ₹1,500.</small>
         </div>
 
         <div class="form-group" style="margin-top:8px;">
-            <label style="font-size:12px; font-weight:700; color:var(--text-main);">Doubtful Test / Parameter Name <span style="color:var(--danger);">*</span></label>
-            <input type="text" id="rtTestNameInput" class="input-box notranslate" placeholder="e.g. Thyroid TSH, HbA1c, CBC">
+            <label style="font-size:12px; font-weight:800; color:var(--text-main);">Reason for Re-check <span style="color:var(--danger);">*</span></label>
+            <select id="rtReasonSelect" class="input-box" style="margin-bottom:6px;">
+                <option value="">-- Select Reason --</option>
+                <option value="Value much higher/lower than expected">Value much higher/lower than expected</option>
+                <option value="Doctor advised re-verification">Doctor advised re-verification</option>
+                <option value="Mismatch with recent report">Mismatch with recent report</option>
+                <option value="Symptoms do not match report">Symptoms do not match report</option>
+                <option value="Other">Other (Explain below)</option>
+            </select>
+            <textarea id="rtReasonInput" class="input-box" rows="2" placeholder="Additional details / doctor's note (optional unless Other)..." style="resize: none;"></textarea>
         </div>
 
-        <div class="form-group">
-            <label style="font-size:12px; font-weight:700; color:var(--text-main);">Upload MBBS/MD Doctor's Prescription <span style="color:var(--danger);">*</span></label>
-            <input type="file" id="rtDoctorRxFile" accept="image/*,application/pdf" class="input-box" style="padding:10px;">
-            <small style="font-size:11px; color:var(--text-light);">Upload a clear photo or PDF of the doctor's advice for repeat testing.</small>
-        </div>
-
-        <div class="form-group">
-            <label style="font-size:12px; font-weight:700; color:var(--text-main);">Doctor's Observation / Reason <span style="color:var(--danger);">*</span></label>
-            <textarea id="rtReasonInput" class="input-box" rows="2" placeholder="Explain symptoms or doctor's note..." style="resize: none;"></textarea>
-        </div>
-
-        <label style="display:flex; align-items:flex-start; gap:8px; font-size:11.5px; color:var(--text-light); margin-top:12px; cursor:pointer; line-height:1.45;">
+        <label style="display:flex; align-items:flex-start; gap:8px; font-size:11.2px; color:var(--text-light); margin-top:10px; cursor:pointer; line-height:1.45;">
             <input type="checkbox" id="rtPolicyConsent" style="margin-top:3px; width:16px; height:16px; flex-shrink:0;">
-            <span>I agree that rapidly fluctuating tests (Sugar, Urine, Platelets) are eligible for stored-sample verification only, and standard charges apply if re-test values match the original report.</span>
+            <span>I understand that re-testing is performed only on the <strong>same preserved sample within 48 hours of sample collection</strong>, subject to residual sample availability and stability at the partner lab, and requires Super Admin approval. Rapidly fluctuating tests are excluded.</span>
         </label>
 
-        <button id="btnSubmitRetest" onclick="submitRetestRequest()" style="background:var(--primary); width:100%; color:white; border:none; margin-top:14px; font-weight:800; padding:13px; border-radius:11px; cursor:pointer; font-size: 14px;">
-            <i class="fas fa-sync-alt"></i> Submit Re-test Request
+        <button id="btnSubmitRetest" onclick="submitRetestRequest()" style="background:var(--primary); width:100%; color:white; border:none; margin-top:12px; font-weight:800; padding:13px; border-radius:11px; cursor:pointer; font-size: 14px;">
+            <i class="fas fa-sync-alt"></i> Submit Re-check Request
         </button>
     </div>
 
@@ -2420,7 +2491,7 @@
     <script src="../custom-alert.js"></script>
     <script src="../bhavya-utils.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-    <script src="patient_dashboard.js?v=c3f1"></script>
+    <script src="patient_dashboard.js?v=c3m1"></script>
 
     <!-- DASHBOARD MENU SYNC, DOB/DIRECT AGE (YRS/MOS/DAYS) & BELL HELPERS -->
     <script>

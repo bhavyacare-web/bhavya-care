@@ -2934,6 +2934,7 @@ function normalizeBookingDoc(docId, d) {
         billLabel: v8mBill(d),
         ...m5Fields(docId,d),
         sample_collected_by: getCleanPatientCollectorName(d.sample_collected_by),
+        sample_collected_at_ms: getTimestampMillis(d.sample_collected_at),
         reverted_to_basic: !!d.reverted_to_basic,
         report_pdf: mergeBookingReportUrls(d),
         retest_report_url: d.retest_report_url || "",
@@ -3258,11 +3259,11 @@ function buildRetestStatusOrBtnHtml(bk) {
         return `
         <div style="margin-top:10px; padding:11px 12px; background:#eff6ff; border:1.5px solid #3b82f6; border-radius:10px;">
             <div style="font-size:11.5px; color:#1d4ed8; font-weight:800; margin-bottom:4px;">
-                <i class="fas fa-shield-alt"></i> Triple Protection Re-test Completed
+                <i class="fas fa-shield-alt"></i> Same-Sample Re-check Completed
             </div>
-            ${rt && rt.test_name ? `<div style="font-size:11.5px; color:#334155;"><strong>Test:</strong> ${escapeHtml(rt.test_name)}</div>` : ""}
+            ${rt && rt.test_name ? `<div style="font-size:11.5px; color:#334155;"><strong>Tests:</strong> ${escapeHtml(rt.test_name)}</div>` : ""}
             ${rt && rt.admin_remarks ? `<div style="font-size:11.5px; color:#475569; margin-top:3px;"><strong>Lab Remarks:</strong> ${escapeHtml(rt.admin_remarks)}</div>` : ""}
-            ${retestPdf ? `<a href="${escapeHtml(retestPdf)}" target="_blank" rel="noopener noreferrer" style="display:block; text-align:center; margin-top:8px; padding:10px; background:#2563eb; color:white; border-radius:8px; text-decoration:none; font-weight:800; font-size:12px;"><i class="fas fa-file-medical"></i> Download Re-test / Verified Report PDF</a>` : ""}
+            ${retestPdf ? `<a href="${escapeHtml(retestPdf)}" target="_blank" rel="noopener noreferrer" style="display:block; text-align:center; margin-top:8px; padding:10px; background:#2563eb; color:white; border-radius:8px; text-decoration:none; font-weight:800; font-size:12px;"><i class="fas fa-file-download"></i> Download Verified Re-test PDF</a>` : ""}
         </div>`;
     }
 
@@ -3272,36 +3273,48 @@ function buildRetestStatusOrBtnHtml(bk) {
         if (st === "rejected") {
             return `
             <div style="margin-top:10px; padding:11px 12px; background:#fef2f2; border:1.5px solid #ef4444; border-radius:10px; font-size:12px; color:#991b1b; line-height:1.5;">
-                <div style="font-weight:800; margin-bottom:3px;"><i class="fas fa-times-circle"></i> Re-test Request Rejected</div>
-                ${rt && rt.test_name ? `<div><strong>Test:</strong> ${escapeHtml(rt.test_name)}</div>` : ""}
+                <div style="font-weight:800; margin-bottom:3px;"><i class="fas fa-times-circle"></i> Re-check Request Rejected</div>
+                ${rt && rt.test_name ? `<div><strong>Tests:</strong> ${escapeHtml(rt.test_name)}</div>` : ""}
                 <div style="margin-top:4px; background:#ffffff; padding:7px 9px; border-radius:7px; border:1px solid #fecaca;">
-                    <strong>Reason:</strong> ${escapeHtml((rt && rt.admin_remarks) || "Request did not meet Triple Protection re-test criteria.")}
+                    <strong>Reason:</strong> ${escapeHtml((rt && rt.admin_remarks) || "Request did not meet same-sample re-check criteria.")}
                 </div>
             </div>`;
         }
 
-        if (st === "approved") {
+        if (st === "approved" || st === "recheck_in_progress") {
             return `
             <div style="margin-top:10px; padding:11px 12px; background:#ecfdf5; border:1.5px solid #10b981; border-radius:10px; font-size:12px; color:#065f46; line-height:1.5;">
-                <div style="font-weight:800; margin-bottom:3px;"><i class="fas fa-check-circle"></i> Re-test Approved / Confirmed</div>
-                ${rt && rt.test_name ? `<div><strong>Test:</strong> ${escapeHtml(rt.test_name)}</div>` : ""}
+                <div style="font-weight:800; margin-bottom:3px;"><i class="fas fa-check-circle"></i> Same-Sample Re-check Approved by Super Admin</div>
+                ${rt && rt.test_name ? `<div><strong>Tests:</strong> ${escapeHtml(rt.test_name)}</div>` : ""}
                 ${rt && rt.admin_remarks ? `<div style="margin-top:4px; background:#ffffff; padding:7px 9px; border-radius:7px; border:1px solid #a7f3d0;"><strong>Lab Note:</strong> ${escapeHtml(rt.admin_remarks)}</div>` : ""}
             </div>`;
         }
 
         return `
         <div style="margin-top:10px; padding:10px 12px; background:#fffbeb; border:1.5px solid #f59e0b; border-radius:10px; font-size:12px; color:#92400e; line-height:1.5;">
-            <div style="font-weight:800;"><i class="fas fa-hourglass-half"></i> Re-test Request Pending Review</div>
-            <div>${rt && rt.test_name ? `<strong>Test:</strong> ${escapeHtml(rt.test_name)} • ` : ""}Our quality team is verifying your doctor's prescription.</div>
+            <div style="font-weight:800;"><i class="fas fa-hourglass-half"></i> Re-check Request Pending Super Admin Approval</div>
+            <div>${rt && rt.test_name ? `<strong>Tests:</strong> ${escapeHtml(rt.test_name)} &bull; ` : ""}Awaiting Super Admin review for same-sample re-run.</div>
         </div>`;
     }
 
-    const hoursPassed = bk.completed_at_ms ? ((Date.now() - bk.completed_at_ms) / (1000 * 60 * 60)) : 0;
-    if (hoursPassed > 48) {
-        return `<div style="margin-top:8px; font-size:11px; color:#64748b; text-align:center; font-weight:600;"><i class="fas fa-lock"></i> Triple Protection 48-hour re-test window closed.</div>`;
+    const stLow = String(bk.status || "").toLowerCase();
+    const hasReport = parseReportUrls(bk.report_pdf).length > 0;
+    if (stLow === "cancelled" || !hasReport) return "";
+
+    const payUp = String(bk.payment_status || "DUE").toUpperCase();
+    const isPaidOrFree = payUp.startsWith("PAID") || Number(bk.final_total || 0) <= 0;
+    if (!isPaidOrFree) {
+        return `<div style="margin-top:8px; font-size:11px; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:7px 9px; text-align:center; font-weight:700;"><i class="fas fa-info-circle"></i> Same-sample re-check is available on paid completed orders.</div>`;
     }
 
-    return `<button onclick="openRetestModal('${escapeHtml(bk.order_id)}')" style="margin-top:8px; width:100%; background:#ffffff; color:var(--primary); border:1.5px solid var(--primary); padding:9px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;"><i class="fas fa-shield-alt"></i> Doubtful Result? Request Re-test (48h)</button>`;
+    const baseMs = bhvGetRetestSampleBaseMs(bk, getTimestampMillis);
+    const hoursPassed = baseMs > 0 ? ((Date.now() - baseMs) / (1000 * 60 * 60)) : 0;
+    if (baseMs > 0 && hoursPassed > BHV_RETEST_WINDOW_HOURS) {
+        return `<div style="margin-top:8px; font-size:11px; color:#64748b; text-align:center; font-weight:600;"><i class="fas fa-lock"></i> 48-hour same-sample re-check window closed (from sample collection).</div>`;
+    }
+    const hrsLeft = baseMs > 0 ? Math.max(1, Math.floor(BHV_RETEST_WINDOW_HOURS - hoursPassed)) : 48;
+
+    return `<button onclick="openRetestModal('${escapeHtml(bk.order_id)}')" style="margin-top:8px; width:100%; background:#ffffff; color:var(--primary); border:1.5px solid var(--primary); padding:9px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;"><i class="fas fa-shield-alt"></i> Request Same-Sample Re-check (${hrsLeft}h left)</button>`;
 }
 
 function clearBookingFilters() {
@@ -3841,22 +3854,464 @@ function bookAgainOrder(orderId) {
     window.location.href = "../booking/booking.html?view=cart";
 }
 
-function openRetestModal(orderId) {
-    const normId = normalizeOrderId(orderId);
-    if (retestByOrderMap.has(normId)) {
-        showToast("Re-test request already submitted for this order.", "info");
+
+// === BHAVYA SAME-SAMPLE RE-CHECK RULES ENGINE (MAX 2 TESTS | <500 DIRECT | 500-1500 RX | >1500 BLOCKED) ===
+const BHV_RETEST_MAX_TESTS = 2;
+const BHV_RETEST_RX_MIN_TOTAL = 500;
+const BHV_RETEST_MAX_TOTAL = 1500;
+const BHV_RETEST_WINDOW_HOURS = 48;
+
+function bhvClassifyRetestTest(name, sheetCategoryOverride) {
+    const ov = String(sheetCategoryOverride || "").trim().toLowerCase();
+    if (ov === "excluded" || ov === "non_storable" || ov === "fluctuating" || ov === "b" || ov === "c") {
+        return {
+            code: "excluded",
+            eligible: false,
+            label: "Not Eligible • Rapidly fluctuating / Sample stability limit",
+            shortReason: "Rapidly fluctuating / Sample stability limit",
+            css: "cat-excluded",
+            icon: "fa-ban"
+        };
+    }
+    if (ov === "stable" || ov === "a") {
+        return {
+            code: "stable",
+            eligible: true,
+            label: "Eligible • Same Sample (48h)",
+            shortReason: "",
+            css: "cat-stable",
+            icon: "fa-vial"
+        };
+    }
+
+    const txt = String(name || "").toLowerCase();
+
+    // 1. Non-storable / body fluids / consumed / non-pathology
+    const nonStorableRe = /\b(urine|urinalysis|stool|semen|sputum|pus|swab|fluid|microscopy|culture|sensitivity|biopsy|histopath|histopathology|cytology|fnac|allergy|genetic|karyotyp|ecg|pft|bca|body\s*composition|x-?ray|ultrasound|usg|bt\b|ct\b|bleeding\s*time|clotting\s*time)\b/i;
+    if (nonStorableRe.test(txt)) {
+        return {
+            code: "non_storable",
+            eligible: false,
+            label: "Not Eligible • Non-storable / Consumed sample",
+            shortReason: "Sample degrades rapidly or is consumed in testing",
+            css: "cat-nonstorable",
+            icon: "fa-ban"
+        };
+    }
+
+    // 2. Rapidly fluctuating blood sugar, haematology cells, electrolytes, coagulation, diurnal hormones, acute/cardiac markers
+    const rapidRe = /\b(fbs|ppbs|rbs|ogtt|blood\s*sugar|fasting\s*sugar|post\s*prandial|random\s*sugar|glucose|cbc|complete\s*blood|haemogram|hemogram|platelet|platelets|plt|esr|reticulocyte|peripheral\s*smear|wbc|tlc|dlc|rbc|hemoglobin|haemoglobin|\bhb\b|pcv|mcv|mch|mchc|rdw|mpv|aec|neutrophil|lymphocyte|eosinophil|monocyte|basophil|electrolyte|electrolytes|sodium|potassium|chloride|ionized\s*calcium|abg|pt\s*\/?\s*inr|\binr\b|prothrombin|aptt|d-?dimer|cortisol|insulin|acth|prolactin|dengue|ns1|malaria|typhoid|widal|rapid\s*antigen|troponin|ketone)\b/i;
+    if (rapidRe.test(txt) && !/\bhba1c\b/i.test(txt)) {
+        return {
+            code: "fluctuating",
+            eligible: false,
+            label: "Not Eligible • Rapidly fluctuating / Sample stability limit",
+            shortReason: "Result changes rapidly or sample unstable for 48h re-run",
+            css: "cat-fluctuating",
+            icon: "fa-wave-square"
+        };
+    }
+
+    return {
+        code: "stable",
+        eligible: true,
+        label: "Eligible • Same Sample (48h)",
+        shortReason: "",
+        css: "cat-stable",
+        icon: "fa-vial"
+    };
+}
+
+function bhvParseRetestSubTestNames(raw) {
+    if (!raw) return [];
+    let s = Array.isArray(raw) ? raw.join("\n") : String(raw);
+    s = s.replace(/<style[\s\S]*?<\/style>/gi, " ")
+         .replace(/<script[\s\S]*?<\/script>/gi, " ")
+         .replace(/<br\s*\/?>/gi, "\n")
+         .replace(/<\/(li|p|div|tr|h[1-6])>/gi, "\n")
+         .replace(/<[^>]+>/g, " ")
+         .replace(/&nbsp;/gi, " ")
+         .replace(/&amp;/gi, "&")
+         .replace(/&lt;/gi, "<")
+         .replace(/&gt;/gi, ">")
+         .replace(/&#39;/gi, "'")
+         .replace(/&quot;/gi, '"');
+    const cleanLead = (x) => String(x || "").replace(/^(?:[•*\-–—]+|\d+[.)]\s+)\s*/, "").replace(/\s+/g, " ").trim();
+    let lines = s.split(/\r?\n|\s*\|\s*/).map(cleanLead).filter(Boolean);
+    if (lines.length === 1 && /[,;]/.test(lines[0])) {
+        lines = lines[0].split(/\s*[,;]\s*/).map(cleanLead).filter(Boolean);
+    }
+    return [...new Set(lines)];
+}
+
+function bhvLookupRetestSinglePrice(paramName, catalog, fallbackPrice) {
+    const fb = Math.max(100, Math.round(Number(fallbackPrice || 200) || 200));
+    if (!paramName || !Array.isArray(catalog) || catalog.length === 0) return fb;
+    const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+    const clean = norm(paramName);
+    const cleanNoParen = norm(String(paramName).replace(/\([^)]*\)/g, " "));
+    if (!clean) return fb;
+
+    const singles = catalog.filter(s => {
+        if (!s || !s.service_name) return false;
+        const t = String(s.service_type || "").toLowerCase();
+        const sid = String(s.service_id || "").toUpperCase();
+        return t !== "package" && t !== "profile" && t !== "discount_profile" && !sid.startsWith("HP") && !sid.startsWith("VIP-FREE-");
+    });
+
+    let match = singles.find(s => norm(s.service_name) === clean || (cleanNoParen && norm(s.service_name) === cleanNoParen));
+    if (!match) {
+        match = singles.find(s => {
+            const sn = norm(s.service_name);
+            const snNoP = norm(String(s.service_name).replace(/\([^)]*\)/g, " "));
+            const sec = norm(s.second_name);
+            return (sn && (sn === clean || (clean.length >= 4 && sn.includes(clean)) || (snNoP.length >= 4 && clean.includes(snNoP)))) ||
+                   (sec && clean.length >= 3 && (sec === clean || sec.includes(clean)));
+        });
+    }
+    if (match) {
+        const p = Math.round(Number(match.basic_price || match.service_price || 0) || 0);
+        if (p > 0) return p;
+    }
+    return fb;
+}
+
+function bhvEvaluateRetestSelection(selectedArr) {
+    const list = Array.isArray(selectedArr) ? selectedArr : [];
+    let totalValue = 0;
+    let hasExcluded = false;
+    let hasOverCapSingle = false;
+    list.forEach(p => {
+        const pr = Math.max(0, Math.round(Number(p.estimatedPrice || 0) || 0));
+        totalValue += pr;
+        if (pr > BHV_RETEST_MAX_TOTAL) hasOverCapSingle = true;
+        if (!p.category || !p.category.eligible) hasExcluded = true;
+    });
+    const overMaxCount = list.length > BHV_RETEST_MAX_TESTS;
+    const overMaxTotal = totalValue > BHV_RETEST_MAX_TOTAL || hasOverCapSingle;
+    const isRxMandatory = !overMaxTotal && totalValue >= BHV_RETEST_RX_MIN_TOTAL;
+    const isDirectEligible = list.length > 0 && !overMaxCount && !overMaxTotal && !hasExcluded && totalValue < BHV_RETEST_RX_MIN_TOTAL;
+    return {
+        selected: list,
+        count: list.length,
+        totalValue,
+        hasExcluded,
+        overMaxCount,
+        overMaxTotal,
+        isRxMandatory,
+        isDirectEligible,
+        canSubmit: list.length > 0 && !overMaxCount && !overMaxTotal && !hasExcluded
+    };
+}
+
+function bhvParseRetestSlotMs(bk) {
+    if (!bk) return 0;
+    let dStr = String(bk.collection_date || "").trim();
+    let tStr = String(bk.collection_time || "").trim();
+    if ((!dStr || !tStr) && bk.slot) {
+        const dm = String(bk.slot).match(/(\d{4}-\d{2}-\d{2})/);
+        const tm = String(bk.slot).match(/(\d{1,2}:\d{2}\s*(?:AM|PM))/i);
+        if (!dStr && dm) dStr = dm[1];
+        if (!tStr && tm) tStr = tm[1];
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dStr)) return 0;
+    const [yyyy, mm, dd] = dStr.split("-").map(Number);
+    let hrs = 9, mins = 0;
+    const tm = tStr.match(/(\d+):(\d+)\s*(AM|PM)/i);
+    if (tm) {
+        hrs = parseInt(tm[1], 10);
+        mins = parseInt(tm[2], 10);
+        const ap = tm[3].toUpperCase();
+        if (ap === "PM" && hrs < 12) hrs += 12;
+        if (ap === "AM" && hrs === 12) hrs = 0;
+    }
+    const dt = new Date(yyyy, mm - 1, dd, hrs, mins, 0, 0);
+    return isNaN(dt.getTime()) ? 0 : dt.getTime();
+}
+
+function bhvGetRetestSampleBaseMs(bk, tsFn) {
+    if (!bk) return 0;
+    const toMs = typeof tsFn === "function" ? tsFn : (v) => {
+        if (!v) return 0;
+        if (typeof v === "number") return v;
+        if (typeof v.toMillis === "function") return v.toMillis();
+        if (v.seconds) return v.seconds * 1000;
+        const t = new Date(v).getTime();
+        return isNaN(t) ? 0 : t;
+    };
+    const scMs = Number(bk.sample_collected_at_ms || 0) || toMs(bk.sample_collected_at);
+    if (scMs > 0) return scMs;
+    const slotMs = bhvParseRetestSlotMs(bk);
+    if (slotMs > 0) return slotMs;
+    return Number(bk.completed_at_ms || 0) || toMs(bk.completed_at || bk.created_at || bk.date);
+}
+
+let rtDashGroups = [];
+let rtDashSelectedMap = new Map();
+let rtDashActiveBooking = null;
+
+async function ensureDashCatalogForRetest() {
+    if (typeof dashAllServices !== "undefined" && Array.isArray(dashAllServices) && dashAllServices.length > 0) {
+        return dashAllServices;
+    }
+    try {
+        const cached = JSON.parse(localStorage.getItem("bhavya_services_cache") || "null");
+        if (Array.isArray(cached) && cached.length > 0) {
+            if (typeof dashAllServices !== "undefined") dashAllServices = cached;
+            return cached;
+        }
+    } catch (e) {}
+    const url = "https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec";
+    if (url) {
+        try {
+            const res = await fetch(url, {
+                method: "POST",
+                body: JSON.stringify({ action: "getBookingData", user_id: localStorage.getItem("bhavya_user_id") || "" })
+            });
+            const json = await res.json();
+            if (json && json.status === "success" && json.data && Array.isArray(json.data.services)) {
+                if (typeof dashAllServices !== "undefined") dashAllServices = json.data.services;
+                try { localStorage.setItem("bhavya_services_cache", JSON.stringify(json.data.services)); } catch (e) {}
+                return json.data.services;
+            }
+        } catch (e) {}
+    }
+    return [];
+}
+
+function buildDashRetestGroups(bk, catalog) {
+    const groups = [];
+    const items = Array.isArray(bk && bk.cart_items) ? bk.cart_items : [];
+    const cat = Array.isArray(catalog) ? catalog : [];
+
+    items.forEach((item, idx) => {
+        const obj = (typeof item === "object" && item !== null) ? item : { service_name: String(item || "") };
+        const sid = String(obj.service_id || "").trim();
+        const itemName = String(obj.service_name || obj.test_name || `Test ${idx + 1}`).trim();
+        const itemPrice = Math.round(Number(obj.basic_price || obj.price || obj.mrp_price || 0) || 0);
+        const itemType = String(obj.service_type || "").toLowerCase();
+
+        const liveSvc = cat.find(s =>
+            (sid && String(s.service_id || "").toUpperCase() === sid.toUpperCase()) ||
+            (String(s.service_name || "").trim().toLowerCase() === itemName.toLowerCase())
+        );
+        const rawSub = (liveSvc && (liveSvc.included_tests || liveSvc.test_list || liveSvc.parameters || liveSvc.description)) || obj.description || "";
+        const extracted = bhvParseRetestSubTestNames(rawSub);
+        const isPkg = itemType === "package" || itemType === "profile" || itemType === "discount_profile" ||
+            sid.toUpperCase().startsWith("HP") || sid.toUpperCase() === "VIP-FREE-001" || extracted.length > 1;
+
+        const gKey = `dgrp_${idx}`;
+        if (isPkg && extracted.length > 1) {
+            const perFb = Math.min(450, Math.max(150, Math.round((itemPrice || 900) / Math.max(3, Math.min(extracted.length, 8)))));
+            const params = extracted.map((pName, pIdx) => {
+                const estPrice = bhvLookupRetestSinglePrice(pName, cat, perFb);
+                const catInfo = bhvClassifyRetestTest(pName, "");
+                return {
+                    uid: `${gKey}_p_${pIdx}`,
+                    groupKey: gKey,
+                    isFromPackage: true,
+                    packageName: itemName,
+                    name: pName,
+                    estimatedPrice: estPrice,
+                    overPriceCap: estPrice > BHV_RETEST_MAX_TOTAL,
+                    category: catInfo
+                };
+            });
+            groups.push({ groupKey: gKey, title: itemName, isPackage: true, basePrice: itemPrice, params });
+        } else {
+            const estPrice = itemPrice > 0 ? itemPrice : bhvLookupRetestSinglePrice(itemName, cat, 250);
+            const sheetCat = (liveSvc && liveSvc.retest_category) || "";
+            const catInfo = bhvClassifyRetestTest(itemName, sheetCat);
+            groups.push({
+                groupKey: gKey,
+                title: itemName,
+                isPackage: false,
+                basePrice: estPrice,
+                params: [{
+                    uid: `${gKey}_s`,
+                    groupKey: gKey,
+                    isFromPackage: false,
+                    packageName: "",
+                    name: itemName,
+                    estimatedPrice: estPrice,
+                    overPriceCap: estPrice > BHV_RETEST_MAX_TOTAL,
+                    category: catInfo
+                }]
+            });
+        }
+    });
+    return groups;
+}
+
+function renderDashRetestPicker() {
+    const box = document.getElementById("rtBookingTestsContainer");
+    if (!box) return;
+    if (!rtDashGroups.length) {
+        box.innerHTML = `<div style="padding:12px; background:#fef2f2; color:#991b1b; border-radius:9px; font-size:12px; font-weight:700;">No test items found in this booking.</div>`;
+        updateDashRetestRuleUI();
         return;
     }
+
+    const evalRes = bhvEvaluateRetestSelection(Array.from(rtDashSelectedMap.values()));
+    const atMaxCount = evalRes.count >= BHV_RETEST_MAX_TESTS;
+
+    box.innerHTML = rtDashGroups.map(grp => {
+        const rowsHtml = grp.params.map(p => {
+            const isSel = rtDashSelectedMap.has(p.uid);
+            const notElig = !p.category.eligible;
+            const tooExp = p.overPriceCap;
+            const wouldExceedTotal = !isSel && (evalRes.totalValue + p.estimatedPrice > BHV_RETEST_MAX_TOTAL);
+            const isDisabled = !isSel && (notElig || tooExp || atMaxCount || wouldExceedTotal);
+
+            let statusTag = `<span class="rt-tag elig"><i class="fas fa-check"></i> Eligible</span>`;
+            if (notElig) {
+                statusTag = `<span class="rt-tag ${p.category.code === "fluctuating" ? "fluc" : "excl"}"><i class="fas fa-ban"></i> ${escapeHtml(p.category.shortReason || "Not eligible")}</span>`;
+            } else if (tooExp) {
+                statusTag = `<span class="rt-tag excl"><i class="fas fa-ban"></i> Above ₹${BHV_RETEST_MAX_TOTAL} — Not eligible</span>`;
+            } else if (wouldExceedTotal) {
+                statusTag = `<span class="rt-tag excl">Exceeds ₹${BHV_RETEST_MAX_TOTAL} limit</span>`;
+            }
+
+            return `<label class="rt-item-row ${isSel ? "selected" : ""} ${isDisabled ? "disabled" : ""}">
+                <input type="checkbox" ${isSel ? "checked" : ""} ${isDisabled ? "disabled" : ""} onchange="toggleDashRetestItem('${escapeHtml(p.uid)}')">
+                <div style="flex:1; min-width:0;">
+                    <div class="rt-item-name">${escapeHtml(p.name)}</div>
+                    <div class="rt-item-meta">
+                        <span class="rt-tag price">₹${p.estimatedPrice.toLocaleString("en-IN")}</span>
+                        ${statusTag}
+                    </div>
+                </div>
+            </label>`;
+        }).join("");
+
+        return `<div class="rt-grp-box">
+            <div class="rt-grp-title">
+                <span><i class="fas ${grp.isPackage ? "fa-box-open" : "fa-flask"}" style="color:var(--primary);"></i> ${escapeHtml(grp.title)}</span>
+                <span style="font-size:10.5px; color:#64748b;">${grp.isPackage ? `${grp.params.length} tests inside` : "Individual Test"}</span>
+            </div>
+            ${rowsHtml}
+        </div>`;
+    }).join("");
+
+    updateDashRetestRuleUI();
+}
+
+window.toggleDashRetestItem = function (uid) {
+    if (rtDashSelectedMap.has(uid)) {
+        rtDashSelectedMap.delete(uid);
+        renderDashRetestPicker();
+        return;
+    }
+    let found = null;
+    for (const grp of rtDashGroups) {
+        const hit = grp.params.find(p => p.uid === uid);
+        if (hit) { found = hit; break; }
+    }
+    if (!found) return;
+    if (!found.category.eligible) {
+        showToast("This test cannot be re-run due to rapid biological fluctuation / sample stability limits.", "error");
+        renderDashRetestPicker();
+        return;
+    }
+    if (found.overPriceCap) {
+        showToast(`Tests above ₹${BHV_RETEST_MAX_TOTAL} are not eligible for re-run.`, "error");
+        renderDashRetestPicker();
+        return;
+    }
+    if (rtDashSelectedMap.size >= BHV_RETEST_MAX_TESTS) {
+        showToast(`You can select a maximum of ${BHV_RETEST_MAX_TESTS} tests per booking.`, "error");
+        renderDashRetestPicker();
+        return;
+    }
+    const cur = bhvEvaluateRetestSelection(Array.from(rtDashSelectedMap.values()));
+    if (cur.totalValue + found.estimatedPrice > BHV_RETEST_MAX_TOTAL) {
+        showToast(`Combined total cannot exceed ₹${BHV_RETEST_MAX_TOTAL}. Current: ₹${cur.totalValue} + ₹${found.estimatedPrice}.`, "error");
+        renderDashRetestPicker();
+        return;
+    }
+    rtDashSelectedMap.set(uid, found);
+    renderDashRetestPicker();
+};
+
+function updateDashRetestRuleUI() {
+    const evalRes = bhvEvaluateRetestSelection(Array.from(rtDashSelectedMap.values()));
+    const cntEl = document.getElementById("rtSelCountBadge");
+    const totEl = document.getElementById("rtSelTotalBadge");
+    const rxWrap = document.getElementById("rtRxSectionWrap");
+    const rxLbl = document.getElementById("rtRxLabel");
+    const rxBadge = document.getElementById("rtRxBadge");
+    const rxHint = document.getElementById("rtRxHint");
+
+    if (cntEl) cntEl.innerText = `Selected: ${evalRes.count} / ${BHV_RETEST_MAX_TESTS}`;
+    if (totEl) {
+        totEl.innerText = `Total: ₹${evalRes.totalValue.toLocaleString("en-IN")}`;
+        totEl.className = "rt-pill " + (evalRes.overMaxTotal ? "bad" : (evalRes.isRxMandatory ? "rx" : "ok"));
+    }
+    if (rxWrap && rxLbl && rxBadge && rxHint) {
+        if (evalRes.isRxMandatory) {
+            rxWrap.style.background = "#fef2f2";
+            rxWrap.style.borderColor = "#fca5a5";
+            rxLbl.innerHTML = `Upload Doctor's Prescription <span style="color:var(--danger);">*</span>`;
+            rxBadge.className = "rt-pill bad";
+            rxBadge.innerText = "MANDATORY (₹500–₹1,500)";
+            rxHint.innerText = `Selected total is ₹${evalRes.totalValue.toLocaleString("en-IN")}. Uploading a doctor's written prescription is mandatory for ₹500–₹1,500 re-checks.`;
+        } else {
+            rxWrap.style.background = "#f0fdf4";
+            rxWrap.style.borderColor = "#86efac";
+            rxLbl.innerText = "Doctor's Prescription (Optional for < ₹500)";
+            rxBadge.className = "rt-pill ok";
+            rxBadge.innerText = "Direct Request";
+            rxHint.innerText = "Below ₹500: direct same-sample re-check request allowed without prescription (subject to Super Admin approval).";
+        }
+    }
+}
+
+async function openRetestModal(orderId) {
+    const normId = normalizeOrderId(orderId);
+    if (retestByOrderMap.has(normId)) {
+        showToast("Re-check request already submitted for this order.", "info");
+        return;
+    }
+    const bk = globalBookingsData.find(b => normalizeOrderId(b.order_id) === normId);
+    if (!bk) {
+        showToast("Booking details not found.", "error");
+        return;
+    }
+    const baseMs = bhvGetRetestSampleBaseMs(bk, getTimestampMillis);
+    const hrsPassed = baseMs > 0 ? ((Date.now() - baseMs) / 3600000) : 0;
+    if (baseMs > 0 && hrsPassed > BHV_RETEST_WINDOW_HOURS) {
+        showToast("48-hour same-sample re-check window from sample collection has expired.", "error");
+        return;
+    }
+
+    rtDashActiveBooking = bk;
+    rtDashSelectedMap = new Map();
+    rtDashGroups = [];
+
     document.getElementById("rtOrderIdHidden").value = normId;
     document.getElementById("rtOrderIdTxt").innerText = "#" + normId;
-    document.getElementById("rtTestNameInput").value = "";
-    document.getElementById("rtReasonInput").value = "";
+    const selEl = document.getElementById("rtReasonSelect");
+    if (selEl) selEl.value = "";
+    const reasonEl = document.getElementById("rtReasonInput");
+    if (reasonEl) reasonEl.value = "";
     const rxEl = document.getElementById("rtDoctorRxFile");
     if (rxEl) rxEl.value = "";
     const cbEl = document.getElementById("rtPolicyConsent");
     if (cbEl) cbEl.checked = false;
+
+    const hrsLeft = baseMs > 0 ? Math.max(1, Math.floor(BHV_RETEST_WINDOW_HOURS - hrsPassed)) : 48;
+    const winBadge = document.getElementById("rtWindowHoursBadge");
+    if (winBadge) winBadge.innerText = `${hrsLeft}h left (Same Sample)`;
+
+    const box = document.getElementById("rtBookingTestsContainer");
+    if (box) box.innerHTML = `<div style="padding:14px; text-align:center; font-size:12px; color:#475569;"><i class="fas fa-spinner fa-spin"></i> Loading booking tests &amp; rates...</div>`;
     document.getElementById("retestModal").style.display = "block";
+
+    const catalog = await ensureDashCatalogForRetest();
+    rtDashGroups = buildDashRetestGroups(bk, catalog);
+    renderDashRetestPicker();
 }
+
 
 function compressRxImageToBase64(file) {
     return new Promise((resolve, reject) => {
@@ -3882,62 +4337,98 @@ function compressRxImageToBase64(file) {
 
 async function submitRetestRequest() {
     const orderId = normalizeOrderId(document.getElementById("rtOrderIdHidden").value);
-    const testName = document.getElementById("rtTestNameInput").value.trim();
-    const reason = document.getElementById("rtReasonInput").value.trim();
+    const reasonCat = String(document.getElementById("rtReasonSelect")?.value || "").trim();
+    const reasonNote = String(document.getElementById("rtReasonInput")?.value || "").trim();
     const rxFileInput = document.getElementById("rtDoctorRxFile");
     const consentCb = document.getElementById("rtPolicyConsent");
     const btn = document.getElementById("btnSubmitRetest");
 
     if (retestByOrderMap.has(orderId)) {
-        showToast("You have already submitted a re-test request for this order.", "error");
+        showToast("You have already submitted a re-check request for this order.", "error");
         document.getElementById("retestModal").style.display = "none";
         return;
     }
-    if (!testName || !reason) {
-        showToast("Please enter both doubtful test name and reason.", "error");
-        return;
+
+    const bk = rtDashActiveBooking || globalBookingsData.find(b => normalizeOrderId(b.order_id) === orderId);
+    if (!bk) return showToast("Booking details not found.", "error");
+
+    const baseMs = bhvGetRetestSampleBaseMs(bk, getTimestampMillis);
+    if (baseMs > 0 && ((Date.now() - baseMs) / 3600000) > BHV_RETEST_WINDOW_HOURS) {
+        return showToast("48-hour same-sample re-check window from sample collection has expired.", "error");
     }
-    if (!rxFileInput || !rxFileInput.files || rxFileInput.files.length === 0) {
-        showToast("MBBS/MD Doctor's written prescription is mandatory.", "error");
-        return;
+
+    const evalRes = bhvEvaluateRetestSelection(Array.from(rtDashSelectedMap.values()));
+    if (evalRes.count === 0) {
+        return showToast("Please select at least 1 eligible test from your booking.", "error");
+    }
+    if (evalRes.overMaxCount) {
+        return showToast(`Maximum ${BHV_RETEST_MAX_TESTS} tests can be selected per booking.`, "error");
+    }
+    if (evalRes.hasExcluded) {
+        return showToast("Rapidly fluctuating / non-storable tests cannot be selected for re-run.", "error");
+    }
+    if (evalRes.overMaxTotal) {
+        return showToast(`Combined selected test total cannot exceed ₹${BHV_RETEST_MAX_TOTAL}.`, "error");
+    }
+
+    const hasRxFile = !!(rxFileInput && rxFileInput.files && rxFileInput.files.length > 0);
+    if (evalRes.isRxMandatory && !hasRxFile) {
+        return showToast("Selected test total is ₹500–₹1,500. Uploading a doctor's prescription is mandatory.", "error");
+    }
+
+    if (!reasonCat) {
+        return showToast("Please select a reason for re-check.", "error");
+    }
+    if (reasonCat === "Other" && !reasonNote) {
+        return showToast("Please explain your reason in the details box.", "error");
     }
     if (consentCb && !consentCb.checked) {
-        showToast("Please tick the Triple Protection policy consent checkbox.", "error");
-        return;
+        return showToast("Please accept the 48-hour same-sample re-check policy checkbox.", "error");
     }
     if (!db || !currentAuthUser) return;
 
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading & Submitting...';
+    const fullReason = reasonNote ? `${reasonCat} — ${reasonNote}` : reasonCat;
+    const cleanParams = evalRes.selected.map(p => ({
+        name: p.name,
+        package_name: p.packageName || "",
+        is_from_package: !!p.isFromPackage,
+        estimated_price: Number(p.estimatedPrice || 0),
+        category: p.category.code,
+        category_label: p.category.label
+    }));
+    const testNameSummary = cleanParams.map(p => p.name).join(", ");
+
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting...';
     btn.disabled = true;
 
     try {
-        const file = rxFileInput.files[0];
         let doctorRxUrl = "";
         let doctorRxBase64 = "";
 
-        if (!storage && typeof firebase.storage === "function") storage = firebase.storage();
-        if (storage) {
-            try {
-                const safeName = `retest_rx_${orderId}_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-                const snap = await storage.ref().child(`prescriptions/${safeName}`).put(file);
-                doctorRxUrl = await snap.ref.getDownloadURL();
-            } catch (stErr) {
-                console.warn("Storage upload fallback:", stErr);
+        if (hasRxFile) {
+            const file = rxFileInput.files[0];
+            if (!storage && typeof firebase.storage === "function") storage = firebase.storage();
+            if (storage) {
+                try {
+                    const safeName = `retest_rx_${orderId}_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+                    const snap = await storage.ref().child(`prescriptions/${safeName}`).put(file);
+                    doctorRxUrl = await snap.ref.getDownloadURL();
+                } catch (stErr) {
+                    console.warn("Storage upload fallback:", stErr);
+                }
+            }
+            if (!doctorRxUrl) {
+                if (file.type && file.type.startsWith("image/")) {
+                    doctorRxBase64 = await compressRxImageToBase64(file);
+                } else if (evalRes.isRxMandatory) {
+                    throw new Error("Could not upload PDF. Please upload a clear photo of the doctor's prescription.");
+                }
             }
         }
 
-        if (!doctorRxUrl) {
-            if (file.type && file.type.startsWith("image/")) {
-                doctorRxBase64 = await compressRxImageToBase64(file);
-            } else {
-                throw new Error("Could not upload PDF. Please upload a clear photo of the doctor's prescription.");
-            }
-        }
-
-        const matchedBooking = globalBookingsData.find(b => normalizeOrderId(b.order_id) === orderId);
-        const pName = (currentPatientDoc && (currentPatientDoc.name || currentPatientDoc.patient_name)) || (matchedBooking && matchedBooking.patient_name) || "Patient";
+        const pName = (currentPatientDoc && (currentPatientDoc.name || currentPatientDoc.patient_name)) || bk.patient_name || "Patient";
         const pMobile = (currentPatientDoc && (currentPatientDoc.mobile || currentPatientDoc.mobile_number)) || currentAuthUser.phoneNumber || "";
-        const pEmail = (currentPatientDoc && currentPatientDoc.email) || (matchedBooking && matchedBooking.email) || "";
+        const pEmail = (currentPatientDoc && currentPatientDoc.email) || bk.email || "";
 
         const newReqPayload = {
             order_id: orderId,
@@ -3946,8 +4437,14 @@ async function submitRetestRequest() {
             patient_name: pName,
             mobile: pMobile,
             email: pEmail,
-            test_name: testName,
-            reason: reason,
+            test_name: testNameSummary,
+            selected_parameters: cleanParams,
+            selected_total_value: evalRes.totalValue,
+            rx_mandatory_applied: evalRes.isRxMandatory,
+            same_sample_only: true,
+            super_admin_approval_required: true,
+            reason_category: reasonCat,
+            reason: fullReason,
             doctor_rx_url: doctorRxUrl,
             doctor_rx_base64: doctorRxBase64,
             policy_accepted: true,
@@ -3957,26 +4454,25 @@ async function submitRetestRequest() {
             created_at: firebase.firestore.FieldValue.serverTimestamp()
         };
 
-        const docRef = await db.collection("retest_requests").add(newReqPayload);
+        await db.collection("retest_requests").doc(orderId).set(newReqPayload);
 
-        db.collection("bookings").doc(orderId).set({ retest_status: "Pending" }, { merge: true }).catch(() => {});
-
-        retestByOrderMap.set(orderId, { docId: docRef.id, ...newReqPayload, ts: Date.now() });
+        retestByOrderMap.set(orderId, { docId: orderId, ...newReqPayload, ts: Date.now() });
         renderBookingCards(globalBookingsData);
         renderFilteredReports(globalCompletedReports);
 
         await sendAutoEmail({
             type: "report",
             to: ["contact@bhavyadiagnostics.com", "report@bhavyadiagnostics.com"],
-            subject: `🛡️ Triple Protection Re-test Request: #${orderId} - ${pName}`,
+            subject: `🛡️ Same-Sample Re-check Request (Super Admin Review): #${orderId} - ${pName}`,
             html: `<div style="font-family:Arial,sans-serif;padding:16px;border:1px solid #e2e8f0;border-radius:10px;">
-                    <h3 style="color:#0056b3;margin-top:0;">Triple Protection Re-test Request</h3>
+                    <h3 style="color:#0056b3;margin-top:0;">Same-Sample Re-check Request (Super Admin Approval Required)</h3>
                     <ul>
                       <li><b>Order ID:</b> #${escapeHtml(orderId)}</li>
                       <li><b>Patient:</b> ${escapeHtml(pName)} (${escapeHtml(pMobile)})</li>
-                      <li><b>Doubtful Test:</b> ${escapeHtml(testName)}</li>
-                      <li><b>Reason:</b> ${escapeHtml(reason)}</li>
-                      ${doctorRxUrl ? `<li><b>MBBS Doctor Rx:</b> <a href="${escapeHtml(doctorRxUrl)}">View Prescription</a></li>` : "<li><b>MBBS Doctor Rx:</b> Attached in Admin Panel</li>"}
+                      <li><b>Selected Tests (${cleanParams.length}/2):</b> ${escapeHtml(testNameSummary)}</li>
+                      <li><b>Combined Value:</b> ₹${evalRes.totalValue} (${evalRes.isRxMandatory ? "₹500–₹1,500 Rx Mandatory" : "Direct Request < ₹500"})</li>
+                      <li><b>Reason:</b> ${escapeHtml(fullReason)}</li>
+                      ${doctorRxUrl ? `<li><b>Doctor Rx:</b> <a href="${escapeHtml(doctorRxUrl)}">View Prescription</a></li>` : (doctorRxBase64 ? "<li><b>Doctor Rx:</b> Attached in Admin Panel</li>" : "<li><b>Doctor Rx:</b> Not required (&lt; ₹500)</li>")}
                     </ul>
                    </div>`
         });
@@ -3985,20 +4481,20 @@ async function submitRetestRequest() {
             await sendAutoEmail({
                 type: "report",
                 to: pEmail,
-                subject: `Re-test Request Received (#${orderId}) - Bhavya Diagnostics`,
+                subject: `Same-Sample Re-check Request Received (#${orderId}) - Bhavya Diagnostics`,
                 html: `<p>Dear <b>${escapeHtml(pName)}</b>,</p>
-                       <p>We have received your Triple Protection Re-test Request for <b>${escapeHtml(testName)}</b> (Order #${escapeHtml(orderId)}). Status is currently <b>Pending Review</b>.</p>
-                       <p>Our quality team will review your doctor's prescription and update you via Email &amp; Patient Dashboard.</p>
+                       <p>We have received your Same-Sample Re-check Request for <b>${escapeHtml(testNameSummary)}</b> (Order #${escapeHtml(orderId)}). Status is currently <b>Pending Super Admin Approval</b>.</p>
+                       <p>Once approved by our Super Admin, the re-run will be performed on your preserved sample (within 48 hours of collection) and updated on your Patient Dashboard.</p>
                        <p style="font-size:12px;color:#64748b;">Bhavya Diagnostics Bahadurgarh • Helpline: 89501 12467</p>`
             });
         }
 
         document.getElementById("retestModal").style.display = "none";
-        showToast("Re-test request submitted! Status is now Pending Review.", "success");
+        showToast("Re-check request submitted! Pending Super Admin approval.", "success");
     } catch (e) {
         showToast("Submission failed: " + e.message, "error");
     } finally {
-        btn.innerHTML = '<i class="fas fa-sync-alt"></i> Submit Re-test Request';
+        btn.innerHTML = '<i class="fas fa-sync-alt"></i> Submit Re-check Request';
         btn.disabled = false;
     }
 }
@@ -5990,24 +6486,55 @@ window.loadPartnerMilestoneRewards = async function (showSpin = false) {
     if (!user) return;
 
     if (showSpin) {
-        grid.innerHTML = `<div style="font-size:12.5px;color:#475569;padding:8px;"><i class="fas fa-spinner fa-spin"></i> Checking milestone rewards...</div>`;
+        grid.innerHTML = `<div style="font-size:12.5px;color:#475569;padding:8px;"><i class="fas fa-spinner fa-spin"></i> Checking partner status...</div>`;
     }
     try {
         const res = await bhavyaCallWalletOps({ action: "get_partner_rewards_status" });
         bhvPartnerRewardsState = res;
-        if (!res.enabled || !Array.isArray(res.rewards) || res.rewards.length === 0) {
+        if (!res.enabled) {
             box.style.display = "none";
             return;
         }
         box.style.display = "block";
         const p = res.partner || {};
+        const kycSt = String(p.kyc_status || "").toLowerCase().trim();
+        const isPartnerAppliedOrApproved = p.kyc_approved === true || kycSt === "pending";
+        const titleSpan = box.querySelector(".section-title span");
+
+        if (!isPartnerAppliedOrApproved) {
+            if (titleSpan) titleSpan.innerHTML = `<i class="fas fa-handshake" style="color:#d97706;"></i> Withdrawal &amp; Commission Partner Program`;
+            strip.className = "";
+            strip.innerHTML = "";
+            grid.innerHTML = `
+                <div class="pmr-promo-card">
+                    <h4><i class="fas fa-crown"></i> Become a Bhavya Diagnostics Withdrawal &amp; Commission Partner</h4>
+                    <p>Turn your network into a steady monthly income while helping friends, family, and customers save on trusted NABL-accredited lab tests.</p>
+                    <ul class="pmr-promo-list">
+                        <li><strong>Earn Direct Cash Commission:</strong> Receive withdrawable commission directly in your wallet on eligible bookings and VIP memberships made through your referral link or QR standee.</li>
+                        <li><strong>Direct UPI Payouts:</strong> Transfer your earned commission straight to your verified UPI ID anytime once you meet the minimum withdrawal limit.</li>
+                        <li><strong>Unlock Exclusive Partner Milestone Gifts:</strong> Get access to complimentary health packages and free 6-month VIP plans as your referrals grow <em>(unlocked after KYC &amp; Banner verification)</em>.</li>
+                        <li><strong>100% Transparent Tracking:</strong> Monitor joined members, referral earnings, and payout history live from your dashboard.</li>
+                    </ul>
+                    <a href="../withdraw.html" class="pmr-promo-cta">
+                        <i class="fas fa-user-check"></i> Apply for Partner KYC &rarr;
+                    </a>
+                </div>`;
+            return;
+        }
+
+        if (titleSpan) titleSpan.innerHTML = `<i class="fas fa-gift" style="color:#d97706;"></i> Partner Milestone Free Rewards`;
+        if (!Array.isArray(res.rewards) || res.rewards.length === 0) {
+            box.style.display = "none";
+            return;
+        }
+
         const modeLabel = p.gift_collection_mode === "home_approved"
             ? "🏠 Free Home Collection Approved"
             : "🏥 Center Visit Only (Main Jhajjar Road, Bahadurgarh)";
 
         if (!p.kyc_approved) {
-            strip.className = "pmr-banner-strip pmr-strip-kyc";
-            strip.innerHTML = `<strong><i class="fas fa-lock"></i> Partner Rewards Locked:</strong> Get your Withdrawal KYC approved and display our Banner/QR standee at your shop to unlock FREE health packages. <a href="../withdraw.html" style="color:#0759b8;font-weight:800;margin-left:4px;">Setup KYC →</a>`;
+            strip.className = "pmr-banner-strip pmr-strip-wait";
+            strip.innerHTML = `<strong><i class="fas fa-hourglass-half"></i> Withdrawal KYC Under Review:</strong> Your partner application is currently pending Super Admin approval. Once your KYC and shop Banner/QR standee are verified, your FREE milestone health packages below will unlock.`;
         } else if (!p.banner_verified) {
             strip.className = "pmr-banner-strip pmr-strip-wait";
             strip.innerHTML = `<strong><i class="fas fa-hourglass-half"></i> KYC Approved! Banner Verification Pending:</strong> Please send a photo of your installed Banner / QR Standee on WhatsApp (+91 89501 12467). Once verified by Admin, your Starter Gift will unlock and your Home/Center collection mode will be confirmed. <span style="display:inline-block;margin-left:4px;"><strong>Paid Referrals:</strong> ${Number(p.qualified_paid_referrals || 0)}</span>`;
