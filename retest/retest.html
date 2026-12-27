@@ -349,6 +349,16 @@ button:disabled{cursor:not-allowed}
         }
     }
 </style>
+<style id="bhvHdrLangCriticalCss">
+.bhv-hdr-lang-pill{display:inline-flex;align-items:center;background:#0f172a;border:1.5px solid #cbd5e1;border-radius:999px;padding:2px;gap:2px;flex-shrink:0;line-height:1;}
+.bhv-hdr-lang-pill button{border:none;background:transparent;color:#cbd5e1;font-family:'Inter',system-ui,sans-serif;font-size:11px;font-weight:800;padding:4px 8px;border-radius:999px;cursor:pointer;line-height:1.1;min-height:24px;white-space:nowrap;}
+.bhv-hdr-lang-pill button.active{background:#2563eb;color:#ffffff;}
+.bhv-hdr-right{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;}
+@media (max-width:480px){
+  .bhv-hdr-lang-pill button{font-size:10px;padding:4px 6px;min-height:22px;}
+  .bhv-hdr-right{gap:5px;}
+}
+</style>
 </head>
 <body>
 
@@ -357,9 +367,7 @@ button:disabled{cursor:not-allowed}
             <img src="../image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" onerror="this.src='../image/logo.jpeg'" alt="Bhavya Diagnostics Logo">
             <h2>Bhavya <span>Diagnostics</span></h2>
         </a>
-        <a href="../patient_dashboard/patient_dashboard.html" class="btn-back">
-            <i class="fas fa-arrow-left"></i> Dashboard
-        </a>
+        <div class="bhv-hdr-right notranslate"><div class="bhv-hdr-lang-pill notranslate" data-bhv-lang-pill="1" role="group" aria-label="Language Switcher"><button type="button" data-bhv-lang="en">EN</button><button type="button" data-bhv-lang="hi">हिंदी</button></div><a href="../patient_dashboard/patient_dashboard.html" class="btn-back"><i class="fas fa-arrow-left"></i> Dashboard</a></div>
     </header>
 
     <main class="container">
@@ -606,8 +614,8 @@ button:disabled{cursor:not-allowed}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="../custom-alert.js"></script>
-    <script src="../bhavya-utils.js?v=c3p1"></script>
+    <script src="../bhavya-utils.js?v=c3q1"></script>
     <script src="retest.js?v=c3p1"></script>
-    <script src="../bhavya-lang.js?v=1"></script>
+    <script src="../bhavya-lang.js?v=2"></script>
 </body>
 </html>
