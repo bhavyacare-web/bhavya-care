@@ -265,7 +265,12 @@
         "share feedback on google": "Google पर फ़ीडबैक दें",
         "find us on google maps": "Google Maps पर हमारा सेंटर खोजें",
         "centre visit selected ✓": "सेंटर विज़िट चुना गया ✓",
-        "view map": "नक्शा देखें"
+        "view map": "नक्शा देखें",
+        "view full re-check terms & conditions →": "पूरे री-चेक नियम व शर्तें देखें →",
+        "full t&c": "पूरे नियम व शर्तें",
+        "not eligible for re-test": "री-टेस्ट के लिए योग्य नहीं",
+        "doctor's prescription mandatory": "डॉक्टर की पर्ची अनिवार्य",
+        "quality team approval": "क्वालिटी टीम अप्रूवल"
     });
 
     // Safe regex templates for dynamic text (preserving numbers, ₹ prices, test names & Order IDs)
