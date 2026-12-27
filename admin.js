@@ -3693,7 +3693,7 @@ async function submitWalkinBooking() {
         });
         const { labSlots, labIdSummary } = buildWalkinBookingLabPayload(itemsToSave, collDate, collTime);
 
-        const initialStatus = isNormalOnlineBooking ? "Confirmed" : "Sample Collected";
+        const initialStatus = "Confirmed"; // Walk-in, Camp & Online Desk entries start as Confirmed
 
         await db.collection("bookings").doc(orderId).set({
             order_id: orderId,
@@ -3765,7 +3765,9 @@ async function submitWalkinBooking() {
                 ...(Number(bill.walletUsed || 0) > 0 ? {} : { wa_payment_amount: bill.finalTotal })
             } : {}),
             status: initialStatus,
-            sample_collected_by: isNormalOnlineBooking ? "" : getSafeCollectorDisplayName(currentStaff.role === "phlebo_staff" ? currentStaff.name : ""),
+            sample_collected_by: "",
+            confirmed_by: currentStaff.email || "",
+            confirmed_at: firebase.firestore.FieldValue.serverTimestamp(),
             hard_copy_requested: !!document.getElementById("wkHardCopyCb")?.checked,
             hard_copy_mode: document.getElementById("wkHardCopyCb")?.checked ? (document.getElementById("wkHardCopyMode")?.value || "home") : "",
             hard_copy_status: document.getElementById("wkHardCopyCb")?.checked ? "Requested" : "",
@@ -10078,6 +10080,84 @@ window.onEditPatientDirectAgeChanged = function () {
     }
 };
 
+// --- Booking Status Edit Helpers (Confirmed <-> Sample Collected) ---
+const EP_STATUS_EDIT_ROLES = ["super_admin", "booking_staff"];
+
+function epNormalizeBookingStatus(rawStatus) {
+    const s = String(rawStatus || "Pending").trim().toLowerCase();
+    if (s.includes("cancel")) return "Cancelled";
+    if (s.includes("complete")) return "Completed";
+    if (s.includes("sample")) return "Sample Collected";
+    if (s.includes("confirm")) return "Confirmed";
+    return "Pending";
+}
+
+function epCanEditBookingStatus(order, role) {
+    if (!order || order.payment_lock) return false;
+    const norm = epNormalizeBookingStatus(order.status);
+    if (norm === "Completed" || norm === "Cancelled") return false;
+    return EP_STATUS_EDIT_ROLES.includes(String(role || "").trim());
+}
+
+function epBuildStatusPayload(order, nextStatusRaw, rawCollector, staffInfo, serverTsVal, deleteSentinel, sanitizeCollectorFn) {
+    const curNorm = epNormalizeBookingStatus(order && order.status);
+    if (curNorm === "Completed" || curNorm === "Cancelled") {
+        return { changed: false, updates: {} };
+    }
+    const allowedNext = curNorm === "Pending"
+        ? ["Pending", "Confirmed", "Sample Collected"]
+        : ["Confirmed", "Sample Collected"];
+    const nextNorm = epNormalizeBookingStatus(nextStatusRaw);
+    if (!nextStatusRaw || !allowedNext.includes(nextNorm)) {
+        return { changed: false, updates: {} };
+    }
+
+    const cleanColRaw = String(rawCollector || "").trim();
+    const safeCollector = cleanColRaw
+        ? (typeof sanitizeCollectorFn === "function" ? sanitizeCollectorFn(cleanColRaw) : cleanColRaw)
+        : "";
+    const curCollector = String((order && order.sample_collected_by) || "").trim();
+    const staffEmail = String((staffInfo && staffInfo.email) || "").trim();
+    const staffName = String((staffInfo && staffInfo.name) || staffEmail).trim();
+
+    const updates = {};
+    if (nextNorm === "Confirmed" && curNorm !== "Confirmed") {
+        updates.status = "Confirmed";
+        updates.sample_collected_by = "";
+        updates.sample_collected_at = deleteSentinel;
+        updates.sample_marked_by = "";
+        updates.sample_marked_by_name = "";
+        updates.sample_note = "";
+        if (!order || !order.confirmed_at) {
+            updates.confirmed_at = serverTsVal;
+            updates.confirmed_by = staffEmail;
+        }
+        return { changed: true, updates };
+    }
+    if (nextNorm === "Sample Collected") {
+        if (curNorm !== "Sample Collected") {
+            updates.status = "Sample Collected";
+            updates.sample_collected_by = safeCollector;
+            updates.sample_marked_by = staffEmail;
+            updates.sample_marked_by_name = staffName;
+            updates.sample_collected_at = serverTsVal;
+            return { changed: true, updates };
+        }
+        if (safeCollector !== curCollector) {
+            updates.sample_collected_by = safeCollector;
+            return { changed: true, updates };
+        }
+    }
+    return { changed: false, updates: {} };
+}
+
+window.onEditPatientStatusChanged = function () {
+    const sel = document.getElementById("epStatusSelect");
+    const colWrap = document.getElementById("epCollectorWrap");
+    if (!sel || !colWrap) return;
+    colWrap.style.display = sel.value === "Sample Collected" ? "block" : "none";
+};
+
 window.openEditBookingPatientModal = function (docId) {
     const b = allBookings.find(x => x.docId === docId);
     if (!b) return;
@@ -10113,6 +10193,34 @@ window.openEditBookingPatientModal = function (docId) {
         document.getElementById("epAgeDays").value = parts.days;
         const calc = epFormatDirectAge(parts.years, parts.months, parts.days);
         epUpdateAgePreviewUI(calc ? calc.ageDisplay : (b.patient_age_display || ""));
+    }
+
+    // Populate Booking & Sample Status selector inside Edit Patient modal
+    const stSec = document.getElementById("epBookingStatusSection");
+    const stLock = document.getElementById("epStatusLockedNote");
+    const stSel = document.getElementById("epStatusSelect");
+    const colInp = document.getElementById("epCollectorInput");
+    const curNorm = epNormalizeBookingStatus(b.status);
+    if (stSec && stSel) {
+        if (epCanEditBookingStatus(b, currentStaff && currentStaff.role)) {
+            const opts = curNorm === "Pending"
+                ? ["Pending", "Confirmed", "Sample Collected"]
+                : ["Confirmed", "Sample Collected"];
+            stSel.innerHTML = opts.map(v => `<option value="${v}"${v === curNorm ? " selected" : ""}>${v}</option>`).join("");
+            stSel.value = curNorm;
+            if (colInp) colInp.value = String(b.sample_collected_by || "").trim();
+            stSec.style.display = "block";
+            if (stLock) stLock.style.display = "none";
+            if (typeof window.onEditPatientStatusChanged === "function") window.onEditPatientStatusChanged();
+        } else {
+            stSel.innerHTML = "";
+            if (colInp) colInp.value = "";
+            stSec.style.display = "none";
+            if (stLock) {
+                stLock.style.display = "block";
+                stLock.innerHTML = `<i class="fas fa-lock"></i> Status locked (${escapeHtml(curNorm)}).`;
+            }
+        }
     }
 
     if (typeof populateAdminFullBookingProfileFields === "function") populateAdminFullBookingProfileFields(b);
@@ -10183,6 +10291,21 @@ window.submitEditBookingPatient = async function () {
                 age_display: ageInfo.ageDisplay,
                 gender: gender
             }];
+        }
+
+        if (epCanEditBookingStatus(order, currentStaff && currentStaff.role)) {
+            const stSel = document.getElementById("epStatusSelect");
+            const colInp = document.getElementById("epCollectorInput");
+            const stRes = epBuildStatusPayload(
+                order,
+                stSel ? stSel.value : "",
+                colInp ? colInp.value : "",
+                currentStaff,
+                firebase.firestore.FieldValue.serverTimestamp(),
+                firebase.firestore.FieldValue.delete(),
+                typeof getSafeCollectorDisplayName === "function" ? getSafeCollectorDisplayName : null
+            );
+            if (stRes.changed) Object.assign(payload, stRes.updates);
         }
 
         if (typeof applyAdminFullBookingProfilePayload === "function") {

@@ -3454,7 +3454,7 @@ table.responsive-table td small{line-height:1.45}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="custom-alert.js"></script>
     <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
-    <script src="admin.js?v=c3n1"></script>
+    <script src="admin.js?v=c3o1"></script>
     <script src="admin-whatsapp.js?v=8"></script>
 
     <!-- WALK-IN DOB/DIRECT AGE (YRS/MOS/DAYS) & PUSH BANNER PREVIEW HELPERS -->
@@ -3747,6 +3747,24 @@ table.responsive-table td small{line-height:1.45}
         <h3 style="margin-top:0; color:#3730a3; font-size:17px;"><i class="fas fa-user-edit"></i> Edit Booking &amp; Patient Profile</h3>
         <div id="epOrderMeta" style="background:#eef2ff; border:1px solid #c7d2fe; border-radius:10px; padding:9px 12px; font-size:12px; color:#1e293b; line-height:1.5; margin-bottom:12px;"></div>
         <input type="hidden" id="epDocId" value="">
+
+        <div id="epBookingStatusSection" style="display:none; background:#fffbeb; border:1.5px solid #fcd34d; border-radius:11px; padding:10px 12px; margin-bottom:10px;">
+            <div style="font-size:12px; font-weight:900; color:#92400e; margin-bottom:6px;">
+                <i class="fas fa-clipboard-check"></i> Booking &amp; Sample Status
+            </div>
+            <label class="form-label" style="margin-top:0;" for="epStatusSelect">Status</label>
+            <select id="epStatusSelect" class="full-input" style="background:#ffffff;" onchange="onEditPatientStatusChanged()"></select>
+            <div id="epCollectorWrap" style="display:none; margin-top:8px;">
+                <label class="form-label" style="margin-top:0;" for="epCollectorInput">Sample Collector Name (Optional)</label>
+                <input type="text" id="epCollectorInput" class="full-input" style="background:#ffffff;" placeholder="Enter collector name">
+            </div>
+            <div id="epStatusHint" style="font-size:11px; color:#78350f; margin-top:5px; line-height:1.4;">
+                Switching <b>Sample Collected</b> back to <b>Confirmed</b> clears the sample collection timestamp &amp; collector name.
+            </div>
+        </div>
+        <div id="epStatusLockedNote" style="display:none; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:10px; padding:7px 10px; margin-bottom:10px; font-size:11.5px; color:#475569; font-weight:700;">
+            <i class="fas fa-lock"></i> Booking status is locked for this order / role.
+        </div>
 
         <label class="form-label">Patient Full Name *</label>
         <input type="text" id="epNameInput" class="full-input" placeholder="Full Name">
