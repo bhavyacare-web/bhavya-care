@@ -59,7 +59,7 @@ try {
 }
 
 const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwIxSjlD6oVAGi4InT6Lb8RPg6NWrl7vpptoYrEG5HKPzPaadUp_0pVnN_1OZfJ7X_r/exec";
-const GOOGLE_REVIEW_URL = "https://www.google.com/maps/search/?api=1&query=Bhavya+Diagnostics+Main+Jhajjar+Road+Bahadurgarh";
+const GOOGLE_REVIEW_URL = "https://g.page/r/CVJ-y9iylxpfEBM/review";
 
 let isUserVip = false;
 let currentPlanStatus = "basic";
@@ -4689,7 +4689,7 @@ function renderFilteredReports(bookings) {
                 linksHtml += `<div style="font-size:11px; color:#b45309; margin-top:10px; font-weight:700; text-transform:uppercase;">Collect Physically (In-Hand):</div><ul style="margin:4px 0; padding-left:20px; font-size:12px; color:#b45309; font-weight:600;">${handReportsArr.map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ul>`;
             }
             linksHtml += `<button type="button" class="btn-bill-print" style="width:100%; margin-top:8px;" onclick="openBillPreview('${escapeHtml(bk.order_id)}')"><i class="fas fa-file-invoice"></i> View / Print Bill Receipt</button>`;
-            linksHtml += buildHardCopyStatusOrBtnHtml(bk) + buildRetestStatusOrBtnHtml(bk);
+            linksHtml += buildHardCopyStatusOrBtnHtml(bk) + buildRetestStatusOrBtnHtml(bk) + `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;"><a href="https://g.page/r/CVJ-y9iylxpfEBM/review" target="_blank" rel="noopener noreferrer" style="color:#0759b8;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;gap:5px;"><i class="fab fa-google" style="color:#ea4335;"></i> Share Feedback on Google</a><a href="tel:8950112467" style="color:#475569;font-weight:700;text-decoration:none;">Help: 89501 12467</a></div>`;
 
             reportsHtml += `
             <div style="background:#fff; border:1px solid var(--border); border-left: 4px solid var(--success); border-radius:12px; padding:16px; margin-bottom:14px;">
@@ -4841,7 +4841,7 @@ function updateRecentActivity() {
 }
 
 // =======================================================
-// 14. RATING & FEEDBACK + 4★/5★ GOOGLE MAPS REVIEW REDIRECT
+// 14. RATING & FEEDBACK + GOOGLE MAPS REVIEW PROMPT
 // =======================================================
 let currentFeedbackOrderId = null;
 
@@ -4894,12 +4894,20 @@ async function submitFeedback() {
         document.getElementById("feedbackModal").style.display = "none";
         showToast("Thank you! Your feedback is saved.", "success");
 
-        if (rating >= 4) {
-            const gModal = document.getElementById("googleReviewModal");
-            const gLink = document.getElementById("googleReviewLinkBtn");
-            if (gLink) gLink.href = GOOGLE_REVIEW_URL;
-            if (gModal) gModal.style.display = "block";
+        const gModal = document.getElementById("googleReviewModal");
+        const gLink = document.getElementById("googleReviewLinkBtn");
+        const gHelp = document.getElementById("googleReviewHelpNote");
+        if (gLink) gLink.href = GOOGLE_REVIEW_URL;
+        if (gHelp) {
+            if (rating <= 3) {
+                gHelp.style.cssText = "margin-top:10px;padding:8px 10px;border-radius:9px;background:#fffbeb;border:1px solid #fde68a;font-size:12px;color:#92400e;font-weight:700;";
+                gHelp.innerHTML = 'Need quick assistance? Call our helpline: <a href="tel:8950112467" style="color:#0759b8;text-decoration:none;font-weight:800;">89501 12467</a>';
+            } else {
+                gHelp.style.cssText = "margin-top:10px;font-size:11.5px;color:#64748b;font-weight:600;";
+                gHelp.innerHTML = 'Need help? Helpline: <a href="tel:8950112467" style="color:#0759b8;text-decoration:none;font-weight:700;">89501 12467</a>';
+            }
         }
+        if (gModal) gModal.style.display = "block";
     } catch (e) {
         showToast("Error submitting feedback: " + e.message, "error");
     } finally {
