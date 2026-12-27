@@ -1749,6 +1749,16 @@ function buildBookingRowHtml(b, isCampView = false) {
     if (typeof canCurrentStaffEditBookingPatient === "function" && canCurrentStaffEditBookingPatient(b)) {
         actionBtns.push(`<button class="btn-act btn-edit-pat" onclick="openEditBookingPatientModal('${escapeHtml(b.docId)}')"><i class="fas fa-user-edit"></i> Edit Patient</button>`);
     }
+    if (b.booking_source === "camp" && currentStaff.role === "super_admin") {
+        if (b.camp_comm_credited === true) {
+            actionBtns.push(`<span class="badge b-completed" style="padding:5px 8px;"><i class="fas fa-check-circle"></i> Camp 5% Paid (₹${Number(b.camp_comm_amount || 0)})</span>`);
+        } else if (isCompleted && paySt.startsWith("PAID") && Number(b.final_total || 0) > 0 && b.camp_partner_uid) {
+            const cAmt = Math.round(Number(b.final_total || 0) * 0.05);
+            if (cAmt > 0) {
+                actionBtns.push(`<button class="btn-act btn-green" onclick="approveCampOrderCommission('${escapeHtml(b.docId)}','${escapeHtml(b.camp_partner_uid)}','${escapeHtml(String(b.camp_partner_name || 'Partner').replace(/'/g, ''))}',${cAmt})"><i class="fas fa-percentage"></i> Approve 5% (₹${cAmt})</button>`);
+            }
+        }
+    }
     if (canUploadReport && (isSampleCollected || isCompleted)) {
         actionBtns.push(`<button class="btn-act btn-green" onclick="openReportUploadModal('${escapeHtml(b.docId)}')"><i class="fas fa-upload"></i> ${reportUrls.length > 0 ? "Manage Reports" : "3. Upload Report"}</button>`);
     }
@@ -3717,6 +3727,12 @@ async function submitWalkinBooking() {
             booked_by_staff_role: currentStaff.role || "",
             pricing_tier: pricingTier,
             camp_area: campArea,
+            ...(isCamp && document.getElementById("wkCampPartnerSelect")?.value ? {
+                camp_partner_uid: String(document.getElementById("wkCampPartnerSelect").value).trim(),
+                camp_partner_name: String(document.getElementById("wkCampPartnerSelect").selectedOptions?.[0]?.dataset?.name || "").trim(),
+                camp_comm_rate: 5,
+                camp_comm_credited: false
+            } : {}),
             patient_name: name,
             patient_dob: dobVal,
             patient_age: ageNum,
@@ -5851,7 +5867,7 @@ function renderWithdrawalsTable() {
                 <td data-label="Name & Profession"><strong>${escapeHtml(req.full_name || req.fullName || "-")}</strong><br><small>${escapeHtml(req.profession || "")}</small></td>
                 <td data-label="UPI & Documents">UPI: <strong>${escapeHtml(req.upi_id || req.upiId || "-")}</strong><br><small>${req.user_image ? `<a href="${escapeHtml(req.user_image)}" target="_blank">Photo</a> | ` : ""}${req.prof_doc ? `<a href="${escapeHtml(req.prof_doc)}" target="_blank">Doc</a> | ` : ""}${req.qr_code ? `<a href="${escapeHtml(req.qr_code)}" target="_blank">QR</a>` : ""}</small></td>
                 <td data-label="Status">
-                    <span class="badge ${isApproved ? "b-completed" : "b-pending"}">${escapeHtml(st)}</span>
+                    <span class="badge ${isApproved ? "b-completed" : "b-pending"}">${escapeHtml(st)}</span>${isApproved ? (req.camp_comm_enabled === true ? ' <span class="badge b-completed" style="background:#dcfce7;color:#166534;">Camp 5% ON</span>' : ' <span class="badge" style="background:#f1f5f9;color:#64748b;">Camp 5% OFF</span>') : ""}
                     ${isApproved ? (
                         req.banner_verified === true
                             ? `<br><span class="pr-banner-pill pr-b-ok">Banner Verified</span> <span class="pr-banner-pill ${req.gift_collection_mode === "home_approved" ? "pr-m-home" : "pr-m-center"}">${req.gift_collection_mode === "home_approved" ? "Home OK" : "Center Only"}</span>`
@@ -5863,6 +5879,7 @@ function renderWithdrawalsTable() {
                     <div class="actions-wrap">
                         ${!isApproved ? `<button class="btn-act btn-blue" onclick="approveKycProfile('${escapeHtml(req.docId)}', '${escapeHtml(req.uid || "")}')">Approve KYC</button>` : ""}
                         ${String(req.pending_edit?.status || "").toLowerCase() === "pending" ? `<button class="btn-act btn-green" onclick="reviewProfileEditRequest('${escapeHtml(req.uid || req.docId)}', 'approve')">Approve Edit</button><button class="btn-act btn-red" onclick="reviewProfileEditRequest('${escapeHtml(req.uid || req.docId)}', 'reject')">Reject Edit</button>` : ""}
+                        ${isApproved && currentStaff.role === "super_admin" ? `<button class="btn-act ${req.camp_comm_enabled === true ? 'btn-red' : 'btn-blue'}" onclick="togglePartnerCampComm('${escapeHtml(req.uid || req.docId)}', ${req.camp_comm_enabled === true ? 'false' : 'true'}, '${escapeHtml(String(req.full_name || req.fullName || 'Partner').replace(/'/g, ''))}')"><i class="fas fa-campground"></i> ${req.camp_comm_enabled === true ? 'Camp 5%: OFF' : 'Camp 5%: ON'}</button>` : ""}
                         ${isApproved ? `<button class="btn-act btn-green" onclick="openBannerVerifyModal('${escapeHtml(req.uid || req.docId)}', '${escapeHtml(req.full_name || req.fullName || "Partner")}', '${escapeHtml(req.user_id || req.userId || "")}', '${escapeHtml(req.banner_status || (req.banner_verified ? "verified" : "pending"))}', '${escapeHtml(req.gift_collection_mode || "center_only")}', '${escapeHtml(String(req.banner_admin_note || "").replace(/'/g, ""))}')">${req.banner_verified ? "Edit Banner" : "Verify Banner"}</button><button class="btn-act btn-blue" onclick="adminDirectEditUpi('${escapeHtml(req.uid || req.docId)}', '${escapeHtml(req.upi_id || "")}')">Edit UPI</button><button class="btn-act btn-red" onclick="adminAllowReKyc('${escapeHtml(req.uid || req.docId)}')">Allow Re-KYC</button>` : ""}
                     </div>
                 </td>
@@ -12758,5 +12775,100 @@ window.syncWalkinSampleStatusUI = function () {
                 if (typeof window.syncWalkinSampleStatusUI === "function") window.syncWalkinSampleStatusUI();
             }
         });
+    }
+})();
+
+
+// =======================================================
+// 5% CAMP COMMISSION (PARTNER ON/OFF TOGGLE + PER-PATIENT APPROVAL)
+// =======================================================
+window.togglePartnerCampComm = async function (uid, enable, partnerName) {
+    if (currentStaff.role !== "super_admin") {
+        return showMsg("Only Super Admin can change Camp Commission settings.", "Access Denied");
+    }
+    const cleanUid = String(uid || "").trim();
+    if (!cleanUid) return;
+    const actionTxt = enable ? "ON (5%)" : "OFF (0%)";
+    if (!confirm(`Turn Camp Commission ${actionTxt} for ${partnerName || "this partner"}?`)) return;
+    try {
+        const payload = {
+            camp_comm_enabled: !!enable,
+            camp_comm_rate: 5,
+            camp_comm_updated_by: currentStaff.email || "Super Admin",
+            camp_comm_updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        };
+        await Promise.all([
+            db.collection("withdrawal_kyc").doc(cleanUid).set(payload, { merge: true }),
+            db.collection("patients").doc(cleanUid).set(payload, { merge: true })
+        ]);
+        showAdminToast(`Camp 5% Commission turned ${enable ? "ON" : "OFF"} for ${partnerName || "Partner"}!`, "success");
+        if (typeof populateCampPartnerDropdown === "function") populateCampPartnerDropdown();
+    } catch (err) {
+        showMsg("Could not update Camp Commission toggle: " + err.message, "Error");
+    }
+};
+
+window.approveCampOrderCommission = async function (orderId, partnerUid, partnerName, estAmt) {
+    if (currentStaff.role !== "super_admin") {
+        return showMsg("Only Super Admin can approve camp commissions.", "Access Denied");
+    }
+    if (!confirm(`Approve 5% Camp Commission (₹${estAmt}) for Order #${orderId} to ${partnerName || "Partner"}'s Withdrawable Wallet?`)) return;
+    try {
+        const res = await bhavyaCallWalletOps({
+            action: "approve_camp_commission",
+            orderId,
+            partnerUid
+        });
+        if (res && res.alreadyCredited) {
+            showAdminToast(`Camp commission already credited earlier (₹${res.amount || estAmt}).`, "info");
+        } else if (res && res.credited) {
+            showAdminToast(`✅ ₹${res.amount} (5%) credited to ${partnerName || "Partner"}'s Withdrawable Wallet!`, "success");
+        } else {
+            showAdminToast(`Not credited: ${(res && res.reason) || "Check order eligibility."}`, "error");
+        }
+    } catch (err) {
+        showMsg("Camp Commission Approval Failed: " + err.message, "Error");
+    }
+};
+
+window.populateCampPartnerDropdown = function () {
+    const wrap = document.getElementById("wkCampPartnerWrap");
+    const sel = document.getElementById("wkCampPartnerSelect");
+    const src = String(document.getElementById("wkSource")?.value || "walkin").trim();
+    if (!wrap || !sel) return;
+    if (src !== "camp") {
+        wrap.style.display = "none";
+        sel.value = "";
+        return;
+    }
+    wrap.style.display = "block";
+    const prev = sel.value;
+    const list = (Array.isArray(allKycRequests) ? allKycRequests : []).filter(r => {
+        const st = String(r.status || "").toLowerCase();
+        return (st === "approved" || st === "verified") && r.camp_comm_enabled === true;
+    });
+    sel.innerHTML = '<option value="">-- No Camp Partner (0% Commission) --</option>' +
+        list.map(r => {
+            const uid = escapeHtml(r.uid || r.docId || "");
+            const nm = escapeHtml(r.full_name || r.fullName || "Partner");
+            const mob = escapeHtml(r.mobile || r.phone || "");
+            return `<option value="${uid}" data-name="${nm}">${nm}${mob ? " (" + mob + ")" : ""} — 5% ON</option>`;
+        }).join("");
+    if (prev && list.some(r => String(r.uid || r.docId) === prev)) sel.value = prev;
+};
+
+(function hookCampPartnerDropdown() {
+    document.addEventListener("change", (e) => {
+        if (e.target && e.target.id === "wkSource") populateCampPartnerDropdown();
+    });
+    if (typeof window.syncWalkinSampleStatusUI === "function" && !window.syncWalkinSampleStatusUI.__bhvCampPartnerWrap) {
+        const orig = window.syncWalkinSampleStatusUI;
+        const wrapped = function () {
+            const r = orig.apply(this, arguments);
+            populateCampPartnerDropdown();
+            return r;
+        };
+        wrapped.__bhvCampPartnerWrap = true;
+        window.syncWalkinSampleStatusUI = wrapped;
     }
 })();
