@@ -248,6 +248,78 @@ button:disabled{cursor:not-allowed}
         .policy-mini-card { padding: 16px; }
     }
 </style>
+<style id="bhvHdrLangCriticalCss">
+.bhv-hdr-lang-pill{display:inline-flex;align-items:center;background:#0f172a;border:1.5px solid #cbd5e1;border-radius:999px;padding:2px;gap:2px;flex-shrink:0;line-height:1;}
+.bhv-hdr-lang-pill button{border:none;background:transparent;color:#cbd5e1;font-family:'Inter',system-ui,sans-serif;font-size:11px;font-weight:800;padding:4px 8px;border-radius:999px;cursor:pointer;line-height:1.1;min-height:24px;white-space:nowrap;}
+.bhv-hdr-lang-pill button.active{background:#2563eb;color:#ffffff;}
+.bhv-hdr-right{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;}
+@media (max-width:480px){
+  .bhv-hdr-lang-pill button{font-size:10px;padding:4px 6px;min-height:22px;}
+  .bhv-hdr-right{gap:5px;}
+}
+</style><style id="bhvContactMapCss">
+.bhv-map-card{background:#fff;border-radius:18px;border:1px solid #d8e3f0;box-shadow:0 8px 24px rgba(15,23,42,0.05);overflow:hidden;margin-bottom:22px;}
+.bhv-map-head{padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid #e2e8f0;background:#f8fafc;}
+.bhv-map-head h3{margin:0;font-size:15.5px;color:#0f172a;display:flex;align-items:center;gap:8px;}
+.bhv-map-head small{display:block;font-size:12px;color:#475569;font-weight:600;margin-top:2px;}
+.bhv-map-frame-wrap{width:100%;height:300px;background:#e2e8f0;}
+.bhv-map-frame-wrap iframe{width:100%;height:100%;border:0;display:block;}
+.bhv-map-actions{padding:12px 16px;display:flex;gap:10px;flex-wrap:wrap;background:#fff;border-top:1px solid #e2e8f0;}
+.bhv-map-cta{flex:1;min-width:155px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:11px 14px;border-radius:10px;font-size:13px;font-weight:800;text-decoration:none;}
+.bhv-map-cta.dir{background:#0759b8;color:#fff;}
+.bhv-map-cta.rev{background:#fef3c7;color:#92400e;border:1.5px solid #fcd34d;}
+@media (max-width:480px){
+  .bhv-map-frame-wrap{height:245px;}
+  .bhv-map-head{padding:12px;}
+  .bhv-map-actions{padding:10px 12px;gap:8px;}
+  .bhv-map-cta{min-width:0;font-size:12.5px;padding:10px;}
+}
+</style>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "MedicalBusiness",
+  "name": "Bhavya Diagnostics",
+  "url": "https://bhavyadiagnostics.com/contact.html",
+  "image": "https://bhavyadiagnostics.com/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg",
+  "description": "Contact Bhavya Diagnostics collection centre, Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Haryana – 124507. Open daily 7:00 AM – 8:00 PM.",
+  "telephone": "+91-8950112467",
+  "email": "bhavyadiagnostics@gmail.com",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "Main Jhajjar Road, Opp. Narendra Farm",
+    "addressLocality": "Bahadurgarh",
+    "addressRegion": "Haryana",
+    "postalCode": "124507",
+    "addressCountry": "IN"
+  },
+  "geo": {
+    "@type": "GeoCoordinates",
+    "latitude": 28.685033081696925,
+    "longitude": 76.91905707422515
+  },
+  "hasMap": "https://maps.app.goo.gl/uUmfKRmQhtz6GHZs9",
+  "sameAs": [
+    "https://maps.app.goo.gl/uUmfKRmQhtz6GHZs9"
+  ],
+  "openingHoursSpecification": [
+    {
+      "@type": "OpeningHoursSpecification",
+      "dayOfWeek": [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday"
+      ],
+      "opens": "07:00",
+      "closes": "20:00"
+    }
+  ]
+}
+</script>
 </head>
 <body>
 
@@ -256,7 +328,7 @@ button:disabled{cursor:not-allowed}
         <img src="image/logo.jpeg" alt="Bhavya Diagnostics">
         <h3>Bhavya <span>Diagnostics</span></h3>
     </a>
-    <a href="index.html" class="back-btn" id="backLink"><i class="fas fa-arrow-left"></i> Back</a>
+    <div class="bhv-hdr-right notranslate"><div class="bhv-hdr-lang-pill notranslate" data-bhv-lang-pill="1" role="group" aria-label="Language Switcher"><button type="button" data-bhv-lang="en">EN</button><button type="button" data-bhv-lang="hi">हिंदी</button></div><a href="index.html" class="back-btn" id="backLink"><i class="fas fa-arrow-left"></i> Back</a></div>
 </header>
 
 <main class="container">
@@ -294,12 +366,30 @@ button:disabled{cursor:not-allowed}
     <div class="address-banner">
         <div>
             <h4><i class="fas fa-map-marker-alt" style="color: var(--danger);"></i> Bhavya Diagnostics — Collection Center</h4>
-            <p>Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Dist. Jhajjar, Haryana – 124507<br><span style="font-size:12px; color:#475569;">Udyam Reg. No.: <strong>UDYAM-HR-07-0044095</strong> &bull; Open All Days: <strong>7:00 AM – 8:00 PM</strong></span></p>
+            <p>Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Dist. Jhajjar, Haryana – 124507<br><span style="font-size:12px; color:#475569;">Plus Code: <strong>MWPC+2M3 Bahadurgarh, Haryana</strong> &bull; Udyam Reg. No.: <strong>UDYAM-HR-07-0044095</strong> &bull; Open All Days: <strong>7:00 AM – 8:00 PM</strong></span></p>
         </div>
-        <a href="https://www.google.com/maps/search/?api=1&query=Bhavya+Diagnostics+Main+Jhajjar+Road+Opp+Narendra+Farm+Bahadurgarh+124507" target="_blank" rel="noopener noreferrer" class="map-btn">
+        <a href="https://maps.app.goo.gl/uUmfKRmQhtz6GHZs9" target="_blank" rel="noopener noreferrer" class="map-btn">
             <i class="fas fa-directions"></i> Open in Maps
         </a>
     </div>
+
+
+    <!-- Live Google Map & Review Card -->
+    <section class="bhv-map-card" aria-label="Bhavya Diagnostics Location Map">
+        <div class="bhv-map-head">
+            <div>
+                <h3><i class="fas fa-map-marked-alt" style="color:#0759b8;"></i> Find Us on Google Maps</h3>
+                <small>Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh &bull; MWPC+2M3 Bahadurgarh, Haryana</small>
+            </div>
+        </div>
+        <div class="bhv-map-frame-wrap">
+            <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3500.154216698587!2d76.91905707422515!3d28.685033081696925!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x390d0fb704bbd3b9%3A0x5f1a97b2d8cb7e52!2sBhavya%20Diagnostics!5e0!3m2!1sen!2sin!4v1798369020729!5m2!1sen!2sin" title="Bhavya Diagnostics Location on Google Maps" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        </div>
+        <div class="bhv-map-actions">
+            <a href="https://maps.app.goo.gl/uUmfKRmQhtz6GHZs9" target="_blank" rel="noopener noreferrer" class="bhv-map-cta dir"><i class="fas fa-directions"></i> Get Directions</a>
+            <a href="https://g.page/r/CVJ-y9iylxpfEBM/review" target="_blank" rel="noopener noreferrer" class="bhv-map-cta rev"><i class="fas fa-star" style="color:#d97706;"></i> Write a Google Review</a>
+        </div>
+    </section>
 
     <!-- Contact Form -->
     <div class="form-card">
@@ -605,6 +695,6 @@ button:disabled{cursor:not-allowed}
         }
     });
 </script>
-    <script src="bhavya-lang.js?v=1"></script>
+    <script src="bhavya-lang.js?v=2"></script>
 </body>
 </html>

@@ -610,7 +610,7 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
         if (document.getElementById("bhavyaCustomLangScript")) return;
         const s = document.createElement("script");
         s.id = "bhavyaCustomLangScript";
-        s.src = "/bhavya-lang.js?v=1";
+        s.src = "/bhavya-lang.js?v=2";
         s.async = true;
         document.head.appendChild(s);
     }

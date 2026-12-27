@@ -255,7 +255,17 @@
         "pending verification": "वेरिफ़िकेशन पेंडिंग",
         "free blood package": "मुफ़्त ब्लड पैकेज",
         "claim free package": "मुफ़्त पैकेज बुक करें",
-        "renew vip plan": "VIP प्लान रिन्यू करें"
+        "renew vip plan": "VIP प्लान रिन्यू करें",
+        "open in google maps": "Google Maps में खोलें",
+        "open in maps": "Maps में खोलें",
+        "view on google maps": "Google Maps पर देखें",
+        "get directions": "रास्ता देखें (Directions)",
+        "rate us on google": "Google पर रिव्यू दें",
+        "write a google review": "Google पर रिव्यू लिखें",
+        "share feedback on google": "Google पर फ़ीडबैक दें",
+        "find us on google maps": "Google Maps पर हमारा सेंटर खोजें",
+        "centre visit selected ✓": "सेंटर विज़िट चुना गया ✓",
+        "view map": "नक्शा देखें"
     });
 
     // Safe regex templates for dynamic text (preserving numbers, ₹ prices, test names & Order IDs)
@@ -373,7 +383,7 @@
         if (!el || el.nodeType !== 1) return false;
         if (SKIP_TAGS.has(el.tagName)) return true;
         if (el.id === "bhvLangFab" || el.id === "bhavyaTopUtilityBar") return true;
-        if (el.classList && el.classList.contains("notranslate")) return true;
+        if (el.classList && (el.classList.contains("notranslate") || el.classList.contains("bhv-hdr-lang-pill"))) return true;
         if (el.getAttribute && el.getAttribute("data-no-hi") === "1") return true;
         if (el.isContentEditable) return true;
         return false;
@@ -442,15 +452,17 @@
     function syncToggleButtonsUI(lang) {
         const isHi = lang === "hi";
         document.documentElement.lang = isHi ? "hi" : "en";
-        const fab = document.getElementById("bhvLangFab");
-        if (fab) {
-            fab.querySelectorAll("[data-bhv-lang]").forEach((btn) => {
-                btn.classList.toggle("active", btn.getAttribute("data-bhv-lang") === lang);
-            });
-        }
-        document.querySelectorAll(".bu-btn-lang").forEach((btn) => {
+        document.querySelectorAll('#bhvLangFab [data-bhv-lang], .bhv-hdr-lang-pill [data-bhv-lang]').forEach((btn) => {
+            btn.classList.toggle("active", btn.getAttribute("data-bhv-lang") === lang);
+        });
+        document.querySelectorAll(".bu-btn-lang, #menuLangBtn, .dash-top-lang-btn").forEach((btn) => {
             btn.textContent = isHi ? "🇬🇧 English" : "🇮🇳 हिंदी";
         });
+        const mobDash = document.getElementById("mobileHeaderLangBtn");
+        if (mobDash) {
+            mobDash.textContent = isHi ? "EN" : "हिं";
+            mobDash.setAttribute("aria-label", isHi ? "Switch to English" : "हिंदी में बदलें");
+        }
     }
 
     function applyLanguage(lang, opts) {
@@ -471,24 +483,63 @@
     }
 
     function injectFloatingLangPill() {
-        if (!document.body || document.getElementById("bhvLangFab")) return;
-        if (!document.getElementById("bhvLangFabStyle")) {
+        if (!document.body) return;
+        if (!document.getElementById("bhvLangHeaderStyle")) {
             const st = document.createElement("style");
-            st.id = "bhvLangFabStyle";
+            st.id = "bhvLangHeaderStyle";
             st.textContent = `
+                .bhv-hdr-lang-pill {
+                    display: inline-flex;
+                    align-items: center;
+                    background: #0f172a;
+                    border: 1.5px solid #cbd5e1;
+                    border-radius: 999px;
+                    padding: 2px;
+                    gap: 2px;
+                    flex-shrink: 0;
+                    line-height: 1;
+                    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+                }
+                .bhv-hdr-lang-pill button {
+                    border: none;
+                    background: transparent;
+                    color: #cbd5e1;
+                    font-family: 'Inter', system-ui, sans-serif;
+                    font-size: 11px;
+                    font-weight: 800;
+                    padding: 4px 8px;
+                    border-radius: 999px;
+                    cursor: pointer;
+                    line-height: 1.1;
+                    min-height: 24px;
+                    white-space: nowrap;
+                    transition: background 0.15s, color 0.15s;
+                }
+                .bhv-hdr-lang-pill button.active {
+                    background: #2563eb;
+                    color: #ffffff;
+                }
+                .bhv-hdr-right {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    flex-shrink: 0;
+                }
                 #bhvLangFab {
                     position: fixed;
-                    left: 12px;
-                    bottom: 16px;
+                    top: 10px;
+                    right: 10px;
+                    left: auto;
+                    bottom: auto;
                     z-index: 9450;
                     display: inline-flex;
                     align-items: center;
-                    background: rgba(15, 23, 42, 0.92);
-                    border: 1.5px solid rgba(148, 163, 184, 0.45);
+                    background: rgba(15, 23, 42, 0.94);
+                    border: 1.5px solid rgba(255, 255, 255, 0.35);
                     border-radius: 999px;
-                    padding: 3px;
+                    padding: 2px;
                     gap: 2px;
-                    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+                    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25);
                     backdrop-filter: blur(6px);
                     font-family: 'Inter', system-ui, sans-serif;
                 }
@@ -496,34 +547,37 @@
                     border: none;
                     background: transparent;
                     color: #cbd5e1;
-                    font-size: 11.5px;
+                    font-size: 11px;
                     font-weight: 800;
-                    padding: 5px 10px;
+                    padding: 4px 9px;
                     border-radius: 999px;
                     cursor: pointer;
                     line-height: 1.1;
-                    min-height: 26px;
-                    transition: background 0.15s, color 0.15s;
+                    min-height: 24px;
                 }
                 #bhvLangFab button.active {
                     background: #2563eb;
                     color: #ffffff;
-                    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.4);
                 }
-                @media (max-width: 820px) {
-                    #bhvLangFab {
-                        left: 10px;
-                        bottom: 78px;
-                    }
-                    #bhvLangFab button {
-                        font-size: 11px;
-                        padding: 4px 9px;
-                        min-height: 24px;
-                    }
+                @media (max-width: 480px) {
+                    .bhv-hdr-lang-pill button { font-size: 10px; padding: 4px 6px; min-height: 22px; }
+                    .bhv-hdr-right { gap: 5px; }
+                    #bhvLangFab { top: 8px; right: 8px; }
+                    #bhvLangFab button { font-size: 10.5px; padding: 4px 7px; min-height: 22px; }
                 }
             `;
             document.head.appendChild(st);
         }
+
+        // Remove any legacy bottom pill if present
+        const hasHeaderToggle = !!document.querySelector('[data-bhv-lang-pill], #mobileHeaderLangBtn, .dash-top-lang-btn, #langSelect');
+        const oldFab = document.getElementById("bhvLangFab");
+        if (hasHeaderToggle) {
+            if (oldFab) oldFab.remove();
+            return;
+        }
+        if (oldFab) return;
+
         const pill = document.createElement("div");
         pill.id = "bhvLangFab";
         pill.className = "notranslate";
@@ -532,11 +586,6 @@
         pill.innerHTML =
             '<button type="button" data-bhv-lang="en">EN</button>' +
             '<button type="button" data-bhv-lang="hi">हिंदी</button>';
-        pill.addEventListener("click", (e) => {
-            const btn = e.target && e.target.closest ? e.target.closest("[data-bhv-lang]") : null;
-            if (!btn) return;
-            window.bhavyaSetLanguage(btn.getAttribute("data-bhv-lang"));
-        });
         document.body.appendChild(pill);
     }
 
@@ -568,9 +617,17 @@
 
     function boot() {
         clearStaleGoogleTranslateCookies();
+        if (!window.__bhvLangClickDelegated) {
+            window.__bhvLangClickDelegated = true;
+            document.addEventListener("click", (e) => {
+                const btn = e.target && e.target.closest ? e.target.closest("[data-bhv-lang]") : null;
+                if (!btn) return;
+                e.preventDefault();
+                window.bhavyaSetLanguage(btn.getAttribute("data-bhv-lang"));
+            });
+        }
         injectFloatingLangPill();
         const saved = readSavedLang();
-        // Hook withdraw.html #langSelect if present
         const wdSel = document.getElementById("langSelect");
         if (wdSel && !wdSel.__bhvLangHooked) {
             wdSel.__bhvLangHooked = true;

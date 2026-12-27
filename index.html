@@ -54,54 +54,71 @@
 
     <!-- Google Rich Results Structured Data (WebSite + DiagnosticLab) -->
     <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
     {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "WebSite",
-          "name": "Bhavya Diagnostics",
-          "alternateName": "Bhavya Diagnostics Bahadurgarh",
-          "url": "https://www.bhavyadiagnostics.com/",
-          "potentialAction": {
-            "@type": "SearchAction",
-            "target": "https://www.bhavyadiagnostics.com/booking/booking.html?search={search_term_string}",
-            "query-input": "required name=search_term_string"
-          }
-        },
-        {
-          "@type": "DiagnosticLab",
-          "name": "Bhavya Diagnostics",
-          "alternateName": "Bhavya Diagnostics Bahadurgarh",
-          "slogan": "Your Health, Our Priority",
-          "url": "https://www.bhavyadiagnostics.com/",
-          "logo": "https://www.bhavyadiagnostics.com/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg",
-          "image": "https://www.bhavyadiagnostics.com/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg",
-          "telephone": "+91-8950112467",
-          "email": "contact@bhavyadiagnostics.com",
-          "priceRange": "₹199 - ₹3,600",
-          "address": {
-            "@type": "PostalAddress",
-            "streetAddress": "Main Jhajjar Road, Opp. Narendra Farm",
-            "addressLocality": "Bahadurgarh",
-            "addressRegion": "Haryana",
-            "postalCode": "124507",
-            "addressCountry": "IN"
-          },
-          "areaServed": {
-            "@type": "City",
-            "name": "Bahadurgarh"
-          },
-          "openingHoursSpecification": {
-            "@type": "OpeningHoursSpecification",
-            "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-            "opens": "07:00",
-            "closes": "20:00"
-          },
-          "description": "Book blood tests and health checkups with Bhavya Diagnostics in Bahadurgarh. Choose home sample collection or visit Main Jhajjar Road. Call 89501 12467."
-        }
+      "@type": "WebSite",
+      "name": "Bhavya Diagnostics",
+      "alternateName": "Bhavya Diagnostics Bahadurgarh",
+      "url": "https://www.bhavyadiagnostics.com/",
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": "https://www.bhavyadiagnostics.com/booking/booking.html?search={search_term_string}",
+        "query-input": "required name=search_term_string"
+      }
+    },
+    {
+      "@type": "DiagnosticLab",
+      "name": "Bhavya Diagnostics",
+      "alternateName": "Bhavya Diagnostics Bahadurgarh",
+      "slogan": "Your Health, Our Priority",
+      "url": "https://www.bhavyadiagnostics.com/",
+      "logo": "https://www.bhavyadiagnostics.com/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg",
+      "image": "https://www.bhavyadiagnostics.com/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg",
+      "telephone": "+91-8950112467",
+      "email": "contact@bhavyadiagnostics.com",
+      "priceRange": "₹199 - ₹3,600",
+      "address": {
+        "@type": "PostalAddress",
+        "streetAddress": "Main Jhajjar Road, Opp. Narendra Farm",
+        "addressLocality": "Bahadurgarh",
+        "addressRegion": "Haryana",
+        "postalCode": "124507",
+        "addressCountry": "IN"
+      },
+      "areaServed": {
+        "@type": "City",
+        "name": "Bahadurgarh"
+      },
+      "openingHoursSpecification": {
+        "@type": "OpeningHoursSpecification",
+        "dayOfWeek": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday",
+          "Saturday",
+          "Sunday"
+        ],
+        "opens": "07:00",
+        "closes": "20:00"
+      },
+      "description": "Book blood tests and health checkups with Bhavya Diagnostics in Bahadurgarh. Choose home sample collection or visit Main Jhajjar Road. Call 89501 12467.",
+      "hasMap": "https://maps.app.goo.gl/uUmfKRmQhtz6GHZs9",
+      "geo": {
+        "@type": "GeoCoordinates",
+        "latitude": 28.685033081696925,
+        "longitude": 76.91905707422515
+      },
+      "sameAs": [
+        "https://maps.app.goo.gl/uUmfKRmQhtz6GHZs9"
       ]
     }
-    </script>
+  ]
+}
+</script>
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1100,6 +1117,30 @@ header.navbar .logo img{width:190px;height:auto;border:0;box-shadow:none;border-
 }
 
 </style>
+<style id="bhvHdrLangCriticalCss">
+.bhv-hdr-lang-pill{display:inline-flex;align-items:center;background:#0f172a;border:1.5px solid #cbd5e1;border-radius:999px;padding:2px;gap:2px;flex-shrink:0;line-height:1;}
+.bhv-hdr-lang-pill button{border:none;background:transparent;color:#cbd5e1;font-family:'Inter',system-ui,sans-serif;font-size:11px;font-weight:800;padding:4px 8px;border-radius:999px;cursor:pointer;line-height:1.1;min-height:24px;white-space:nowrap;}
+.bhv-hdr-lang-pill button.active{background:#2563eb;color:#ffffff;}
+.bhv-hdr-right{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;}
+@media (max-width:480px){
+  .bhv-hdr-lang-pill button{font-size:10px;padding:4px 6px;min-height:22px;}
+  .bhv-hdr-right{gap:5px;}
+}
+</style><style id="bhvHomeMapsReviewCss">
+.bhv-home-greview-bar{max-width:1040px;margin:22px auto 0;padding:14px 18px;border-radius:14px;background:linear-gradient(135deg,#eff6ff 0%,#f0fdf4 100%);border:1.5px solid #bfdbfe;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.bhv-home-greview-info{display:flex;align-items:center;gap:10px;font-size:13.5px;color:#0f172a;font-weight:700;}
+.bhv-home-greview-info small{display:block;font-size:12px;color:#475569;font-weight:600;}
+.bhv-home-greview-btns{display:flex;gap:8px;flex-wrap:wrap;}
+.bhv-gr-btn{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:10px;font-size:12.5px;font-weight:800;text-decoration:none;white-space:nowrap;}
+.bhv-gr-btn.primary{background:#0759b8;color:#fff;}
+.bhv-gr-btn.outline{background:#fff;color:#0f172a;border:1.5px solid #cbd5e1;}
+@media (max-width:600px){
+  .bhv-home-greview-bar{padding:12px;}
+  .bhv-home-greview-btns{width:100%;}
+  .bhv-gr-btn{flex:1;justify-content:center;}
+  .navbar .nav-actions{gap:5px;}
+}
+</style>
 </head>
 <body>
 
@@ -1115,6 +1156,7 @@ header.navbar .logo img{width:190px;height:auto;border:0;box-shadow:none;border-
             <a href="#centre">Visit centre</a>
         </nav>
         <div class="nav-actions notranslate">
+            <div class="bhv-hdr-lang-pill notranslate" data-bhv-lang-pill="1" role="group" aria-label="Language Switcher"><button type="button" data-bhv-lang="en">EN</button><button type="button" data-bhv-lang="hi">हिंदी</button></div>
             <button id="nav-login-btn" class="nav-btn login-btn" onclick="openPatientLogin()"><i class="fas fa-user"></i> Login</button>
 
             <div class="dropdown">
@@ -1366,17 +1408,23 @@ header.navbar .logo img{width:190px;height:auto;border:0;box-shadow:none;border-
     </div>
 
     <!-- CLEAN FOOTER -->
-    <footer class="footer">
+    
+    <div style="padding:0 14px 20px;">
+        <div id="bhvHomeGoogleReviewBar" class="bhv-home-greview-bar"><div class="bhv-home-greview-info"><i class="fab fa-google" style="font-size:22px;color:#ea4335;"></i><div><span>Visited Bhavya Diagnostics?</span><small>Help Bahadurgarh families find trusted care — share your honest experience on Google.</small></div></div><div class="bhv-home-greview-btns"><a href="https://g.page/r/CVJ-y9iylxpfEBM/review" target="_blank" rel="noopener noreferrer" class="bhv-gr-btn primary"><i class="fas fa-star" style="color:#fde047;"></i> Rate Us on Google</a><a href="https://maps.app.goo.gl/uUmfKRmQhtz6GHZs9" target="_blank" rel="noopener noreferrer" class="bhv-gr-btn outline"><i class="fas fa-map-marker-alt" style="color:#dc2626;"></i> View on Google Maps</a></div></div>
+    </div>
+<footer class="footer">
         <div class="footer-grid">
             <div class="footer-col">
                 <div class="logo notranslate" style="margin-bottom: 14px;">
                     <img src="image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg" onerror="this.src='image/logo.jpeg'" alt="Bhavya Diagnostics Logo" style="height: 44px; width: 44px; border-radius: 9px;">
                     <h2 style="font-family: 'Outfit', sans-serif; color: white; font-size: 22px; font-weight: 800; margin: 0;">Bhavya <span style="color: #10b981;">Diagnostics</span></h2>
                 </div>
-                <p>Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Haryana – 124507.<br>Open Daily: 7:00 AM – 8:00 PM</p>
+                <p><a href="https://maps.app.goo.gl/uUmfKRmQhtz6GHZs9" target="_blank" rel="noopener noreferrer" style="color:#cbd5e1;text-decoration:none;"><i class="fas fa-map-marker-alt" style="color:#ef4444;"></i> Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Haryana – 124507</a><br><span style="font-size:12px;color:#94a3b8;">Plus Code: MWPC+2M3 Bahadurgarh, Haryana &bull; Open Daily: 7:00 AM – 8:00 PM</span></p>
                 <div class="footer-contact-row">
                     <a href="tel:8950112467" class="footer-chip"><i class="fas fa-phone-alt"></i> 89501 12467</a>
                     <a href="https://wa.me/918950112467" target="_blank" rel="noopener noreferrer" class="footer-chip"><i class="fab fa-whatsapp"></i> WhatsApp</a>
+                    <a href="https://maps.app.goo.gl/uUmfKRmQhtz6GHZs9" target="_blank" rel="noopener noreferrer" class="footer-chip"><i class="fas fa-directions" style="color:#60a5fa;"></i> Google Maps</a>
+                    <a href="https://g.page/r/CVJ-y9iylxpfEBM/review" target="_blank" rel="noopener noreferrer" class="footer-chip"><i class="fas fa-star" style="color:#fbbf24;"></i> Rate Us</a>
                     <a href="#" id="footerInstallAppBtn" onclick="bhavyaTriggerAppInstall(event)" class="footer-chip bhavya-app-only-hide bhavya-get-app-btn" style="background:#059669; border-color:#10b981;"><i class="fas fa-download"></i> Get App</a>
                 </div>
             </div>
@@ -1449,7 +1497,7 @@ header.navbar .logo img{width:190px;height:auto;border:0;box-shadow:none;border-
     <div id="homeToastContainer" style="position:fixed; bottom:90px; left:50%; transform:translateX(-50%); z-index:9999; display:flex; flex-direction:column; gap:10px; pointer-events:none; width: 92%; max-width: 400px;"></div>
 
     <script src="custom-alert.js"></script>
-    <script src="bhavya-utils.js?v=c3p1"></script>
+    <script src="bhavya-utils.js?v=c3q1"></script>
     <script src="app.js"></script>
 
     <script>
@@ -2963,6 +3011,6 @@ header.navbar .logo img{width:190px;height:auto;border:0;box-shadow:none;border-
 
 </script>
     <script src="bhavya-ios-pwa.js?v=1"></script>
-    <script src="bhavya-lang.js?v=1"></script>
+    <script src="bhavya-lang.js?v=2"></script>
 </body>
 </html>

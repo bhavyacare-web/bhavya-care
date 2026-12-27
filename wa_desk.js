@@ -23,7 +23,7 @@ const QUICK_REPLIES = [
     { label: 'Fasting (10-12 hrs)', text: 'For this test/package, 10–12 hours overnight fasting is recommended. Plain water is allowed.' },
     { label: 'Share Prescription', text: 'Please share a clear photo of your doctor\'s prescription here. We will share the exact test rates and details shortly.' },
     { label: 'Home Collection', text: 'Free home sample collection is available in Bahadurgarh (Basic orders ₹300+, VIP orders ₹100+). Would you like to book a slot?' },
-    { label: 'Centre Location', text: 'Bhavya Diagnostics, Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Haryana. Timings: 7:00 AM – 8:00 PM.' },
+    { label: 'Centre Location', text: 'Bhavya Diagnostics, Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Haryana – 124507 (Plus Code: MWPC+2M3 Bahadurgarh, Haryana).\nTimings: 7:00 AM – 8:00 PM (Daily).\nGoogle Maps: https://maps.app.goo.gl/uUmfKRmQhtz6GHZs9' },
     { label: 'Report Status', text: 'You can securely view and download your lab reports anytime by logging in at https://bhavyadiagnostics.com/patient_dashboard/patient_dashboard.html' },
     { label: 'Book Online', text: 'You can check live rates and book tests directly here: https://bhavyadiagnostics.com/booking/booking.html' },
     { label: 'Thank You', text: 'Thank you for choosing Bhavya Diagnostics! Please message us anytime if you need further assistance.' }
