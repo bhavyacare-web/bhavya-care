@@ -2691,7 +2691,10 @@ function openWalkinModal(defaultSource = "walkin", preselectUid = "") {
     setVal("wkDateInput", todayIso);
     setVal("wkTestSearch", "");
     setVal("wkDiscount", "0");
-    setVal("wkPayStatus", preselectUid ? "DUE" : "PAID_CASH");
+    setVal("wkPayStatus", "DUE");
+    setVal("wkSampleStatus", "NOT_COLLECTED");
+    setVal("wkCollectorName", "");
+    if (typeof syncWalkinSampleStatusUI === "function") syncWalkinSampleStatusUI();
     setVal("wkPromoCodeInput", "");
     const useWal = document.getElementById("wkUseWalletCb");
     if (useWal) useWal.checked = false;
@@ -3693,7 +3696,15 @@ async function submitWalkinBooking() {
         });
         const { labSlots, labIdSummary } = buildWalkinBookingLabPayload(itemsToSave, collDate, collTime);
 
-        const initialStatus = "Confirmed"; // Walk-in, Camp & Online Desk entries start as Confirmed
+        const wkSampleState = wkResolveNewBookingSampleState(
+            isNormalOnlineBooking,
+            document.getElementById("wkSampleStatus")?.value,
+            document.getElementById("wkCollectorName")?.value,
+            currentStaff,
+            firebase.firestore.FieldValue.serverTimestamp(),
+            typeof getSafeCollectorDisplayName === "function" ? getSafeCollectorDisplayName : null
+        );
+        const initialStatus = wkSampleState.initialStatus; // Walk-in, Camp & Online Desk entries start as Confirmed
 
         await db.collection("bookings").doc(orderId).set({
             order_id: orderId,
@@ -3765,9 +3776,10 @@ async function submitWalkinBooking() {
                 ...(Number(bill.walletUsed || 0) > 0 ? {} : { wa_payment_amount: bill.finalTotal })
             } : {}),
             status: initialStatus,
-            sample_collected_by: "",
+            sample_collected_by: wkSampleState.sample_collected_by,
             confirmed_by: currentStaff.email || "",
             confirmed_at: firebase.firestore.FieldValue.serverTimestamp(),
+            ...wkSampleState.extraFields,
             hard_copy_requested: !!document.getElementById("wkHardCopyCb")?.checked,
             hard_copy_mode: document.getElementById("wkHardCopyCb")?.checked ? (document.getElementById("wkHardCopyMode")?.value || "home") : "",
             hard_copy_status: document.getElementById("wkHardCopyCb")?.checked ? "Requested" : "",
@@ -12663,3 +12675,88 @@ window.loadAdminSecurityAlerts = async function () {
         if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-sync-alt"></i> Scan Alerts'; }
     }
 };
+
+
+// =======================================================
+// WALK-IN / CAMP ENTRY: SAMPLE STATUS (COLLECTED / NOT COLLECTED) & DEFAULT DUE
+// =======================================================
+function wkResolveNewBookingSampleState(isNormalOnline, sampleSelVal, rawCollector, staffInfo, serverTsVal, sanitizeFn) {
+    const pickedCollected = !isNormalOnline && String(sampleSelVal || "").trim() === "COLLECTED";
+    if (!pickedCollected) {
+        return {
+            pickedCollected: false,
+            initialStatus: "Confirmed",
+            sample_collected_by: "",
+            extraFields: {}
+        };
+    }
+    const rawCol = String(rawCollector || "").trim();
+    const staffRole = String((staffInfo && staffInfo.role) || "").trim();
+    const staffName = String((staffInfo && staffInfo.name) || "").trim();
+    const staffEmail = String((staffInfo && staffInfo.email) || "").trim();
+    const fallbackCol = staffRole === "phlebo_staff" ? staffName : "";
+    const pickName = rawCol || fallbackCol;
+    const safeCol = pickName
+        ? (typeof sanitizeFn === "function" ? sanitizeFn(pickName) : pickName)
+        : "";
+    return {
+        pickedCollected: true,
+        initialStatus: "Sample Collected",
+        sample_collected_by: safeCol,
+        extraFields: {
+            sample_marked_by: staffEmail,
+            sample_marked_by_name: staffName || staffEmail,
+            sample_collected_at: serverTsVal
+        }
+    };
+}
+
+window.syncWalkinSampleStatusUI = function () {
+    const src = String(document.getElementById("wkSource")?.value || "walkin").trim();
+    const isWkOrCamp = (src === "walkin" || src === "camp");
+    const wrap = document.getElementById("wkSampleStatusWrap");
+    const sel = document.getElementById("wkSampleStatus");
+    const colWrap = document.getElementById("wkCollectorNameWrap");
+    const hint = document.getElementById("wkSampleStatusHint");
+    if (wrap) wrap.style.display = isWkOrCamp ? "block" : "none";
+    if (!isWkOrCamp) {
+        if (sel) sel.value = "NOT_COLLECTED";
+        if (colWrap) colWrap.style.display = "none";
+        return;
+    }
+    const isCol = !!(sel && sel.value === "COLLECTED");
+    if (wrap) {
+        wrap.style.background = isCol ? "#ecfdf5" : "#f8fafc";
+        wrap.style.borderColor = isCol ? "#34d399" : "#cbd5e1";
+    }
+    if (colWrap) colWrap.style.display = isCol ? "block" : "none";
+    if (hint) {
+        hint.innerHTML = isCol
+            ? 'Saves immediately as <b>Sample Collected</b> (starts the 48-hour same-sample window).'
+            : 'Saves as <b>Confirmed</b> only (sample not collected yet).';
+    }
+};
+
+(function hookWalkinSampleStatusWrappers() {
+    ["syncWalkinModePillsUI", "onWalkinSourceOrModeChanged", "setWalkinModePill", "applyWalkinModalSourceLock"].forEach(fnName => {
+        if (typeof window[fnName] === "function" && !window[fnName].__bhvWkSampleWrap) {
+            const orig = window[fnName];
+            const wrapped = function () {
+                const r = orig.apply(this, arguments);
+                if (typeof window.syncWalkinSampleStatusUI === "function") window.syncWalkinSampleStatusUI();
+                return r;
+            };
+            wrapped.__bhvWkSampleWrap = true;
+            window[fnName] = wrapped;
+        }
+    });
+    if (!window.__bhvWkSampleChangeBound) {
+        window.__bhvWkSampleChangeBound = true;
+        document.addEventListener("change", (e) => {
+            if (!e.target) return;
+            if (e.target.id === "wkSource" || e.target.id === "wkSampleStatus") {
+                if (typeof window.syncWalkinSampleStatusUI === "function") window.syncWalkinSampleStatusUI();
+            }
+        });
+    }
+})();

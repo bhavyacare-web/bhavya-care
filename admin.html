@@ -3006,9 +3006,22 @@ table.responsive-table td small{line-height:1.45}
                                 <option value="PAY_ONLINE_NOW">Pay Now (Cashfree Online QR / UPI)</option>
                                 <option value="PAID_CASH">Paid (Cash)</option>
                                 <option value="PAID_UPI">Paid (Personal UPI)</option>
-                                <option value="DUE">Pay Later / DUE</option>
+                                <option value="DUE" selected>Pay Later / DUE</option>
                             </select>
                         </div>
+                    </div>
+
+                    <div id="wkSampleStatusWrap" style="margin-top:10px; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:11px; padding:10px 12px;">
+                        <label class="form-label" style="margin:0 0 5px; color:#0f172a;" for="wkSampleStatus"><i class="fas fa-vial" style="color:var(--primary);"></i> Sample Collection Status (Walk-in / Camp)</label>
+                        <select id="wkSampleStatus" class="full-input" style="background:#ffffff;" onchange="if(typeof syncWalkinSampleStatusUI==='function')syncWalkinSampleStatusUI()">
+                            <option value="NOT_COLLECTED" selected>Not Collected (Save as Confirmed)</option>
+                            <option value="COLLECTED">Collected (Mark Sample Collected Now)</option>
+                        </select>
+                        <div id="wkCollectorNameWrap" style="display:none; margin-top:8px;">
+                            <label class="form-label" style="margin:0 0 4px; color:#065f46;" for="wkCollectorName">Sample Collector Name (Optional)</label>
+                            <input type="text" id="wkCollectorName" class="full-input" style="background:#ffffff;" placeholder="Enter collector name">
+                        </div>
+                        <div id="wkSampleStatusHint" style="font-size:11px; color:#475569; font-weight:700; margin-top:5px; line-height:1.4;">Saves as <b>Confirmed</b> only (sample not collected yet).</div>
                     </div>
 
                     <div id="wkBillBreakupBox" style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; padding:10px 12px; margin-top:10px; font-size:12px; line-height:1.65;"></div>
@@ -3454,7 +3467,7 @@ table.responsive-table td small{line-height:1.45}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="custom-alert.js"></script>
     <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
-    <script src="admin.js?v=c3o1"></script>
+    <script src="admin.js?v=c3s1"></script>
     <script src="admin-whatsapp.js?v=8"></script>
 
     <!-- WALK-IN DOB/DIRECT AGE (YRS/MOS/DAYS) & PUSH BANNER PREVIEW HELPERS -->
