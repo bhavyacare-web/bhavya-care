@@ -577,7 +577,7 @@ function updateStep3AddressPreviewCard(addr, opts = {}) {
     if (opts.isCenter) {
         box.innerHTML = `<div class="acc-addr-preview-main">
             <div class="acc-addr-preview-title"><i class="fas fa-hospital" style="color:#0284c7;"></i> Centre Visit &bull; Bhavya Diagnostics Centre</div>
-            <div class="acc-addr-preview-line">Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Haryana - 124507</div>
+            <div class="acc-addr-preview-line">Main Jhajjar Road, Opp. Narendra Farm, Bahadurgarh, Haryana - 124507 &bull; <a href="https://maps.app.goo.gl/uUmfKRmQhtz6GHZs9" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="color:#0759b8;font-weight:800;text-decoration:none;"><i class="fas fa-map-marker-alt" style="color:#dc2626;"></i> Maps</a></div>
         </div><span class="acc-addr-preview-edit">Change</span>`;
         box.style.display = "flex";
         return;
