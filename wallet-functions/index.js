@@ -82,6 +82,7 @@ exports.walletOps = onRequest(walletOptions, async (req, res) => {
     else if (action === 'credit_booking_referral') result = await service.creditBookingReferral(caller, body);
     else if (action === 'credit_vip_referral') result = await service.creditVipReferral(caller, body);
     else if (action === 'admin_adjust') result = await service.adminAdjust(caller, body);
+    else if (action === 'approve_camp_commission') result = await service.approveCampCommission(caller, body);
     else throw makeErr(400, 'UNKNOWN_ACTION', 'Unsupported wallet action.');
 
     return res.status(200).json(result);

@@ -596,12 +596,133 @@ function createWalletService({ db, serverTimestamp, nowMs = () => Date.now() }) 
     });
   }
 
+
+  async function approveCampCommission(caller, body) {
+    if (caller.role !== 'super_admin') {
+      throw makeErr(403, 'FORBIDDEN', 'Only Super Admin can approve camp commissions.');
+    }
+    const orderId = String(body?.orderId || '').trim();
+    if (!isSafeDocId(orderId)) throw makeErr(400, 'INVALID_ORDER_ID', 'Invalid order ID.');
+
+    const bookingRef = db.collection('bookings').doc(orderId);
+    const eventRef = db.collection('wallet_events').doc(`camp_comm_${orderId}`);
+    const txnRef = db.collection('wallet_transactions').doc(`camp_comm_${orderId}`);
+
+    return db.runTransaction(async (tx) => {
+      const [bSnap, evSnap] = await Promise.all([tx.get(bookingRef), tx.get(eventRef)]);
+      if (!bSnap.exists) throw makeErr(404, 'BOOKING_NOT_FOUND', 'Booking not found.');
+      const b = bSnap.data() || {};
+
+      if (evSnap.exists || b.camp_comm_credited === true) {
+        return { ok: true, credited: false, alreadyCredited: true, amount: safeMoney(b.camp_comm_amount || 0) };
+      }
+      const isCamp = String(b.booking_source || '').toLowerCase() === 'camp' || orderId.startsWith('CMP-');
+      if (!isCamp) {
+        throw makeErr(400, 'NOT_CAMP_ORDER', 'Camp commission applies only to Health Camp bookings.');
+      }
+      if (!String(b.status || '').toLowerCase().includes('complete')) {
+        throw makeErr(409, 'NOT_COMPLETED', 'Booking must be Completed before approving camp commission.');
+      }
+      if (String(b.payment_status || '').trim().toUpperCase() !== 'PAID') {
+        throw makeErr(409, 'NOT_PAID', 'Booking must be PAID before approving camp commission.');
+      }
+      const finalTotal = safeMoney(b.final_total ?? b.final_payable ?? 0);
+      if (finalTotal <= 0) {
+        return { ok: true, credited: false, reason: 'ZERO_ORDER_AMOUNT', amount: 0 };
+      }
+
+      const taggedPartnerUid = String(b.camp_partner_uid || '').trim();
+      const partnerUid = taggedPartnerUid || String(body?.partnerUid || '').trim();
+      if (!isSafeDocId(partnerUid)) {
+        throw makeErr(400, 'PARTNER_REQUIRED', 'No valid camp partner linked to this booking.');
+      }
+      if (partnerUid === String(b.uid || '').trim()) {
+        return { ok: true, credited: false, reason: 'SELF_REFERRAL_BLOCKED', amount: 0 };
+      }
+
+      const partnerRef = db.collection('patients').doc(partnerUid);
+      const kycRef = db.collection('withdrawal_kyc').doc(partnerUid);
+      const [pSnap, kSnap] = await Promise.all([tx.get(partnerRef), tx.get(kycRef)]);
+      if (!pSnap.exists) throw makeErr(404, 'PARTNER_NOT_FOUND', 'Camp partner profile not found.');
+
+      const kData = kSnap.exists ? (kSnap.data() || {}) : {};
+      if (!taggedPartnerUid && kData.camp_comm_enabled !== true) {
+        throw makeErr(409, 'CAMP_COMM_DISABLED', 'Camp commission toggle is OFF for this partner.');
+      }
+
+      const amount = Math.round(finalTotal * 0.05);
+      if (amount <= 0) {
+        return { ok: true, credited: false, reason: 'AMOUNT_TOO_SMALL', amount: 0 };
+      }
+
+      const pData = pSnap.data() || {};
+      const curBal = getPatientWalletBalance(pData);
+      const curWithdrawable = Math.min(curBal, Math.max(0, safeMoney(pData.withdrawable_balance || 0)));
+      const nextBal = curBal + amount;
+      const nextWithdrawable = curWithdrawable + amount;
+      const nowTs = serverTimestamp();
+
+      tx.set(partnerRef, {
+        current_wallet_balance: nextBal,
+        wallet_balance: nextBal,
+        withdrawable_balance: nextWithdrawable,
+        updated_at: nowTs
+      }, { merge: true });
+
+      tx.set(eventRef, {
+        type: 'camp_commission',
+        order_id: orderId,
+        uid: partnerUid,
+        amount,
+        rate_pct: 5,
+        before_balance: curBal,
+        after_balance: nextBal,
+        approved_by: caller.email || caller.name || 'Super Admin',
+        created_at: nowTs
+      });
+
+      tx.set(txnRef, {
+        uid: partnerUid,
+        user_id: pData.user_id || kData.user_id || '',
+        type: 'credit',
+        amount,
+        wallet_bucket: 'withdrawable',
+        category: 'camp_commission',
+        order_id: orderId,
+        description: `5% Camp Commission (#${orderId}${b.camp_area ? ' - ' + b.camp_area : ''})`,
+        reference: caller.name || caller.email || 'Super Admin',
+        status: 'completed',
+        created_at: nowTs
+      });
+
+      tx.update(bookingRef, {
+        camp_partner_uid: partnerUid,
+        camp_comm_credited: true,
+        camp_comm_amount: amount,
+        camp_comm_rate: 5,
+        camp_comm_approved_by: caller.email || 'Super Admin',
+        camp_comm_approved_at: nowTs
+      });
+
+      return {
+        ok: true,
+        credited: true,
+        amount,
+        ratePct: 5,
+        partnerUid,
+        newBalance: nextBal,
+        newWithdrawable: nextWithdrawable
+      };
+    });
+  }
+
   return {
     applyBookingWallet,
     refundBooking,
     creditBookingReferral,
     creditVipReferral,
-    adminAdjust
+    adminAdjust,
+    approveCampCommission
   };
 }
 
