@@ -3540,7 +3540,7 @@ function renderBookingCards(bookings) {
             if (handReportsArr.length > 0) {
                 reportSectionHtml += `<div class="bk-hand-title">Collect Physically (In-Hand):</div><ul class="bk-hand-list">${handReportsArr.map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ul>`;
             }
-            reportSectionHtml += buildHardCopyStatusOrBtnHtml(bk) + buildRetestStatusOrBtnHtml(bk) + `</div>`;
+            reportSectionHtml += buildHardCopyStatusOrBtnHtml(bk) + buildRetestStatusOrBtnHtml(bk) + `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;"><a href="https://g.page/r/CVJ-y9iylxpfEBM/review" target="_blank" rel="noopener noreferrer" style="color:#0759b8;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;gap:5px;"><i class="fab fa-google" style="color:#ea4335;"></i> Share Feedback on Google</a><a href="tel:8950112467" style="color:#475569;font-weight:700;text-decoration:none;">Help: 89501 12467</a></div></div>`;
         }
 
         const cardDomKey = sanitizeOrderDomKey(bk.order_id);
