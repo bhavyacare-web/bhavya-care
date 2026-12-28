@@ -1143,11 +1143,12 @@ function startRealtimeAdminListeners() {
         }
     }
 
-    if (allowed.includes("promos")) {
+    if (allowed.includes("promos") || canManageSampleCollection()) {
         const uPromo = db.collection("promo_codes").onSnapshot((snap) => {
             allPromoCodes = [];
             snap.forEach(doc => allPromoCodes.push({ code: doc.id, ...doc.data() }));
-            renderPromoTable();
+            if (allowed.includes("promos")) renderPromoTable();
+            if (typeof renderWalkinStaffPromoChips === "function") renderWalkinStaffPromoChips();
         }, (err) => console.warn("Promo listener:", err.message));
         liveUnsubscribers.push(uPromo);
     }
@@ -1772,7 +1773,7 @@ function buildBookingRowHtml(b, isCampView = false) {
     }
     const staffPayBtn = v8m12StaffPayActionHtml(b);
     if (staffPayBtn) actionBtns.push(staffPayBtn);
-    if (canCancel && !isCompleted && !isCancelled) {
+    if (typeof canCurrentStaffCancelOrder === "function" ? canCurrentStaffCancelOrder(b) : (canCancel && !isCompleted && !isCancelled)) {
         actionBtns.push(`<button class="btn-act btn-red" onclick="openAdminCancelModal('${escapeHtml(b.docId)}')"><i class="fas fa-ban"></i> Cancel</button>`);
     }
     if (waConfirmBtn) actionBtns.push(waConfirmBtn);
@@ -1839,6 +1840,9 @@ function openAdminCancelModal(docId) {
     if (!canCancelBookings()) return showMsg("You do not have permission to cancel bookings.", "Access Denied");
     const order = allBookings.find(b => b.docId === docId);
     if (!order) return;
+    if (typeof canCurrentStaffCancelOrder === "function" && !canCurrentStaffCancelOrder(order)) {
+        return showMsg("Booking cannot be cancelled after Sample Collection, Payment, or Completion. Only Super Admin can cancel this order.", "Cancellation Locked");
+    }
 
     document.getElementById("acModalDocId").value = docId;
     document.getElementById("acModalOrderId").innerText = "#" + (order.order_id || docId);
@@ -1853,6 +1857,9 @@ async function submitAdminCancelBooking() {
     const reason = document.getElementById("acReasonInput").value.trim();
     const order = allBookings.find(b => b.docId === docId);
     if (!order) return;
+    if (typeof canCurrentStaffCancelOrder === "function" && !canCurrentStaffCancelOrder(order)) {
+        return showMsg("Booking cannot be cancelled after Sample Collection, Payment, or Completion. Only Super Admin can cancel this order.", "Cancellation Locked");
+    }
 
     if (!reason) {
         return showMsg("Please enter a clear cancellation reason (this will be emailed to the patient).", "Reason Required");
@@ -2960,6 +2967,10 @@ async function applyWalkinPromoOrRef() {
             if (msg) { msg.style.color = "#dc2626"; msg.innerText = "Coupon is inactive."; }
             return;
         }
+        if (typeof isPromoAllowedForCurrentStaff === "function" && !isPromoAllowedForCurrentStaff(p)) {
+            if (msg) { msg.style.color = "#dc2626"; msg.innerText = "This promo code is not authorized for your staff role."; }
+            return;
+        }
         if (isCampSrc) {
             if (!allowCamp) {
                 if (msg) { msg.style.color = "#dc2626"; msg.innerText = "This promo code is not valid for Health Camp bookings."; }
@@ -3036,6 +3047,7 @@ async function applyWalkinPromoOrRef() {
         if (inp) inp.readOnly = true;
         if (btnApply) btnApply.style.display = "none";
         if (btnRem) btnRem.style.display = "inline-flex";
+        if (typeof renderWalkinStaffPromoChips === "function") renderWalkinStaffPromoChips();
         renderWalkinSelected();
     } catch (e) {
         if (msg) { msg.style.color = "#dc2626"; msg.innerText = "Could not verify code."; }
@@ -3383,7 +3395,7 @@ function renderWalkinSelected() {
     const source = document.getElementById("wkSource")?.value || "walkin";
     const isCamp = source === "camp";
     const fulfillment = isCamp ? "center" : (document.getElementById("wkFulfillmentMode")?.value || "center");
-    const manualDisc = Math.max(0, Number(document.getElementById("wkDiscount")?.value || 0));
+    const manualDisc = 0;
 
     let subtotal = 0;
     let totalMrp = 0;
@@ -5638,7 +5650,7 @@ function renderPromoTable() {
         return `
         <tr>
             <td data-label="Promo Code"><strong style="color:var(--primary); letter-spacing:0.5px;">${cEsc}</strong></td>
-            <td data-label="Applies On">${formatPromoRuleBadges(p)}</td>
+            <td data-label="Applies On">${formatPromoRuleBadges(p)}${typeof formatPromoAudienceBadge === "function" ? formatPromoAudienceBadge(p) : ""}</td>
             <td data-label="Discount"><strong>${escapeHtml(discTxt)}</strong><br><small style="color:#64748b;">Min: ₹${Number(p.min_order || 0)}</small></td>
             <td data-label="Times Used"><strong>${Number(p.used_count || 0)}</strong></td>
             <td data-label="Status"><span class="badge ${isActive ? "b-completed" : "b-cancelled"}">${isActive ? "ACTIVE" : "INACTIVE"}</span></td>
@@ -5663,6 +5675,8 @@ window.editPromoCode = function (code) {
     if (ao) ao.value = String(p.apply_on || "all").toLowerCase();
     const ac = document.getElementById("promoAllowCamp");
     if (ac) ac.checked = p.allow_camp === true || String(p.apply_on || "").toLowerCase() === "camp";
+    const aud = document.getElementById("promoAudience");
+    if (aud) aud.value = String(p.staff_access || "public").toLowerCase();
     const uf = document.getElementById("promoUserFilter");
     if (uf) uf.value = String(p.user_filter || "all").toLowerCase();
     const ur = document.getElementById("promoUsageRule");
@@ -5683,6 +5697,7 @@ window.resetPromoForm = function () {
     setVal("promoCodeInput", "");
     setVal("promoApplyOn", "all");
     const ac = document.getElementById("promoAllowCamp"); if (ac) ac.checked = false;
+    setVal("promoAudience", "public");
     setVal("promoUserFilter", "all");
     setVal("promoUsageRule", "unlimited");
     setVal("promoDiscType", "flat");
@@ -5696,6 +5711,7 @@ async function savePromoCode() {
     const code = document.getElementById("promoCodeInput").value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
     const applyOn = document.getElementById("promoApplyOn").value;
     const allowCamp = Boolean(document.getElementById("promoAllowCamp")?.checked) || applyOn === "camp";
+    const staffAccess = String(document.getElementById("promoAudience")?.value || "public").toLowerCase();
     const userFilter = String(document.getElementById("promoUserFilter")?.value || "all").toLowerCase();
     const usageRule = String(document.getElementById("promoUsageRule")?.value || "unlimited").toLowerCase();
     const discType = document.getElementById("promoDiscType").value;
@@ -5709,6 +5725,7 @@ async function savePromoCode() {
         code: code,
         apply_on: applyOn,
         allow_camp: allowCamp,
+        staff_access: staffAccess,
         user_filter: userFilter,
         usage_rule: usageRule,
         discount_type: discType,
@@ -10253,6 +10270,7 @@ window.openEditBookingPatientModal = function (docId) {
     }
 
     if (typeof populateAdminFullBookingProfileFields === "function") populateAdminFullBookingProfileFields(b);
+    if (typeof epInitItemsEditor === "function") epInitItemsEditor(b);
     document.getElementById("epNoteInput").value = "";
     document.getElementById("editBookingPatientModal").classList.add("active");
 };
@@ -10341,6 +10359,10 @@ window.submitEditBookingPatient = async function () {
             const profErr = applyAdminFullBookingProfilePayload(order, payload);
             if (profErr) { showMsg(profErr, "Invalid Booking Field"); return; }
         }
+        if (typeof epApplyItemsEditPayload === "function") {
+            const itemsErr = epApplyItemsEditPayload(order, payload);
+            if (itemsErr) { showMsg(itemsErr, "Cannot Update Tests"); return; }
+        }
         await db.collection("bookings").doc(docId).update(payload);
         try {
             if (typeof queuePushNotification === "function" && order && (order.uid || order.mobile)) {
@@ -10348,7 +10370,7 @@ window.submitEditBookingPatient = async function () {
                 if (payload.collection_date || payload.collection_time || payload.slot) _chg.push("date/time slot");
                 if (payload.fulfillment) _chg.push("visit mode");
                 if (payload.address || payload.area || payload.city || payload.pincode) _chg.push("address");
-                if (payload.cart_items || payload.lab_id) _chg.push("lab selection");
+                if (payload.cart_items || payload.lab_id) _chg.push(payload.items_edited_by ? "tests/packages & bill" : "lab selection");
                 if (_chg.length > 0) {
                     const _oid = order.order_id || "";
                     queuePushNotification({
@@ -12871,4 +12893,515 @@ window.populateCampPartnerDropdown = function () {
         wrapped.__bhvCampPartnerWrap = true;
         window.syncWalkinSampleStatusUI = wrapped;
     }
+})();
+
+
+// =======================================================
+// ROLE-BASED STAFF PROMO CODES, STRICT CANCEL GUARD & EDIT PATIENT TEST/PACKAGE EDITOR
+// =======================================================
+function isPromoAllowedForStaffRole(promo, role) {
+    const acc = String(promo?.staff_access || "public").toLowerCase().trim();
+    const r = String(role || "").toLowerCase().trim();
+    if (!acc || acc === "public") return true;
+    if (r === "super_admin") return true;
+    if (acc === "all_staff") return ["booking_staff", "phlebo_staff", "report_staff"].includes(r);
+    if (acc === "booking_staff") return r === "booking_staff";
+    if (acc === "phlebo_staff") return r === "phlebo_staff";
+    return false;
+}
+
+function isPromoAllowedForCurrentStaff(promo) {
+    return isPromoAllowedForStaffRole(promo, currentStaff && currentStaff.role);
+}
+
+function formatPromoAudienceBadge(p) {
+    const acc = String(p?.staff_access || "public").toLowerCase().trim();
+    const map = {
+        public: { txt: "Public + Desk", bg: "#e0f2fe", fg: "#0369a1" },
+        all_staff: { txt: "All Staff Only", bg: "#ede9fe", fg: "#5b21b6" },
+        super_admin: { txt: "Super Admin Only", bg: "#fee2e2", fg: "#991b1b" },
+        booking_staff: { txt: "Booking Staff Only", bg: "#fef3c7", fg: "#92400e" },
+        phlebo_staff: { txt: "Sample Collector Only", bg: "#dcfce7", fg: "#166534" }
+    };
+    const meta = map[acc] || map.public;
+    return ` <span class="badge" style="background:${meta.bg};color:${meta.fg};font-size:10px;margin-top:3px;">${meta.txt}</span>`;
+}
+
+window.renderWalkinStaffPromoChips = function () {
+    const wrap = document.getElementById("wkStaffPromoChipsWrap");
+    if (!wrap) return;
+    const isCampSrc = String(document.getElementById("wkSource")?.value || "").toLowerCase() === "camp";
+    const campNote = document.getElementById("wkPromoCampNote");
+    const inputRow = document.getElementById("wkPromoInputRow");
+    if (inputRow) inputRow.style.display = "flex";
+    if (campNote) campNote.style.display = isCampSrc ? "block" : "none";
+
+    const list = (Array.isArray(allPromoCodes) ? allPromoCodes : []).filter(p => {
+        if (String(p.status || "").toLowerCase().trim() !== "active") return false;
+        const applyOn = String(p.apply_on || "all").toLowerCase().trim();
+        const allowCamp = p.allow_camp === true || applyOn === "camp";
+        if (isCampSrc) {
+            if (!allowCamp) return false;
+        } else {
+            if (applyOn !== "tests" && applyOn !== "all") return false;
+        }
+        return isPromoAllowedForCurrentStaff(p);
+    });
+
+    if (list.length === 0) {
+        wrap.innerHTML = `<div style="font-size:11px;color:#64748b;font-weight:700;">No active ${isCampSrc ? "Health Camp" : "desk"} promo codes available for your role.</div>`;
+        return;
+    }
+
+    const activeCode = String(walkinAppliedPromo?.code || "").toUpperCase();
+    wrap.innerHTML = `<div style="font-size:11px;font-weight:800;color:#4c1d95;margin-bottom:5px;">Tap a promo code to apply:</div><div class="wk-promo-chips">` +
+        list.map(p => {
+            const c = String(p.code || "").toUpperCase();
+            const isSel = activeCode === c;
+            const offTxt = p.discount_type === "percent" ? `${Number(p.discount_value || 0)}%` : `₹${Number(p.discount_value || 0)}`;
+            const minTxt = Number(p.min_order || 0) > 0 ? ` (Min ₹${Number(p.min_order)})` : "";
+            const tag = String(p.staff_access || "public").toLowerCase() !== "public" ? " ★" : "";
+            return `<button type="button" class="wk-promo-chip${isSel ? " active" : ""}" onclick="applyWalkinStaffPromoChip('${escapeHtml(c)}')" title="Min Order ₹${Number(p.min_order || 0)}">${escapeHtml(c)}${tag} <span class="chip-off">${escapeHtml(offTxt)} OFF${escapeHtml(minTxt)}</span></button>`;
+        }).join("") + `</div>`;
+};
+
+window.applyWalkinStaffPromoChip = function (code) {
+    const inp = document.getElementById("wkPromoCodeInput");
+    if (!inp) return;
+    if (walkinAppliedPromo && String(walkinAppliedPromo.code || "").toUpperCase() === String(code || "").toUpperCase()) {
+        if (typeof clearWalkinPromoOrRef === "function") clearWalkinPromoOrRef();
+        renderWalkinStaffPromoChips();
+        return;
+    }
+    if (walkinAppliedPromo && typeof clearWalkinPromoOrRef === "function") clearWalkinPromoOrRef(true);
+    inp.readOnly = false;
+    inp.value = String(code || "").toUpperCase();
+    if (typeof applyWalkinPromoOrRef === "function") applyWalkinPromoOrRef();
+};
+
+(function hookWalkinStaffPromoLifecycle() {
+    document.addEventListener("change", (e) => {
+        if (e.target && e.target.id === "wkSource") setTimeout(() => renderWalkinStaffPromoChips(), 30);
+    });
+    if (typeof window.openWalkinModal === "function" && !window.openWalkinModal.__bhvStaffPromoHook) {
+        const orig = window.openWalkinModal;
+        const wrapped = function () {
+            const r = orig.apply(this, arguments);
+            setTimeout(() => renderWalkinStaffPromoChips(), 40);
+            return r;
+        };
+        wrapped.__bhvStaffPromoHook = true;
+        window.openWalkinModal = wrapped;
+    }
+    if (typeof window.onWalkinSourceOrModeChanged === "function" && !window.onWalkinSourceOrModeChanged.__bhvStaffPromoHook) {
+        const orig = window.onWalkinSourceOrModeChanged;
+        const wrapped = function () {
+            const r = orig.apply(this, arguments);
+            setTimeout(() => renderWalkinStaffPromoChips(), 20);
+            return r;
+        };
+        wrapped.__bhvStaffPromoHook = true;
+        window.onWalkinSourceOrModeChanged = wrapped;
+    }
+    if (typeof clearWalkinPromoOrRef === "function" && !clearWalkinPromoOrRef.__bhvStaffPromoHook) {
+        const orig = clearWalkinPromoOrRef;
+        window.clearWalkinPromoOrRef = function () {
+            const r = orig.apply(this, arguments);
+            renderWalkinStaffPromoChips();
+            return r;
+        };
+        window.clearWalkinPromoOrRef.__bhvStaffPromoHook = true;
+    }
+})();
+
+// --- STRICT PAYMENT / COLLECTION / CANCEL LOCK HELPERS ---
+function epIsOrderPaymentLocked(b) {
+    if (!b || typeof b !== "object") return true;
+    const bill = (typeof v8mBill === "function") ? String(v8mBill(b) || "") : "";
+    const paySt = String(b.payment_status || "").trim().toLowerCase();
+    const hasLock = !!(b.payment_lock || Object.prototype.hasOwnProperty.call(b, "payment_lock"));
+    const hasRefund = !!(b.refund_status || b.refund_id || b.refund_amount);
+    const hasGateway = !!(b.payment_gateway || b.cf_payment_id || b.cf_order_id || b.cashfree_method || b.payment_id || /cashfree|online/i.test(String(b.payment_mode || "")));
+    const isPaid = bill.startsWith("PAID") || ["paid", "complete", "completed", "verified"].includes(paySt);
+    const isReview = bill === "REVIEW";
+    return hasLock || hasRefund || hasGateway || isPaid || isReview;
+}
+
+function canStaffCancelOrderForRole(b, role) {
+    if (!b || typeof b !== "object") return false;
+    const r = String(role || "").trim();
+    if (!["super_admin", "booking_staff"].includes(r)) return false;
+    const st = String(b.status || "Pending").toLowerCase();
+    if (st.includes("complete") || st.includes("cancel")) return false;
+    // Super Admin retains override before Completion
+    if (r === "super_admin") return true;
+    // Booking Staff cannot cancel after Sample Collection or Payment/Review/Lock
+    if (st.includes("sample")) return false;
+    if (epIsOrderPaymentLocked(b)) return false;
+    return true;
+}
+
+function canCurrentStaffCancelOrder(b) {
+    return canStaffCancelOrderForRole(b, currentStaff && currentStaff.role);
+}
+
+function epGetItemsEditBlockReason(b, role) {
+    if (!b || typeof b !== "object") return "Booking not found.";
+    const r = String(role || "").trim();
+    if (!["super_admin", "booking_staff", "phlebo_staff"].includes(r)) {
+        return "Your role does not have permission to add or remove tests.";
+    }
+    const st = String(b.status || "Pending").toLowerCase();
+    if (st.includes("cancel")) return "Booking is Cancelled.";
+    if (st.includes("complete")) return "Booking is Completed. Patient must place a new booking for any additional tests.";
+    if (st.includes("sample")) return "Sample is already collected. Patient must place a new booking for any additional tests.";
+    if (epIsOrderPaymentLocked(b)) return "Payment is already received or under gateway verification. Patient must place a new booking for additional tests.";
+    if (Number(b.wallet_used || b.wallet_discount || 0) > 0) {
+        return "Wallet balance was already debited for this booking. Patient must place a new booking for additional tests.";
+    }
+    return "";
+}
+
+// --- EDIT PATIENT: ADD / DELETE TESTS & PACKAGES ENGINE ---
+let epEditState = {
+    docId: "",
+    tier: "basic",
+    editable: false,
+    changed: false,
+    items: [],
+    order: null
+};
+
+function epDetectOrderTier(b) {
+    const t = String(b?.pricing_tier || "").toLowerCase().trim();
+    if (t === "camp" || String(b?.booking_source || "").toLowerCase() === "camp") return "camp";
+    if (t === "vip") return "vip";
+    return "basic";
+}
+
+function epCatalogUnitPricing(svc, tier) {
+    const mrp = Math.max(0, Number(svc?.mrp ?? svc?.mrp_price ?? svc?.basic_price ?? svc?.price ?? 0));
+    const basic = Math.max(0, Number(svc?.basic_price ?? svc?.price ?? mrp));
+    const vip = Math.max(0, Number(svc?.vip_price ?? basic));
+    const camp = Math.max(0, Number(svc?.camp_price ?? vip ?? basic));
+    const unitPrice = tier === "camp" ? camp : (tier === "vip" ? vip : basic);
+    return { mrp: Math.max(mrp, unitPrice), basic, vip, camp, unitPrice };
+}
+
+function epComputeUpdatedOrderBill(order, items, tier, fulfillmentOverride) {
+    const safeItems = Array.isArray(items) ? items : [];
+    let subtotal = 0;
+    let totalMrp = 0;
+    let totalBasic = 0;
+    let totalLabCost = 0;
+
+    safeItems.forEach(it => {
+        const qty = Math.max(1, Number(it.qty || 1));
+        const unit = Math.max(0, Number(it.price ?? 0));
+        const mrp = Math.max(unit, Number(it.mrp ?? unit));
+        const basic = Math.max(unit, Number(it.basic_price ?? unit));
+        const lCost = Math.max(0, Number(it.lab_cost ?? it.b2b_cost ?? 0));
+        subtotal += unit * qty;
+        totalMrp += mrp * qty;
+        totalBasic += basic * qty;
+        totalLabCost += lCost * qty;
+    });
+
+    const isCamp = tier === "camp" || String(order?.booking_source || "").toLowerCase() === "camp";
+    const isVip = tier === "vip";
+    const fulfRaw = fulfillmentOverride || order?.fulfillment || "home";
+    const isHome = !isCamp && !String(fulfRaw).toLowerCase().includes("cent");
+
+    const vipFreeMin = Number((typeof sheetRules !== "undefined" && sheetRules?.vip_free_coll_min) || 100);
+    const basicFreeMin = Number((typeof sheetRules !== "undefined" && sheetRules?.basic_free_coll_min) || 300);
+    const stdCollFee = Number((typeof sheetRules !== "undefined" && sheetRules?.home_collection_charge) || 50);
+
+    let collCharge = 0;
+    if (isHome && !order?.is_clubbed_visit && subtotal > 0) {
+        const freeMin = isVip ? vipFreeMin : basicFreeMin;
+        collCharge = subtotal >= freeMin ? 0 : stdCollFee;
+    }
+
+    // Re-evaluate existing promo code if order had one
+    let promoDiscount = 0;
+    const promoCode = String(order?.promo_code || "").trim().toUpperCase();
+    if (promoCode) {
+        const pObj = (Array.isArray(allPromoCodes) ? allPromoCodes : []).find(x => String(x.code || "").toUpperCase() === promoCode);
+        if (pObj) {
+            const minO = Number(pObj.min_order || 0);
+            if (subtotal >= minO) {
+                promoDiscount = String(pObj.discount_type || "flat").toLowerCase() === "percent"
+                    ? Math.round((subtotal * Number(pObj.discount_value || 0)) / 100)
+                    : Math.round(Number(pObj.discount_value || 0));
+                promoDiscount = Math.min(subtotal, Math.max(0, promoDiscount));
+            }
+        } else {
+            promoDiscount = Math.min(subtotal, Math.max(0, Number(order?.promo_discount || 0)));
+        }
+    }
+
+    const refDiscount = Math.min(Math.max(0, subtotal - promoDiscount), Math.max(0, Number(order?.referral_discount ?? order?.ref_discount ?? 0)));
+    const manualDisc = Math.max(0, Number(order?.manual_discount || 0));
+    const mrpDiscount = Math.max(0, Math.round(totalMrp - subtotal));
+    const vipDiscount = isVip ? Math.max(0, Math.round(totalBasic - subtotal)) : 0;
+    const campDiscount = isCamp ? Math.max(0, Math.round(totalBasic - subtotal)) : 0;
+
+    const finalTotal = Math.max(0, Math.round(subtotal + collCharge - promoDiscount - refDiscount - manualDisc));
+    const totalDiscount = mrpDiscount + vipDiscount + campDiscount + promoDiscount + refDiscount + manualDisc;
+
+    return {
+        subtotal: Math.round(subtotal),
+        collCharge: Math.round(collCharge),
+        promoDiscount: Math.round(promoDiscount),
+        refDiscount: Math.round(refDiscount),
+        mrpDiscount,
+        vipDiscount,
+        campDiscount,
+        totalDiscount: Math.round(totalDiscount),
+        finalTotal,
+        labCost: Math.round(totalLabCost)
+    };
+}
+
+window.epInitItemsEditor = function (b) {
+    const sec = document.getElementById("epItemsEditSection");
+    const badge = document.getElementById("epItemsTierBadge");
+    const lockNote = document.getElementById("epItemsLockedNote");
+    const body = document.getElementById("epItemsEditableBody");
+    const searchInp = document.getElementById("epAddTestSearch");
+    const resBox = document.getElementById("epAddTestResults");
+    if (!sec) return;
+
+    const tier = epDetectOrderTier(b);
+    const blockReason = epGetItemsEditBlockReason(b, currentStaff && currentStaff.role);
+    const rawItems = Array.isArray(b.cart_items) ? b.cart_items : [];
+
+    epEditState = {
+        docId: b.docId || "",
+        tier,
+        editable: !blockReason,
+        changed: false,
+        order: b,
+        items: rawItems.map(it => {
+            const availLabs = typeof getWalkinLabsForService === "function"
+                ? getWalkinLabsForService(it, allCatalogServices)
+                : [];
+            const selName = String(it.selected_lab_name || it.lab_name || (availLabs[0]?.lab_name) || "Bhavya Diagnostics").trim();
+            const matchedLab = availLabs.find(l => l.lab_name === selName || l.lab_id === it.selected_lab_id) || availLabs[0];
+            return {
+                ...it,
+                qty: Math.max(1, Number(it.qty || 1)),
+                price: Math.max(0, Number(it.price ?? it.line_total ?? 0)),
+                selected_lab_name: matchedLab ? matchedLab.lab_name : selName,
+                selected_lab_id: matchedLab ? matchedLab.lab_id : (it.selected_lab_id || ""),
+                lab_cost: Number(it.lab_cost ?? it.b2b_cost ?? matchedLab?.cost ?? matchedLab?.b2b_cost ?? 0),
+                _availLabs: availLabs
+            };
+        })
+    };
+
+    if (badge) {
+        badge.innerText = tier === "camp" ? "CAMP RATE" : (tier === "vip" ? "VIP RATE" : "BASIC RATE");
+        badge.className = "badge " + (tier === "camp" ? "b-sample" : (tier === "vip" ? "b-completed" : "b-confirmed"));
+    }
+    if (searchInp) searchInp.value = "";
+    if (resBox) { resBox.style.display = "none"; resBox.innerHTML = ""; }
+
+    if (!epEditState.editable) {
+        if (lockNote) {
+            lockNote.style.display = "block";
+            lockNote.innerHTML = `<i class="fas fa-lock"></i> ${escapeHtml(blockReason)}`;
+        }
+        if (body) body.style.display = "none";
+    } else {
+        if (lockNote) lockNote.style.display = "none";
+        if (body) body.style.display = "block";
+        epRenderItemsEditor();
+    }
+};
+
+window.epRenderItemsEditor = function () {
+    const listBox = document.getElementById("epItemsListBox");
+    const billBox = document.getElementById("epItemsBillBox");
+    if (!listBox || !epEditState.editable) return;
+
+    if (epEditState.items.length === 0) {
+        listBox.innerHTML = `<div style="color:#dc2626;font-size:12px;font-weight:700;padding:6px;">At least 1 test or package is required in the booking.</div>`;
+    } else {
+        listBox.innerHTML = epEditState.items.map((it, idx) => {
+            const labs = Array.isArray(it._availLabs) && it._availLabs.length > 0
+                ? it._availLabs
+                : [{ lab_id: it.selected_lab_id || "", lab_name: it.selected_lab_name || "Bhavya Diagnostics", cost: it.lab_cost || 0 }];
+            const labOpts = labs.map(l =>
+                `<option value="${escapeHtml(l.lab_name)}"${l.lab_name === it.selected_lab_name ? " selected" : ""}>${escapeHtml(l.lab_name)}</option>`
+            ).join("");
+            const canDel = epEditState.items.length > 1;
+            return `<div class="ep-item-row">
+                <div class="ep-item-top">
+                    <div style="font-size:12.5px;font-weight:800;color:#0f172a;line-height:1.3;">${escapeHtml(it.service_name || "Test")}${it.qty > 1 ? ` (x${it.qty})` : ""}</div>
+                    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                        <strong style="color:#0759b8;font-size:12.5px;">₹${Math.round(Number(it.price || 0) * Number(it.qty || 1))}</strong>
+                        <button type="button" class="btn-act btn-red" style="padding:3px 7px;margin:0;font-size:11px;min-height:auto;${canDel ? "" : "opacity:0.45;cursor:not-allowed;"}" ${canDel ? `onclick="epRemoveItemFromEdit(${idx})"` : "disabled title='At least 1 test required'"}><i class="fas fa-trash"></i></button>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <small style="color:#64748b;font-weight:700;">Lab:</small>
+                    <select onchange="epChangeEditItemLab(${idx}, this.value)" style="font-size:11.5px;font-weight:700;padding:3px 7px;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;max-width:100%;">${labOpts}</select>
+                </div>
+            </div>`;
+        }).join("");
+    }
+
+    const fulfSel = document.getElementById("epFulfillmentSelect");
+    const fulfOverride = (fulfSel && fulfSel.offsetParent !== null) ? fulfSel.value : epEditState.order?.fulfillment;
+    const calc = epComputeUpdatedOrderBill(epEditState.order, epEditState.items, epEditState.tier, fulfOverride);
+    if (billBox) {
+        const oldTotal = Math.round(Number(epEditState.order?.final_total || 0));
+        billBox.innerHTML =
+            `<div style="display:flex;justify-content:space-between;"><span>Updated Tests Subtotal:</span><strong>₹${calc.subtotal}</strong></div>` +
+            `<div style="display:flex;justify-content:space-between;"><span>Collection Charge:</span><strong>${calc.collCharge > 0 ? "₹" + calc.collCharge : "FREE"}</strong></div>` +
+            (calc.promoDiscount > 0 ? `<div style="display:flex;justify-content:space-between;color:#6d28d9;"><span>Promo (${escapeHtml(epEditState.order?.promo_code || "")}):</span><strong>-₹${calc.promoDiscount}</strong></div>` : "") +
+            (calc.refDiscount > 0 ? `<div style="display:flex;justify-content:space-between;color:#6d28d9;"><span>Referral Discount:</span><strong>-₹${calc.refDiscount}</strong></div>` : "") +
+            `<div style="display:flex;justify-content:space-between;border-top:1px solid #86efac;margin-top:4px;padding-top:4px;font-size:13.5px;font-weight:900;color:#064e3b;"><span>New Payable Bill (Old ₹${oldTotal}):</span><span>₹${calc.finalTotal}</span></div>`;
+    }
+};
+
+window.epChangeEditItemLab = function (idx, labName) {
+    const it = epEditState.items[idx];
+    if (!it) return;
+    const match = (it._availLabs || []).find(l => l.lab_name === labName);
+    it.selected_lab_name = labName;
+    if (match) {
+        it.selected_lab_id = match.lab_id || it.selected_lab_id || "";
+        it.lab_cost = Number(match.cost ?? match.b2b_cost ?? it.lab_cost ?? 0);
+    }
+    epEditState.changed = true;
+    epRenderItemsEditor();
+};
+
+window.epRemoveItemFromEdit = function (idx) {
+    if (!epEditState.editable || epEditState.items.length <= 1) return;
+    epEditState.items.splice(idx, 1);
+    epEditState.changed = true;
+    epRenderItemsEditor();
+};
+
+window.epSearchCatalogForEdit = function (query) {
+    const box = document.getElementById("epAddTestResults");
+    if (!box) return;
+    const q = String(query || "").trim().toLowerCase();
+    if (q.length < 2) {
+        box.style.display = "none";
+        box.innerHTML = "";
+        return;
+    }
+    const existingIds = new Set(epEditState.items.map(i => String(i.service_id || "").toUpperCase()));
+    const matches = (Array.isArray(allCatalogServices) ? allCatalogServices : []).filter(s => {
+        const hay = `${s.service_name || ""} ${s.service_id || ""} ${s.category || ""} ${s.keywords || ""}`.toLowerCase();
+        return hay.includes(q);
+    }).slice(0, 12);
+
+    if (matches.length === 0) {
+        box.innerHTML = `<div style="padding:8px 10px;font-size:12px;color:#64748b;">No matching tests or packages found.</div>`;
+        box.style.display = "block";
+        return;
+    }
+
+    box.innerHTML = matches.map(s => {
+        const sid = String(s.service_id || "").toUpperCase();
+        const pr = epCatalogUnitPricing(s, epEditState.tier);
+        const already = existingIds.has(sid);
+        return `<div class="ep-search-row">
+            <div>
+                <div style="font-weight:800;color:#0f172a;">${escapeHtml(s.service_name || sid)}</div>
+                <small style="color:#64748b;">${escapeHtml(sid)}${s.category ? " • " + escapeHtml(s.category) : ""} • <b>₹${Math.round(pr.unitPrice)}</b></small>
+            </div>
+            <button type="button" class="btn-act ${already ? "btn-outline" : "btn-green"}" style="margin:0;padding:4px 9px;font-size:11.5px;min-height:auto;" ${already ? "disabled" : `onclick="epAddCatalogItemToEdit('${escapeHtml(sid)}')"`}>${already ? "Added" : "+ Add"}</button>
+        </div>`;
+    }).join("");
+    box.style.display = "block";
+};
+
+window.epAddCatalogItemToEdit = function (serviceId) {
+    if (!epEditState.editable) return;
+    const sid = String(serviceId || "").toUpperCase();
+    const svc = (Array.isArray(allCatalogServices) ? allCatalogServices : []).find(s => String(s.service_id || "").toUpperCase() === sid);
+    if (!svc) return;
+    if (epEditState.items.some(i => String(i.service_id || "").toUpperCase() === sid)) return;
+
+    const pr = epCatalogUnitPricing(svc, epEditState.tier);
+    const availLabs = typeof getWalkinLabsForService === "function"
+        ? getWalkinLabsForService(svc, allCatalogServices)
+        : [];
+    const defLab = availLabs[0] || {
+        lab_id: svc.lab_id || "",
+        lab_name: svc.lab_name || "Bhavya Diagnostics",
+        cost: Number(svc.b2b_cost ?? svc.lab_cost ?? 0)
+    };
+
+    epEditState.items.push({
+        service_id: svc.service_id || sid,
+        service_name: svc.service_name || sid,
+        category: svc.category || "",
+        qty: 1,
+        mrp: pr.mrp,
+        basic_price: pr.basic,
+        vip_price: pr.vip,
+        camp_price: pr.camp,
+        price: pr.unitPrice,
+        line_total: pr.unitPrice,
+        selected_lab_id: defLab.lab_id || "",
+        selected_lab_name: defLab.lab_name || "Bhavya Diagnostics",
+        lab_cost: Number(defLab.cost ?? defLab.b2b_cost ?? svc.b2b_cost ?? svc.lab_cost ?? 0),
+        _availLabs: availLabs
+    });
+    epEditState.changed = true;
+    const inp = document.getElementById("epAddTestSearch");
+    const resBox = document.getElementById("epAddTestResults");
+    if (inp) inp.value = "";
+    if (resBox) { resBox.style.display = "none"; resBox.innerHTML = ""; }
+    epRenderItemsEditor();
+};
+
+function epApplyItemsEditPayload(order, payload) {
+    if (!epEditState.editable || !epEditState.changed) return "";
+    const recheck = epGetItemsEditBlockReason(order, currentStaff && currentStaff.role);
+    if (recheck) return recheck;
+    if (!Array.isArray(epEditState.items) || epEditState.items.length === 0) {
+        return "Booking must have at least 1 test or package.";
+    }
+    const cleanItems = epEditState.items.map(it => {
+        const copy = { ...it };
+        delete copy._availLabs;
+        copy.line_total = Math.round(Number(copy.price || 0) * Math.max(1, Number(copy.qty || 1)));
+        return copy;
+    });
+    const fulfVal = payload.fulfillment || order.fulfillment || "home";
+    const calc = epComputeUpdatedOrderBill(order, cleanItems, epEditState.tier, fulfVal);
+    const labNames = [...new Set(cleanItems.map(i => i.selected_lab_name).filter(Boolean))];
+    const labIds = [...new Set(cleanItems.map(i => i.selected_lab_id).filter(Boolean))];
+
+    payload.cart_items = cleanItems;
+    payload.subtotal = calc.subtotal;
+    payload.collection_charge = calc.collCharge;
+    payload.promo_discount = calc.promoDiscount;
+    payload.mrp_discount = calc.mrpDiscount;
+    payload.vip_discount = calc.vipDiscount;
+    payload.camp_discount = calc.campDiscount;
+    payload.total_discount = calc.totalDiscount;
+    payload.final_total = calc.finalTotal;
+    payload.lab_cost = calc.labCost;
+    if (labNames.length > 0) payload.lab_name = labNames.join(", ");
+    if (labIds.length > 0) payload.lab_id = labIds.join(", ");
+    payload.items_edited_by = `${currentStaff.name || currentStaff.email || "Staff"} [${currentStaff.role || ""}]`;
+    payload.items_edited_at = firebase.firestore.FieldValue.serverTimestamp();
+    return "";
+}
+
+(function hookEpFulfillmentRecalc() {
+    document.addEventListener("change", (e) => {
+        if (e.target && e.target.id === "epFulfillmentSelect" && epEditState.editable) {
+            epRenderItemsEditor();
+        }
+    });
 })();

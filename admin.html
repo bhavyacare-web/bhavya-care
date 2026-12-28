@@ -1408,6 +1408,18 @@ table.responsive-table td small{line-height:1.45}
         margin-top: 2px;
     }
 </style>
+<style id="bhvPromoAndEpItemsCss">
+    .wk-promo-chips { display:flex; flex-wrap:wrap; gap:6px; }
+    .wk-promo-chip { display:inline-flex; align-items:center; gap:5px; padding:5px 9px; border-radius:999px; border:1.5px solid #c4b5fd; background:#ffffff; color:#5b21b6; font-size:11.5px; font-weight:800; cursor:pointer; transition:all .15s; }
+    .wk-promo-chip:hover { background:#ede9fe; border-color:#7c3aed; }
+    .wk-promo-chip.active { background:#6d28d9; border-color:#6d28d9; color:#ffffff; }
+    .wk-promo-chip .chip-off { font-size:10.5px; background:#f3e8ff; color:#6d28d9; padding:1px 6px; border-radius:999px; font-weight:900; }
+    .wk-promo-chip.active .chip-off { background:rgba(255,255,255,0.22); color:#ffffff; }
+    .ep-item-row { display:flex; flex-direction:column; gap:5px; background:#ffffff; border:1px solid #cbd5e1; border-radius:9px; padding:8px 10px; }
+    .ep-item-top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .ep-search-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; border-bottom:1px solid #f1f5f9; font-size:12px; }
+    .ep-search-row:last-child { border-bottom:none; }
+</style>
 </head>
 <body>
 <div id="bhvAdminRestoreSplash" aria-live="polite"><div class="bhv-ars-spin"></div><div style="font-size:15px;font-weight:700;letter-spacing:0.2px;">Restoring Admin Session…</div></div>
@@ -2086,6 +2098,15 @@ table.responsive-table td small{line-height:1.45}
                             <input type="checkbox" id="promoAllowCamp" style="width:16px; height:16px; accent-color:#d97706;">
                             <span>Also allow this code in Health Camp Mode</span>
                         </label>
+
+                        <label class="form-label" style="margin-top:8px;">Who Can Use (Public / Staff Role Access)</label>
+                        <select id="promoAudience" class="full-input">
+                            <option value="public">Public (Patient Website &amp; All Staff Desk)</option>
+                            <option value="all_staff">Staff Only (Super Admin, Booking Staff &amp; Sample Collector)</option>
+                            <option value="super_admin">Super Admin Only</option>
+                            <option value="booking_staff">Booking Staff Only (+ Super Admin)</option>
+                            <option value="phlebo_staff">Sample Collector Only (+ Super Admin)</option>
+                        </select>
 
                         <div class="two-col-grid" style="margin-top:6px;">
                             <div>
@@ -2961,10 +2982,11 @@ table.responsive-table td small{line-height:1.45}
 
                     <!-- ALWAYS AVAILABLE PROMO / REFERRAL BOX (FOLLOWS NORMAL BOOKING RULES) -->
                     <div id="wkPromoRefBox" style="background:#f5f3ff; border:1px solid #ddd6fe; border-radius:11px; padding:10px 12px; margin-bottom:10px;">
-                        <label class="form-label" style="margin:0 0 6px; color:#5b21b6;"><i class="fas fa-gift"></i> Promo Code (Same Rules as Online Booking)</label>
+                        <label class="form-label" style="margin:0 0 6px; color:#5b21b6;"><i class="fas fa-tags"></i> Authorized Discount Promo Codes (No Manual Discount)</label>
                         <div id="wkPromoCampNote" style="display:none; font-size:11px; font-weight:700; color:#b45309; margin-bottom:6px;">
-                            <i class="fas fa-info-circle"></i> Promo codes are disabled when Health Camp rates are active.
+                            <i class="fas fa-info-circle"></i> Only Health Camp&ndash;enabled promo codes can be applied here.
                         </div>
+                        <div id="wkStaffPromoChipsWrap" style="margin-bottom:8px;"></div>
                         <div id="wkPromoInputRow" style="display:flex; gap:6px;">
                             <input type="text" id="wkPromoCodeInput" class="full-input" style="padding:8px 10px; font-size:12.5px; background:#ffffff; text-transform:uppercase;" placeholder="Enter Promo Code" oninput="this.value=this.value.toUpperCase()">
                             <button type="button" id="wkApplyCodeBtn" class="btn-act btn-blue" style="margin:0; white-space:nowrap;" onclick="applyWalkinPromoOrRef()">Apply</button>
@@ -2995,20 +3017,15 @@ table.responsive-table td small{line-height:1.45}
                         </select>
                     </div>
 
-                    <div class="two-col-grid" style="margin-top:8px;">
-                        <div>
-                            <label class="form-label">Extra Manual Discount (₹)</label>
-                            <input type="number" id="wkDiscount" class="full-input" value="0" min="0" oninput="renderWalkinSelected()">
-                        </div>
-                        <div>
-                            <label class="form-label">Payment Mode</label>
-                            <select id="wkPayStatus" class="full-input" onchange="if(typeof syncWalkinPayBtnLabel==='function')syncWalkinPayBtnLabel()">
-                                <option value="PAY_ONLINE_NOW">Pay Now (Cashfree Online QR / UPI)</option>
-                                <option value="PAID_CASH">Paid (Cash)</option>
-                                <option value="PAID_UPI">Paid (Personal UPI)</option>
-                                <option value="DUE" selected>Pay Later / DUE</option>
-                            </select>
-                        </div>
+                    <div style="margin-top:8px;">
+                        <label class="form-label">Payment Mode</label>
+                        <select id="wkPayStatus" class="full-input" onchange="if(typeof syncWalkinPayBtnLabel==='function')syncWalkinPayBtnLabel()">
+                            <option value="PAY_ONLINE_NOW">Pay Now (Cashfree Online QR / UPI)</option>
+                            <option value="PAID_CASH">Paid (Cash)</option>
+                            <option value="PAID_UPI">Paid (Personal UPI)</option>
+                            <option value="DUE" selected>Pay Later / DUE</option>
+                        </select>
+                        <div style="font-size:11px; color:#64748b; font-weight:700; margin-top:4px;"><i class="fas fa-shield-alt" style="color:#0f766e;"></i> Extra manual discounts are disabled. Use an authorized Promo Code above.</div>
                     </div>
 
                     <div id="wkSampleStatusWrap" style="margin-top:10px; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:11px; padding:10px 12px;">
@@ -3475,7 +3492,7 @@ table.responsive-table td small{line-height:1.45}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="custom-alert.js"></script>
     <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
-    <script src="admin.js?v=c3t1"></script>
+    <script src="admin.js?v=c3w1"></script>
     <script src="admin-whatsapp.js?v=8"></script>
 
     <!-- WALK-IN DOB/DIRECT AGE (YRS/MOS/DAYS) & PUSH BANNER PREVIEW HELPERS -->
@@ -3825,6 +3842,22 @@ table.responsive-table td small{line-height:1.45}
                     <label for="epAgeDays">Days (&lt;1M)</label>
                     <input type="number" id="epAgeDays" inputmode="numeric" min="0" max="31" placeholder="0" oninput="onEditPatientDirectAgeChanged()">
                 </div>
+            </div>
+        </div>
+
+        <div id="epItemsEditSection" style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:11px 12px; margin-top:12px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:7px;">
+                <span style="font-size:12.5px; font-weight:900; color:#0f172a;"><i class="fas fa-vials" style="color:#0759b8;"></i> Tests &amp; Packages in This Booking</span>
+                <span id="epItemsTierBadge" class="badge b-confirmed" style="font-size:10.5px;">BASIC RATE</span>
+            </div>
+            <div id="epItemsLockedNote" style="display:none; background:#fffbeb; border:1px solid #fcd34d; color:#92400e; border-radius:8px; padding:8px 10px; font-size:11.5px; font-weight:700; line-height:1.45; margin-bottom:8px;"></div>
+            <div id="epItemsEditableBody">
+                <div style="position:relative; margin-bottom:8px;">
+                    <input type="text" id="epAddTestSearch" class="full-input" style="background:#ffffff; padding:8px 10px; font-size:12.5px;" placeholder="🔍 Search test or package to add..." oninput="epSearchCatalogForEdit(this.value)">
+                    <div id="epAddTestResults" style="display:none; max-height:190px; overflow-y:auto; background:#ffffff; border:1.5px solid #93c5fd; border-radius:9px; margin-top:4px; box-shadow:0 6px 18px rgba(15,23,42,0.12);"></div>
+                </div>
+                <div id="epItemsListBox" style="display:flex; flex-direction:column; gap:6px;"></div>
+                <div id="epItemsBillBox" style="margin-top:8px; background:#ecfdf5; border:1px solid #86efac; border-radius:9px; padding:8px 10px; font-size:12px; color:#065f46; line-height:1.5;"></div>
             </div>
         </div>
 
