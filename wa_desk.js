@@ -374,7 +374,11 @@ async function loadActiveMessages(scrollToBottom) {
                 }
                 const isOut = m.direction === 'outgoing';
                 const hasMedia = m.media && MEDIA_EXT[m.media.mime];
-                const bodyTxt = m.text || (m.media?.caption) || (hasMedia ? `[${m.type.toUpperCase()}]` : `[${m.type || 'message'}]`);
+                const locHtml = typeof waRenderLocationCard === 'function' ? waRenderLocationCard(m) : '';
+                const isNativeLoc = String(m.type || '').toLowerCase() === 'location';
+                const rawBodyTxt = m.text || (m.media?.caption) || (hasMedia ? `[${m.type.toUpperCase()}]` : (isNativeLoc ? '' : `[${m.type || 'message'}]`));
+                const hideAutoLocText = isNativeLoc && locHtml && (!rawBodyTxt || rawBodyTxt.trim().startsWith('📍') || rawBodyTxt.trim().toLowerCase() === '[location]');
+                const bodyHtml = hideAutoLocText ? '' : (typeof waLinkifyText === 'function' ? waLinkifyText(rawBodyTxt) : esc(rawBodyTxt));
                 const mediaHtml = hasMedia
                     ? `<div><button type="button" class="wa-media-btn" onclick="waViewMedia(${i})"><i class="fas fa-file-download"></i> View / Download ${esc(m.media.filename || m.type)}</button></div>`
                     : '';
@@ -382,7 +386,7 @@ async function loadActiveMessages(scrollToBottom) {
                     ? `<div class="wa-sender-lbl ${waIsBotSender(m.operatorName) ? 'bot' : ''}">${esc(m.operatorName)}</div>`
                     : '';
                 const tickHtml = isOut ? waRenderStatusTick(m.status) : '';
-                return `<div class="wa-bubble ${isOut ? 'out' : 'in'}">${senderHtml}${esc(bodyTxt)}${mediaHtml}<div class="wa-b-meta">${esc(fmtTime(m.at))}${tickHtml}</div></div>`;
+                return `<div class="wa-bubble ${isOut ? 'out' : 'in'}">${senderHtml}${bodyHtml}${locHtml}${mediaHtml}<div class="wa-b-meta">${esc(fmtTime(m.at))}${tickHtml}</div></div>`;
             }).join('');
             if (scrollToBottom) box.scrollTop = box.scrollHeight;
         }
@@ -2168,3 +2172,131 @@ window.waResumeBot = async function (phone) {
     applyZoomUi();
     syncQuoteLayout();
 })();
+
+
+// =======================================================
+// LOCATION PREVIEW CARD & CLICKABLE LINKS IN WHATSAPP DESK
+// =======================================================
+function waLinkifyText(raw) {
+    const safe = esc(raw || '');
+    return safe.replace(/https?:\/\/[^\s<>"']+/gi, (match) => {
+        let url = match;
+        let trail = '';
+        while (/[.,)!?;:]+$/.test(url)) {
+            trail = url.slice(-1) + trail;
+            url = url.slice(0, -1);
+        }
+        if (!/^https?:\/\//i.test(url)) return match;
+        return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="wa-chat-link">${url}</a>${trail}`;
+    });
+}
+
+function waExtractCoordsFromUrl(url) {
+    const u = String(url || '');
+    const patterns = [
+        /[?&](?:q|ll|destination|query)=(-?\d{1,2}\.\d+)\s*(?:,|%2C)\s*(-?\d{1,3}\.\d+)/i,
+        /@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/,
+        /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/
+    ];
+    for (const rx of patterns) {
+        const m = rx.exec(u);
+        if (!m) continue;
+        const lat = Number(m[1]);
+        const lng = Number(m[2]);
+        if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+            return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
+        }
+    }
+    return null;
+}
+
+function waExtractMapPreview(m) {
+    if (m && m.location && typeof m.location === 'object') {
+        const lat = Number(m.location.latitude);
+        const lng = Number(m.location.longitude);
+        if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+            const latF = Number(lat.toFixed(6));
+            const lngF = Number(lng.toFixed(6));
+            const url = (typeof m.location.url === 'string' && /^https:\/\/(?:www\.)?google\.com\/maps\b/i.test(m.location.url.trim()))
+                ? m.location.url.trim()
+                : `https://www.google.com/maps?q=${latF},${lngF}`;
+            return {
+                source: 'pin',
+                lat: latF,
+                lng: lngF,
+                name: String(m.location.name || '').trim(),
+                address: String(m.location.address || '').trim(),
+                url,
+                embedUrl: `https://maps.google.com/maps?q=${latF},${lngF}&z=16&output=embed`
+            };
+        }
+    }
+    const txt = String(m?.text || '');
+    const mapRx = /https?:\/\/(?:maps\.app\.goo\.gl\/[^\s<>"']+|goo\.gl\/maps\/[^\s<>"']+|(?:www\.|maps\.)?google\.[a-z.]+\/maps[^\s<>"']*)/i;
+    const hit = mapRx.exec(txt);
+    if (!hit) return null;
+    let url = hit[0];
+    while (/[.,)!?;:]+$/.test(url)) url = url.slice(0, -1);
+    const coords = waExtractCoordsFromUrl(url);
+    return {
+        source: 'link',
+        lat: coords ? coords.lat : null,
+        lng: coords ? coords.lng : null,
+        name: '',
+        address: '',
+        url,
+        embedUrl: coords ? `https://maps.google.com/maps?q=${coords.lat},${coords.lng}&z=16&output=embed` : ''
+    };
+}
+
+window.waCopyLocationLink = function (btn) {
+    const url = btn?.getAttribute('data-copy-url') || '';
+    if (!url) return;
+    const orig = btn.innerHTML;
+    const done = () => {
+        btn.innerHTML = '<i class="fas fa-check"></i> Copied';
+        setTimeout(() => { btn.innerHTML = orig; }, 1600);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(done).catch(() => {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = url;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                ta.remove();
+                done();
+            } catch {}
+        });
+    } else {
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = url;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+            done();
+        } catch {}
+    }
+};
+
+function waRenderLocationCard(m) {
+    const info = waExtractMapPreview(m);
+    if (!info) {
+        if (String(m?.type || '').toLowerCase() === 'location') {
+            return `<div class="wa-loc-card legacy"><div class="wa-loc-info"><div class="wa-loc-title"><i class="fas fa-map-marker-alt" style="color:#dc2626;"></i> Location received</div><div class="wa-loc-sub">Older location message (coordinates were not saved before map update). Ask patient to resend location pin.</div></div></div>`;
+        }
+        return '';
+    }
+    const frameHtml = info.embedUrl
+        ? `<div class="wa-loc-frame"><iframe src="${esc(info.embedUrl)}" title="Shared Location Map Preview" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`
+        : '';
+    const titleTxt = info.name || (info.source === 'pin' ? 'Shared Location Pin' : 'Google Maps Location Link');
+    const addrTxt = info.address && info.address !== info.name ? `<div class="wa-loc-sub">${esc(info.address)}</div>` : '';
+    const coordTxt = (info.lat !== null && info.lng !== null)
+        ? `<div class="wa-loc-coords">${esc(info.lat)}, ${esc(info.lng)}</div>`
+        : '';
+    return `<div class="wa-loc-card">${frameHtml}<div class="wa-loc-info"><div class="wa-loc-title"><i class="fas fa-map-marker-alt" style="color:#dc2626;"></i> ${esc(titleTxt)}</div>${addrTxt}${coordTxt}<div class="wa-loc-actions"><a href="${esc(info.url)}" target="_blank" rel="noopener noreferrer" class="wa-loc-btn primary"><i class="fas fa-directions"></i> Open in Google Maps</a><button type="button" class="wa-loc-btn" data-copy-url="${esc(info.url)}" onclick="waCopyLocationLink(this)"><i class="fas fa-copy"></i> Copy Link</button></div></div></div>`;
+}
