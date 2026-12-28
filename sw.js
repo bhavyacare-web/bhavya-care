@@ -1,4 +1,4 @@
-const CACHE_NAME = "bhavya-diagnostics-v36";
+const CACHE_NAME = "bhavya-diagnostics-v37";
 
 const PRECACHE_ASSETS = [
   "/",

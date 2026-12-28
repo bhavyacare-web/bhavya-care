@@ -262,6 +262,7 @@ window.waToggleDrawer = function (which) {
 };
 
 window.waClearMediaViewer = function () {
+    if (state.mediaMeta && state.mediaMeta.pdfDoc && state.mediaMeta.pdfDoc.destroy) { try { state.mediaMeta.pdfDoc.destroy(); } catch {} }
     if (state.mediaUrl) { URL.revokeObjectURL(state.mediaUrl); state.mediaUrl = null; }
     state.mediaMeta = null;
     document.getElementById('waMediaContent').innerHTML = '';
@@ -445,9 +446,9 @@ window.waViewMedia = async function (msgIdx) {
         const rawBlob = await waApi('whatsappMedia?phone=' + encodeURIComponent(state.selectedPhone) + '&message=' + encodeURIComponent(m.id), { rawBlob: true });
         const blob = rawBlob.type === mime ? rawBlob : new Blob([rawBlob], { type: mime });
         state.mediaUrl = URL.createObjectURL(blob);
-        state.mediaMeta = { blob, mime, filename: fname, url: state.mediaUrl, extractedText: '' };
+        state.mediaMeta = { blob, mime, filename: fname, url: state.mediaUrl, extractedText: '', pdfDoc: null, pdfRendered: 0, pdfTextExtracted: false };
 
-        const canForward = SEND_MEDIA_MIMES.has(mime);
+        const canForward = SEND_MEDIA_MIMES.has(mime) && (mime === 'application/pdf' ? blob.size <= 20 * 1024 * 1024 : blob.size <= 15 * 1024 * 1024);
         const isPdf = mime === 'application/pdf';
         const isDocx = mime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
         const isZip = mime === 'application/zip';
@@ -473,7 +474,10 @@ window.waViewMedia = async function (msgIdx) {
             const vBadge = m.media.voice ? `<div class="wa-audio-badge"><i class="fas fa-microphone"></i> Voice Message (${esc(waFmtBytes(blob.size))})</div>` : `<div class="wa-audio-badge"><i class="fas fa-music"></i> Audio File (${esc(waFmtBytes(blob.size))})</div>`;
             previewHtml = `<div class="wa-audio-card">${vBadge}<audio controls src="${state.mediaUrl}"></audio></div>`;
         } else if (isPdf) {
-            previewHtml = `<div id="waPdfPreviewHost" class="wa-pdf-host"><div style="font-size:12.5px;color:#475569;padding:10px;"><i class="fas fa-spinner fa-spin"></i> Rendering PDF preview...</div></div>`;
+            const bigNote = blob.size > 12 * 1024 * 1024
+                ? `<div class="wa-pdf-warn"><i class="fas fa-info-circle"></i> Large report (${esc(waFmtBytes(blob.size))}). Showing 3 pages at a time for smooth phone preview &mdash; use <b>Open Full</b> or <b>Download</b> anytime.</div>`
+                : '';
+            previewHtml = `${bigNote}<div id="waPdfPreviewHost" class="wa-pdf-host"><div style="font-size:12.5px;color:#475569;padding:10px;"><i class="fas fa-spinner fa-spin"></i> Rendering PDF preview...</div></div>`;
         } else if (isDocx || isZip || isText) {
             previewHtml = `<div id="waDocPreviewHost" class="wa-doc-host"><div style="font-size:12.5px;color:#475569;padding:10px;"><i class="fas fa-spinner fa-spin"></i> Preparing document preview...</div></div>`;
         } else {
@@ -487,7 +491,11 @@ window.waViewMedia = async function (msgIdx) {
         else if (isZip) void waRenderZipPreview(blob);
         else if (isText) void waRenderTextFilePreview(blob);
     } catch (e) {
-        content.innerHTML = `<div style="color:#b91c1c;font-size:13px;font-weight:700;padding:10px;">Failed to load attachment: ${esc(e.message)}</div>`;
+        const msg = String(e?.message || e || '');
+        const hint = /TOO_LARGE|413/i.test(msg)
+            ? '<div style="font-size:12px;color:#475569;margin-top:5px;">This file exceeds the 25 MB WhatsApp Desk limit. Ask the sender/lab to share a compressed PDF (under 20 MB) or download via Patient Dashboard link.</div>'
+            : '';
+        content.innerHTML = `<div style="color:#b91c1c;font-size:13px;font-weight:700;padding:10px;">Failed to load attachment: ${esc(msg)}${hint}</div>`;
     }
 };
 
@@ -525,8 +533,8 @@ window.waSendAttachment = async function () {
     const f = document.getElementById('waFileInp')?.files?.[0];
     const cap = String(document.getElementById('waCaptionInp')?.value || '').trim();
     if (!state.selectedPhone || !f || state.sending) return setStatus('Please select a JPG, PNG, or PDF file.', true);
-    const maxBytes = f.type.startsWith('image/') ? 5 * 1024 * 1024 : 10 * 1024 * 1024;
-    if (f.size > maxBytes) return setStatus('File is too large (Images max 5MB, Docs/Audio/Video max 15MB).', true);
+    const maxBytes = f.type === 'application/pdf' ? 20 * 1024 * 1024 : (f.type.startsWith('image/') ? 5 * 1024 * 1024 : 15 * 1024 * 1024);
+    if (f.size > maxBytes) return setStatus('File is too large (Images max 5MB, PDF max 20MB, Docs/Audio/Video max 15MB).', true);
     state.sending = true;
     document.getElementById('waSendFileBtn').disabled = true;
     setStatus('Uploading & sending attachment...');
@@ -2367,7 +2375,7 @@ function waRenderLocationCard(m) {
 
 
 // =======================================================
-// COMPLETE MEDIA PREVIEWS (PDF, DOCX, ZIP, TEXT, CONTACTS, SHARE & FORWARD)
+// COMPLETE MEDIA PREVIEWS (LAZY PDF, DOCX, ZIP, TEXT, CONTACTS, SHARE & FORWARD)
 // =======================================================
 function waFmtBytes(n) {
     const b = Number(n || 0);
@@ -2445,6 +2453,64 @@ function waEnsurePdfJs() {
     return _waPdfJsPromise;
 }
 
+async function waRenderPdfPageRange(pdf, fromPage, toPage, blobUrl, scale) {
+    const pagesWrap = document.getElementById('waPdfPagesWrap');
+    if (!pagesWrap) return;
+    for (let p = fromPage; p <= toPage; p++) {
+        if (!state.mediaMeta || state.mediaMeta.url !== blobUrl) return;
+        const page = await pdf.getPage(p);
+        const vp = page.getViewport({ scale });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.floor(vp.width);
+        canvas.height = Math.floor(vp.height);
+        canvas.className = 'wa-pdf-canvas';
+        const ctx = canvas.getContext('2d');
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        if (!state.mediaMeta || state.mediaMeta.url !== blobUrl) return;
+        const lbl = document.createElement('div');
+        lbl.className = 'wa-pdf-pg-lbl';
+        lbl.textContent = `Page ${p} of ${pdf.numPages}`;
+        pagesWrap.appendChild(lbl);
+        pagesWrap.appendChild(canvas);
+        state.mediaMeta.pdfRendered = p;
+        try {
+            const tc = await page.getTextContent();
+            const txt = tc.items.map(it => it.str || '').join(' ').replace(/\s+/g, ' ').trim();
+            if (txt) {
+                state.mediaMeta.extractedText = (state.mediaMeta.extractedText ? state.mediaMeta.extractedText + '\n\n' : '') + `--- Page ${p} ---\n${txt}`;
+            }
+        } catch {}
+    }
+}
+
+function waUpdatePdfMoreBtn() {
+    const wrap = document.getElementById('waPdfMoreWrap');
+    const meta = state.mediaMeta;
+    if (!wrap || !meta || !meta.pdfDoc) return;
+    const total = meta.pdfDoc.numPages;
+    const done = meta.pdfRendered || 0;
+    if (done >= total) {
+        meta.pdfTextExtracted = true;
+        wrap.innerHTML = '';
+        return;
+    }
+    const rem = total - done;
+    const nextBatch = Math.min(3, rem);
+    wrap.innerHTML = `<button type="button" id="waPdfLoadMoreBtn" class="wa-pdf-more-btn" onclick="waLoadMorePdfPages()"><i class="fas fa-chevron-down"></i> Load Next ${nextBatch} Page${nextBatch > 1 ? 's' : ''} (${done}/${total} shown)</button>`;
+}
+
+window.waLoadMorePdfPages = async function () {
+    const meta = state.mediaMeta;
+    if (!meta || !meta.pdfDoc) return;
+    const btn = document.getElementById('waPdfLoadMoreBtn');
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading pages...'; }
+    const fromP = (meta.pdfRendered || 0) + 1;
+    const toP = Math.min(meta.pdfDoc.numPages, fromP + 2);
+    const scale = meta.blob && meta.blob.size > 5 * 1024 * 1024 ? 1.1 : 1.35;
+    await waRenderPdfPageRange(meta.pdfDoc, fromP, toP, meta.url, scale);
+    waUpdatePdfMoreBtn();
+};
+
 async function waRenderPdfPreview(blob, blobUrl) {
     const host = document.getElementById('waPdfPreviewHost');
     if (!host) return;
@@ -2452,39 +2518,19 @@ async function waRenderPdfPreview(blob, blobUrl) {
         const pdfjs = await waEnsurePdfJs();
         const buf = await blob.arrayBuffer();
         const pdf = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
-        const maxPages = Math.min(pdf.numPages, 12);
-        host.innerHTML = `<div class="wa-pdf-meta">PDF Document &bull; ${pdf.numPages} page${pdf.numPages > 1 ? 's' : ''} (${esc(waFmtBytes(blob.size))})${pdf.numPages > maxPages ? ` &bull; Showing first ${maxPages}` : ''}</div><div class="wa-pdf-pages" id="waPdfPagesWrap"></div>`;
-        const pagesWrap = document.getElementById('waPdfPagesWrap');
-        const extracted = [];
-        for (let p = 1; p <= maxPages; p++) {
-            const page = await pdf.getPage(p);
-            const vp = page.getViewport({ scale: 1.35 });
-            const canvas = document.createElement('canvas');
-            canvas.width = Math.floor(vp.width);
-            canvas.height = Math.floor(vp.height);
-            canvas.className = 'wa-pdf-canvas';
-            const ctx = canvas.getContext('2d');
-            await page.render({ canvasContext: ctx, viewport: vp }).promise;
-            if (pagesWrap) pagesWrap.appendChild(canvas);
-            try {
-                const tc = await page.getTextContent();
-                const txt = tc.items.map(it => it.str || '').join(' ').replace(/\s+/g, ' ').trim();
-                if (txt) extracted.push(`--- Page ${p} ---\n${txt}`);
-            } catch {}
-        }
-        if (state.mediaMeta && state.mediaMeta.url === blobUrl) {
-            state.mediaMeta.extractedText = extracted.join('\n\n');
-            const cBtn = document.getElementById('waCopyMediaTextBtn');
-            if (cBtn && !state.mediaMeta.extractedText) {
-                cBtn.title = 'Scanned/image PDF — no selectable text found';
-            }
-        }
+        if (!state.mediaMeta || state.mediaMeta.url !== blobUrl) { try { pdf.destroy(); } catch {} return; }
+        state.mediaMeta.pdfDoc = pdf;
+        state.mediaMeta.pdfRendered = 0;
+        const firstBatch = Math.min(3, pdf.numPages);
+        const scale = blob.size > 5 * 1024 * 1024 ? 1.1 : 1.35;
+        host.innerHTML = `<div class="wa-pdf-meta">PDF Report &bull; ${pdf.numPages} page${pdf.numPages > 1 ? 's' : ''} (${esc(waFmtBytes(blob.size))})</div><div class="wa-pdf-pages" id="waPdfPagesWrap"></div><div id="waPdfMoreWrap" style="margin-top:8px;text-align:center;"></div>`;
+        await waRenderPdfPageRange(pdf, 1, firstBatch, blobUrl, scale);
+        waUpdatePdfMoreBtn();
     } catch {
         host.innerHTML = `<iframe src="${esc(blobUrl)}#toolbar=1&navpanes=0" class="wa-pdf-iframe" title="PDF Preview"></iframe>`;
     }
 }
 
-// Pure-JS ZIP Central Directory reader (works for .zip and .docx previews)
 function waParseZipEntries(uint8) {
     const dv = new DataView(uint8.buffer, uint8.byteOffset, uint8.byteLength);
     let eocd = -1;
@@ -2539,7 +2585,7 @@ async function waRenderZipPreview(blob) {
         const u8 = new Uint8Array(await blob.arrayBuffer());
         const entries = waParseZipEntries(u8);
         if (!entries.length) {
-            host.innerHTML = `<div class="wa-doc-fallback">ZIP archive (${esc(waFmtBytes(blob.size))}) — download to inspect contents.</div>`;
+            host.innerHTML = `<div class="wa-doc-fallback">ZIP archive (${esc(waFmtBytes(blob.size))}) &mdash; download to inspect contents.</div>`;
             return;
         }
         const listText = entries.map(e => `${e.name} (${waFmtBytes(e.uncompSize)})`).join('\n');
@@ -2547,7 +2593,7 @@ async function waRenderZipPreview(blob) {
         host.innerHTML = `<div class="wa-pdf-meta"><i class="fas fa-file-archive"></i> ZIP Contents &bull; ${entries.length} item(s) (${esc(waFmtBytes(blob.size))})</div>
             <div class="wa-zip-list">${entries.map(e => `<div class="wa-zip-item"><span><i class="fas ${e.name.endsWith('/') ? 'fa-folder' : 'fa-file'}"></i> ${esc(e.name)}</span><small>${esc(waFmtBytes(e.uncompSize))}</small></div>`).join('')}</div>`;
     } catch {
-        host.innerHTML = `<div class="wa-doc-fallback">ZIP archive (${esc(waFmtBytes(blob.size))}) — use Download to open.</div>`;
+        host.innerHTML = `<div class="wa-doc-fallback">ZIP archive (${esc(waFmtBytes(blob.size))}) &mdash; use Download to open.</div>`;
     }
 }
 
@@ -2572,7 +2618,7 @@ async function waRenderDocxPreview(blob) {
         host.innerHTML = `<div class="wa-pdf-meta"><i class="fas fa-file-word"></i> Word Document Preview (${esc(waFmtBytes(blob.size))})</div>
             <pre class="wa-text-preview">${esc(plain || '(No readable text found in document)')}</pre>`;
     } catch {
-        host.innerHTML = `<div class="wa-doc-fallback">Word Document (${esc(waFmtBytes(blob.size))}) — use <b>Download</b> or <b>Share</b> to open.</div>`;
+        host.innerHTML = `<div class="wa-doc-fallback">Word Document (${esc(waFmtBytes(blob.size))}) &mdash; use <b>Download</b> or <b>Share</b> to open.</div>`;
     }
 }
 
@@ -2585,17 +2631,35 @@ async function waRenderTextFilePreview(blob) {
         host.innerHTML = `<div class="wa-pdf-meta"><i class="fas fa-file-alt"></i> Text Preview (${esc(waFmtBytes(blob.size))})</div>
             <pre class="wa-text-preview">${esc(txt)}</pre>`;
     } catch {
-        host.innerHTML = `<div class="wa-doc-fallback">Text file (${esc(waFmtBytes(blob.size))}) — use Download to open.</div>`;
+        host.innerHTML = `<div class="wa-doc-fallback">Text file (${esc(waFmtBytes(blob.size))}) &mdash; use Download to open.</div>`;
     }
 }
 
-window.waCopyCurrentMediaText = function (btn) {
-    const txt = state.mediaMeta?.extractedText || '';
+window.waCopyCurrentMediaText = async function (btn) {
+    const meta = state.mediaMeta;
+    if (!meta) return;
+    const orig = btn.innerHTML;
+    if (meta.mime === 'application/pdf' && meta.pdfDoc && !meta.pdfTextExtracted && meta.pdfRendered < meta.pdfDoc.numPages) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Reading...';
+        try {
+            const maxExtract = Math.min(meta.pdfDoc.numPages, 40);
+            for (let p = meta.pdfRendered + 1; p <= maxExtract; p++) {
+                const page = await meta.pdfDoc.getPage(p);
+                const tc = await page.getTextContent();
+                const t = tc.items.map(it => it.str || '').join(' ').replace(/\s+/g, ' ').trim();
+                if (t) meta.extractedText = (meta.extractedText ? meta.extractedText + '\n\n' : '') + `--- Page ${p} ---\n${t}`;
+            }
+            meta.pdfTextExtracted = true;
+        } catch {}
+        btn.disabled = false;
+    }
+    const txt = meta.extractedText || '';
     if (!txt) {
+        btn.innerHTML = orig;
         setStatus('No selectable text found (this may be a scanned/image PDF). Use Share or Download.', true);
         return;
     }
-    const orig = btn.innerHTML;
     const done = () => {
         btn.innerHTML = '<i class="fas fa-check"></i> Copied';
         setTimeout(() => { btn.innerHTML = orig; }, 1600);
@@ -2627,7 +2691,7 @@ window.waShareCurrentMedia = async function (btn) {
     } catch (e) {
         if (e && e.name === 'AbortError') return;
     }
-    setStatus('Direct app share is not supported on this desktop browser — downloading file so you can attach/share it.', false);
+    setStatus('Direct app share is not supported on this desktop browser &mdash; downloading file so you can attach/share it.', false);
     const a = document.createElement('a');
     a.href = meta.url;
     a.download = meta.filename;
@@ -2659,6 +2723,9 @@ window.waForwardCurrentMediaNow = async function () {
     const targetPhone = document.getElementById('waFwdTargetPhone')?.value || '';
     const btn = document.getElementById('waFwdSendNowBtn');
     if (!meta || !meta.blob || !targetPhone) return;
+    if (meta.mime === 'application/pdf' && meta.blob.size > 20 * 1024 * 1024) {
+        return setStatus('PDF exceeds 20 MB Cloud API forward limit. Use Share button or Patient Dashboard link instead.', true);
+    }
     if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...'; }
     try {
         const base64 = await new Promise((resolve, reject) => {
