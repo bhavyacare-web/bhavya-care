@@ -7646,6 +7646,10 @@ async function bhvValidatePromoRulesForBooking(code, promo, opts) {
     if (status !== "active") {
         return { ok: false, message: "This coupon is currently inactive or expired." };
     }
+    const staffAccess = String(promo.staff_access || "public").toLowerCase().trim();
+    if (staffAccess && staffAccess !== "public") {
+        return { ok: false, message: "This promo code is for clinic desk use only and cannot be applied online." };
+    }
     if (opts.campActive) {
         if (!allowCamp) {
             return { ok: false, message: "This promo code is not valid on Health Camp bookings." };
