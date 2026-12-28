@@ -930,30 +930,24 @@ function handleDashLiveSearch() {
         const sId = String(s.service_id).replace(/'/g, "\\'");
         const safeName = dashFormatText(s.service_name).replace(/'/g, "\\'").replace(/"/g, "&quot;");
         const safeType = String(s.service_type || "").replace(/'/g, "\\'");
-
         const infoIconHtml = ` <i class="fas fa-info-circle" style="color:var(--primary);font-size:13px;cursor:pointer;margin-left:4px;vertical-align:middle;" onclick="event.stopPropagation(); showDashPopup('${sId}')" title="View test details"></i>`;
         const pkgBadge = isPkg
             ? `<span style="background:#e0f2fe;color:#0284c7;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;margin-left:5px;vertical-align:middle;">PACKAGE${s.number_of_test ? " • " + escapeHtml(s.number_of_test) + " Tests" : ""}</span>${infoIconHtml}`
             : infoIconHtml;
-
         const includedNote = (isPkg && includesTag)
-            ? `<div style="font-size:11px;color:#059669;font-weight:700;margin-top:2px;"><i class="fas fa-check-circle"></i> Includes this test</div>`
-            : "";
-
+            ? `<div style="font-size:11px;color:#059669;font-weight:700;margin-top:2px;"><i class="fas fa-check-circle"></i> Includes this test</div>` : "";
         const dualRatesHtml = isVip
-            ? `<div class="bhv-dual-rates"><span class="bhv-rate-vip has-save"><i class="fas fa-crown"></i> VIP: <b>₹${vipPrice}</b>${extraVipSave > 0 ? ` <small>(-₹${extraVipSave})</small>` : ""}</span><span class="bhv-rate-basic${extraVipSave > 0 ? " strike" : ""}">Basic: ₹${basicPrice}</span></div>`
-            : `<div class="bhv-dual-rates"><span class="bhv-rate-basic">Basic: <b>₹${basicPrice}</b></span><span class="bhv-rate-vip${extraVipSave > 0 ? " has-save" : ""}"><i class="fas fa-crown"></i> VIP: <b>₹${vipPrice}</b>${extraVipSave > 0 ? ` <small>(-₹${extraVipSave})</small>` : ""}</span></div>`;
-
+            ? `<div class="bhv-dual-rates"><span class="bhv-rate-main vip-main"><i class="fas fa-crown"></i> VIP ₹${vipPrice}</span><span class="bhv-rate-sub basic-sub">Basic ${extraVipSave > 0 ? `<del>₹${basicPrice}</del>` : `₹${basicPrice}`}</span></div>`
+            : `<div class="bhv-dual-rates"><span class="bhv-rate-main">₹${basicPrice}</span><span class="bhv-rate-sub vip-sub"><i class="fas fa-crown"></i> VIP ₹${vipPrice}</span></div>`;
         const inCart = dashPageCart.some(c => String(c.service_id) === String(s.service_id));
         const actionHtml = inCart
             ? `<button type="button" class="ds-added-btn" onclick="event.stopPropagation(); updateDashCartQty('${sId}', -1, ${price}, '${safeName}', '${safeType}'); handleDashLiveSearch();">✓ Added</button>`
             : `<button type="button" class="ds-add-btn" onclick="event.stopPropagation(); updateDashCartQty('${sId}', 1, ${price}, '${safeName}', '${safeType}'); handleDashLiveSearch();">ADD +</button>`;
-
         return `<div class="ds-row">
                     <div class="ds-left" onclick="window.location.href='../booking/booking.html?search=${encodeURIComponent(dashFormatText(s.service_name))}'">
                         <span class="ds-name">${escapeHtml(dashFormatText(s.service_name))}${pkgBadge}</span>
                         ${dualRatesHtml}
-                        ${saved > 0 ? `<div style="font-size:10.5px;color:#059669;font-weight:700;margin-top:2px;">Save ₹${saved} vs <del style="color:#94a3b8;">MRP ₹${mrp}</del></div>` : ""}
+                        ${saved > 0 ? `<div class="bhv-sr-mrp">Save ₹${saved} &bull; <del style="color:#94a3b8;">MRP ₹${mrp}</del></div>` : ""}
                         ${includedNote}
                     </div>
                     ${actionHtml}
@@ -6809,7 +6803,7 @@ window.openDashSearchOverlay = function () {
     const drop = document.getElementById("dashSearchResults");
     if (drop) drop.style.display = "none";
     ov.classList.add("active");
-    document.body.style.overflow = "hidden";
+    try { ovInp.focus(); } catch (e) {}
     if (typeof handleDashLiveSearch === "function") handleDashLiveSearch();
     setTimeout(() => { try { ovInp.focus(); } catch (e) {} }, 30);
 };
