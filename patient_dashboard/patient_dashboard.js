@@ -895,9 +895,16 @@ function executeGlobalSearch() {
 }
 
 function handleDashLiveSearch() {
-    const input = document.getElementById("globalTestSearch");
-    const box = document.getElementById("dashSearchResults");
+    const ov = document.getElementById("dashSearchOverlay");
+    const ovActive = !!(ov && ov.classList.contains("active"));
+    const mainInp = document.getElementById("globalTestSearch");
+    const ovInp = document.getElementById("dashOverlaySearchInput");
+    const input = (ovActive && ovInp) ? ovInp : mainInp;
+    const box = (ovActive && document.getElementById("dashOverlaySearchResults")) ? document.getElementById("dashOverlaySearchResults") : document.getElementById("dashSearchResults");
     if (!input || !box) return;
+    if (ovActive && mainInp && ovInp) mainInp.value = ovInp.value;
+    const cnt = document.getElementById("dashOverlayCartCount");
+    if (cnt && typeof dashPageCart !== "undefined") cnt.innerText = String(dashPageCart.length || 0);
 
     const query = input.value.toLowerCase().trim();
     if (dashAllServices.length === 0) {
@@ -914,7 +921,8 @@ function handleDashLiveSearch() {
 
     const renderSearchRow = (s, isPkg, includesTag = false) => {
         const basicPrice = dashFormatPrice(s.basic_price || s.service_price);
-        const vipPrice = dashFormatPrice(s.vip_price || basicPrice);
+        const rawVip = dashFormatPrice(s.vip_price);
+        const vipPrice = (rawVip > 0 && rawVip <= basicPrice) ? rawVip : basicPrice;
         const price = isVip ? vipPrice : basicPrice;
         const mrp = dashFormatPrice(s.service_price);
         const saved = Math.max(0, Math.round(mrp - price));
@@ -932,9 +940,9 @@ function handleDashLiveSearch() {
             ? `<div style="font-size:11px;color:#059669;font-weight:700;margin-top:2px;"><i class="fas fa-check-circle"></i> Includes this test</div>`
             : "";
 
-        const vipBasicComp = (isVip && extraVipSave > 0)
-            ? ` <span style="font-size:10px;color:#92400e;background:#fef3c7;border:1px solid #fde68a;padding:1px 6px;border-radius:4px;font-weight:800;">Basic: <del>₹${basicPrice}</del> • VIP Saves ₹${extraVipSave}</span>`
-            : "";
+        const dualRatesHtml = isVip
+            ? `<div class="bhv-dual-rates"><span class="bhv-rate-vip has-save"><i class="fas fa-crown"></i> VIP: <b>₹${vipPrice}</b>${extraVipSave > 0 ? ` <small>(-₹${extraVipSave})</small>` : ""}</span><span class="bhv-rate-basic${extraVipSave > 0 ? " strike" : ""}">Basic: ₹${basicPrice}</span></div>`
+            : `<div class="bhv-dual-rates"><span class="bhv-rate-basic">Basic: <b>₹${basicPrice}</b></span><span class="bhv-rate-vip${extraVipSave > 0 ? " has-save" : ""}"><i class="fas fa-crown"></i> VIP: <b>₹${vipPrice}</b>${extraVipSave > 0 ? ` <small>(-₹${extraVipSave})</small>` : ""}</span></div>`;
 
         const inCart = dashPageCart.some(c => String(c.service_id) === String(s.service_id));
         const actionHtml = inCart
@@ -944,8 +952,8 @@ function handleDashLiveSearch() {
         return `<div class="ds-row">
                     <div class="ds-left" onclick="window.location.href='../booking/booking.html?search=${encodeURIComponent(dashFormatText(s.service_name))}'">
                         <span class="ds-name">${escapeHtml(dashFormatText(s.service_name))}${pkgBadge}</span>
-                        <span class="ds-price">₹${price}</span>${vipBasicComp}
-                        ${saved > 0 ? `<div style="font-size:10.5px;color:#059669;font-weight:700;">Save ₹${saved} • <del style="color:#94a3b8;">MRP ₹${mrp}</del></div>` : ""}
+                        ${dualRatesHtml}
+                        ${saved > 0 ? `<div style="font-size:10.5px;color:#059669;font-weight:700;margin-top:2px;">Save ₹${saved} vs <del style="color:#94a3b8;">MRP ₹${mrp}</del></div>` : ""}
                         ${includedNote}
                     </div>
                     ${actionHtml}
@@ -6325,16 +6333,25 @@ window.addEventListener("pageshow", () => { if (typeof updateGlobalCartBadge ===
         if (!clean) return;
         const lbl = document.getElementById("dashMiniQrCodeLbl");
         if (lbl) lbl.innerText = clean;
-        if (clean === lastRenderedCode) return;
+        if (clean === lastRenderedCode && document.getElementById("dashMiniQrFallback")?.style.display === "none") return;
 
         const canvas = document.getElementById("dashMiniQrCanvas");
         const fb = document.getElementById("dashMiniQrFallback");
         if (!canvas) return;
 
         if (typeof window.qrcode !== "function") {
-            if ((retryCount || 0) < 4) {
-                setTimeout(() => drawMiniQr(clean, (retryCount || 0) + 1), 600);
+            if ((retryCount || 0) === 1 && !window.__bhvQrCdnFallbackLoaded) {
+                window.__bhvQrCdnFallbackLoaded = true;
+                const s = document.createElement("script");
+                s.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js";
+                s.async = true;
+                s.onload = () => drawMiniQr(clean, 0);
+                document.head.appendChild(s);
+            }
+            if ((retryCount || 0) < 6) {
+                setTimeout(() => drawMiniQr(clean, (retryCount || 0) + 1), 650);
             } else if (fb) {
+                fb.style.display = "flex";
                 fb.innerText = "Open QR";
             }
             return;
@@ -6346,24 +6363,71 @@ window.addEventListener("pageshow", () => { if (typeof updateGlobalCartBadge ===
             qr.make();
             const count = qr.getModuleCount();
             const size = canvas.width;
+            const pad = 4;
+            const inner = size - pad * 2;
             const ctx = canvas.getContext("2d");
             ctx.fillStyle = "#ffffff";
             ctx.fillRect(0, 0, size, size);
-            const cell = size / count;
+            const cell = inner / count;
             ctx.fillStyle = "#0f172a";
             for (let r = 0; r < count; r++) {
                 for (let c = 0; c < count; c++) {
                     if (qr.isDark(r, c)) {
-                        ctx.fillRect(Math.floor(c * cell), Math.floor(r * cell), Math.ceil(cell), Math.ceil(cell));
+                        ctx.fillRect(Math.floor(pad + c * cell), Math.floor(pad + r * cell), Math.ceil(cell), Math.ceil(cell));
                     }
                 }
             }
             if (fb) fb.style.display = "none";
             lastRenderedCode = clean;
         } catch (e) {
-            if (fb) fb.innerText = "Open QR";
+            if (fb) { fb.style.display = "flex"; fb.innerText = "Open QR"; }
         }
     }
+
+    window.__bhvRenderDashMiniQr = async function (user, patient, forceRetry) {
+        const lbl = document.getElementById("dashMiniQrCodeLbl");
+        const fb = document.getElementById("dashMiniQrFallback");
+        const existing = String((patient && patient.qr_referral_code) || "").trim().toUpperCase();
+        if (!forceRetry && /^[A-Z0-9_-]{3,24}$/.test(existing)) {
+            drawMiniQr(existing, 0);
+            return;
+        }
+        const activeUser = user || ((typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null);
+        if (!activeUser || fetchInFlight) return;
+        fetchInFlight = true;
+        try {
+            const token = await activeUser.getIdToken();
+            const res = await fetch(WALLET_OPS_ENDPOINT, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+                body: JSON.stringify({ action: "get_or_create_referral_code" }),
+                cache: "no-store"
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data && data.ok && data.code) {
+                if (patient && typeof patient === "object") patient.qr_referral_code = data.code;
+                drawMiniQr(data.code, 0);
+            } else {
+                if (lbl && (lbl.innerText === "Loading..." || forceRetry)) lbl.innerText = "Tap Retry QR";
+                if (fb) {
+                    fb.style.display = "flex";
+                    fb.innerText = "Retry QR";
+                    fb.style.cursor = "pointer";
+                    fb.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); window.__bhvRenderDashMiniQr(activeUser, patient, true); };
+                }
+            }
+        } catch (e) {
+            if (lbl && (lbl.innerText === "Loading..." || forceRetry)) lbl.innerText = "Tap Retry QR";
+            if (fb) {
+                fb.style.display = "flex";
+                fb.innerText = "Retry QR";
+                fb.style.cursor = "pointer";
+                fb.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); window.__bhvRenderDashMiniQr(activeUser, patient, true); };
+            }
+        } finally {
+            fetchInFlight = false;
+        }
+    };
 
     window.__bhvRenderDashMiniQr = async function (user, patient) {
         const existing = String((patient && patient.qr_referral_code) || "").trim().toUpperCase();
@@ -6712,3 +6776,64 @@ window.submitPartnerRewardClaim = async function () {
         };
     }
 })();
+
+
+// --- DASHBOARD SEARCH POPUP OVERLAY ---
+
+(function () {
+    function syncBhvVv() {
+        var vv = window.visualViewport;
+        var h = vv ? Math.round(vv.height) : window.innerHeight;
+        var t = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+        if (h > 160) {
+            document.documentElement.style.setProperty('--bhv-vv-h', h + 'px');
+            document.documentElement.style.setProperty('--bhv-vv-top', t + 'px');
+        }
+    }
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncBhvVv);
+        window.visualViewport.addEventListener('scroll', syncBhvVv);
+    }
+    window.addEventListener('resize', syncBhvVv);
+    syncBhvVv();
+})();
+
+window.__bhvLastDashCloseAt = 0;
+window.openDashSearchOverlay = function () {
+    if (Date.now() - window.__bhvLastDashCloseAt < 350) return;
+    const ov = document.getElementById("dashSearchOverlay");
+    const mainInp = document.getElementById("globalTestSearch");
+    const ovInp = document.getElementById("dashOverlaySearchInput");
+    if (!ov || !ovInp) return;
+    ovInp.value = mainInp ? mainInp.value : "";
+    const drop = document.getElementById("dashSearchResults");
+    if (drop) drop.style.display = "none";
+    ov.classList.add("active");
+    document.body.style.overflow = "hidden";
+    if (typeof handleDashLiveSearch === "function") handleDashLiveSearch();
+    setTimeout(() => { try { ovInp.focus(); } catch (e) {} }, 30);
+};
+window.closeDashSearchOverlay = function () {
+    window.__bhvLastDashCloseAt = Date.now();
+    const ov = document.getElementById("dashSearchOverlay");
+    if (ov) ov.classList.remove("active");
+    document.body.style.overflow = "";
+    const mainInp = document.getElementById("globalTestSearch");
+    if (mainInp) mainInp.blur();
+};
+document.addEventListener("DOMContentLoaded", () => {
+    const inp = document.getElementById("globalTestSearch");
+    if (inp) {
+        inp.addEventListener("focus", () => window.openDashSearchOverlay());
+        inp.addEventListener("click", () => window.openDashSearchOverlay());
+    }
+    if (typeof window.executeGlobalSearch === "function") {
+        window.executeGlobalSearch = () => { window.openDashSearchOverlay(); handleDashLiveSearch(); };
+    }
+});
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+        const ov = document.getElementById("dashSearchOverlay");
+        if (ov && ov.classList.contains("active")) window.closeDashSearchOverlay();
+    }
+});
