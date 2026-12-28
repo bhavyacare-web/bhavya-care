@@ -1460,27 +1460,48 @@ button:disabled{cursor:not-allowed}
 .bhv-bk-map-link:hover{background:#dbeafe;}
 </style>
 <style id="bhvUnifiedSearchPopupCss">
-.bhv-search-overlay { display: none; position: fixed; left: 0; right: 0; top: var(--bhv-vv-top, 0px); height: var(--bhv-vv-h, 100dvh); background: #f1f5f9; z-index: 10040; flex-direction: column; overflow: hidden; }
+.bhv-search-overlay {
+    display: none; position: fixed; left: 0; right: 0;
+    top: var(--bhv-vv-top, 0px); height: var(--bhv-vv-h, 100dvh);
+    background: rgba(15, 23, 42, 0.44); backdrop-filter: blur(2px);
+    z-index: 10040; flex-direction: column; align-items: center; justify-content: flex-start;
+    padding: 10px 10px 0; box-sizing: border-box; overflow: hidden;
+}
 .bhv-search-overlay.active { display: flex !important; }
-.bhv-so-top { flex-shrink: 0; background: #ffffff; padding: 10px 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1.5px solid #cbd5e1; box-shadow: 0 4px 14px rgba(15,23,42,0.08); }
-.bhv-so-close { width: 38px; height: 38px; flex-shrink: 0; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-size: 16px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.bhv-so-shell {
+    width: 100%; max-width: 680px;
+    max-height: min(64vh, calc(var(--bhv-vv-h, 100dvh) - 104px));
+    background: #ffffff; border-radius: 18px; border: 1.5px solid #cbd5e1;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+    display: flex; flex-direction: column; overflow: hidden;
+}
+.bhv-so-top { flex-shrink: 0; background: #ffffff; padding: 9px 10px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; }
+.bhv-so-close { width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-size: 16px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .bhv-so-input-wrap { position: relative; flex: 1; min-width: 0; }
-.bhv-so-input-wrap i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #0759b8; font-size: 14px; pointer-events: none; }
-.bhv-so-input-wrap input { width: 100%; box-sizing: border-box; padding: 10px 12px 10px 36px; border: 2px solid #0759b8; border-radius: 11px; font-size: 16px; font-weight: 600; color: #0f172a; background: #ffffff; outline: none; }
-.bhv-so-cart-btn { flex-shrink: 0; border: none; border-radius: 10px; background: linear-gradient(135deg,#059669 0%,#10b981 100%); color: #ffffff; padding: 9px 12px; font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
-.bhv-so-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 12px 26px; }
-.bhv-so-card { max-width: 720px; margin: 0 auto; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 15px; overflow: hidden; box-shadow: 0 6px 22px rgba(15,23,42,0.08); }
-.bhv-dual-rates { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; margin-top: 3px; }
-.bhv-rate-basic { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 800; color: #0f172a; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; padding: 2px 7px; }
-.bhv-rate-basic.strike { color: #64748b; text-decoration: line-through; font-weight: 700; }
-.bhv-rate-vip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 800; color: #78350f; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 6px; padding: 2px 7px; }
-.bhv-rate-vip.has-save { background: linear-gradient(135deg,#fef3c7 0%,#fde68a 100%); color: #78350f; }
-.bhv-rate-vip small { font-size: 10.5px; font-weight: 900; color: #047857; }
-.bhv-rate-camp { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 900; color: #065f46; background: #dcfce7; border: 1px solid #86efac; border-radius: 6px; padding: 2px 7px; }
+.bhv-so-input-wrap i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: #0759b8; font-size: 14px; pointer-events: none; }
+.bhv-so-input-wrap input { width: 100%; box-sizing: border-box; padding: 9px 11px 9px 34px; border: 2px solid #0759b8; border-radius: 10px; font-size: 15.5px; font-weight: 600; color: #0f172a; background: #ffffff; outline: none; }
+.bhv-so-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #ffffff; }
+.bhv-so-card { width: 100%; background: #ffffff; }
+.bhv-sr-title, .ds-name, .suggest-name { font-size: 15px !important; font-weight: 800 !important; color: #0f172a !important; line-height: 1.32 !important; display: block; margin-bottom: 3px; }
+.bhv-dual-rates { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 2px; }
+.bhv-rate-main { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 800; color: #047857; line-height: 1.25; }
+.bhv-rate-main.vip-main { color: #92400e; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 6px; padding: 1px 7px; }
+.bhv-rate-main.camp-main { color: #065f46; background: #dcfce7; border: 1px solid #86efac; border-radius: 6px; padding: 1px 7px; }
+.bhv-rate-sub { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: #64748b; line-height: 1.2; }
+.bhv-rate-sub.vip-sub { color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 5px; padding: 1px 6px; }
+.bhv-rate-sub.basic-sub del { color: #94a3b8; }
+.bhv-sr-mrp { font-size: 10.5px; color: #059669; font-weight: 700; margin-top: 2px; }
 </style>
 <style id="bhvBookingPopupFixCss">
-.cart-search-overlay { top: var(--bhv-vv-top, 0px) !important; height: var(--bhv-vv-h, 100dvh) !important; z-index: 10045 !important; }
-#bookingSuccessModal.modal-overlay { position: fixed !important; inset: 0 !important; z-index: 10070 !important; display: none; align-items: center !important; justify-content: center !important; padding: 14px !important; background: rgba(15,23,42,0.72) !important; backdrop-filter: blur(4px) !important; }
+.cart-search-overlay { display: none; position: fixed !important; left: 0 !important; right: 0 !important; top: var(--bhv-vv-top, 0px) !important; height: var(--bhv-vv-h, 100dvh) !important; background: rgba(15,23,42,0.44) !important; backdrop-filter: blur(2px) !important; z-index: 10040 !important; flex-direction: column !important; align-items: center !important; justify-content: flex-start !important; padding: 10px 10px 0 !important; box-sizing: border-box !important; overflow: hidden !important; }
+.cart-search-overlay.active { display: flex !important; }
+.cso-popup-shell { width: 100%; max-width: 680px; max-height: min(64vh, calc(var(--bhv-vv-h, 100dvh) - 108px)); background: #ffffff; border-radius: 18px; border: 1.5px solid #cbd5e1; box-shadow: 0 20px 50px rgba(15,23,42,0.28); display: flex; flex-direction: column; overflow: hidden; }
+.cso-popup-shell .cso-top-bar { flex-shrink: 0; border-bottom: 1px solid #e2e8f0; box-shadow: none; padding: 9px 10px; }
+.cso-popup-shell .cso-results-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0; max-width: 100%; margin: 0; }
+.cso-popup-shell #overlayCartSearchResults { border: none; border-radius: 0; box-shadow: none; }
+#bkCheckoutBottomBar, .checkout-bottom-bar, #floatingCart, #stickyCartBar, .floating-cart-bar { z-index: 10055 !important; }
+#infoModal, #labSwitchModal { z-index: 10065 !important; }
+#bookingSuccessModal.modal-overlay { position: fixed !important; inset: 0 !important; z-index: 10075 !important; display: none; align-items: center !important; justify-content: center !important; padding: 14px !important; background: rgba(15,23,42,0.72) !important; backdrop-filter: blur(4px) !important; }
 #bookingSuccessModal.modal-overlay.active { display: flex !important; }
 #bookingSuccessModal .modal-content { position: relative !important; width: 100% !important; max-width: 460px !important; max-height: 88dvh !important; overflow-y: auto !important; border-radius: 22px !important; background: #ffffff !important; padding: 28px 18px 20px !important; box-shadow: 0 24px 60px rgba(15,23,42,0.35) !important; margin: 0 auto !important; text-align: center !important; box-sizing: border-box !important; }
 .bs-close-x { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-size: 22px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; z-index: 5; }
@@ -2261,22 +2282,17 @@ button:disabled{cursor:not-allowed}
   <!-- ===================================================== -->
   <!-- TOP-OF-SCREEN CART SEARCH OVERLAY                     -->
   <!-- ===================================================== -->
-  <div id="cartSearchOverlay" class="cart-search-overlay">
-    <div class="cso-top-bar">
-      <button type="button" class="cso-back-btn" onclick="closeCartTopSearchOverlay()" aria-label="Back to Cart">
-        <i class="fas fa-arrow-left"></i>
-      </button>
-      <div class="cso-input-wrap">
-        <i class="fas fa-search"></i>
-        <input type="search" id="overlayCartSearchInput" class="notranslate" placeholder="Search CBC, Thyroid, Vitamin D3, Full Body..." onkeyup="handleOverlayCartSearchInput()">
+  <div id="cartSearchOverlay" class="cart-search-overlay" role="dialog" aria-modal="true" aria-label="Search tests and packages" onclick="if(event.target===this) closeCartTopSearchOverlay()">
+    <div class="cso-popup-shell">
+      <div class="cso-top-bar">
+        <button type="button" class="cso-back-btn" onclick="closeCartTopSearchOverlay()" aria-label="Close search">&times;</button>
+        <div class="cso-input-wrap">
+          <i class="fas fa-search"></i>
+          <input type="search" id="overlayCartSearchInput" class="notranslate" placeholder="Search CBC, Thyroid, Vitamin D3, Full Body..." oninput="handleOverlayCartSearchInput()" autocomplete="off">
+        </div>
+        <button type="button" class="cso-done-btn" onclick="closeCartTopSearchOverlay()"><i class="fas fa-shopping-cart"></i> (<span id="overlayCartCountPill">0</span>)</button>
       </div>
-      <button type="button" class="cso-done-btn" onclick="closeCartTopSearchOverlay()">
-        <i class="fas fa-shopping-cart"></i> Cart (<span id="overlayCartCountPill">0</span>)
-      </button>
-    </div>
-
-    <div class="cso-results-body">
-      <div id="overlayCartSearchResults"></div>
+      <div class="cso-results-body"><div id="overlayCartSearchResults"></div></div>
     </div>
   </div>
 
@@ -2446,7 +2462,7 @@ button:disabled{cursor:not-allowed}
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
   <script src="../custom-alert.js"></script>
   <script src="../bhavya-utils.js?v=c3q1"></script>
-  <script src="booking.js?v=c3x1"></script>
+  <script src="booking.js?v=c3x2"></script>
 
   <!-- DOB / DIRECT AGE (YRS & MOS, <1M IN DAYS), COLLECTION DATE & TOP-SEARCH HELPERS -->
   <script>

@@ -2599,34 +2599,25 @@ function handleAutoSuggest() {
         const sId = String(m.service_id).replace(/'/g, "\\'");
         const safeName = formatText(m.service_name).replace(/'/g, "\\'").replace(/"/g, "&quot;");
         const safeType = String(m.service_type || "").replace(/'/g, "\\'");
-
         const infoIconHtml = ` <i class="fas fa-info-circle" style="color:var(--primary);font-size:13px;cursor:pointer;margin-left:4px;vertical-align:middle;" onclick="event.stopPropagation(); openServiceDetailsById('${sId}')" title="View test details"></i>`;
-        const badge = isPkg
-            ? `<span style="background:#e0f2fe;color:#0284c7;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;margin-left:5px;vertical-align:middle;">PACKAGE${m.number_of_test ? " • " + escapeHtml(m.number_of_test) + " Tests" : ""}</span>${infoIconHtml}`
-            : infoIconHtml;
-
-        const includedNote = (isPkg && includesTag)
-            ? `<div style="font-size:11px;color:#059669;font-weight:700;margin-top:2px;"><i class="fas fa-check-circle"></i> Includes this test</div>`
-            : "";
-
+        const badge = isPkg ? `<span style="background:#e0f2fe;color:#0284c7;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;margin-left:5px;vertical-align:middle;">PACKAGE${m.number_of_test ? " • " + escapeHtml(m.number_of_test) + " Tests" : ""}</span>${infoIconHtml}` : infoIconHtml;
+        const incNote = (isPkg && includesTag) ? `<div style="font-size:11px;color:#059669;font-weight:700;margin-top:2px;"><i class="fas fa-check-circle"></i> Includes this test</div>` : "";
         const inCart = cart.some(c => String(c.service_id) === String(m.service_id));
         const actionHtml = inCart
             ? `<button type="button" class="suggest-added-btn" onclick="event.stopPropagation(); updateQty('${sId}', -1, ${priceToShow}, '${safeName}', '${safeType}'); handleAutoSuggest();">✓ Added</button>`
             : `<button type="button" class="suggest-add-btn" onclick="event.stopPropagation(); updateQty('${sId}', 1, ${priceToShow}, '${safeName}', '${safeType}'); handleAutoSuggest();">ADD +</button>`;
-
         const isCampNow = (typeof isCampBookingMode !== "undefined" && isCampBookingMode && typeof campConfig !== "undefined" && campConfig && campConfig.active);
         const dualHtml = isCampNow
-            ? `<div class="bhv-dual-rates"><span class="bhv-rate-camp">Camp: <b>₹${priceToShow}</b></span><span class="bhv-rate-basic">Basic: ₹${basicP}</span><span class="bhv-rate-vip"><i class="fas fa-crown"></i> VIP: ₹${vipP}</span></div>`
+            ? `<div class="bhv-dual-rates"><span class="bhv-rate-main camp-main">Camp ₹${priceToShow}</span><span class="bhv-rate-sub">Basic ₹${basicP} &bull; VIP ₹${vipP}</span></div>`
             : (isVip
-                ? `<div class="bhv-dual-rates"><span class="bhv-rate-vip has-save"><i class="fas fa-crown"></i> VIP: <b>₹${vipP}</b>${vipExtraSave > 0 ? ` <small>(-₹${vipExtraSave})</small>` : ""}</span><span class="bhv-rate-basic${vipExtraSave > 0 ? " strike" : ""}">Basic: ₹${basicP}</span></div>`
-                : `<div class="bhv-dual-rates"><span class="bhv-rate-basic">Basic: <b>₹${basicP}</b></span><span class="bhv-rate-vip${vipExtraSave > 0 ? " has-save" : ""}"><i class="fas fa-crown"></i> VIP: <b>₹${vipP}</b>${vipExtraSave > 0 ? ` <small>(-₹${vipExtraSave})</small>` : ""}</span></div>`);
-
+                ? `<div class="bhv-dual-rates"><span class="bhv-rate-main vip-main"><i class="fas fa-crown"></i> VIP ₹${vipP}</span><span class="bhv-rate-sub basic-sub">Basic ${vipExtraSave > 0 ? `<del>₹${basicP}</del>` : `₹${basicP}`}</span></div>`
+                : `<div class="bhv-dual-rates"><span class="bhv-rate-main">₹${basicP}</span><span class="bhv-rate-sub vip-sub"><i class="fas fa-crown"></i> VIP ₹${vipP}</span></div>`);
         return `<div class="suggest-row">
                     <div class="suggest-left" onclick="openServiceDetailsById('${sId}')">
                         <span class="suggest-name">${escapeHtml(formatText(m.service_name))}${badge}</span>
                         ${dualHtml}
-                        ${saved > 0 ? `<div style="font-size:10.5px; color:#059669; font-weight:700; margin-top:2px;">Save ₹${saved} vs <del style="color:#94a3b8;">MRP ₹${mrpToShow}</del></div>` : ""}
-                        ${includedNote}
+                        ${saved > 0 ? `<div class="bhv-sr-mrp">Save ₹${saved} &bull; <del style="color:#94a3b8;">MRP ₹${mrpToShow}</del></div>` : ""}
+                        ${incNote}
                     </div>
                     ${actionHtml}
                 </div>`;
@@ -2688,41 +2679,26 @@ function handleOverlayCartSearchInput() {
         const sId = String(m.service_id).replace(/'/g, "\\'");
         const safeName = formatText(m.service_name).replace(/'/g, "\\'").replace(/"/g, "&quot;");
         const safeType = String(m.service_type || "").replace(/'/g, "\\'");
-
         const infoIconHtml = ` <i class="fas fa-info-circle" style="color:var(--primary);font-size:13px;cursor:pointer;margin-left:4px;vertical-align:middle;" onclick="event.stopPropagation(); openServiceDetailsById('${sId}')" title="View test details"></i>`;
-        const badge = isPkg
-            ? `<span style="background:#e0f2fe;color:#0284c7;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;margin-left:5px;vertical-align:middle;">PACKAGE${m.number_of_test ? " • " + escapeHtml(m.number_of_test) + " Tests" : ""}</span>${infoIconHtml}`
-            : infoIconHtml;
-
-        const incNote = (isPkg && includesTag)
-            ? `<div style="font-size:11px;color:#059669;font-weight:700;margin-top:2px;"><i class="fas fa-check-circle"></i> Includes this test</div>`
-            : "";
-
+        const badge = isPkg ? `<span style="background:#e0f2fe;color:#0284c7;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;margin-left:5px;vertical-align:middle;">PACKAGE${m.number_of_test ? " • " + escapeHtml(m.number_of_test) + " Tests" : ""}</span>${infoIconHtml}` : infoIconHtml;
+        const incNote = (isPkg && includesTag) ? `<div style="font-size:11px;color:#059669;font-weight:700;margin-top:2px;"><i class="fas fa-check-circle"></i> Includes this test</div>` : "";
         const fromCatalog = window.__bhvOverlayOpenedFrom === "catalog";
         const inCart = cart.some(c => String(c.service_id) === String(m.service_id));
         const actionHtml = inCart
-            ? (fromCatalog
-                ? `<button type="button" class="suggest-added-btn" onclick="event.stopPropagation(); updateQty('${sId}', -1, ${priceToShow}, '${safeName}', '${safeType}'); handleOverlayCartSearchInput();">✓ Added</button>`
-                : `<button type="button" class="suggest-added-btn" onclick="event.stopPropagation(); closeCartTopSearchOverlay();">✓ Added</button>`)
-            : (fromCatalog
-                ? `<button type="button" class="suggest-add-btn" onclick="event.stopPropagation(); updateQty('${sId}', 1, ${priceToShow}, '${safeName}', '${safeType}'); handleOverlayCartSearchInput();">ADD +</button>`
-                : `<button type="button" class="suggest-add-btn" onclick="event.stopPropagation(); addFromOverlayAndReturnToCart('${sId}', ${priceToShow}, '${safeName}', '${safeType}');">ADD +</button>`);
-
+            ? (fromCatalog ? `<button type="button" class="suggest-added-btn" onclick="event.stopPropagation(); updateQty('${sId}', -1, ${priceToShow}, '${safeName}', '${safeType}'); handleOverlayCartSearchInput();">✓ Added</button>` : `<button type="button" class="suggest-added-btn" onclick="event.stopPropagation(); closeCartTopSearchOverlay();">✓ Added</button>`)
+            : (fromCatalog ? `<button type="button" class="suggest-add-btn" onclick="event.stopPropagation(); updateQty('${sId}', 1, ${priceToShow}, '${safeName}', '${safeType}'); handleOverlayCartSearchInput();">ADD +</button>` : `<button type="button" class="suggest-add-btn" onclick="event.stopPropagation(); addFromOverlayAndReturnToCart('${sId}', ${priceToShow}, '${safeName}', '${safeType}');">ADD +</button>`);
+        const pill = document.getElementById("overlayCartCountPill"); if (pill) pill.innerText = String(cart.length || 0);
         const isCampNow = (typeof isCampBookingMode !== "undefined" && isCampBookingMode && typeof campConfig !== "undefined" && campConfig && campConfig.active);
         const dualHtml = isCampNow
-            ? `<div class="bhv-dual-rates"><span class="bhv-rate-camp">Camp: <b>₹${priceToShow}</b></span><span class="bhv-rate-basic">Basic: ₹${basicP}</span><span class="bhv-rate-vip"><i class="fas fa-crown"></i> VIP: ₹${vipP}</span></div>`
+            ? `<div class="bhv-dual-rates"><span class="bhv-rate-main camp-main">Camp ₹${priceToShow}</span><span class="bhv-rate-sub">Basic ₹${basicP} &bull; VIP ₹${vipP}</span></div>`
             : (targetIsVip
-                ? `<div class="bhv-dual-rates"><span class="bhv-rate-vip has-save"><i class="fas fa-crown"></i> VIP: <b>₹${vipP}</b>${vipExtraSave > 0 ? ` <small>(-₹${vipExtraSave})</small>` : ""}</span><span class="bhv-rate-basic${vipExtraSave > 0 ? " strike" : ""}">Basic: ₹${basicP}</span></div>`
-                : `<div class="bhv-dual-rates"><span class="bhv-rate-basic">Basic: <b>₹${basicP}</b></span><span class="bhv-rate-vip${vipExtraSave > 0 ? " has-save" : ""}"><i class="fas fa-crown"></i> VIP: <b>₹${vipP}</b>${vipExtraSave > 0 ? ` <small>(-₹${vipExtraSave})</small>` : ""}</span></div>`);
-
-        const pill = document.getElementById("overlayCartCountPill");
-        if (pill) pill.innerText = String(cart.length || 0);
-
+                ? `<div class="bhv-dual-rates"><span class="bhv-rate-main vip-main"><i class="fas fa-crown"></i> VIP ₹${vipP}</span><span class="bhv-rate-sub basic-sub">Basic ${vipExtraSave > 0 ? `<del>₹${basicP}</del>` : `₹${basicP}`}</span></div>`
+                : `<div class="bhv-dual-rates"><span class="bhv-rate-main">₹${basicP}</span><span class="bhv-rate-sub vip-sub"><i class="fas fa-crown"></i> VIP ₹${vipP}</span></div>`);
         return `<div class="suggest-row">
                     <div class="suggest-left" onclick="openServiceDetailsById('${sId}')">
                         <span class="suggest-name">${escapeHtml(formatText(m.service_name))}${badge}</span>
                         ${dualHtml}
-                        ${saved > 0 ? `<div style="font-size:10.5px; color:#059669; font-weight:700; margin-top:2px;">Save ₹${saved} vs <del style="color:#94a3b8;">MRP ₹${mrpToShow}</del></div>` : ""}
+                        ${saved > 0 ? `<div class="bhv-sr-mrp">Save ₹${saved} &bull; <del style="color:#94a3b8;">MRP ₹${mrpToShow}</del></div>` : ""}
                         ${incNote}
                     </div>
                     ${actionHtml}
