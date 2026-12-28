@@ -6812,9 +6812,12 @@ function renderStaffTable() {
             <td data-label="WhatsApp Inbox">${waCellHtml}</td>
             <td data-label="Status"><span class="badge ${st === "active" ? "b-completed" : "b-cancelled"}">${escapeHtml(st)}</span></td>
             <td data-label="Action">
-                <button class="btn-act ${st === "active" ? "btn-red" : "btn-green"}" onclick="toggleStaffStatus('${escapeHtml(s.email)}', '${st}')">
-                    ${st === "active" ? "Deactivate" : "Activate"}
-                </button>
+                <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                    <button type="button" class="btn-act btn-blue" style="margin:0;" onclick="openChangeStaffPassModal('${escapeHtml(s.email)}', '${escapeHtml(String(s.name || s.email).replace(/\\/g, "").replace(/'/g, ""))}')"><i class="fas fa-key"></i> Password</button>
+                    <button class="btn-act ${st === "active" ? "btn-red" : "btn-green"}" style="margin:0;" onclick="toggleStaffStatus('${escapeHtml(s.email)}', '${st}')">
+                        ${st === "active" ? "Deactivate" : "Activate"}
+                    </button>
+                </div>
             </td>
         </tr>`;
     }).join("");
@@ -13405,3 +13408,65 @@ function epApplyItemsEditPayload(order, payload) {
         }
     });
 })();
+
+
+// =======================================================
+// SUPER ADMIN: CHANGE STAFF PASSWORD (SERVER-SIDE AUTH)
+// =======================================================
+window.openChangeStaffPassModal = function (email, name) {
+    if (currentStaff.role !== "super_admin") {
+        return showMsg("Only Super Admin can change staff passwords.", "Access Denied");
+    }
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    document.getElementById("cspEmailInput").value = cleanEmail;
+    document.getElementById("cspTargetLabel").innerText = `${name || cleanEmail} (${cleanEmail})`;
+    const p1 = document.getElementById("cspNewPass");
+    const p2 = document.getElementById("cspConfirmPass");
+    if (p1) { p1.value = ""; p1.type = "password"; }
+    if (p2) { p2.value = ""; p2.type = "password"; }
+    document.getElementById("changeStaffPassModal")?.classList.add("active");
+};
+
+window.closeChangeStaffPassModal = function () {
+    const p1 = document.getElementById("cspNewPass");
+    const p2 = document.getElementById("cspConfirmPass");
+    if (p1) p1.value = "";
+    if (p2) p2.value = "";
+    document.getElementById("changeStaffPassModal")?.classList.remove("active");
+};
+
+window.toggleCspVisibility = function () {
+    const p1 = document.getElementById("cspNewPass");
+    const p2 = document.getElementById("cspConfirmPass");
+    if (!p1) return;
+    const next = p1.type === "password" ? "text" : "password";
+    p1.type = next;
+    if (p2) p2.type = next;
+};
+
+window.submitChangeStaffPassword = async function () {
+    if (currentStaff.role !== "super_admin") return;
+    const targetEmail = String(document.getElementById("cspEmailInput")?.value || "").trim().toLowerCase();
+    const p1 = String(document.getElementById("cspNewPass")?.value || "");
+    const p2 = String(document.getElementById("cspConfirmPass")?.value || "");
+    if (!targetEmail) return showMsg("Staff email missing.", "Error");
+    if (p1.length < 8 || p1.trim().length < 8) return showMsg("Password must be at least 8 characters long.", "Weak Password");
+    if (p1 !== p2) return showMsg("Both password fields must match exactly.", "Password Mismatch");
+
+    const btn = document.getElementById("btnSubmitChangeStaffPass");
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Updating...'; }
+    try {
+        const res = await bhavyaCallWalletOps({
+            action: "admin_change_staff_password",
+            targetEmail,
+            newPassword: p1
+        });
+        if (!res || !res.ok) throw new Error(res?.message || "Password update failed.");
+        closeChangeStaffPassModal();
+        showAdminToast(`Password updated & old sessions signed out for ${targetEmail}`, "success");
+    } catch (err) {
+        showMsg("Could not change password: " + err.message, "Password Update Failed");
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-save"></i> Update Password &amp; Sign Out Old Sessions'; }
+    }
+};

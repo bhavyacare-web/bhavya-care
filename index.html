@@ -1141,6 +1141,25 @@ header.navbar .logo img{width:190px;height:auto;border:0;box-shadow:none;border-
   .navbar .nav-actions{gap:5px;}
 }
 </style>
+<style id="bhvUnifiedSearchPopupCss">
+.bhv-search-overlay { display: none; position: fixed; left: 0; right: 0; top: var(--bhv-vv-top, 0px); height: var(--bhv-vv-h, 100dvh); background: #f1f5f9; z-index: 10040; flex-direction: column; overflow: hidden; }
+.bhv-search-overlay.active { display: flex !important; }
+.bhv-so-top { flex-shrink: 0; background: #ffffff; padding: 10px 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1.5px solid #cbd5e1; box-shadow: 0 4px 14px rgba(15,23,42,0.08); }
+.bhv-so-close { width: 38px; height: 38px; flex-shrink: 0; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-size: 16px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.bhv-so-input-wrap { position: relative; flex: 1; min-width: 0; }
+.bhv-so-input-wrap i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #0759b8; font-size: 14px; pointer-events: none; }
+.bhv-so-input-wrap input { width: 100%; box-sizing: border-box; padding: 10px 12px 10px 36px; border: 2px solid #0759b8; border-radius: 11px; font-size: 16px; font-weight: 600; color: #0f172a; background: #ffffff; outline: none; }
+.bhv-so-cart-btn { flex-shrink: 0; border: none; border-radius: 10px; background: linear-gradient(135deg,#059669 0%,#10b981 100%); color: #ffffff; padding: 9px 12px; font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.bhv-so-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 12px 26px; }
+.bhv-so-card { max-width: 720px; margin: 0 auto; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 15px; overflow: hidden; box-shadow: 0 6px 22px rgba(15,23,42,0.08); }
+.bhv-dual-rates { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; margin-top: 3px; }
+.bhv-rate-basic { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 800; color: #0f172a; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; padding: 2px 7px; }
+.bhv-rate-basic.strike { color: #64748b; text-decoration: line-through; font-weight: 700; }
+.bhv-rate-vip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 800; color: #78350f; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 6px; padding: 2px 7px; }
+.bhv-rate-vip.has-save { background: linear-gradient(135deg,#fef3c7 0%,#fde68a 100%); color: #78350f; }
+.bhv-rate-vip small { font-size: 10.5px; font-weight: 900; color: #047857; }
+.bhv-rate-camp { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 900; color: #065f46; background: #dcfce7; border: 1px solid #86efac; border-radius: 6px; padding: 2px 7px; }
+</style>
 </head>
 <body>
 
@@ -2037,8 +2056,14 @@ header.navbar .logo img{width:190px;height:auto;border:0;box-shadow:none;border-
 
         // FIRST-LETTER PREFIX SMART SEARCH + RELATED PACKAGES (INFO ICON ON EVERY TEST & PACKAGE)
         function liveHomeSearch() {
-            let query = document.getElementById("globalSearchInput").value.toLowerCase().trim();
-            let resultsDiv = document.getElementById("homeSearchResults");
+            const ov = document.getElementById("homeSearchOverlay");
+            const ovActive = !!(ov && ov.classList.contains("active"));
+            const ovInp = document.getElementById("homeOverlaySearchInput");
+            const mainInp = document.getElementById("globalSearchInput");
+            let query = String((ovActive && ovInp ? ovInp.value : (mainInp ? mainInp.value : "")) || "").toLowerCase().trim();
+            let resultsDiv = (ovActive && document.getElementById("homeOverlaySearchResults")) ? document.getElementById("homeOverlaySearchResults") : document.getElementById("homeSearchResults");
+            if (!resultsDiv) return;
+            if (ovActive && mainInp && ovInp) mainInp.value = ovInp.value;
 
             if (homeAllServices.length === 0) {
                 resultsDiv.style.display = "none";
@@ -2059,14 +2084,17 @@ header.navbar .logo img{width:190px;height:auto;border:0;box-shadow:none;border-
             };
 
             const renderSearchRow = (s, isPkg, includesTag = false) => {
-                let price = homeFormatPrice(s.basic_price || s.service_price);
+                let basicPrice = homeFormatPrice(s.basic_price || s.service_price);
+                let rawVip = homeFormatPrice(s.vip_price);
+                let vipPrice = (rawVip > 0 && rawVip <= basicPrice) ? rawVip : basicPrice;
+                let vipExtraSave = Math.max(0, Math.round(basicPrice - vipPrice));
+                let price = basicPrice;
                 let totalMrp = homeFormatPrice(s.service_price);
-                let saved = Math.max(0, Math.round(totalMrp - price));
+                let saved = Math.max(0, Math.round(totalMrp - basicPrice));
                 let cleanName = homeFormatText(s.service_name);
                 let cleanType = String(s.service_type || "").replace(/'/g, "\\'");
                 let s_id = String(s.service_id).replace(/'/g, "\\'");
 
-                // Only ADD + / ✓ Added button (No Quantity Controls)
                 const inCart = homePageCart.some(item => String(item.service_id) === String(s.service_id));
                 let actionBtnHtml = inCart
                     ? `<button type="button" class="hs-added-btn" onclick="updateHomeQty('${s_id}', -1, ${price}, '${cleanName.replace(/'/g, "\\'")}', '${cleanType}')">✓ Added</button>`
@@ -2081,127 +2109,21 @@ header.navbar .logo img{width:190px;height:auto;border:0;box-shadow:none;border-
                     ? `<div style="font-size:11px; color:#059669; font-weight:700; margin-top:2px;"><i class="fas fa-check-circle"></i> Includes this test</div>`
                     : "";
 
-                return `<div style="display:flex; justify-content:space-between; align-items:center; padding:13px 16px; border-bottom:1px solid #f1f5f9;">
-                            <div style="flex:1; padding-right:10px;">
-                                <div style="font-weight:800; font-size:14px; color:#0f172a; margin-bottom:3px;">${cleanName}${pkgBadge}</div>
-                                <div style="font-size:13px; color:#10b981; font-weight:800;">₹${price}${saved > 0 ? ` <span style="font-size:11px; color:#059669; font-weight:700; margin-left:4px;">Save ₹${saved} • <del style="color:#94a3b8; font-weight:600;">MRP ₹${totalMrp}</del></span>` : ""}</div>
+                let dualRatesHtml = `<div class="bhv-dual-rates">` +
+                    `<span class="bhv-rate-basic">Basic: <b>₹${basicPrice}</b></span>` +
+                    `<span class="bhv-rate-vip${vipExtraSave > 0 ? " has-save" : ""}"><i class="fas fa-crown"></i> VIP: <b>₹${vipPrice}</b>${vipExtraSave > 0 ? ` <small>(-₹${vipExtraSave})</small>` : ""}</span>` +
+                    `</div>` +
+                    (saved > 0 ? `<div style="font-size:10.5px; color:#059669; font-weight:700; margin-top:2px;">Save ₹${saved} vs <del style="color:#94a3b8;">MRP ₹${totalMrp}</del></div>` : "");
+
+                return `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid #f1f5f9;">
+                            <div style="flex:1; min-width:0;">
+                                <div style="font-weight:800; font-size:13.5px; color:#0f172a; line-height:1.35;">${cleanName}${pkgBadge}</div>
+                                ${dualRatesHtml}
                                 ${includedNote}
                             </div>
                             ${actionBtnHtml}
                         </div>`;
             };
-
-            let html = "";
-
-            if (query.length === 0) {
-                const importantKeywords = ["cbc", "thyroid", "hba1c", "lipid", "lft", "kft", "vitamin d", "full body"];
-                let popular = [];
-                importantKeywords.forEach(k => {
-                    let match = homeAllServices.find(s => !isHiddenService(s) && !popular.includes(s) && String(s.service_name).toLowerCase().startsWith(k));
-                    if (match) popular.push(match);
-                });
-                popular = popular.slice(0, 6);
-                if (popular.length === 0) popular = homeAllServices.filter(s => !isHiddenService(s)).slice(0, 6);
-
-                html += `<div style="padding:10px 16px; background:#f8fafc; font-size:11.5px; font-weight:800; color:#64748b; text-transform:uppercase; border-bottom:1px solid #e2e8f0;">🔥 Popular Tests</div>`;
-                popular.forEach(s => { html += renderSearchRow(s, isPkgType(s), false); });
-                html += `<div style="padding:12px; text-align:center; background:#f8fafc; cursor:pointer; color:var(--primary); font-size:13px; font-weight:800;" onclick="window.location.href='booking/booking.html'">View all tests &amp; packages <i class="fas fa-arrow-right"></i></div>`;
-            } else {
-                const ranked = typeof window.bhavyaSmartSearch === "function"
-                    ? window.bhavyaSmartSearch(homeAllServices, query)
-                    : homeAllServices.filter(s => !isHiddenService(s) && (
-                        String(s.service_name || "").toLowerCase().includes(query) ||
-                        String(s.second_name || "").toLowerCase().includes(query)
-                    ));
-
-                let matchingTests = ranked.filter(s => !isPkgType(s)).slice(0, 6);
-
-                const pkgMap = new Map();
-                ranked.filter(s => isPkgType(s)).forEach(pkg => {
-                    pkgMap.set(String(pkg.service_id), { pkg, score: 100, includesTag: false });
-                });
-
-                if (query.length >= 2) {
-                    const genericStopWords = new Set(["test", "tests", "profile", "package", "panel", "blood", "serum", "total", "level", "count", "checkup", "complete", "basic", "screen", "screening"]);
-                    const qWordRegex = new RegExp(`(?:^|[\\s,(\\/\\-+])${escapeRegex(query)}`, "i");
-
-                    const matchedTestTerms = [];
-                    matchingTests.slice(0, 3).forEach(t => {
-                        const rawName = String(t.service_name || "").toLowerCase().trim();
-                        const cleanBase = rawName.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
-                        if (cleanBase.length >= 3 && !genericStopWords.has(cleanBase)) {
-                            matchedTestTerms.push(cleanBase);
-                        }
-                        const parenMatches = rawName.match(/\(([^)]+)\)/g) || [];
-                        parenMatches.forEach(m => {
-                            const inner = m.replace(/[()]/g, "").trim();
-                            if (inner.length >= 3 && !genericStopWords.has(inner)) {
-                                matchedTestTerms.push(inner);
-                            }
-                        });
-                    });
-                    const uniqueTestTerms = [...new Set(matchedTestTerms)];
-
-                    homeAllServices.forEach(s => {
-                        if (isHiddenService(s) || !isPkgType(s)) return;
-                        const pid = String(s.service_id);
-                        const descText = String(s.description || "")
-                            .replace(/<br\s*\/?>/gi, " , ")
-                            .replace(/<[^>]+>/g, " ")
-                            .toLowerCase();
-                        const secondText = String(s.second_name || "").toLowerCase();
-                        const combined = `${descText} , ${secondText}`;
-
-                        let matchedByInclude = false;
-                        let score = 0;
-
-                        if (qWordRegex.test(combined)) {
-                            matchedByInclude = true;
-                            score = 80;
-                        } else if (uniqueTestTerms.some(term => new RegExp(`(?:^|[\\s,(\\/\\-+])${escapeRegex(term)}(?:$|[\\s,)\\/\\-+])`, "i").test(combined))) {
-                            matchedByInclude = true;
-                            score = 65;
-                        }
-
-                        if (matchedByInclude) {
-                            if (pkgMap.has(pid)) pkgMap.get(pid).includesTag = true;
-                            else pkgMap.set(pid, { pkg: s, score, includesTag: true });
-                        }
-                    });
-                }
-
-                const matchingPackages = Array.from(pkgMap.values())
-                    .sort((a, b) => (b.score - a.score) || (homeFormatPrice(a.pkg.basic_price || a.pkg.service_price) - homeFormatPrice(b.pkg.basic_price || b.pkg.service_price)))
-                    .slice(0, 6);
-
-                if (matchingTests.length === 0 && matchingPackages.length === 0) {
-                    const safeQ = String(query || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-                    const waUrl = "https://wa.me/918950112467?text=" + encodeURIComponent("Hi Bhavya Diagnostics, I could not find '" + query + "' online. I want to share my prescription for booking.");
-                    resultsDiv.innerHTML = `<div class="bhv-search-miss-box">
-                        <div class="bhv-search-miss-title">No matching tests or packages found for "${safeQ}".</div>
-                        <div class="bhv-search-miss-sub">Share your doctor's prescription and our team will add the exact tests for you.</div>
-                        <div class="bhv-search-miss-actions">
-                            <a href="prescription.html" class="bhv-miss-btn rx"><i class="fas fa-file-upload"></i> Upload Prescription</a>
-                            <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="bhv-miss-btn wa"><i class="fab fa-whatsapp"></i> WhatsApp Prescription</a>
-                        </div>
-                    </div>`;
-                    resultsDiv.style.display = "block";
-                    return;
-                }
-
-                if (matchingTests.length > 0) {
-                    html += `<div style="padding:9px 16px; background:#f8fafc; font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase; border-bottom:1px solid #e2e8f0;">🧪 Matching Tests</div>`;
-                    matchingTests.forEach(s => { html += renderSearchRow(s, false, false); });
-                }
-
-                if (matchingPackages.length > 0) {
-                    const hasIncluded = matchingPackages.some(x => x.includesTag);
-                    html += `<div style="padding:9px 16px; background:#eff6ff; font-size:11px; font-weight:800; color:#2563eb; text-transform:uppercase; border-bottom:1px solid #bfdbfe;">📦 ${hasIncluded ? "Related Packages (Includes This Test)" : "Matching Packages"}</div>`;
-                    matchingPackages.forEach(x => { html += renderSearchRow(x.pkg, true, x.includesTag); });
-                }
-
-                html += `<div style="padding:12px; text-align:center; background:#f8fafc; cursor:pointer; color:var(--primary); font-size:13px; font-weight:800;" onclick="executeHomeSearch()">View all results <i class="fas fa-arrow-right"></i></div>`;
-            }
 
             resultsDiv.innerHTML = html;
             resultsDiv.style.display = "block";
@@ -2241,7 +2163,7 @@ header.navbar .logo img{width:190px;height:auto;border:0;box-shadow:none;border-
             updateHomeCartBadge();
             renderHomePackages(homeCurrentSubCat);
             let resultsDiv = document.getElementById("homeSearchResults");
-            if (resultsDiv && resultsDiv.style.display === "block") liveHomeSearch();
+            if ((resultsDiv && resultsDiv.style.display === "block") || document.getElementById("homeSearchOverlay")?.classList.contains("active")) liveHomeSearch();
         }
 
         function updateHomeCartBadge() {
@@ -3012,5 +2934,91 @@ header.navbar .logo img{width:190px;height:auto;border:0;box-shadow:none;border-
 </script>
     <script src="bhavya-ios-pwa.js?v=1"></script>
     <script src="bhavya-lang.js?v=2"></script>
+
+<div id="homeSearchOverlay" class="bhv-search-overlay" role="dialog" aria-modal="true" aria-label="Search tests and packages">
+  <div class="bhv-so-top">
+    <button type="button" class="bhv-so-close" onclick="closeHomeSearchOverlay()" aria-label="Close search"><i class="fas fa-arrow-left"></i></button>
+    <div class="bhv-so-input-wrap">
+      <i class="fas fa-search"></i>
+      <input type="search" id="homeOverlaySearchInput" class="notranslate" placeholder="Search CBC, Thyroid, Vitamin D3, Full Body..." oninput="liveHomeSearch()" autocomplete="off">
+    </div>
+    <button type="button" class="bhv-so-cart-btn" onclick="window.location.href='booking/booking.html?view=cart'"><i class="fas fa-shopping-cart"></i> (<span id="homeOverlayCartCount">0</span>)</button>
+  </div>
+  <div class="bhv-so-body"><div id="homeOverlaySearchResults" class="bhv-so-card"></div></div>
+</div>
+<script id="bhvHomeSearchPopupJs">
+
+(function () {
+    function syncBhvVv() {
+        var vv = window.visualViewport;
+        var h = vv ? Math.round(vv.height) : window.innerHeight;
+        var t = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+        if (h > 160) {
+            document.documentElement.style.setProperty('--bhv-vv-h', h + 'px');
+            document.documentElement.style.setProperty('--bhv-vv-top', t + 'px');
+        }
+    }
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncBhvVv);
+        window.visualViewport.addEventListener('scroll', syncBhvVv);
+    }
+    window.addEventListener('resize', syncBhvVv);
+    syncBhvVv();
+})();
+
+window.__bhvLastHomeCloseAt = 0;
+window.openHomeSearchOverlay = function () {
+    if (Date.now() - window.__bhvLastHomeCloseAt < 350) return;
+    var ov = document.getElementById('homeSearchOverlay');
+    var mainInp = document.getElementById('globalSearchInput');
+    var ovInp = document.getElementById('homeOverlaySearchInput');
+    var cnt = document.getElementById('homeOverlayCartCount');
+    if (!ov || !ovInp) return;
+    if (cnt && typeof homePageCart !== 'undefined') cnt.innerText = String(homePageCart.length || 0);
+    ovInp.value = mainInp ? mainInp.value : '';
+    var drop = document.getElementById('homeSearchResults');
+    if (drop) drop.style.display = 'none';
+    ov.classList.add('active');
+    document.body.style.overflow = 'hidden';
+    if (typeof liveHomeSearch === 'function') liveHomeSearch();
+    setTimeout(function () { try { ovInp.focus(); } catch (e) {} }, 30);
+};
+window.closeHomeSearchOverlay = function () {
+    window.__bhvLastHomeCloseAt = Date.now();
+    var ov = document.getElementById('homeSearchOverlay');
+    if (ov) ov.classList.remove('active');
+    document.body.style.overflow = '';
+    var mainInp = document.getElementById('globalSearchInput');
+    if (mainInp) mainInp.blur();
+};
+document.addEventListener('DOMContentLoaded', function () {
+    var gi = document.getElementById('globalSearchInput');
+    if (gi) {
+        gi.addEventListener('focus', function () { window.openHomeSearchOverlay(); });
+        gi.addEventListener('click', function () { window.openHomeSearchOverlay(); });
+    }
+    var origExec = window.executeHomeSearch;
+    window.executeHomeSearch = function () {
+        window.openHomeSearchOverlay();
+        if (typeof liveHomeSearch === 'function') liveHomeSearch();
+    };
+    var origBadge = window.updateHomeCartBadge;
+    if (typeof origBadge === 'function') {
+        window.updateHomeCartBadge = function () {
+            var r = origBadge.apply(this, arguments);
+            var cnt = document.getElementById('homeOverlayCartCount');
+            if (cnt && typeof homePageCart !== 'undefined') cnt.innerText = String(homePageCart.length || 0);
+            return r;
+        };
+    }
+});
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        var ov = document.getElementById('homeSearchOverlay');
+        if (ov && ov.classList.contains('active')) window.closeHomeSearchOverlay();
+    }
+});
+</script>
+
 </body>
 </html>
