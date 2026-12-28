@@ -49,7 +49,24 @@ const TEMPLATE_FIELDS = Object.freeze({
     collectionType: { label: 'Collection Type', options: ['Home Collection', 'Centre Visit'] }
 });
 
-const MEDIA_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'video/mp4': 'mp4' };
+const MEDIA_EXT = {
+    'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp',
+    'application/pdf': 'pdf',
+    'application/msword': 'doc',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+    'application/vnd.ms-excel': 'xls',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+    'application/zip': 'zip',
+    'text/plain': 'txt', 'text/csv': 'csv',
+    'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/amr': 'amr', 'audio/wav': 'wav',
+    'video/mp4': 'mp4', 'video/3gpp': '3gp'
+};
+const SEND_MEDIA_MIMES = new Set([
+    'image/jpeg', 'image/png', 'application/pdf',
+    'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'text/plain', 'text/csv', 'audio/mpeg', 'audio/ogg', 'audio/mp4', 'audio/aac', 'video/mp4'
+]);
 
 const state = {
     user: null,
@@ -246,6 +263,7 @@ window.waToggleDrawer = function (which) {
 
 window.waClearMediaViewer = function () {
     if (state.mediaUrl) { URL.revokeObjectURL(state.mediaUrl); state.mediaUrl = null; }
+    state.mediaMeta = null;
     document.getElementById('waMediaContent').innerHTML = '';
     document.getElementById('waMediaDrawer').classList.remove('open');
 };
@@ -375,18 +393,26 @@ async function loadActiveMessages(scrollToBottom) {
                 const isOut = m.direction === 'outgoing';
                 const hasMedia = m.media && MEDIA_EXT[m.media.mime];
                 const locHtml = typeof waRenderLocationCard === 'function' ? waRenderLocationCard(m) : '';
+                const contactsHtml = typeof waRenderContactCards === 'function' ? waRenderContactCards(m) : '';
                 const isNativeLoc = String(m.type || '').toLowerCase() === 'location';
-                const rawBodyTxt = m.text || (m.media?.caption) || (hasMedia ? `[${m.type.toUpperCase()}]` : (isNativeLoc ? '' : `[${m.type || 'message'}]`));
+                const isNativeContacts = String(m.type || '').toLowerCase() === 'contacts';
+                const rawBodyTxt = m.text || (m.media?.caption) || (hasMedia ? '' : (isNativeLoc || isNativeContacts ? '' : `[${m.type || 'message'}]`));
                 const hideAutoLocText = isNativeLoc && locHtml && (!rawBodyTxt || rawBodyTxt.trim().startsWith('📍') || rawBodyTxt.trim().toLowerCase() === '[location]');
-                const bodyHtml = hideAutoLocText ? '' : (typeof waLinkifyText === 'function' ? waLinkifyText(rawBodyTxt) : esc(rawBodyTxt));
+                const hideAutoContactText = isNativeContacts && contactsHtml && (!rawBodyTxt || rawBodyTxt.trim().startsWith('👤') || rawBodyTxt.trim().toLowerCase() === '[contacts]');
+                const bodyHtml = (hideAutoLocText || hideAutoContactText || !rawBodyTxt)
+                    ? ''
+                    : (typeof waLinkifyText === 'function' ? waLinkifyText(rawBodyTxt) : esc(rawBodyTxt));
+                const mediaBtnLabel = hasMedia && typeof waFormatMediaBtnLabel === 'function'
+                    ? waFormatMediaBtnLabel(m)
+                    : (hasMedia ? `<i class="fas fa-file-download"></i> View / Download ${esc(m.media.filename || m.type)}` : '');
                 const mediaHtml = hasMedia
-                    ? `<div><button type="button" class="wa-media-btn" onclick="waViewMedia(${i})"><i class="fas fa-file-download"></i> View / Download ${esc(m.media.filename || m.type)}</button></div>`
+                    ? `<div><button type="button" class="wa-media-btn" onclick="waViewMedia(${i})">${mediaBtnLabel}</button></div>`
                     : '';
                 const senderHtml = isOut && m.operatorName
                     ? `<div class="wa-sender-lbl ${waIsBotSender(m.operatorName) ? 'bot' : ''}">${esc(m.operatorName)}</div>`
                     : '';
                 const tickHtml = isOut ? waRenderStatusTick(m.status) : '';
-                return `<div class="wa-bubble ${isOut ? 'out' : 'in'}">${senderHtml}${bodyHtml}${locHtml}${mediaHtml}<div class="wa-b-meta">${esc(fmtTime(m.at))}${tickHtml}</div></div>`;
+                return `<div class="wa-bubble ${isOut ? 'out' : 'in'}">${senderHtml}${bodyHtml}${locHtml}${contactsHtml}${mediaHtml}<div class="wa-b-meta">${esc(fmtTime(m.at))}${tickHtml}</div></div>`;
             }).join('');
             if (scrollToBottom) box.scrollTop = box.scrollHeight;
         }
@@ -410,20 +436,58 @@ window.waViewMedia = async function (msgIdx) {
     const drawer = document.getElementById('waMediaDrawer');
     const title = document.getElementById('waMediaTitle');
     const content = document.getElementById('waMediaContent');
-    title.textContent = m.media.filename || 'Attachment';
-    content.innerHTML = '<div style="font-size:13px;color:#475569;">Loading attachment securely...</div>';
+    const fname = m.media.filename || 'attachment';
+    const mime = m.media.mime || 'application/octet-stream';
+    title.textContent = fname;
+    content.innerHTML = '<div style="font-size:13px;color:#475569;padding:12px;"><i class="fas fa-spinner fa-spin"></i> Loading attachment securely...</div>';
     drawer.classList.add('open');
     try {
-        const blob = await waApi('whatsappMedia?phone=' + encodeURIComponent(state.selectedPhone) + '&message=' + encodeURIComponent(m.id), { rawBlob: true });
+        const rawBlob = await waApi('whatsappMedia?phone=' + encodeURIComponent(state.selectedPhone) + '&message=' + encodeURIComponent(m.id), { rawBlob: true });
+        const blob = rawBlob.type === mime ? rawBlob : new Blob([rawBlob], { type: mime });
         state.mediaUrl = URL.createObjectURL(blob);
-        let html = '';
-        if (m.media.mime.startsWith('image/')) html += `<img src="${state.mediaUrl}" alt="Attachment">`;
-        else if (m.media.mime.startsWith('video/')) html += `<video controls playsinline src="${state.mediaUrl}"></video>`;
-        else if (m.media.mime.startsWith('audio/')) html += `<audio controls src="${state.mediaUrl}"></audio>`;
-        html += `<div style="margin-top:8px;"><a href="${state.mediaUrl}" download="${esc(m.media.filename || 'attachment')}" class="wa-media-btn" style="text-decoration:none;"><i class="fas fa-download"></i> Download File</a></div>`;
-        content.innerHTML = html;
+        state.mediaMeta = { blob, mime, filename: fname, url: state.mediaUrl, extractedText: '' };
+
+        const canForward = SEND_MEDIA_MIMES.has(mime);
+        const isPdf = mime === 'application/pdf';
+        const isDocx = mime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+        const isZip = mime === 'application/zip';
+        const isText = mime === 'text/plain' || mime === 'text/csv';
+        const hasCopyBtn = isPdf || isDocx || isZip || isText;
+        const copyLabel = isZip ? 'Copy File List' : (isPdf ? 'Copy PDF Text' : 'Copy Text');
+
+        const toolbarHtml = `<div class="wa-media-toolbar">
+            <a href="${state.mediaUrl}" download="${esc(fname)}" class="wa-mtool-btn primary"><i class="fas fa-download"></i> Download</a>
+            <button type="button" class="wa-mtool-btn" onclick="waShareCurrentMedia(this)"><i class="fas fa-share-alt"></i> Share</button>
+            ${canForward ? `<button type="button" class="wa-mtool-btn" onclick="waToggleForwardPanel()"><i class="fas fa-share"></i> Forward in Desk</button>` : ''}
+            ${hasCopyBtn ? `<button type="button" id="waCopyMediaTextBtn" class="wa-mtool-btn" onclick="waCopyCurrentMediaText(this)"><i class="fas fa-copy"></i> ${copyLabel}</button>` : ''}
+            ${isPdf ? `<a href="${state.mediaUrl}" target="_blank" rel="noopener noreferrer" class="wa-mtool-btn"><i class="fas fa-external-link-alt"></i> Open Full</a>` : ''}
+        </div>
+        <div id="waForwardPanel" class="wa-fwd-panel" style="display:none;"></div>`;
+
+        let previewHtml = '';
+        if (mime.startsWith('image/')) {
+            previewHtml = `<img src="${state.mediaUrl}" alt="${esc(fname)}">`;
+        } else if (mime.startsWith('video/')) {
+            previewHtml = `<video controls playsinline src="${state.mediaUrl}"></video>`;
+        } else if (mime.startsWith('audio/')) {
+            const vBadge = m.media.voice ? `<div class="wa-audio-badge"><i class="fas fa-microphone"></i> Voice Message (${esc(waFmtBytes(blob.size))})</div>` : `<div class="wa-audio-badge"><i class="fas fa-music"></i> Audio File (${esc(waFmtBytes(blob.size))})</div>`;
+            previewHtml = `<div class="wa-audio-card">${vBadge}<audio controls src="${state.mediaUrl}"></audio></div>`;
+        } else if (isPdf) {
+            previewHtml = `<div id="waPdfPreviewHost" class="wa-pdf-host"><div style="font-size:12.5px;color:#475569;padding:10px;"><i class="fas fa-spinner fa-spin"></i> Rendering PDF preview...</div></div>`;
+        } else if (isDocx || isZip || isText) {
+            previewHtml = `<div id="waDocPreviewHost" class="wa-doc-host"><div style="font-size:12.5px;color:#475569;padding:10px;"><i class="fas fa-spinner fa-spin"></i> Preparing document preview...</div></div>`;
+        } else {
+            previewHtml = `<div class="wa-doc-fallback"><i class="fas fa-file-alt" style="font-size:28px;color:#0759b8;"></i><div><strong>${esc(fname)}</strong><div style="font-size:11.5px;color:#64748b;margin-top:2px;">${esc(mime)} &bull; ${esc(waFmtBytes(blob.size))}</div><div style="font-size:11.5px;color:#475569;margin-top:4px;">Use <b>Download</b> or <b>Share</b> above to open this file.</div></div></div>`;
+        }
+
+        content.innerHTML = toolbarHtml + previewHtml;
+
+        if (isPdf) void waRenderPdfPreview(blob, state.mediaUrl);
+        else if (isDocx) void waRenderDocxPreview(blob);
+        else if (isZip) void waRenderZipPreview(blob);
+        else if (isText) void waRenderTextFilePreview(blob);
     } catch (e) {
-        content.innerHTML = `<div style="color:#b91c1c;font-size:13px;font-weight:700;">Failed to load attachment: ${esc(e.message)}</div>`;
+        content.innerHTML = `<div style="color:#b91c1c;font-size:13px;font-weight:700;padding:10px;">Failed to load attachment: ${esc(e.message)}</div>`;
     }
 };
 
@@ -462,7 +526,7 @@ window.waSendAttachment = async function () {
     const cap = String(document.getElementById('waCaptionInp')?.value || '').trim();
     if (!state.selectedPhone || !f || state.sending) return setStatus('Please select a JPG, PNG, or PDF file.', true);
     const maxBytes = f.type.startsWith('image/') ? 5 * 1024 * 1024 : 10 * 1024 * 1024;
-    if (f.size > maxBytes) return setStatus('File is too large (Images max 5MB, PDF max 10MB).', true);
+    if (f.size > maxBytes) return setStatus('File is too large (Images max 5MB, Docs/Audio/Video max 15MB).', true);
     state.sending = true;
     document.getElementById('waSendFileBtn').disabled = true;
     setStatus('Uploading & sending attachment...');
@@ -2300,3 +2364,327 @@ function waRenderLocationCard(m) {
         : '';
     return `<div class="wa-loc-card">${frameHtml}<div class="wa-loc-info"><div class="wa-loc-title"><i class="fas fa-map-marker-alt" style="color:#dc2626;"></i> ${esc(titleTxt)}</div>${addrTxt}${coordTxt}<div class="wa-loc-actions"><a href="${esc(info.url)}" target="_blank" rel="noopener noreferrer" class="wa-loc-btn primary"><i class="fas fa-directions"></i> Open in Google Maps</a><button type="button" class="wa-loc-btn" data-copy-url="${esc(info.url)}" onclick="waCopyLocationLink(this)"><i class="fas fa-copy"></i> Copy Link</button></div></div></div>`;
 }
+
+
+// =======================================================
+// COMPLETE MEDIA PREVIEWS (PDF, DOCX, ZIP, TEXT, CONTACTS, SHARE & FORWARD)
+// =======================================================
+function waFmtBytes(n) {
+    const b = Number(n || 0);
+    if (b < 1024) return b + ' B';
+    if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+    return (b / (1024 * 1024)).toFixed(2) + ' MB';
+}
+
+function waFormatMediaBtnLabel(m) {
+    const mime = m?.media?.mime || '';
+    const fname = m?.media?.filename || m?.type || 'Attachment';
+    let icon = 'fa-file-download';
+    let tag = 'File';
+    if (mime === 'application/pdf') { icon = 'fa-file-pdf'; tag = 'PDF Preview'; }
+    else if (mime.startsWith('image/')) { icon = 'fa-image'; tag = m?.type === 'sticker' ? 'Sticker' : 'Photo'; }
+    else if (mime.startsWith('video/')) { icon = 'fa-video'; tag = 'Video'; }
+    else if (mime.startsWith('audio/')) { icon = m?.media?.voice ? 'fa-microphone' : 'fa-music'; tag = m?.media?.voice ? 'Voice Note' : 'Audio'; }
+    else if (mime.includes('word')) { icon = 'fa-file-word'; tag = 'Word Doc'; }
+    else if (mime.includes('excel') || mime.includes('spreadsheet')) { icon = 'fa-file-excel'; tag = 'Excel'; }
+    else if (mime === 'application/zip') { icon = 'fa-file-archive'; tag = 'ZIP Archive'; }
+    else if (mime === 'text/plain' || mime === 'text/csv') { icon = 'fa-file-alt'; tag = 'Text'; }
+    return `<i class="fas ${icon}"></i> ${tag}: ${esc(fname)}`;
+}
+
+function waRenderContactCards(m) {
+    const list = Array.isArray(m?.contacts) ? m.contacts : [];
+    if (!list.length) {
+        if (String(m?.type || '').toLowerCase() === 'contacts') {
+            return `<div class="wa-contact-card"><div class="wa-cc-name"><i class="fas fa-user-circle"></i> Contact received</div><div class="wa-cc-sub">Older contact card (details were not saved before update). Ask patient to resend.</div></div>`;
+        }
+        return '';
+    }
+    return list.map(c => {
+        const phonesHtml = (Array.isArray(c.phones) ? c.phones : []).map(p => {
+            const disp = p.phone || (p.wa_id ? ('+' + p.wa_id) : '');
+            const tel = (p.phone || p.wa_id || '').replace(/[^\d+]/g, '');
+            const copyVal = disp || tel;
+            return `<div class="wa-cc-phone-row">
+                <span class="wa-cc-phone"><i class="fas fa-phone-alt"></i> ${esc(disp)}${p.type ? ` <small>(${esc(p.type)})</small>` : ''}</span>
+                <span class="wa-cc-acts">
+                    ${tel ? `<a href="tel:${esc(tel)}" class="wa-cc-btn">Call</a>` : ''}
+                    <button type="button" class="wa-cc-btn" data-copy-url="${esc(copyVal)}" onclick="waCopyLocationLink(this)">Copy</button>
+                </span>
+            </div>`;
+        }).join('');
+        const emailHtml = (Array.isArray(c.emails) && c.emails.length)
+            ? `<div class="wa-cc-sub"><i class="fas fa-envelope"></i> ${esc(c.emails.join(', '))}</div>`
+            : '';
+        return `<div class="wa-contact-card">
+            <div class="wa-cc-name"><i class="fas fa-address-card" style="color:#0759b8;"></i> ${esc(c.name || 'Shared Contact')}</div>
+            ${c.org ? `<div class="wa-cc-sub">${esc(c.org)}</div>` : ''}
+            ${phonesHtml || '<div class="wa-cc-sub">No phone number included</div>'}
+            ${emailHtml}
+        </div>`;
+    }).join('');
+}
+
+let _waPdfJsPromise = null;
+function waEnsurePdfJs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (_waPdfJsPromise) return _waPdfJsPromise;
+    _waPdfJsPromise = new Promise((resolve, reject) => {
+        const sc = document.createElement('script');
+        sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+        sc.crossOrigin = 'anonymous';
+        sc.onload = () => {
+            if (window.pdfjsLib) {
+                window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+                resolve(window.pdfjsLib);
+            } else reject(new Error('pdfjsLib unavailable'));
+        };
+        sc.onerror = () => reject(new Error('Failed to load PDF viewer'));
+        document.head.appendChild(sc);
+    });
+    return _waPdfJsPromise;
+}
+
+async function waRenderPdfPreview(blob, blobUrl) {
+    const host = document.getElementById('waPdfPreviewHost');
+    if (!host) return;
+    try {
+        const pdfjs = await waEnsurePdfJs();
+        const buf = await blob.arrayBuffer();
+        const pdf = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
+        const maxPages = Math.min(pdf.numPages, 12);
+        host.innerHTML = `<div class="wa-pdf-meta">PDF Document &bull; ${pdf.numPages} page${pdf.numPages > 1 ? 's' : ''} (${esc(waFmtBytes(blob.size))})${pdf.numPages > maxPages ? ` &bull; Showing first ${maxPages}` : ''}</div><div class="wa-pdf-pages" id="waPdfPagesWrap"></div>`;
+        const pagesWrap = document.getElementById('waPdfPagesWrap');
+        const extracted = [];
+        for (let p = 1; p <= maxPages; p++) {
+            const page = await pdf.getPage(p);
+            const vp = page.getViewport({ scale: 1.35 });
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.floor(vp.width);
+            canvas.height = Math.floor(vp.height);
+            canvas.className = 'wa-pdf-canvas';
+            const ctx = canvas.getContext('2d');
+            await page.render({ canvasContext: ctx, viewport: vp }).promise;
+            if (pagesWrap) pagesWrap.appendChild(canvas);
+            try {
+                const tc = await page.getTextContent();
+                const txt = tc.items.map(it => it.str || '').join(' ').replace(/\s+/g, ' ').trim();
+                if (txt) extracted.push(`--- Page ${p} ---\n${txt}`);
+            } catch {}
+        }
+        if (state.mediaMeta && state.mediaMeta.url === blobUrl) {
+            state.mediaMeta.extractedText = extracted.join('\n\n');
+            const cBtn = document.getElementById('waCopyMediaTextBtn');
+            if (cBtn && !state.mediaMeta.extractedText) {
+                cBtn.title = 'Scanned/image PDF — no selectable text found';
+            }
+        }
+    } catch {
+        host.innerHTML = `<iframe src="${esc(blobUrl)}#toolbar=1&navpanes=0" class="wa-pdf-iframe" title="PDF Preview"></iframe>`;
+    }
+}
+
+// Pure-JS ZIP Central Directory reader (works for .zip and .docx previews)
+function waParseZipEntries(uint8) {
+    const dv = new DataView(uint8.buffer, uint8.byteOffset, uint8.byteLength);
+    let eocd = -1;
+    const minOff = Math.max(0, uint8.length - 65557);
+    for (let i = uint8.length - 22; i >= minOff; i--) {
+        if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd === -1) return [];
+    const totalEntries = dv.getUint16(eocd + 10, true);
+    const cdOffset = dv.getUint32(eocd + 16, true);
+    const dec = new TextDecoder('utf-8');
+    const entries = [];
+    let pos = cdOffset;
+    for (let idx = 0; idx < Math.min(totalEntries, 200) && pos + 46 <= uint8.length; idx++) {
+        if (dv.getUint32(pos, true) !== 0x02014b50) break;
+        const method = dv.getUint16(pos + 10, true);
+        const compSize = dv.getUint32(pos + 20, true);
+        const uncompSize = dv.getUint32(pos + 24, true);
+        const nameLen = dv.getUint16(pos + 28, true);
+        const extraLen = dv.getUint16(pos + 30, true);
+        const cmtLen = dv.getUint16(pos + 32, true);
+        const localOff = dv.getUint32(pos + 42, true);
+        const name = dec.decode(uint8.subarray(pos + 46, pos + 46 + nameLen));
+        entries.push({ name, method, compSize, uncompSize, localOff });
+        pos += 46 + nameLen + extraLen + cmtLen;
+    }
+    return entries;
+}
+
+async function waReadZipEntryText(uint8, entry) {
+    const dv = new DataView(uint8.buffer, uint8.byteOffset, uint8.byteLength);
+    const off = entry.localOff;
+    if (off + 30 > uint8.length || dv.getUint32(off, true) !== 0x04034b50) return '';
+    const nameLen = dv.getUint16(off + 26, true);
+    const extraLen = dv.getUint16(off + 28, true);
+    const dataStart = off + 30 + nameLen + extraLen;
+    const slice = uint8.subarray(dataStart, dataStart + entry.compSize);
+    if (entry.method === 0) return new TextDecoder('utf-8').decode(slice);
+    if (entry.method === 8 && typeof DecompressionStream !== 'undefined') {
+        const ds = new DecompressionStream('deflate-raw');
+        const stream = new Blob([slice]).stream().pipeThrough(ds);
+        const outBuf = await new Response(stream).arrayBuffer();
+        return new TextDecoder('utf-8').decode(outBuf);
+    }
+    return '';
+}
+
+async function waRenderZipPreview(blob) {
+    const host = document.getElementById('waDocPreviewHost');
+    if (!host) return;
+    try {
+        const u8 = new Uint8Array(await blob.arrayBuffer());
+        const entries = waParseZipEntries(u8);
+        if (!entries.length) {
+            host.innerHTML = `<div class="wa-doc-fallback">ZIP archive (${esc(waFmtBytes(blob.size))}) — download to inspect contents.</div>`;
+            return;
+        }
+        const listText = entries.map(e => `${e.name} (${waFmtBytes(e.uncompSize)})`).join('\n');
+        if (state.mediaMeta) state.mediaMeta.extractedText = listText;
+        host.innerHTML = `<div class="wa-pdf-meta"><i class="fas fa-file-archive"></i> ZIP Contents &bull; ${entries.length} item(s) (${esc(waFmtBytes(blob.size))})</div>
+            <div class="wa-zip-list">${entries.map(e => `<div class="wa-zip-item"><span><i class="fas ${e.name.endsWith('/') ? 'fa-folder' : 'fa-file'}"></i> ${esc(e.name)}</span><small>${esc(waFmtBytes(e.uncompSize))}</small></div>`).join('')}</div>`;
+    } catch {
+        host.innerHTML = `<div class="wa-doc-fallback">ZIP archive (${esc(waFmtBytes(blob.size))}) — use Download to open.</div>`;
+    }
+}
+
+async function waRenderDocxPreview(blob) {
+    const host = document.getElementById('waDocPreviewHost');
+    if (!host) return;
+    try {
+        const u8 = new Uint8Array(await blob.arrayBuffer());
+        const entries = waParseZipEntries(u8);
+        const docEntry = entries.find(e => e.name === 'word/document.xml');
+        if (!docEntry) throw new Error('No document.xml');
+        const xml = await waReadZipEntryText(u8, docEntry);
+        const plain = xml
+            .replace(/<w:p\b[^>]*>/g, '\n')
+            .replace(/<w:tab\b[^>]*\/>/g, '  ')
+            .replace(/<[^>]+>/g, '')
+            .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+            .replace(/\n{3,}/g, '\n\n')
+            .trim()
+            .slice(0, 50000);
+        if (state.mediaMeta) state.mediaMeta.extractedText = plain;
+        host.innerHTML = `<div class="wa-pdf-meta"><i class="fas fa-file-word"></i> Word Document Preview (${esc(waFmtBytes(blob.size))})</div>
+            <pre class="wa-text-preview">${esc(plain || '(No readable text found in document)')}</pre>`;
+    } catch {
+        host.innerHTML = `<div class="wa-doc-fallback">Word Document (${esc(waFmtBytes(blob.size))}) — use <b>Download</b> or <b>Share</b> to open.</div>`;
+    }
+}
+
+async function waRenderTextFilePreview(blob) {
+    const host = document.getElementById('waDocPreviewHost');
+    if (!host) return;
+    try {
+        const txt = (await blob.text()).slice(0, 50000);
+        if (state.mediaMeta) state.mediaMeta.extractedText = txt;
+        host.innerHTML = `<div class="wa-pdf-meta"><i class="fas fa-file-alt"></i> Text Preview (${esc(waFmtBytes(blob.size))})</div>
+            <pre class="wa-text-preview">${esc(txt)}</pre>`;
+    } catch {
+        host.innerHTML = `<div class="wa-doc-fallback">Text file (${esc(waFmtBytes(blob.size))}) — use Download to open.</div>`;
+    }
+}
+
+window.waCopyCurrentMediaText = function (btn) {
+    const txt = state.mediaMeta?.extractedText || '';
+    if (!txt) {
+        setStatus('No selectable text found (this may be a scanned/image PDF). Use Share or Download.', true);
+        return;
+    }
+    const orig = btn.innerHTML;
+    const done = () => {
+        btn.innerHTML = '<i class="fas fa-check"></i> Copied';
+        setTimeout(() => { btn.innerHTML = orig; }, 1600);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(done).catch(() => {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done();
+            } catch {}
+        });
+    } else {
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done();
+        } catch {}
+    }
+};
+
+window.waShareCurrentMedia = async function (btn) {
+    const meta = state.mediaMeta;
+    if (!meta || !meta.blob) return;
+    try {
+        const file = new File([meta.blob], meta.filename, { type: meta.mime });
+        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: meta.filename });
+            return;
+        }
+    } catch (e) {
+        if (e && e.name === 'AbortError') return;
+    }
+    setStatus('Direct app share is not supported on this desktop browser — downloading file so you can attach/share it.', false);
+    const a = document.createElement('a');
+    a.href = meta.url;
+    a.download = meta.filename;
+    a.click();
+};
+
+window.waToggleForwardPanel = function () {
+    const panel = document.getElementById('waForwardPanel');
+    if (!panel) return;
+    if (panel.style.display !== 'none') { panel.style.display = 'none'; return; }
+    const eligible = (state.conversations || []).filter(c => isWindowOpen(c));
+    if (!eligible.length) {
+        panel.innerHTML = `<div style="font-size:12px;color:#b45309;font-weight:700;">No chats currently have an open 24-hour WhatsApp window for forwarding.</div>`;
+        panel.style.display = 'block';
+        return;
+    }
+    panel.innerHTML = `<div style="font-size:11.5px;font-weight:800;color:#0f172a;margin-bottom:6px;"><i class="fas fa-share"></i> Forward this file to an open WhatsApp chat (24h window active):</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <select id="waFwdTargetPhone" style="flex:1;min-width:170px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:12px;background:#fff;">
+                ${eligible.map(c => `<option value="${esc(c.phone)}">${esc(c.name || c.patientName || ('+' + c.phone))} (+${esc(c.phone)})</option>`).join('')}
+            </select>
+            <button type="button" id="waFwdSendNowBtn" class="wa-mtool-btn primary" onclick="waForwardCurrentMediaNow()"><i class="fas fa-paper-plane"></i> Send Now</button>
+        </div>`;
+    panel.style.display = 'block';
+};
+
+window.waForwardCurrentMediaNow = async function () {
+    const meta = state.mediaMeta;
+    const targetPhone = document.getElementById('waFwdTargetPhone')?.value || '';
+    const btn = document.getElementById('waFwdSendNowBtn');
+    if (!meta || !meta.blob || !targetPhone) return;
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...'; }
+    try {
+        const base64 = await new Promise((resolve, reject) => {
+            const r = new FileReader();
+            r.onload = () => resolve(String(r.result || '').split(',')[1] || '');
+            r.onerror = () => reject(new Error('File read failed'));
+            r.readAsDataURL(meta.blob);
+        });
+        await waApi('whatsappSendMedia', {
+            method: 'POST',
+            body: {
+                phone: targetPhone,
+                requestId: makeReqId(),
+                mime: meta.mime,
+                filename: meta.filename,
+                caption: '',
+                base64
+            }
+        });
+        setStatus('File forwarded successfully to +' + targetPhone + '!', false);
+        const panel = document.getElementById('waForwardPanel');
+        if (panel) panel.style.display = 'none';
+        if (targetPhone === state.selectedPhone) await loadActiveMessages(true);
+    } catch (e) {
+        setStatus('Forward failed: ' + e.message, true);
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-paper-plane"></i> Send Now'; }
+    }
+};
