@@ -2589,8 +2589,11 @@ function handleAutoSuggest() {
     const isVip = (userPlanStatus === "vip" || userPlanStatus === "pending") && currentVipEntitlements.discount_enabled !== false;
 
     const renderRow = (m, isPkg, includesTag = false) => {
-        const priceToShow = getEffectiveItemPrice(m, false);
         const basicP = formatPrice(m.basic_price || m.service_price);
+        const rawVip = formatPrice(m.vip_price);
+        const vipP = (rawVip > 0 && rawVip <= basicP) ? rawVip : basicP;
+        const vipExtraSave = Math.max(0, Math.round(basicP - vipP));
+        const priceToShow = getEffectiveItemPrice(m, false);
         const mrpToShow = formatPrice(m.service_price);
         const saved = Math.max(0, Math.round(mrpToShow - priceToShow));
         const sId = String(m.service_id).replace(/'/g, "\\'");
@@ -2611,15 +2614,18 @@ function handleAutoSuggest() {
             ? `<button type="button" class="suggest-added-btn" onclick="event.stopPropagation(); updateQty('${sId}', -1, ${priceToShow}, '${safeName}', '${safeType}'); handleAutoSuggest();">✓ Added</button>`
             : `<button type="button" class="suggest-add-btn" onclick="event.stopPropagation(); updateQty('${sId}', 1, ${priceToShow}, '${safeName}', '${safeType}'); handleAutoSuggest();">ADD +</button>`;
 
-        const vipCompNote = (isVip && priceToShow < basicP)
-            ? ` <span style="font-size:10px; color:#92400e; background:#fef3c7; padding:1px 6px; border-radius:4px; font-weight:800;">Basic: <del>₹${basicP}</del></span>`
-            : "";
+        const isCampNow = (typeof isCampBookingMode !== "undefined" && isCampBookingMode && typeof campConfig !== "undefined" && campConfig && campConfig.active);
+        const dualHtml = isCampNow
+            ? `<div class="bhv-dual-rates"><span class="bhv-rate-camp">Camp: <b>₹${priceToShow}</b></span><span class="bhv-rate-basic">Basic: ₹${basicP}</span><span class="bhv-rate-vip"><i class="fas fa-crown"></i> VIP: ₹${vipP}</span></div>`
+            : (isVip
+                ? `<div class="bhv-dual-rates"><span class="bhv-rate-vip has-save"><i class="fas fa-crown"></i> VIP: <b>₹${vipP}</b>${vipExtraSave > 0 ? ` <small>(-₹${vipExtraSave})</small>` : ""}</span><span class="bhv-rate-basic${vipExtraSave > 0 ? " strike" : ""}">Basic: ₹${basicP}</span></div>`
+                : `<div class="bhv-dual-rates"><span class="bhv-rate-basic">Basic: <b>₹${basicP}</b></span><span class="bhv-rate-vip${vipExtraSave > 0 ? " has-save" : ""}"><i class="fas fa-crown"></i> VIP: <b>₹${vipP}</b>${vipExtraSave > 0 ? ` <small>(-₹${vipExtraSave})</small>` : ""}</span></div>`);
 
         return `<div class="suggest-row">
-                    <div class="suggest-left" onclick="selectSuggested('${safeName}')">
+                    <div class="suggest-left" onclick="openServiceDetailsById('${sId}')">
                         <span class="suggest-name">${escapeHtml(formatText(m.service_name))}${badge}</span>
-                        <span class="suggest-price">₹${priceToShow}</span>${vipCompNote}
-                        ${saved > 0 ? `<div style="font-size:10.5px; color:#059669; font-weight:700;">Save ₹${saved} • <del style="color:#94a3b8;">MRP ₹${mrpToShow}</del></div>` : ""}
+                        ${dualHtml}
+                        ${saved > 0 ? `<div style="font-size:10.5px; color:#059669; font-weight:700; margin-top:2px;">Save ₹${saved} vs <del style="color:#94a3b8;">MRP ₹${mrpToShow}</del></div>` : ""}
                         ${includedNote}
                     </div>
                     ${actionHtml}
@@ -2673,6 +2679,9 @@ function handleOverlayCartSearchInput() {
 
     const renderRow = (m, isPkg, includesTag = false) => {
         const basicP = formatPrice(m.basic_price || m.service_price);
+        const rawVip = formatPrice(m.vip_price);
+        const vipP = (rawVip > 0 && rawVip <= basicP) ? rawVip : basicP;
+        const vipExtraSave = Math.max(0, Math.round(basicP - vipP));
         const priceToShow = singleMem ? getPriceForSpecificMember(m, singleMem) : getEffectiveItemPrice(m, true);
         const mrpToShow = formatPrice(m.service_price);
         const saved = Math.max(0, Math.round(mrpToShow - priceToShow));
@@ -2689,20 +2698,31 @@ function handleOverlayCartSearchInput() {
             ? `<div style="font-size:11px;color:#059669;font-weight:700;margin-top:2px;"><i class="fas fa-check-circle"></i> Includes this test</div>`
             : "";
 
+        const fromCatalog = window.__bhvOverlayOpenedFrom === "catalog";
         const inCart = cart.some(c => String(c.service_id) === String(m.service_id));
         const actionHtml = inCart
-            ? `<button type="button" class="suggest-added-btn" onclick="event.stopPropagation(); closeCartTopSearchOverlay();">✓ Added</button>`
-            : `<button type="button" class="suggest-add-btn" onclick="event.stopPropagation(); addFromOverlayAndReturnToCart('${sId}', ${priceToShow}, '${safeName}', '${safeType}');">ADD +</button>`;
+            ? (fromCatalog
+                ? `<button type="button" class="suggest-added-btn" onclick="event.stopPropagation(); updateQty('${sId}', -1, ${priceToShow}, '${safeName}', '${safeType}'); handleOverlayCartSearchInput();">✓ Added</button>`
+                : `<button type="button" class="suggest-added-btn" onclick="event.stopPropagation(); closeCartTopSearchOverlay();">✓ Added</button>`)
+            : (fromCatalog
+                ? `<button type="button" class="suggest-add-btn" onclick="event.stopPropagation(); updateQty('${sId}', 1, ${priceToShow}, '${safeName}', '${safeType}'); handleOverlayCartSearchInput();">ADD +</button>`
+                : `<button type="button" class="suggest-add-btn" onclick="event.stopPropagation(); addFromOverlayAndReturnToCart('${sId}', ${priceToShow}, '${safeName}', '${safeType}');">ADD +</button>`);
 
-        const vipCompNote = (targetIsVip && priceToShow < basicP)
-            ? ` <span style="font-size:10px; color:#92400e; background:#fef3c7; padding:1px 6px; border-radius:4px; font-weight:800;">Basic: <del>₹${basicP}</del></span>`
-            : "";
+        const isCampNow = (typeof isCampBookingMode !== "undefined" && isCampBookingMode && typeof campConfig !== "undefined" && campConfig && campConfig.active);
+        const dualHtml = isCampNow
+            ? `<div class="bhv-dual-rates"><span class="bhv-rate-camp">Camp: <b>₹${priceToShow}</b></span><span class="bhv-rate-basic">Basic: ₹${basicP}</span><span class="bhv-rate-vip"><i class="fas fa-crown"></i> VIP: ₹${vipP}</span></div>`
+            : (targetIsVip
+                ? `<div class="bhv-dual-rates"><span class="bhv-rate-vip has-save"><i class="fas fa-crown"></i> VIP: <b>₹${vipP}</b>${vipExtraSave > 0 ? ` <small>(-₹${vipExtraSave})</small>` : ""}</span><span class="bhv-rate-basic${vipExtraSave > 0 ? " strike" : ""}">Basic: ₹${basicP}</span></div>`
+                : `<div class="bhv-dual-rates"><span class="bhv-rate-basic">Basic: <b>₹${basicP}</b></span><span class="bhv-rate-vip${vipExtraSave > 0 ? " has-save" : ""}"><i class="fas fa-crown"></i> VIP: <b>₹${vipP}</b>${vipExtraSave > 0 ? ` <small>(-₹${vipExtraSave})</small>` : ""}</span></div>`);
+
+        const pill = document.getElementById("overlayCartCountPill");
+        if (pill) pill.innerText = String(cart.length || 0);
 
         return `<div class="suggest-row">
                     <div class="suggest-left" onclick="openServiceDetailsById('${sId}')">
                         <span class="suggest-name">${escapeHtml(formatText(m.service_name))}${badge}</span>
-                        <span class="suggest-price">₹${priceToShow}</span>${vipCompNote}
-                        ${saved > 0 ? `<div style="font-size:10.5px; color:#059669; font-weight:700;">Save ₹${saved} • <del style="color:#94a3b8;">MRP ₹${mrpToShow}</del></div>` : ""}
+                        ${dualHtml}
+                        ${saved > 0 ? `<div style="font-size:10.5px; color:#059669; font-weight:700; margin-top:2px;">Save ₹${saved} vs <del style="color:#94a3b8;">MRP ₹${mrpToShow}</del></div>` : ""}
                         ${incNote}
                     </div>
                     ${actionHtml}
@@ -7744,3 +7764,86 @@ async function bhvValidatePromoRulesForBooking(code, promo, opts) {
         }
     };
 }
+
+
+// --- BOOKING CATALOG SEARCH POPUP + SUCCESS MODAL CLOSE ---
+
+(function () {
+    function syncBhvVv() {
+        var vv = window.visualViewport;
+        var h = vv ? Math.round(vv.height) : window.innerHeight;
+        var t = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+        if (h > 160) {
+            document.documentElement.style.setProperty('--bhv-vv-h', h + 'px');
+            document.documentElement.style.setProperty('--bhv-vv-top', t + 'px');
+        }
+    }
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncBhvVv);
+        window.visualViewport.addEventListener('scroll', syncBhvVv);
+    }
+    window.addEventListener('resize', syncBhvVv);
+    syncBhvVv();
+})();
+
+window.__bhvLastBkOverlayCloseAt = 0;
+window.__bhvOverlayOpenedFrom = "cart";
+window.closeBookingSuccessModal = function () {
+    const modal = document.getElementById("bookingSuccessModal");
+    if (modal) modal.classList.remove("active");
+    document.body.style.overflow = "";
+    try { if (typeof toggleView === "function") toggleView("booking"); } catch (e) {}
+};
+(function wireBkPopupAndSuccess() {
+    const bindAll = () => {
+        const sInp = document.getElementById("searchInput");
+        if (sInp && !sInp.dataset.bhvPopupWired) {
+            sInp.dataset.bhvPopupWired = "1";
+            const openCat = () => {
+                if (Date.now() - window.__bhvLastBkOverlayCloseAt < 350) return;
+                window.__bhvOverlayOpenedFrom = "catalog";
+                const ovInp = document.getElementById("overlayCartSearchInput");
+                const drop = document.getElementById("autoSuggestBox");
+                if (drop) drop.style.display = "none";
+                if (typeof window.openCartTopSearchOverlay === "function") {
+                    window.openCartTopSearchOverlay();
+                    if (ovInp) {
+                        ovInp.value = sInp.value || "";
+                        if (typeof handleOverlayCartSearchInput === "function") handleOverlayCartSearchInput();
+                    }
+                }
+            };
+            sInp.addEventListener("focus", openCat);
+            sInp.addEventListener("click", openCat);
+        }
+        if (typeof window.closeCartTopSearchOverlay === "function" && !window.closeCartTopSearchOverlay.__bhvWrap) {
+            const origClose = window.closeCartTopSearchOverlay;
+            const wrappedClose = function () {
+                window.__bhvLastBkOverlayCloseAt = Date.now();
+                const r = origClose.apply(this, arguments);
+                document.body.style.overflow = "";
+                const s = document.getElementById("searchInput");
+                if (s) s.blur();
+                window.__bhvOverlayOpenedFrom = "cart";
+                return r;
+            };
+            wrappedClose.__bhvWrap = true;
+            window.closeCartTopSearchOverlay = wrappedClose;
+        }
+        const modal = document.getElementById("bookingSuccessModal");
+        if (modal && !modal.dataset.bhvScrollLock) {
+            modal.dataset.bhvScrollLock = "1";
+            new MutationObserver(() => {
+                document.body.style.overflow = modal.classList.contains("active") ? "hidden" : "";
+            }).observe(modal, { attributes: true, attributeFilter: ["class"] });
+        }
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindAll);
+    else bindAll();
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+            const sm = document.getElementById("bookingSuccessModal");
+            if (sm && sm.classList.contains("active")) window.closeBookingSuccessModal();
+        }
+    });
+})();
