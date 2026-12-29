@@ -3569,7 +3569,7 @@ function renderBookingCards(bookings) {
                     <div class="bk-pro-st-col">
                         <div class="bk-pro-st-row">
                             <span class="status-badge ${badgeClass}">${statusText}</span>
-                            ${(statusKey === "confirmed" && !payUp.startsWith("PAID") && Number(bk.final_payable || 0) > 0 && (bk.m5Eligible || bk.m5Lock)) ? `<button type="button" class="pd-tr-paynow-btn" onclick="event.stopPropagation(); focusOrderPayBox('${safeOrderIdEsc}')"><i class="fas fa-bolt"></i> Pay Now</button>` : ""}
+                            ${(["confirmed", "sample", "completed"].includes(statusKey) && !payUp.startsWith("PAID") && Number(bk.final_payable || 0) > 0 && (bk.m5Eligible || bk.m5Lock)) ? `<button type="button" class="pd-tr-paynow-btn" onclick="event.stopPropagation(); focusOrderPayBox('${safeOrderIdEsc}')"><i class="fas fa-bolt"></i> Pay Now</button>` : ""}
                         </div>
                         <span class="bk-pro-date">${escapeHtml(bk.date || "")}</span>
                     </div>
@@ -5291,14 +5291,20 @@ function downloadVipCard() {
 ;
 // V8M.8D | Confirmed booking payments, verified receipt card, payment history & confirmation dialog.
 function m5Fields(id,d) {
-    const valid = typeof id === 'string' && /^ORD-\d{6}$/.test(id) && id === d.order_id;
+    const valid = typeof id === 'string' && /^(?:ORD|WLK|CMP)-\d{6}$/.test(id) && id === d.order_id;
     const pending = Object.prototype.hasOwnProperty.call(d,'payment_lock');
     const refund = !!(d.refund_status || d.refund_amount || d.refund_id);
     const bill = v8mBill(d);
-    const eligible = valid && !refund && d.status === 'Confirmed' && d.payment_status === 'DUE' &&
-        d.booking_source === 'online' && ['basic','vip'].includes(String(d.pricing_tier || '').toLowerCase()) &&
-        Number.isSafeInteger(d.member_count) && d.member_count >= 1 && d.member_count <= 10 &&
-        !d.is_vip_pending_booking && !d.manual_discount &&
+    const stNorm = String(d.status || '').trim().toLowerCase();
+    const statusOk = ['confirmed', 'sample collected', 'completed'].includes(stNorm);
+    const srcNorm = String(d.booking_source || 'online').trim().toLowerCase();
+    const tierNorm = String(d.pricing_tier || 'basic').trim().toLowerCase();
+    const isAdminDesk = d.booked_by_admin === true;
+    const memOk = isAdminDesk || (Number.isSafeInteger(d.member_count) && d.member_count >= 1 && d.member_count <= 10);
+    const discOk = isAdminDesk || !d.manual_discount;
+    const eligible = valid && !refund && statusOk && String(d.payment_status || '').trim().toUpperCase() === 'DUE' &&
+        ['online','walkin','camp'].includes(srcNorm) && ['basic','vip','camp'].includes(tierNorm) &&
+        memOk && !d.is_vip_pending_booking && discOk &&
         Number.isSafeInteger(d.final_total) && d.final_total > 0 && d.final_total <= 100000;
     const receipt = valid && !pending && !refund && d.payment_gateway === 'Cashfree' &&
         bill.startsWith('PAID') && typeof d.cf_payment_id === 'string' && /^[1-9]\d{0,39}$/.test(d.cf_payment_id) ? d.cf_payment_id : '';
@@ -5306,8 +5312,10 @@ function m5Fields(id,d) {
     const methodRaw = String(d.cashfree_method || d.payment_method || '').trim();
     const method = ['UPI','Cash','Card','Net Banking','Wallet'].includes(methodRaw) ? methodRaw : '';
     const paidAt = bill.startsWith('PAID') ? formatFirestoreDate(d.cashfree_verified_at || d.paid_at || d.updated_at || d.created_at) : '';
+    const curAuthUid = (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) ? firebase.auth().currentUser.uid : '';
+    const dUid = typeof d.uid === 'string' ? d.uid.trim() : '';
     return {
-        m5Owner: valid ? d.uid : '',
+        m5Owner: valid ? (dUid || curAuthUid) : '',
         m5Lock: pending,
         m5Refund: refund,
         m5Receipt: receipt,
@@ -5620,7 +5628,7 @@ function renderV8m8PaymentHistory() {
     }).observe(document.documentElement,{childList:true,subtree:true});
     window.__bhvPrewarmM5 = function () {
         if (!Array.isArray(globalBookingsData)) return;
-        globalBookingsData.filter(b => b && b.m5Eligible && !b.m5Lock && /^ORD-\d{6}$/.test(b.order_id || "")).slice(0, 5).forEach(b => {
+        globalBookingsData.filter(b => b && b.m5Eligible && !b.m5Lock && /^(?:ORD|WLK|CMP)-\d{6}$/.test(b.order_id || "")).slice(0, 5).forEach(b => {
             mount({ dataset: { m5: b.order_id } });
         });
     };
@@ -5888,7 +5896,7 @@ function renderTopRecentBookingsCards() {
         const isRev = payUp === "REVIEW";
         const payCls = isPaid ? "paid" : (isRev ? "rev" : "due");
         const payLbl = isPaid ? "PAID" : (isRev ? "REVIEW" : "DUE");
-        const showPayNow = (stKey === "confirmed") && !isPaid && Number(bk.final_payable || 0) > 0 && (bk.m5Eligible || bk.m5Lock);
+        const showPayNow = ["confirmed", "sample", "completed"].includes(stKey) && !isPaid && Number(bk.final_payable || 0) > 0 && (bk.m5Eligible || bk.m5Lock);
         const hasPdf = parseReportUrls(bk.report_pdf).length > 0;
         const shortTests = bhvDashShortTestsLine(bk.cart_items);
         const labMini = buildDashLabBadgesHtml(bk.lab_id, true);
