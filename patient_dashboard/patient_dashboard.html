@@ -1340,7 +1340,7 @@
 .bhv-search-overlay.active { display: flex !important; }
 .bhv-so-shell {
     width: 100%; max-width: 680px;
-    max-height: min(64vh, calc(var(--bhv-vv-h, 100dvh) - 104px));
+    max-height: min(76vh, calc(var(--bhv-vv-h, 100dvh) - 96px)); min-height: min(46vh, 320px);
     background: #ffffff; border-radius: 18px; border: 1.5px solid #cbd5e1;
     box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
     display: flex; flex-direction: column; overflow: hidden;
@@ -1469,7 +1469,16 @@
             </button>
         </div>
         <div class="legal-inline-links">
-            <a href="../privacy.html">Privacy Policy</a> &bull;
+                <div id="dashGoogleReviewBar" style="background:linear-gradient(135deg,#eff6ff 0%,#f0fdf4 100%); border:1.5px solid #bfdbfe; border-radius:14px; padding:12px 14px; margin:0 auto 14px; max-width:560px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; text-align:left;">
+                    <div style="min-width:180px; flex:1;">
+                        <div style="font-size:13px; font-weight:800; color:#0f172a;"><i class="fas fa-star" style="color:#f59e0b;"></i> Share Your Experience on Google Maps</div>
+                        <div style="font-size:11.5px; color:#475569; font-weight:600; margin-top:2px;">Your feedback helps families in Bahadurgarh choose trusted NABL diagnostics.</div>
+                    </div>
+                    <a href="https://g.page/r/CVJ-y9iylxpfEBM/review" target="_blank" rel="noopener noreferrer" style="background:#0759b8; color:#ffffff; padding:8px 13px; border-radius:10px; font-size:12px; font-weight:800; text-decoration:none; display:inline-flex; align-items:center; gap:6px; white-space:nowrap;">
+                        <i class="fas fa-map-marker-alt"></i> Write Google Review
+                    </a>
+                </div>
+                    <a href="../privacy.html">Privacy Policy</a> &bull;
             <a href="../terms.html">Terms</a> &bull;
             <a href="../refund.html">Refund Policy</a>
         </div>
@@ -2525,9 +2534,9 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="../custom-alert.js"></script>
-    <script src="../bhavya-utils.js?v=c3q1"></script>
+    <script src="../bhavya-utils.js?v=c3y1"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-    <script src="patient_dashboard.js?v=c3x2"></script>
+    <script src="patient_dashboard.js?v=c3y1"></script>
 
     <!-- DASHBOARD MENU SYNC, DOB/DIRECT AGE (YRS/MOS/DAYS) & BELL HELPERS -->
     <script>

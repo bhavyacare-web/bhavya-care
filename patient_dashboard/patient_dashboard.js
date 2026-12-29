@@ -938,7 +938,7 @@ function handleDashLiveSearch() {
             ? `<div style="font-size:11px;color:#059669;font-weight:700;margin-top:2px;"><i class="fas fa-check-circle"></i> Includes this test</div>` : "";
         const dualRatesHtml = isVip
             ? `<div class="bhv-dual-rates"><span class="bhv-rate-main vip-main"><i class="fas fa-crown"></i> VIP ₹${vipPrice}</span><span class="bhv-rate-sub basic-sub">Basic ${extraVipSave > 0 ? `<del>₹${basicPrice}</del>` : `₹${basicPrice}`}</span></div>`
-            : `<div class="bhv-dual-rates"><span class="bhv-rate-main">₹${basicPrice}</span><span class="bhv-rate-sub vip-sub"><i class="fas fa-crown"></i> VIP ₹${vipPrice}</span></div>`;
+            : `<div class="bhv-dual-rates"><span class="bhv-rate-main">₹${basicPrice}</span><a href="../vip/vip_member.html" onclick="event.stopPropagation();try{sessionStorage.removeItem('bhavya_vip_camp_mode');}catch(e){}" class="bhv-rate-sub vip-sub" style="text-decoration:none;cursor:pointer;"><i class="fas fa-crown"></i> VIP ₹${vipPrice}</a></div>`;
         const inCart = dashPageCart.some(c => String(c.service_id) === String(s.service_id));
         const actionHtml = inCart
             ? `<button type="button" class="ds-added-btn" onclick="event.stopPropagation(); updateDashCartQty('${sId}', -1, ${price}, '${safeName}', '${safeType}'); handleDashLiveSearch();">✓ Added</button>`
@@ -1061,7 +1061,7 @@ function handleDashLiveSearch() {
         }
     }
 
-    html += `<div style="padding:11px; text-align:center; background:#f8fafc; cursor:pointer; color:var(--primary); font-size:12.5px; font-weight:800;" onclick="executeGlobalSearch()">View all in Booking Portal <i class="fas fa-arrow-right"></i></div>`;
+    html += `<div style="padding:11px; text-align:center; background:#f8fafc; cursor:pointer; color:var(--primary); font-size:12.5px; font-weight:800;" onclick="goToBookingPortalFromSearch()">View all in Booking Portal <i class="fas fa-arrow-right"></i></div>`;
     box.innerHTML = html;
     box.style.display = "block";
 }
@@ -6831,3 +6831,12 @@ document.addEventListener("keydown", (e) => {
         if (ov && ov.classList.contains("active")) window.closeDashSearchOverlay();
     }
 });
+
+
+window.goToBookingPortalFromSearch = function () {
+    const ovInp = document.getElementById("dashOverlaySearchInput");
+    const mainInp = document.getElementById("globalTestSearch");
+    const q = String((ovInp && ovInp.value) || (mainInp && mainInp.value) || "").trim();
+    if (typeof window.closeDashSearchOverlay === "function") window.closeDashSearchOverlay();
+    window.location.href = q ? ("../booking/booking.html?search=" + encodeURIComponent(q)) : "../booking/booking.html";
+};
