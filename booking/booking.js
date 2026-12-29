@@ -2608,10 +2608,10 @@ function handleAutoSuggest() {
             : `<button type="button" class="suggest-add-btn" onclick="event.stopPropagation(); updateQty('${sId}', 1, ${priceToShow}, '${safeName}', '${safeType}'); handleAutoSuggest();">ADD +</button>`;
         const isCampNow = (typeof isCampBookingMode !== "undefined" && isCampBookingMode && typeof campConfig !== "undefined" && campConfig && campConfig.active);
         const dualHtml = isCampNow
-            ? `<div class="bhv-dual-rates"><span class="bhv-rate-main camp-main">Camp ₹${priceToShow}</span><span class="bhv-rate-sub">Basic ₹${basicP} &bull; VIP ₹${vipP}</span></div>`
+            ? `<div class="bhv-dual-rates"><span class="bhv-rate-main camp-main">Camp ₹${priceToShow}</span><span class="bhv-rate-sub">Basic ₹${basicP} &bull; <a href="../vip/vip_member.html?mode=camp" onclick="event.stopPropagation();" style="color:#92400e;font-weight:800;text-decoration:underline;">VIP ₹${vipP}</a></span></div>`
             : (isVip
                 ? `<div class="bhv-dual-rates"><span class="bhv-rate-main vip-main"><i class="fas fa-crown"></i> VIP ₹${vipP}</span><span class="bhv-rate-sub basic-sub">Basic ${vipExtraSave > 0 ? `<del>₹${basicP}</del>` : `₹${basicP}`}</span></div>`
-                : `<div class="bhv-dual-rates"><span class="bhv-rate-main">₹${basicP}</span><span class="bhv-rate-sub vip-sub"><i class="fas fa-crown"></i> VIP ₹${vipP}</span></div>`);
+                : `<div class="bhv-dual-rates"><span class="bhv-rate-main">₹${basicP}</span><a href="../vip/vip_member.html" onclick="event.stopPropagation();try{sessionStorage.removeItem('bhavya_vip_camp_mode');}catch(e){}" class="bhv-rate-sub vip-sub" style="text-decoration:none;cursor:pointer;"><i class="fas fa-crown"></i> VIP ₹${vipP}</a></div>`);
         return `<div class="suggest-row">
                     <div class="suggest-left" onclick="openServiceDetailsById('${sId}')">
                         <span class="suggest-name">${escapeHtml(formatText(m.service_name))}${badge}</span>
@@ -2690,10 +2690,10 @@ function handleOverlayCartSearchInput() {
         const pill = document.getElementById("overlayCartCountPill"); if (pill) pill.innerText = String(cart.length || 0);
         const isCampNow = (typeof isCampBookingMode !== "undefined" && isCampBookingMode && typeof campConfig !== "undefined" && campConfig && campConfig.active);
         const dualHtml = isCampNow
-            ? `<div class="bhv-dual-rates"><span class="bhv-rate-main camp-main">Camp ₹${priceToShow}</span><span class="bhv-rate-sub">Basic ₹${basicP} &bull; VIP ₹${vipP}</span></div>`
+            ? `<div class="bhv-dual-rates"><span class="bhv-rate-main camp-main">Camp ₹${priceToShow}</span><span class="bhv-rate-sub">Basic ₹${basicP} &bull; <a href="../vip/vip_member.html?mode=camp" onclick="event.stopPropagation();" style="color:#92400e;font-weight:800;text-decoration:underline;">VIP ₹${vipP}</a></span></div>`
             : (targetIsVip
                 ? `<div class="bhv-dual-rates"><span class="bhv-rate-main vip-main"><i class="fas fa-crown"></i> VIP ₹${vipP}</span><span class="bhv-rate-sub basic-sub">Basic ${vipExtraSave > 0 ? `<del>₹${basicP}</del>` : `₹${basicP}`}</span></div>`
-                : `<div class="bhv-dual-rates"><span class="bhv-rate-main">₹${basicP}</span><span class="bhv-rate-sub vip-sub"><i class="fas fa-crown"></i> VIP ₹${vipP}</span></div>`);
+                : `<div class="bhv-dual-rates"><span class="bhv-rate-main">₹${basicP}</span><a href="../vip/vip_member.html" onclick="event.stopPropagation();try{sessionStorage.removeItem('bhavya_vip_camp_mode');}catch(e){}" class="bhv-rate-sub vip-sub" style="text-decoration:none;cursor:pointer;"><i class="fas fa-crown"></i> VIP ₹${vipP}</a></div>`);
         return `<div class="suggest-row">
                     <div class="suggest-left" onclick="openServiceDetailsById('${sId}')">
                         <span class="suggest-name">${escapeHtml(formatText(m.service_name))}${badge}</span>
@@ -7823,3 +7823,14 @@ window.closeBookingSuccessModal = function () {
         }
     });
 })();
+
+
+// Direct VIP Form redirect (replaces old image popup)
+window.openVipPromo = function () {
+    const isCampNow = (typeof isCampBookingMode !== "undefined" && isCampBookingMode && typeof campConfig !== "undefined" && campConfig && campConfig.active);
+    try {
+        if (isCampNow) sessionStorage.setItem("bhavya_vip_camp_mode", "true");
+        else sessionStorage.removeItem("bhavya_vip_camp_mode");
+    } catch (e) {}
+    window.location.href = isCampNow ? "../vip/vip_member.html?mode=camp" : "../vip/vip_member.html";
+};
