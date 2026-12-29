@@ -160,7 +160,10 @@ function checkLoginState() {
     }
 }
 
-function openPatientLogin() {
+function openPatientLogin(fromVip) {
+    if (fromVip !== true) {
+        try { localStorage.removeItem("pending_vip_redirect"); sessionStorage.removeItem("bhv_explicit_vip_login"); } catch (e) {}
+    }
     const formTitle = document.getElementById("form-title");
     if (formTitle) formTitle.innerText = "Login / Sign Up";
     showLoginPopup();
@@ -178,6 +181,7 @@ function showLoginPopup() {
 }
 
 function closeLoginPopup() {
+    try { localStorage.removeItem("pending_vip_redirect"); sessionStorage.removeItem("bhv_explicit_vip_login"); } catch (e) {}
     const loginSec = document.getElementById("login-section");
     if (loginSec) loginSec.style.display = "none";
 }
@@ -392,8 +396,10 @@ async function verifyOTP() {
 
         await showAppMsg(welcomeMsg, "Login Successful");
 
-        if (localStorage.getItem("pending_vip_redirect") === "true") {
-            localStorage.removeItem("pending_vip_redirect");
+        localStorage.removeItem("pending_vip_redirect");
+        const explicitVip = sessionStorage.getItem("bhv_explicit_vip_login") === "true";
+        sessionStorage.removeItem("bhv_explicit_vip_login");
+        if (explicitVip) {
             const campMode = sessionStorage.getItem("bhavya_vip_camp_mode") === "true";
             window.location.href = campMode ? "vip/vip_member.html?mode=camp" : "vip/vip_member.html";
         } else {
@@ -433,8 +439,9 @@ function goToDashboard() {
                         role && role !== "null" && role !== "undefined" && role.trim() !== "";
 
     if (!isValidUser) {
+        try { localStorage.removeItem("pending_vip_redirect"); sessionStorage.removeItem("bhv_explicit_vip_login"); } catch (e) {}
         showAppMsg("Please login first to access your dashboard.", "Login Required").then(() => {
-            openPatientLogin();
+            openPatientLogin(false);
         });
         return;
     }

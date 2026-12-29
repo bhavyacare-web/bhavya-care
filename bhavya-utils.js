@@ -804,45 +804,67 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
 
     // First-Letter Prefix Smart Search (exact starting tests & packages rank first)
     window.bhavyaSmartSearch = function (services, rawQuery) {
-        const q = String(rawQuery || "").toLowerCase().trim();
-        if (!Array.isArray(services) || !q) return [];
+        const normSpace = (v) => String(v || "").toLowerCase().replace(/[\-_/(),.&+]+/g, " ").replace(/\s+/g, " ").trim();
+        const normCompact = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+        const qSpace = normSpace(rawQuery);
+        const qCompact = normCompact(rawQuery);
+        if (!Array.isArray(services) || (!qSpace && !qCompact)) return [];
+        const qTokens = qSpace.split(" ").filter(Boolean);
+
+        const isPkgSvc = (s) => {
+            const t = String(s.service_type || "").toLowerCase().trim();
+            return t === "profile" || t === "package" || t === "discount_profile" || t === "health_package" || t === "health package";
+        };
 
         const scored = [];
         services.forEach((s) => {
             const sid = String(s.service_id || "").toUpperCase();
             const stype = String(s.service_type || "").toLowerCase().trim();
-            if (sid === "VIP-FREE-001" || sid === "VIP-FREE-002" || sid.startsWith("SURP-") || stype === "surprise_package" || stype === "surprise package") {
-                return;
-            }
+            if (sid === "VIP-FREE-001" || sid === "VIP-FREE-002" || sid.startsWith("SURP-") || stype === "surprise_package" || stype === "surprise package") return;
 
-            const name = String(s.service_name || "").toLowerCase().trim();
-            const second = String(s.second_name || "").toLowerCase().trim();
-            const cat = String(s.service_category || "").toLowerCase().trim();
-            const nameWords = name.split(/[\s\-_/(),]+/).filter(Boolean);
-            const secondAliases = second.split(/[,/|;]+/).map((x) => x.trim()).filter(Boolean);
-            const secondWords = second.split(/[\s\-_/(),]+/).filter(Boolean);
+            const rawName = String(s.service_name || "").toLowerCase().trim();
+            const nameSpace = normSpace(rawName);
+            const nameCompact = normCompact(rawName);
+            const nameWords = nameSpace.split(" ").filter(Boolean);
+
+            const rawSec = String(s.second_name || "").toLowerCase().trim();
+            const secAliases = rawSec.split(/[,/|;]+/).map(normSpace).filter(Boolean);
+            const secAliasesComp = rawSec.split(/[,/|;]+/).map(normCompact).filter(Boolean);
+            const secSpace = normSpace(rawSec);
+            const secCompact = normCompact(rawSec);
+            const secWords = secSpace.split(" ").filter(Boolean);
+            const catSpace = normSpace(s.service_category || "");
 
             let score = 0;
-            if (name.startsWith(q)) {
+            if (nameSpace === qSpace || (qCompact.length >= 2 && nameCompact === qCompact)) {
+                score = 160;
+            } else if (secAliases.some(a => a === qSpace) || (qCompact.length >= 2 && secAliasesComp.some(a => a === qCompact))) {
+                score = 148;
+            } else if (nameSpace.startsWith(qSpace) || (qCompact.length >= 2 && nameCompact.startsWith(qCompact))) {
+                score = 128;
+            } else if (qTokens.length > 0 && qTokens.every(qt => nameWords.some(w => w.startsWith(qt)))) {
+                score = 112;
+            } else if (secAliases.some(a => a.startsWith(qSpace)) || (qCompact.length >= 2 && secAliasesComp.some(a => a.startsWith(qCompact)))) {
                 score = 100;
-            } else if (nameWords.some((w) => w.startsWith(q))) {
-                score = 85;
-            } else if (secondAliases.some((a) => a.startsWith(q))) {
-                score = 75;
-            } else if (secondWords.some((w) => w.startsWith(q))) {
-                score = 65;
-            } else if (q.length >= 3 && cat.startsWith(q)) {
-                score = 50;
-            } else if (q.length >= 4 && (name.includes(q) || second.includes(q))) {
-                score = 35;
+            } else if (qTokens.length > 0 && qTokens.every(qt => nameWords.some(w => w.startsWith(qt)) || secWords.some(w => w.startsWith(qt)))) {
+                score = 86;
+            } else if (qCompact.length >= 2 && (nameCompact.includes(qCompact) || secCompact.includes(qCompact))) {
+                score = 72;
+            } else if (qTokens.length > 0 && qTokens.every(qt => nameSpace.includes(qt) || secSpace.includes(qt))) {
+                score = 64;
+            } else if (qSpace.length >= 3 && catSpace.startsWith(qSpace)) {
+                score = 45;
             }
 
             if (score > 0) {
-                scored.push({ s, score, name });
+                const pkg = isPkgSvc(s);
+                // Main individual tests rank above packages for equivalent match quality
+                if (!pkg && score >= 64) score += 14;
+                scored.push({ s, score, pkg, len: nameSpace.length, name: nameSpace });
             }
         });
 
-        scored.sort((a, b) => (b.score - a.score) || a.name.localeCompare(b.name));
+        scored.sort((a, b) => (b.score - a.score) || (a.len - b.len) || a.name.localeCompare(b.name));
         return scored.map((x) => x.s);
     };
 

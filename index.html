@@ -1152,7 +1152,7 @@ header.navbar .logo img{width:190px;height:auto;border:0;box-shadow:none;border-
 .bhv-search-overlay.active { display: flex !important; }
 .bhv-so-shell {
     width: 100%; max-width: 680px;
-    max-height: min(64vh, calc(var(--bhv-vv-h, 100dvh) - 104px));
+    max-height: min(76vh, calc(var(--bhv-vv-h, 100dvh) - 94px)); min-height: min(46vh, 320px);
     background: #ffffff; border-radius: 18px; border: 1.5px solid #cbd5e1;
     box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
     display: flex; flex-direction: column; overflow: hidden;
@@ -1193,6 +1193,75 @@ header.navbar .logo img{width:190px;height:auto;border:0;box-shadow:none;border-
 body.has-home-cart-bar { padding-bottom: 84px !important; }
 #homeInfoModal { z-index: 10065 !important; }
 #homeToastContainer { bottom: 86px !important; z-index: 10060 !important; }
+</style>
+<style id="bhvHomeQuickAndProCss">
+.bhv-home-quick-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    margin: 0;
+}
+.bhv-hqs-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 11px 8px;
+    border-radius: 13px;
+    background: #ffffff;
+    border: 1.5px solid #dbe6eb;
+    text-decoration: none;
+    color: #0f172a;
+    font-size: 13px;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
+    transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.bhv-hqs-item:hover { transform: translateY(-1px); border-color: #0759b8; }
+.bhv-hqs-item i { font-size: 15px; flex-shrink: 0; }
+.bhv-hqs-item.rx { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
+.bhv-hqs-item.rx i { color: #2563eb; }
+.bhv-hqs-item.wa { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+.bhv-hqs-item.wa i { color: #16a34a; }
+.bhv-hqs-item.vip { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+.bhv-hqs-item.vip i { color: #d97706; }
+@media (max-width: 480px) {
+    .bhv-home-quick-strip { gap: 6px; }
+    .bhv-hqs-item { padding: 9px 5px; font-size: 11px; gap: 4px; border-radius: 11px; }
+    .bhv-hqs-item i { font-size: 13px; }
+}
+.bhv-expert-call-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%);
+    border: 1.5px solid #bfdbfe; border-radius: 14px; padding: 12px 14px;
+    text-decoration: none; color: #0f172a; width: 100%; box-sizing: border-box;
+    box-shadow: 0 3px 12px rgba(7, 89, 184, 0.07);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.bhv-expert-call-bar:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(7, 89, 184, 0.12); }
+.bhv-ecb-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.bhv-ecb-ico {
+    width: 38px; height: 38px; border-radius: 11px; flex-shrink: 0;
+    background: #0759b8; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-size: 15px;
+}
+.bhv-ecb-title { font-size: 13.5px; font-weight: 850; color: #0f172a; line-height: 1.25; }
+.bhv-ecb-sub { font-size: 11.5px; font-weight: 600; color: #475569; margin-top: 2px; line-height: 1.3; }
+.bhv-ecb-cta {
+    background: #0759b8; color: #ffffff; border-radius: 10px; padding: 8px 12px;
+    font-size: 12px; font-weight: 850; white-space: nowrap; flex-shrink: 0;
+    display: inline-flex; align-items: center; gap: 6px;
+}
+@media (max-width: 440px) {
+    .bhv-expert-call-bar { padding: 10px 11px; gap: 8px; }
+    .bhv-ecb-ico { width: 34px; height: 34px; font-size: 13.5px; }
+    .bhv-ecb-title { font-size: 12.5px; }
+    .bhv-ecb-sub { font-size: 11px; }
+    .bhv-ecb-cta { padding: 7px 9px; font-size: 11.5px; }
+}
 </style>
 </head>
 <body>
@@ -1295,7 +1364,10 @@ body.has-home-cart-bar { padding-bottom: 84px !important; }
             <h3 style="margin:0 0 6px; color:#0f172a; font-size:20px; font-weight:800;">Admin &amp; Staff Login</h3>
             <p style="color:#64748b; font-size:12.5px; margin:0 0 16px;">Sign in with your authorized email &amp; password.</p>
             <input type="email" id="adminEmailInput" class="notranslate" placeholder="Admin / Staff Email" style="width:100%; padding:12px; border:1.5px solid #cbd5e1; border-radius:11px; font-size:14px; outline:none; margin-bottom:10px; font-weight:600;">
-            <input type="password" id="adminPassInput" class="notranslate" placeholder="Password" onkeypress="if(event.key==='Enter') verifyAdminPassword()" style="width:100%; padding:12px; border:1.5px solid #cbd5e1; border-radius:11px; font-size:14px; outline:none; margin-bottom:14px; font-weight:600;">
+            <div style="position:relative; margin-bottom:16px;">
+                <input type="password" id="adminPassInput" class="notranslate" placeholder="Password" onkeypress="if(event.key==='Enter') verifyAdminPassword()" style="width:100%; padding:12px 42px 12px 12px; border:1.5px solid #cbd5e1; border-radius:11px; font-size:14px; outline:none; box-sizing:border-box;">
+                <button type="button" onclick="(function(b){var i=document.getElementById('adminPassInput');if(!i)return;i.type=i.type==='password'?'text':'password';var ic=b.querySelector('i');if(ic)ic.className=i.type==='password'?'fas fa-eye':'fas fa-eye-slash';})(this)" aria-label="Show or Hide Password" style="position:absolute; right:8px; top:50%; transform:translateY(-50%); border:none; background:transparent; color:#475569; width:30px; height:30px; cursor:pointer; font-size:15px;"><i class="fas fa-eye"></i></button>
+            </div>
             <button id="btnAdminLoginSubmit" onclick="verifyAdminPassword()" style="background:var(--primary); color:white; border:none; width:100%; padding:13px; border-radius:11px; font-weight:800; font-size:15px; cursor:pointer; box-shadow:0 4px 14px rgba(37,99,235,0.3);">Access Panel</button>
         </div>
     </div>
@@ -1336,11 +1408,21 @@ body.has-home-cart-bar { padding-bottom: 84px !important; }
             <a href="prescription.html"><i class="fas fa-file-upload"></i><span>Upload prescription<small>Get a test estimate</small></span></a>
             <button type="button" onclick="goToDashboard()"><i class="fas fa-file-medical-alt"></i><span>Download reports<small>Sign in to view your results</small></span></button>
         </nav>
-        <div class="bd-contact">
-          <a href="tel:+918950112467"><i class="fas fa-phone-alt"></i> 89501 12467</a>
-          <a href="https://wa.me/918950112467" target="_blank" rel="noopener noreferrer"><i class="fab fa-whatsapp"></i> WhatsApp</a>
-          <a href="#vip"><i class="fas fa-crown"></i> VIP membership</a>
+        <div class="bhv-home-quick-strip" aria-label="Quick Actions">
+            <a href="prescription.html" class="bhv-hqs-item rx"><i class="fas fa-file-upload"></i><span>Upload Rx</span></a>
+            <a href="https://wa.me/918950112467" target="_blank" rel="noopener noreferrer" class="bhv-hqs-item wa"><i class="fab fa-whatsapp"></i><span>WhatsApp</span></a>
+            <a href="vip/vip_member.html" onclick="try{sessionStorage.removeItem('bhavya_vip_camp_mode');}catch(e){}" class="bhv-hqs-item vip"><i class="fas fa-crown"></i><span>VIP Member</span></a>
         </div>
+        <a href="tel:8950112467" class="bhv-expert-call-bar" aria-label="Talk to a Lab Professional on 89501 12467">
+            <span class="bhv-ecb-left">
+                <span class="bhv-ecb-ico"><i class="fas fa-phone-volume"></i></span>
+                <span>
+                    <span class="bhv-ecb-title" style="display:block;">Talk to a Lab Professional</span>
+                    <span class="bhv-ecb-sub" style="display:block;">Need test guidance or booking help? Speak directly with our staff</span>
+                </span>
+            </span>
+            <span class="bhv-ecb-cta notranslate"><i class="fas fa-phone-alt"></i> 89501 12467</span>
+        </a>
             <!-- LIVE HEALTH CAMP BOOKING OPTION -->
             <div id="campBookingSection" class="camp-live-card">
                 <div class="camp-live-flex">
@@ -1554,8 +1636,8 @@ body.has-home-cart-bar { padding-bottom: 84px !important; }
     <div id="homeToastContainer" style="position:fixed; bottom:90px; left:50%; transform:translateX(-50%); z-index:9999; display:flex; flex-direction:column; gap:10px; pointer-events:none; width: 92%; max-width: 400px;"></div>
 
     <script src="custom-alert.js"></script>
-    <script src="bhavya-utils.js?v=c3q1"></script>
-    <script src="app.js"></script>
+    <script src="bhavya-utils.js?v=c3y1"></script>
+    <script src="app.js?v=c3y1"></script>
 
     <script>
         // =======================================================
@@ -1818,9 +1900,9 @@ body.has-home-cart-bar { padding-bottom: 84px !important; }
             if (userId && userId !== "null" && userId !== "undefined" && userId.trim() !== "") {
                 window.location.href = 'vip/vip_member.html';
             } else {
-                localStorage.setItem("pending_vip_redirect", "true");
+                try { sessionStorage.setItem("bhv_explicit_vip_login", "true"); } catch (e) {}
                 showHomeToast("Please Login to view VIP details!", "error", false);
-                if (typeof openPatientLogin === "function") setTimeout(() => openPatientLogin(), 600);
+                if (typeof openPatientLogin === "function") setTimeout(() => openPatientLogin(true), 600);
             }
         }
 
@@ -1904,9 +1986,9 @@ body.has-home-cart-bar { padding-bottom: 84px !important; }
                 window.location.href = "vip/vip_member.html";
             } else {
                 closeVipImageModal();
-                localStorage.setItem("pending_vip_redirect", "true");
+                try { sessionStorage.setItem("bhv_explicit_vip_login", "true"); } catch (e) {}
                 showHomeToast("Login First to Buy VIP Plan!", "error", false);
-                if (typeof openPatientLogin === "function") setTimeout(() => openPatientLogin(), 600);
+                if (typeof openPatientLogin === "function") setTimeout(() => openPatientLogin(true), 600);
             }
         }
 
@@ -2104,15 +2186,15 @@ body.has-home-cart-bar { padding-bottom: 84px !important; }
             if (!resultsDiv) return;
             if (ovActive && mainInp && ovInp) mainInp.value = ovInp.value;
 
-            if (homeAllServices.length === 0) {
+            if (!Array.isArray(homeAllServices) || homeAllServices.length === 0) {
                 if (ovActive) {
                     resultsDiv.innerHTML = `<div style="padding:20px; text-align:center; color:#64748b; font-size:13px; font-weight:700;"><i class="fas fa-spinner fa-spin"></i> Loading tests &amp; packages...</div>`;
                     resultsDiv.style.display = "block";
-                } else { resultsDiv.style.display = "none"; }
+                } else {
+                    resultsDiv.style.display = "none";
+                }
                 return;
             }
-
-            const escapeRegex = (str) => String(str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
             const isHiddenService = (s) => {
                 const sid = String(s.service_id || "").toUpperCase();
@@ -2122,7 +2204,7 @@ body.has-home-cart-bar { padding-bottom: 84px !important; }
 
             const isPkgType = (s) => {
                 const t = String(s.service_type || "").trim().toLowerCase();
-                return t === "profile" || t === "package" || t === "discount_profile" || t === "health package";
+                return t === "profile" || t === "package" || t === "discount_profile" || t === "health package" || t === "health_package";
             };
 
             const renderSearchRow = (s, isPkg, includesTag = false) => {
@@ -2154,7 +2236,7 @@ body.has-home-cart-bar { padding-bottom: 84px !important; }
                     ? `<div style="font-size:11px; color:#059669; font-weight:700; margin-top:2px;"><i class="fas fa-check-circle"></i> Includes this test</div>`
                     : "";
 
-                let dualRatesHtml = `<div class="bhv-dual-rates"><span class="bhv-rate-main">₹${basicPrice}</span><span class="bhv-rate-sub vip-sub"><i class="fas fa-crown"></i> VIP ₹${vipPrice}</span></div>` +
+                let dualRatesHtml = `<div class="bhv-dual-rates"><span class="bhv-rate-main">₹${basicPrice}</span><a href="vip/vip_member.html" onclick="event.stopPropagation();try{sessionStorage.removeItem('bhavya_vip_camp_mode');}catch(e){}" class="bhv-rate-sub vip-sub" style="text-decoration:none;cursor:pointer;"><i class="fas fa-crown"></i> VIP ₹${vipPrice}</a></div>` +
                     (saved > 0 ? `<div class="bhv-sr-mrp">Save ₹${saved} &bull; <del style="color:#94a3b8;">MRP ₹${totalMrp}</del></div>` : "");
 
                 return `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 14px; border-bottom:1px solid #f1f5f9;">
@@ -2166,6 +2248,69 @@ body.has-home-cart-bar { padding-bottom: 84px !important; }
                             ${actionBtnHtml}
                         </div>`;
             };
+
+            let html = "";
+            const visiblePool = homeAllServices.filter(s => !isHiddenService(s));
+
+            if (query.length === 0) {
+                const importantKeywords = ["cbc", "thyroid", "hba1c", "lipid", "lft", "kft", "vitamin d", "full body"];
+                let popular = [];
+                importantKeywords.forEach(k => {
+                    let match = visiblePool.find(s => !popular.includes(s) && String(s.service_name || "").toLowerCase().startsWith(k));
+                    if (match) popular.push(match);
+                });
+                popular = popular.slice(0, 6);
+                if (popular.length === 0) popular = visiblePool.slice(0, 6);
+
+                html += `<div style="padding:10px 14px; background:#f8fafc; font-size:11.5px; font-weight:800; color:#64748b; text-transform:uppercase; border-bottom:1px solid #e2e8f0;">🔥 Popular Tests</div>`;
+                popular.forEach(s => { html += renderSearchRow(s, isPkgType(s), false); });
+                html += `<div style="padding:12px; text-align:center; background:#f8fafc; cursor:pointer; color:var(--primary); font-size:13px; font-weight:800;" onclick="window.location.href='booking/booking.html'">View all tests &amp; packages <i class="fas fa-arrow-right"></i></div>`;
+            } else {
+                const ranked = typeof window.bhavyaSmartSearch === "function"
+                    ? window.bhavyaSmartSearch(visiblePool, query)
+                    : visiblePool.filter(s => {
+                        const n = String(s.service_name || "").toLowerCase().replace(/[\-_/]+/g, " ");
+                        const sn = String(s.second_name || "").toLowerCase().replace(/[\-_/]+/g, " ");
+                        const qn = query.replace(/[\-_/]+/g, " ");
+                        return n.includes(qn) || sn.includes(qn);
+                    });
+
+                const matchingTests = ranked.filter(s => !isPkgType(s)).slice(0, 8);
+                const pkgMap = new Map();
+                ranked.filter(s => isPkgType(s)).forEach(pkg => {
+                    pkgMap.set(String(pkg.service_id), { pkg, includesTag: false });
+                });
+
+                if (query.length >= 2) {
+                    const qNorm = query.replace(/[\-_/]+/g, " ").trim();
+                    visiblePool.filter(isPkgType).forEach(pkg => {
+                        const pid = String(pkg.service_id);
+                        if (pkgMap.has(pid)) return;
+                        const desc = String(pkg.description || "").toLowerCase().replace(/[\-_/]+/g, " ");
+                        if (desc && qNorm.length >= 2 && desc.includes(qNorm)) {
+                            pkgMap.set(pid, { pkg, includesTag: true });
+                        }
+                    });
+                }
+                const matchingPackages = Array.from(pkgMap.values()).slice(0, 5);
+
+                if (matchingTests.length === 0 && matchingPackages.length === 0) {
+                    html = `<div style="padding:20px 14px; text-align:center; color:#64748b; font-size:13px;">
+                        <div style="font-weight:800; color:#0f172a; margin-bottom:4px;">No exact match for "${homeEscapeHtml(query)}"</div>
+                        <div>Try searching short names (CBC, Thyroid, Vitamin D, D-Dimer) or <a href="booking/booking.html?search=${encodeURIComponent(query)}" style="color:var(--primary); font-weight:800;">open full catalog →</a></div>
+                    </div>`;
+                } else {
+                    if (matchingTests.length > 0) {
+                        html += `<div style="padding:8px 14px; background:#f8fafc; font-size:11px; font-weight:800; color:#64748b; text-transform:uppercase; border-bottom:1px solid #e2e8f0;">🧪 Lab Tests</div>`;
+                        matchingTests.forEach(s => { html += renderSearchRow(s, false, false); });
+                    }
+                    if (matchingPackages.length > 0) {
+                        html += `<div style="padding:8px 14px; background:#eff6ff; font-size:11px; font-weight:800; color:#1d4ed8; text-transform:uppercase; border-bottom:1px solid #dbeafe;">📦 Health Packages</div>`;
+                        matchingPackages.forEach(({ pkg, includesTag }) => { html += renderSearchRow(pkg, true, includesTag); });
+                    }
+                    html += `<div style="padding:11px; text-align:center; background:#f8fafc; cursor:pointer; color:var(--primary); font-size:12.5px; font-weight:800;" onclick="window.location.href='booking/booking.html?search=${encodeURIComponent(query)}'">View all results in Booking Portal <i class="fas fa-arrow-right"></i></div>`;
+                }
+            }
 
             resultsDiv.innerHTML = html;
             resultsDiv.style.display = "block";
