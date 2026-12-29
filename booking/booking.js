@@ -7834,3 +7834,32 @@ window.openVipPromo = function () {
     } catch (e) {}
     window.location.href = isCampNow ? "../vip/vip_member.html?mode=camp" : "../vip/vip_member.html";
 };
+
+
+// Unified Address Cache Sync (Booking)
+(function initBookingUnifiedAddrSync() {
+    if (typeof window.savePatientToFirebase === "function" && !window.savePatientToFirebase.__bhvAddrCacheHook) {
+        const orig = window.savePatientToFirebase;
+        window.savePatientToFirebase = function (profileObj) {
+            if (profileObj && typeof window.bhvCacheUnifiedAddress === "function") window.bhvCacheUnifiedAddress(profileObj);
+            return orig.apply(this, arguments);
+        };
+        window.savePatientToFirebase.__bhvAddrCacheHook = true;
+    }
+    if (typeof window.toggleAddAddressSubform === "function" && !window.toggleAddAddressSubform.__bhvAddrFillHook) {
+        const orig = window.toggleAddAddressSubform;
+        window.toggleAddAddressSubform = function (show) {
+            const r = orig.apply(this, arguments);
+            if (show && typeof window.bhvReadCachedUnifiedAddress === "function") {
+                const c = window.bhvReadCachedUnifiedAddress();
+                const setIf = (id, v) => { const el = document.getElementById(id); if (el && !el.value.trim() && v) el.value = v; };
+                setIf("newAddrPincode", c.pincode);
+                setIf("newAddrArea", c.area);
+                setIf("newAddrCity", c.city);
+                setIf("newAddrLine", c.address_line);
+            }
+            return r;
+        };
+        window.toggleAddAddressSubform.__bhvAddrFillHook = true;
+    }
+})();
