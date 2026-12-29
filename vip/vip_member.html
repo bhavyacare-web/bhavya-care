@@ -931,35 +931,40 @@ button:disabled{cursor:not-allowed}
                     Auto-detect via GPS or enter your Sector &amp; Address separately below.
                 </div>
 
-                <!-- SEPARATE ADDRESS FIELDS -->
-                <label class="form-label">Sector / Colony / Local Area *</label>
-                <input type="text" id="vipArea" class="form-input notranslate" placeholder="e.g. Sector-6, Model Town, Line Par">
-
-                <label class="form-label">House No, Street &amp; Landmark *</label>
-                <input type="text" id="vipAddress" class="form-input notranslate" placeholder="House No, Street & Nearby Landmark">
-
+                <!-- UNIFIED 4 ADDRESS FIELDS (MATCHING BOOKING, DASHBOARD & WITHDRAWAL) -->
                 <div class="two-col-grid">
                     <div>
-                        <label class="form-label">City / Town *</label>
-                        <input type="text" id="vipCity" class="form-input notranslate" placeholder="e.g. Bahadurgarh">
+                        <label class="form-label">Pincode *</label>
+                        <div class="inline-row">
+                            <input type="tel" inputmode="numeric" maxlength="6" id="vipPincode" class="form-input notranslate" placeholder="e.g. 124507" oninput="if(this.value.replace(/\D/g,'').length===6) verifyVipPincode(false);">
+                            <button type="button" id="btnCheckPin" class="btn-inline" onclick="verifyVipPincode(false)">Check</button>
+                        </div>
                     </div>
                     <div>
-                        <label class="form-label">District *</label>
-                        <input type="text" id="vipDistrict" class="form-input notranslate" placeholder="e.g. Jhajjar">
+                        <label class="form-label">Sector / Local Area *</label>
+                        <input type="text" id="vipArea" class="form-input notranslate" placeholder="e.g. Sector-6, Model Town">
                     </div>
                 </div>
 
                 <div class="two-col-grid">
                     <div>
-                        <label class="form-label">State *</label>
-                        <input type="text" id="vipState" class="form-input notranslate" placeholder="e.g. Haryana">
+                        <label class="form-label">City *</label>
+                        <input type="text" id="vipCity" class="form-input notranslate" placeholder="e.g. Bahadurgarh">
                     </div>
                     <div>
-                        <label class="form-label">Pincode *</label>
-                        <div class="inline-row">
-                            <input type="tel" inputmode="numeric" maxlength="6" id="vipPincode" class="form-input notranslate" placeholder="124507" oninput="if(this.value.replace(/\D/g,'').length===6) verifyVipPincode(false);">
-                            <button type="button" id="btnCheckPin" class="btn-inline" onclick="verifyVipPincode(false)">Check</button>
-                        </div>
+                        <label class="form-label">Complete House No, Street &amp; Landmark *</label>
+                        <input type="text" id="vipAddress" class="form-input notranslate" placeholder="House No, Street, Near Landmark">
+                    </div>
+                </div>
+
+                <div class="two-col-grid">
+                    <div>
+                        <label class="form-label">District</label>
+                        <input type="text" id="vipDistrict" class="form-input notranslate" value="Jhajjar" placeholder="e.g. Jhajjar">
+                    </div>
+                    <div>
+                        <label class="form-label">State</label>
+                        <input type="text" id="vipState" class="form-input notranslate" value="Haryana" placeholder="e.g. Haryana">
                     </div>
                 </div>
                 <div id="pinStatusMsg" class="status-msg"></div>
@@ -1104,8 +1109,8 @@ button:disabled{cursor:not-allowed}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="../custom-alert.js"></script>
-    <script src="../bhavya-utils.js?v=c3q1"></script>
-    <script src="vip_member.js?v=c3e1"></script>
+    <script src="../bhavya-utils.js?v=c3z1"></script>
+    <script src="vip_member.js?v=c3z1"></script>
     <script src="../bhavya-mobile-date.js?v=1"></script>
     <script src="../bhavya-ios-pwa.js?v=1"></script>
 </body>

@@ -2593,3 +2593,42 @@ The new family member has been added to your Active VIP Plan and ID Card!`, "ðŸŽ
     else setTimeout(syncDiffDateNote, 300);
     setInterval(syncDiffDateNote, 2000);
 })();
+
+
+// Unified Address Auto-Fill & Cross-Form Cache Sync (VIP)
+(function initVipUnifiedAddrSync() {
+    function fillFromObj(src) {
+        if (!src) return;
+        const a = (typeof window.bhvNormalizeUnifiedAddress === "function")
+            ? window.bhvNormalizeUnifiedAddress(src)
+            : { pincode: src.pincode || "", area: src.area || "", city: src.city || "", address_line: src.address || src.address_line || "", district: src.district || "", state: src.state || "" };
+        const setIfEmpty = (id, val) => { const el = document.getElementById(id); if (el && !el.value.trim() && val) el.value = val; };
+        setIfEmpty("vipPincode", a.pincode);
+        setIfEmpty("vipArea", a.area);
+        setIfEmpty("vipCity", a.city);
+        setIfEmpty("vipAddress", a.address_line);
+        setIfEmpty("vipDistrict", a.district || "Jhajjar");
+        setIfEmpty("vipState", a.state || "Haryana");
+        if (a.pincode && a.pincode.length === 6 && typeof verifyVipPincode === "function") verifyVipPincode(true);
+    }
+    function persistVipDraftAddr() {
+        const obj = {
+            pincode: (document.getElementById("vipPincode")?.value || "").replace(/\D/g, "").slice(0, 6),
+            area: (document.getElementById("vipArea")?.value || "").trim(),
+            city: (document.getElementById("vipCity")?.value || "").trim(),
+            address_line: (document.getElementById("vipAddress")?.value || "").trim(),
+            district: (document.getElementById("vipDistrict")?.value || "").trim(),
+            state: (document.getElementById("vipState")?.value || "").trim()
+        };
+        if (typeof window.bhvCacheUnifiedAddress === "function") window.bhvCacheUnifiedAddress(obj);
+    }
+    document.addEventListener("DOMContentLoaded", () => {
+        if (typeof window.bhvReadCachedUnifiedAddress === "function") fillFromObj(window.bhvReadCachedUnifiedAddress());
+        ["vipPincode", "vipArea", "vipCity", "vipAddress"].forEach(id => {
+            document.getElementById(id)?.addEventListener("change", persistVipDraftAddr);
+        });
+        setTimeout(() => {
+            if (typeof currentPatient !== "undefined" && currentPatient) fillFromObj(currentPatient);
+        }, 1200);
+    });
+})();
