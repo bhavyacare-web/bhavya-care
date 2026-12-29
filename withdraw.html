@@ -310,6 +310,28 @@ button:disabled{cursor:not-allowed}
                 <label id="lblNetwork">Network Capacity (How many patients can you refer/month?) *</label>
                 <input type="number" id="networkCapacity" required placeholder="e.g. 20">
                 
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                    <div>
+                        <label id="lblKycPincode">Pincode *</label>
+                        <input type="tel" id="kycPincode" inputmode="numeric" maxlength="6" required placeholder="e.g. 124507">
+                    </div>
+                    <div>
+                        <label id="lblKycArea">Sector / Local Area *</label>
+                        <input type="text" id="kycArea" required placeholder="e.g. Sector-6, Model Town">
+                    </div>
+                </div>
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                    <div>
+                        <label id="lblKycCity">City *</label>
+                        <input type="text" id="kycCity" required placeholder="e.g. Bahadurgarh">
+                    </div>
+                    <div>
+                        <label id="lblKycAddressLine">Complete House No, Street &amp; Landmark *</label>
+                        <input type="text" id="kycAddressLine" required placeholder="House No, Street, Near Landmark">
+                    </div>
+                </div>
+
                 <label id="lblUpiId">UPI ID (Optional if QR is uploaded)</label>
                 <input type="text" id="upiId" placeholder="e.g. mobile@upi">
                 
@@ -457,6 +479,19 @@ button:disabled{cursor:not-allowed}
                     }
                     const defaultName = currentPatientDoc.name || currentPatientDoc.patient_name || localStorage.getItem("bhavya_name") || "";
                     if (defaultName) document.getElementById('fullName').value = defaultName;
+                    (function prefillWithdrawAddr() {
+                        const sa = Array.isArray(currentPatientDoc.saved_addresses) && currentPatientDoc.saved_addresses[0] ? currentPatientDoc.saved_addresses[0] : {};
+                        let cached = {};
+                        try { cached = JSON.parse(localStorage.getItem("bhv_unified_address_v1") || "{}"); } catch (e) {}
+                        const pin = String(sa.pincode || currentPatientDoc.pincode || currentKycDoc.pincode || cached.pincode || "").replace(/\D/g, "").slice(0, 6);
+                        const area = String(sa.area || currentPatientDoc.area || currentKycDoc.area || cached.area || "").trim();
+                        const city = String(sa.city || sa.city_village || currentPatientDoc.city || currentPatientDoc.city_village || currentKycDoc.city || cached.city || "").trim();
+                        const line = String(sa.address_line || sa.address || currentPatientDoc.address || currentKycDoc.address || cached.address_line || "").trim();
+                        if (pin && document.getElementById('kycPincode')) document.getElementById('kycPincode').value = pin;
+                        if (area && document.getElementById('kycArea')) document.getElementById('kycArea').value = area;
+                        if (city && document.getElementById('kycCity')) document.getElementById('kycCity').value = city;
+                        if (line && document.getElementById('kycAddressLine')) document.getElementById('kycAddressLine').value = line;
+                    })();
                     document.getElementById('formSection').style.display = 'block';
                 }
             } catch (e) {
@@ -749,7 +784,26 @@ button:disabled{cursor:not-allowed}
                 const networkCapacity = Number(document.getElementById('networkCapacity').value || 0);
                 const pUserId = currentPatientDoc.user_id || localStorage.getItem("bhavya_user_id") || currentUser.uid;
 
+                try {
+                    const _pin = String(document.getElementById('kycPincode')?.value || '').replace(/\D/g, '').slice(0, 6);
+                    const _area = String(document.getElementById('kycArea')?.value || '').trim();
+                    const _city = String(document.getElementById('kycCity')?.value || '').trim() || 'Bahadurgarh';
+                    const _line = String(document.getElementById('kycAddressLine')?.value || '').trim();
+                    if (_pin || _area || _line) {
+                        const _full = (_line && _area && !_line.toLowerCase().includes(_area.toLowerCase())) ? `${_line}, ${_area}` : (_line || _area);
+                        const _patUpd = { pincode: _pin, area: _area, city: _city, city_village: _city, address: _line, updated_at: firebase.firestore.FieldValue.serverTimestamp() };
+                        if (!Array.isArray(currentPatientDoc.saved_addresses) || currentPatientDoc.saved_addresses.length === 0) {
+                            _patUpd.saved_addresses = [{ id: 'addr_kyc_1', label: 'Home', pincode: _pin, area: _area, city: _city, address_line: _line, full_address: _full }];
+                        }
+                        await db.collection('patients').doc(currentUser.uid).set(_patUpd, { merge: true });
+                        localStorage.setItem('bhv_unified_address_v1', JSON.stringify({ pincode: _pin, area: _area, city: _city, address_line: _line }));
+                    }
+                } catch (_addrSyncErr) { console.warn('KYC address sync:', _addrSyncErr); }
                 await db.collection("withdrawal_profiles").doc(currentUser.uid).set({
+                    pincode: String(document.getElementById('kycPincode')?.value || '').replace(/\D/g, '').slice(0, 6),
+                    area: String(document.getElementById('kycArea')?.value || '').trim(),
+                    city: String(document.getElementById('kycCity')?.value || '').trim(),
+                    address: String(document.getElementById('kycAddressLine')?.value || '').trim(),
                     uid: currentUser.uid,
                     user_id: pUserId,
                     full_name: fullName,

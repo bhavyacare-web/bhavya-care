@@ -3273,19 +3273,43 @@ function autoOptimizeWalkinLabs() {
 function searchWalkinServices() {
     const inp = document.getElementById("wkTestSearch");
     const box = document.getElementById("wkSearchResults");
+    const clr = document.getElementById("wkTestSearchClr");
     if (!inp || !box) return;
     const q = inp.value.toLowerCase().trim();
+    if (clr) clr.style.display = q ? "inline-flex" : "none";
     const isCampSource = document.getElementById("wkSource")?.value === "camp";
-    if (!q) { box.style.display = "none"; return; }
 
     if (!Array.isArray(allCatalogServices) || allCatalogServices.length === 0) {
-        box.innerHTML = `<div style="padding:10px; color:#b45309; text-align:center; font-size:12px; font-weight:700;">Loading test catalog... please wait 1 second.</div>`;
+        box.innerHTML = `<div style="padding:12px; color:#b45309; text-align:center; font-size:12px; font-weight:700;"><i class="fas fa-spinner fa-spin"></i> Loading test catalog... please wait 1 second.</div>`;
         box.style.display = "block";
         void loadSheetRulesAndCatalog(false);
         return;
     }
 
-    const matches = scoreWalkinCatalogMatches(allCatalogServices, q);
+    let matches = [];
+    if (!q) {
+        const popKeys = ["cbc", "thyroid", "hba1c", "lipid", "lft", "kft", "vitamin d", "vitamin b12", "full body"];
+        const picked = [];
+        popKeys.forEach(k => {
+            const hit = allCatalogServices.find(s => !picked.includes(s) && String(s.service_name || "").toLowerCase().replace(/[-_]+/g, " ").includes(k));
+            if (hit) picked.push(hit);
+        });
+        matches = (picked.length ? picked : allCatalogServices.slice(0, 8)).slice(0, 8).map(svc => ({ svc, matchedViaDesc: false }));
+    } else if (typeof window.bhavyaSmartSearch === "function") {
+        const smart = window.bhavyaSmartSearch(allCatalogServices, q).slice(0, 14);
+        const seenIds = new Set(smart.map(s => String(s.service_id)));
+        matches = smart.map(svc => ({ svc, matchedViaDesc: false }));
+        const legacy = typeof scoreWalkinCatalogMatches === "function" ? scoreWalkinCatalogMatches(allCatalogServices, q) : [];
+        legacy.forEach(item => {
+            const sid = String(item?.svc?.service_id || "");
+            if (sid && !seenIds.has(sid) && matches.length < 18) {
+                seenIds.add(sid);
+                matches.push(item);
+            }
+        });
+    } else {
+        matches = scoreWalkinCatalogMatches(allCatalogServices, q);
+    }
     if (matches.length === 0) {
         box.innerHTML = `<div style="padding:12px; color:#64748b; text-align:center; font-size:12.5px; font-weight:600;">No matching tests or packages found for "${escapeHtml(q)}".</div>`;
         box.style.display = "block";
@@ -3577,8 +3601,29 @@ function renderWalkinSelected() {
 
     const minRefCheck = Number(sheetRules.min_order_for_referral || 300);
     const refMinHint = (!isCamp && !walkinAppliedPromo && walkinAppliedRef.code && subtotal < minRefCheck)
-        ? `<div style="color:#b45309; font-weight:700; font-size:11px; margin-top:3px;">Referral ${escapeHtml(walkinAppliedRef.code)} needs ₹${minRefCheck - subtotal} more (Min ₹${minRefCheck}) to apply -₹${walkinAppliedRef.discount}.</div>`
+        ? `<div class="wk-promo-warn-box"><i class="fas fa-exclamation-triangle"></i> Referral ${escapeHtml(walkinAppliedRef.code)} needs ₹${minRefCheck - subtotal} more (Min ₹${minRefCheck}) to apply -₹${walkinAppliedRef.discount}.</div>`
         : "";
+
+    let promoMinHint = "";
+    const wkCodeMsgEl = document.getElementById("wkCodeMsg");
+    if (walkinAppliedPromo) {
+        const pCodeEsc = escapeHtml(walkinAppliedPromo.code);
+        const pMin = Math.max(0, Number(walkinAppliedPromo.min_order || 0));
+        const campAllowed = !isCamp || walkinAppliedPromo.allow_camp === true || walkinAppliedPromo.apply_on === "camp";
+        if (!campAllowed) {
+            promoMinHint = `<div class="wk-promo-warn-box"><i class="fas fa-ban"></i> Note: Promo code <b>${pCodeEsc}</b> Health Camp mode me valid nahi hai — koi discount nahi kata.</div>`;
+            if (wkCodeMsgEl) { wkCodeMsgEl.style.color = "#dc2626"; wkCodeMsgEl.innerText = `⚠️ ${walkinAppliedPromo.code} is not valid in Health Camp mode (₹0 discount).`; }
+        } else if (subtotal < pMin) {
+            const diff = Math.max(0, Math.round(pMin - subtotal));
+            const offLbl = walkinAppliedPromo.discount_type === "percent" ? `${walkinAppliedPromo.discount_value}% OFF` : `₹${walkinAppliedPromo.discount_value} OFF`;
+            promoMinHint = `<div class="wk-promo-warn-box"><i class="fas fa-info-circle"></i> Note: <b>${pCodeEsc}</b> (${offLbl}) lagane ke liye minimum order <b>₹${pMin}</b> hona chahiye. Abhi subtotal ₹${subtotal} hai — discount katne ke liye <b>₹${diff} aur tests jodein</b>.</div>`;
+            if (wkCodeMsgEl) { wkCodeMsgEl.style.color = "#b45309"; wkCodeMsgEl.innerText = `⚠️ ${walkinAppliedPromo.code}: Min order ₹${pMin} required (add ₹${diff} more — ₹0 deducted yet).`; }
+        } else if (promoDiscount > 0) {
+            if (wkCodeMsgEl) { wkCodeMsgEl.style.color = "#059669"; wkCodeMsgEl.innerText = `✅ Coupon ${walkinAppliedPromo.code} applied! Discount deducted: -₹${promoDiscount}.`; }
+        } else {
+            if (wkCodeMsgEl) { wkCodeMsgEl.style.color = "#b45309"; wkCodeMsgEl.innerText = `ℹ️ Coupon ${walkinAppliedPromo.code} active (add tests to apply discount).`; }
+        }
+    }
 
     if (breakupBox) {
         breakupBox.innerHTML = `
@@ -3590,6 +3635,7 @@ function renderWalkinSelected() {
             ${promoDiscount > 0 ? `<div style="display:flex; justify-content:space-between; color:#6d28d9;"><span>Promo (${escapeHtml(walkinAppliedPromo.code)}):</span><strong>-₹${promoDiscount}</strong></div>` : ""}
             ${refDiscount > 0 ? `<div style="display:flex; justify-content:space-between; color:#6d28d9;"><span>Referral (${escapeHtml(walkinAppliedRef.code)}):</span><strong>-₹${refDiscount}</strong></div>` : ""}
             ${manualDisc > 0 ? `<div style="display:flex; justify-content:space-between; color:#6d28d9;"><span>Manual Discount:</span><strong>-₹${manualDisc}</strong></div>` : ""}
+            ${promoMinHint}
             ${refMinHint}
         `;
     }
@@ -5933,6 +5979,7 @@ function renderWithdrawalsTable() {
                 : (isRej
                     ? '<span style="color:#b91c1c;font-weight:700;">Rejected (Refunded)</span>'
                     : `<div class="actions-wrap">
+                        <button type="button" class="btn-act btn-outline" onclick="openMemberHistoryFromPayout('${escapeHtml(req.mobile || req.uid || req.user_id || req.patient_name || "")}')"><i class="fas fa-history"></i> Check History</button>
                         ${upiDeepLink ? `<a href="${upiDeepLink}" class="btn-act btn-blue" style="text-decoration:none;"><i class="fas fa-mobile-alt"></i> Pay via UPI</a>` : ""}
                         <button class="btn-act btn-green" onclick="markPayoutPaid('${escapeHtml(req.docId)}')">Mark Paid (UTR)</button>
                         <button class="btn-act btn-red" onclick="rejectPayoutRequest('${escapeHtml(req.docId)}')">Reject &amp; Refund</button>
@@ -7411,6 +7458,7 @@ async function openSuperSearchProfile(key, keepFilter = false) {
                     <strong style="font-size:15px; color:#0f172a;">₹${Number(b.final_total || 0)}</strong>
                 </div>
                 <div style="margin-top:5px; font-size:12.5px; color:#1e293b;"><strong>Patient:</strong> ${escapeHtml(b.patient_name || "-")} &nbsp;|&nbsp; <strong>Slot:</strong> ${escapeHtml(b.slot || `${b.collection_date || ""} ${b.collection_time || ""}`)} (${escapeHtml(b.fulfillment || "home")})</div>
+                ${formatSuperSearchBookingAddr(b)}
                 <div style="margin-top:3px; font-size:12px; color:#334155;"><strong>Tests:</strong> ${escapeHtml(testsTxt)}</div>
                 ${(wDisc > 0 || rDisc > 0 || pDisc > 0) ? `<div style="margin-top:4px; font-size:11.5px; color:#059669; font-weight:700;">Discounts Applied: ${wDisc > 0 ? `Wallet -₹${wDisc} ` : ""}${rDisc > 0 ? `Referral -₹${rDisc} ` : ""}${pDisc > 0 ? `Promo -₹${pDisc}` : ""}</div>` : ""}
                 ${b.rating ? `<div style="margin-top:4px; font-size:11.5px; color:#b45309; font-weight:700;">⭐ Rated ${b.rating}/5 ${b.feedback ? `— "${escapeHtml(b.feedback)}"` : ""}</div>` : ""}
@@ -13470,3 +13518,74 @@ window.submitChangeStaffPassword = async function () {
         if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-save"></i> Update Password &amp; Sign Out Old Sessions'; }
     }
 };
+
+
+// =======================================================
+// BATCH 3: SUPER SEARCH ADDRESS, PAYOUT HISTORY JUMP & WALK-IN CITY SYNC
+// =======================================================
+function formatSuperSearchBookingAddr(b) {
+    if (!b || typeof b !== "object") return "";
+    const modeRaw = String(b.fulfillment || "").toLowerCase();
+    const isCamp = String(b.booking_source || "").toLowerCase() === "camp" || b.is_camp_booking === true;
+    const modeLabel = isCamp ? "Health Camp" : (modeRaw.includes("cent") ? "Centre Visit" : "Home Collection");
+    const parts = [b.address || b.address_line || "", b.area || "", b.city || b.city_village || ""].map(x => String(x || "").trim()).filter(Boolean);
+    const dedup = [];
+    parts.forEach(p => {
+        if (!dedup.some(e => e.toLowerCase().includes(p.toLowerCase()))) dedup.push(p);
+    });
+    const pin = String(b.pincode || "").replace(/\D/g, "");
+    const fullStr = (dedup.join(", ") + (pin ? ` - ${pin}` : "")).trim();
+    const mapHref = (b.map_link && /^https?:\/\//i.test(String(b.map_link))) ? String(b.map_link) : "";
+    if (!fullStr && !mapHref) {
+        return `<div style="font-size:11.5px; color:#64748b; margin-top:3px;"><i class="fas fa-map-marker-alt"></i> <strong>${escapeHtml(modeLabel)}:</strong> Address not recorded</div>`;
+    }
+    return `<div style="font-size:11.5px; color:#1e293b; background:#f8fafc; border:1px solid #e2e8f0; border-radius:7px; padding:5px 8px; margin-top:4px; line-height:1.4;">
+        <i class="fas fa-map-marker-alt" style="color:#0759b8;"></i> <strong>${escapeHtml(modeLabel)}:</strong> ${escapeHtml(fullStr || "Pinned Location")}
+        ${mapHref ? ` <a href="${escapeHtml(mapHref)}" target="_blank" rel="noopener noreferrer" style="color:#0759b8; font-weight:800; margin-left:4px;">Open Map ↗</a>` : ""}
+    </div>`;
+}
+
+window.openMemberHistoryFromPayout = function (queryKey) {
+    const q = String(queryKey || "").trim();
+    if (!q) return showAdminToast("Member identifier not available on this payout.", "error");
+    if (typeof switchMainTab === "function") switchMainTab("supersearch");
+    setTimeout(() => {
+        const inp = document.getElementById("superSearchInput") || document.querySelector("#panel-supersearch input[type='search'], #panel-supersearch input[type='text']");
+        if (inp) {
+            inp.value = q;
+            inp.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        const firstHit = document.querySelector("#superSearchResults .ss-result-item, #superSearchResults [onclick*='openSuperSearchProfile']");
+        if (firstHit) firstHit.click();
+    }, 180);
+};
+
+// Keep Walk-in City (#wkCity) synced when linking patient or changing address
+(function hookWalkinCitySync() {
+    function syncCityFromLinked() {
+        const cityEl = document.getElementById("wkCity");
+        if (!cityEl) return;
+        const aObj = (typeof walkinLinkedAddressObj !== "undefined" && walkinLinkedAddressObj) ? walkinLinkedAddressObj : null;
+        const pObj = (typeof walkinLinkedPatient !== "undefined" && walkinLinkedPatient) ? walkinLinkedPatient : null;
+        const c = (aObj && (aObj.city || aObj.city_village)) || (pObj && (pObj.city || pObj.city_village)) || "Bahadurgarh";
+        if (c) cityEl.value = c;
+    }
+    if (typeof window.selectRegisteredPatientForBooking === "function" && !window.selectRegisteredPatientForBooking.__bhvCityHook) {
+        const orig = window.selectRegisteredPatientForBooking;
+        window.selectRegisteredPatientForBooking = function () {
+            const r = orig.apply(this, arguments);
+            setTimeout(syncCityFromLinked, 30);
+            return r;
+        };
+        window.selectRegisteredPatientForBooking.__bhvCityHook = true;
+    }
+    if (typeof window.onWalkinAddressSelected === "function" && !window.onWalkinAddressSelected.__bhvCityHook) {
+        const orig = window.onWalkinAddressSelected;
+        window.onWalkinAddressSelected = function () {
+            const r = orig.apply(this, arguments);
+            setTimeout(syncCityFromLinked, 20);
+            return r;
+        };
+        window.onWalkinAddressSelected.__bhvCityHook = true;
+    }
+})();

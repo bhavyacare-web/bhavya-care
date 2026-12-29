@@ -930,3 +930,45 @@ const BHAVYA_APP_LOGO = "/image/BHAVYA%20DIAGNOSTICS%20LOGO.jpg";
         setupAutoPushSync();
     });
 })();
+
+
+// =======================================================
+// UNIFIED SITE-WIDE ADDRESS HELPER (Booking, Dashboard, VIP, Withdrawal)
+// =======================================================
+window.bhvNormalizeUnifiedAddress = function (src) {
+    if (!src || typeof src !== "object") return { pincode: "", area: "", city: "", address_line: "", district: "", state: "" };
+    const list = Array.isArray(src.saved_addresses) ? src.saved_addresses : [];
+    const primary = list[0] && typeof list[0] === "object" ? list[0] : {};
+    const pick = (...vals) => {
+        for (const v of vals) {
+            const s = String(v || "").trim();
+            if (s) return s;
+        }
+        return "";
+    };
+    const pincode = pick(primary.pincode, src.pincode).replace(/\D/g, "").slice(0, 6);
+    const area = pick(primary.area, src.area);
+    const city = pick(primary.city, primary.city_village, src.city, src.city_village);
+    const address_line = pick(primary.address_line, primary.address, src.address, src.address_line, primary.full_address);
+    const district = pick(primary.district, src.district);
+    const state = pick(primary.state, src.state);
+    return { pincode, area, city, address_line, district, state };
+};
+
+window.bhvCacheUnifiedAddress = function (addrObj) {
+    try {
+        const clean = window.bhvNormalizeUnifiedAddress(addrObj || {});
+        if (clean.pincode || clean.area || clean.city || clean.address_line) {
+            localStorage.setItem("bhv_unified_address_v1", JSON.stringify(clean));
+        }
+    } catch (e) {}
+};
+
+window.bhvReadCachedUnifiedAddress = function () {
+    try {
+        const raw = localStorage.getItem("bhv_unified_address_v1");
+        return raw ? window.bhvNormalizeUnifiedAddress(JSON.parse(raw)) : { pincode: "", area: "", city: "", address_line: "", district: "", state: "" };
+    } catch (e) {
+        return { pincode: "", area: "", city: "", address_line: "", district: "", state: "" };
+    }
+};

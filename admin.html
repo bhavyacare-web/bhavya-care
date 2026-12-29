@@ -1420,6 +1420,24 @@ table.responsive-table td small{line-height:1.45}
     .ep-search-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; border-bottom:1px solid #f1f5f9; font-size:12px; }
     .ep-search-row:last-child { border-bottom:none; }
 </style>
+<style id="bhvAdminWalkinPolishCss">
+#walkinModal .modal-box { max-width: 720px !important; width: 96% !important; border-radius: 20px !important; }
+#walkinModal .wk-modal-body { padding: 14px 16px 20px !important; background: #f1f5f9 !important; }
+#walkinModal .wk-sec-card { border: 1.5px solid #e2e8f0 !important; border-radius: 14px !important; padding: 14px !important; margin-bottom: 12px !important; }
+.wk-search-wrap { position: relative !important; display: flex; align-items: center; }
+#wkTestSearch { padding: 11px 36px 11px 36px !important; border: 2px solid #0759b8 !important; border-radius: 11px !important; font-size: 14px !important; font-weight: 600 !important; background: #ffffff !important; }
+#wkTestSearchClr { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border-radius: 50%; border: none; background: #e2e8f0; color: #334155; font-size: 15px; font-weight: 800; cursor: pointer; display: none; align-items: center; justify-content: center; }
+.walkin-results { border: 1.5px solid #93c5fd !important; border-radius: 12px !important; max-height: 290px !important; overflow-y: auto !important; margin-top: 7px !important; background: #ffffff !important; box-shadow: 0 10px 26px rgba(15, 23, 42, 0.12) !important; position: relative !important; z-index: 20 !important; }
+.wk-res-item { padding: 10px 12px !important; transition: background 0.12s ease; }
+.wk-res-item:hover { background: #f8fafc; }
+.wk-res-title { font-size: 13.5px !important; font-weight: 800 !important; color: #0f172a !important; line-height: 1.35 !important; }
+.wk-promo-warn-box { margin-top: 6px; padding: 8px 10px; border-radius: 9px; background: #fffbeb; border: 1.5px solid #f59e0b; color: #92400e; font-size: 12px; font-weight: 800; line-height: 1.4; }
+@media (max-width: 600px) {
+    #walkinModal .wk-mode-pills { gap: 6px !important; }
+    #walkinModal .wk-mode-pill { padding: 8px 5px !important; font-size: 11px !important; }
+    #walkinModal .two-col-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+}
+</style>
 </head>
 <body>
 <div id="bhvAdminRestoreSplash" aria-live="polite"><div class="bhv-ars-spin"></div><div style="font-size:15px;font-weight:700;letter-spacing:0.2px;">Restoring Admin Session…</div></div>
@@ -2928,18 +2946,24 @@ table.responsive-table td small{line-height:1.45}
 
                     <div class="two-col-grid">
                         <div>
+                            <label class="form-label">Pincode</label>
+                            <input type="tel" id="wkPincode" inputmode="numeric" maxlength="6" class="full-input" value="124507" placeholder="e.g. 124507" oninput="renderWalkinSelected()">
+                        </div>
+                        <div>
                             <label class="form-label">Sector / Local Area</label>
                             <input type="text" id="wkArea" class="full-input" placeholder="e.g. Sector-6, Model Town" oninput="renderWalkinSelected()">
                         </div>
-                        <div>
-                            <label class="form-label">Pincode</label>
-                            <input type="tel" id="wkPincode" inputmode="numeric" maxlength="6" class="full-input" value="124507" placeholder="124507" oninput="renderWalkinSelected()">
-                        </div>
                     </div>
 
-                    <div>
-                        <label class="form-label">Complete Address (Required for Home Collection)</label>
-                        <input type="text" id="wkAddressLine" class="full-input" placeholder="House No, Street, Landmark" oninput="renderWalkinSelected()">
+                    <div class="two-col-grid">
+                        <div>
+                            <label class="form-label">City</label>
+                            <input type="text" id="wkCity" class="full-input" value="Bahadurgarh" placeholder="e.g. Bahadurgarh" oninput="renderWalkinSelected()">
+                        </div>
+                        <div>
+                            <label class="form-label">Complete House No, Street &amp; Landmark</label>
+                            <input type="text" id="wkAddressLine" class="full-input" placeholder="House No, Street, Near Landmark" oninput="renderWalkinSelected()">
+                        </div>
                     </div>
 
                     <div class="two-col-grid" style="margin-top:4px;">
@@ -2963,7 +2987,8 @@ table.responsive-table td small{line-height:1.45}
 
                     <div class="wk-search-wrap">
                         <i class="fas fa-search"></i>
-                        <input type="text" id="wkTestSearch" class="full-input" placeholder="Search CBC, LFT, Thyroid, HbA1c, Vitamin D3, Full Body..." oninput="searchWalkinServices()" onfocus="searchWalkinServices()">
+                        <input type="search" id="wkTestSearch" class="full-input" placeholder="Search CBC, LFT, Thyroid, D-Dimer, Vitamin B-12, Full Body..." oninput="searchWalkinServices()" onfocus="searchWalkinServices()" onclick="searchWalkinServices()" autocomplete="off">
+                        <button type="button" id="wkTestSearchClr" onclick="const i=document.getElementById('wkTestSearch');if(i){i.value='';i.focus();}searchWalkinServices();" aria-label="Clear test search">&times;</button>
                     </div>
                     <div id="wkSearchResults" class="walkin-results" style="margin-top:6px;"></div>
 
@@ -3492,7 +3517,7 @@ table.responsive-table td small{line-height:1.45}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="custom-alert.js"></script>
     <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
-    <script src="admin.js?v=c3x1"></script>
+    <script src="admin.js?v=c3z1"></script>
     <script src="admin-whatsapp.js?v=8"></script>
 
     <!-- WALK-IN DOB/DIRECT AGE (YRS/MOS/DAYS) & PUSH BANNER PREVIEW HELPERS -->
