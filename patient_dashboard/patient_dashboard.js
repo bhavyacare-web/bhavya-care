@@ -6840,3 +6840,38 @@ window.goToBookingPortalFromSearch = function () {
     if (typeof window.closeDashSearchOverlay === "function") window.closeDashSearchOverlay();
     window.location.href = q ? ("../booking/booking.html?search=" + encodeURIComponent(q)) : "../booking/booking.html";
 };
+
+
+// Unified Address Cache Sync (Patient Dashboard)
+(function initDashUnifiedAddrSync() {
+    if (typeof window.openDashAddressForm === "function" && !window.openDashAddressForm.__bhvAddrFillHook) {
+        const orig = window.openDashAddressForm;
+        window.openDashAddressForm = function (addrObj) {
+            const r = orig.apply(this, arguments);
+            if (!addrObj && typeof window.bhvReadCachedUnifiedAddress === "function") {
+                const src = (typeof currentPatientDoc !== "undefined" && currentPatientDoc) ? window.bhvNormalizeUnifiedAddress(currentPatientDoc) : window.bhvReadCachedUnifiedAddress();
+                const cached = window.bhvReadCachedUnifiedAddress();
+                const setIf = (id, v) => { const el = document.getElementById(id); if (el && !el.value.trim() && v) el.value = v; };
+                setIf("dashAddrPincode", src.pincode || cached.pincode);
+                setIf("dashAddrArea", src.area || cached.area);
+                setIf("dashAddrCity", src.city || cached.city);
+                setIf("dashAddrLine", src.address_line || cached.address_line);
+            }
+            return r;
+        };
+        window.openDashAddressForm.__bhvAddrFillHook = true;
+    }
+    const origRender = window.renderDashProfileMembersAndAddresses;
+    if (typeof origRender === "function" && !origRender.__bhvAddrCacheHook) {
+        window.renderDashProfileMembersAndAddresses = function () {
+            const r = origRender.apply(this, arguments);
+            try {
+                if (typeof dashSavedAddresses !== "undefined" && dashSavedAddresses[0] && typeof window.bhvCacheUnifiedAddress === "function") {
+                    window.bhvCacheUnifiedAddress({ saved_addresses: dashSavedAddresses });
+                }
+            } catch (e) {}
+            return r;
+        };
+        window.renderDashProfileMembersAndAddresses.__bhvAddrCacheHook = true;
+    }
+})();
