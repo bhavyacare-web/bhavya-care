@@ -2697,39 +2697,42 @@ function openWalkinModal(defaultSource = "walkin", preselectUid = "") {
     const ageBadge = document.getElementById("wkAgeBadge");
     if (ageBadge) ageBadge.style.display = "none";
     setVal("wkGender", "");
-    setVal("wkArea", defaultSource === "camp" ? (currentCampSettings.area_name || "") : "");
+    setVal("wkArea", defaultSource === "camp" ? ((currentCampSettings && currentCampSettings.area_name) || "") : "");
     setVal("wkAddressLine", "");
     setVal("wkPincode", "124507");
     setVal("wkEmail", "");
     const normOpenSrc = defaultSource === "camp" ? "camp" : (defaultSource === "online" ? "online" : "walkin");
     setVal("wkSource", normOpenSrc);
     setVal("wkFulfillmentMode", normOpenSrc === "camp" ? "center" : ((normOpenSrc === "online" || preselectUid) ? "home" : "center"));
-    if (typeof applyWalkinModalSourceLock === "function") applyWalkinModalSourceLock(normOpenSrc);
+    try { if (typeof applyWalkinModalSourceLock === "function") applyWalkinModalSourceLock(normOpenSrc); } catch (e) { console.warn("applyWalkinModalSourceLock:", e); }
     setVal("wkDateInput", todayIso);
     setVal("wkTestSearch", "");
     setVal("wkDiscount", "0");
     setVal("wkPayStatus", "DUE");
     setVal("wkSampleStatus", "NOT_COLLECTED");
     setVal("wkCollectorName", "");
-    if (typeof syncWalkinSampleStatusUI === "function") syncWalkinSampleStatusUI();
+    try { if (typeof syncWalkinSampleStatusUI === "function") syncWalkinSampleStatusUI(); } catch (e) { console.warn("syncWalkinSampleStatusUI:", e); }
     setVal("wkPromoCodeInput", "");
     const useWal = document.getElementById("wkUseWalletCb");
     if (useWal) useWal.checked = false;
     const waCb = document.getElementById("wkWaConsentCb");
     if (waCb) waCb.checked = false;
-    if (typeof syncWalkinPayBtnLabel === "function") syncWalkinPayBtnLabel();
-    clearWalkinPromoOrRef(true);
+    try { if (typeof syncWalkinPayBtnLabel === "function") syncWalkinPayBtnLabel(); } catch (e) { console.warn("syncWalkinPayBtnLabel:", e); }
+    try { if (typeof clearWalkinPromoOrRef === "function") clearWalkinPromoOrRef(true); } catch (e) { console.warn("clearWalkinPromoOrRef:", e); }
 
     const sr = document.getElementById("wkSearchResults");
     if (sr) sr.style.display = "none";
 
-    if (preselectUid) {
-        selectRegisteredPatientForBooking(preselectUid);
-    } else {
-        renderWalkinSelected();
-    }
+    try {
+        if (preselectUid) {
+            selectRegisteredPatientForBooking(preselectUid);
+        } else {
+            renderWalkinSelected();
+        }
+    } catch (e) { console.warn("renderWalkinSelected:", e); }
 
-    document.getElementById("walkinModal").classList.add("active");
+    const wkModalEl = document.getElementById("walkinModal");
+    if (wkModalEl) wkModalEl.classList.add("active");
 }
 
 function searchRegisteredPatientsForBooking() {
@@ -3909,6 +3912,7 @@ async function submitWalkinBooking() {
         }
 
         closeAllModals();
+        if (typeof switchMainTab === "function") switchMainTab(isCamp ? "camp" : (isNormalOnlineBooking ? "bookings" : "walkin"));
         showAdminToast(`✅ Booking #${orderId} saved!`, "success");
         if (initialStatus === "Confirmed") void waV7AAutoConfirm(orderId);
         if (isPayOnlineNow) {
@@ -7938,7 +7942,7 @@ function v8m12CanStaffPay(row) {
     if (!/^(?:ORD|WLK|CMP)-\d{6}$/.test(oid)) return false;
     if (row.refund_status || row.payment_lock) return false;
     if (!v8mCanCollect(row)) return false;
-    if (!v8m12CleanIndianMobile(row.mobile)) return false;
+    // Keep Online Pay visible even when Walk-in/Camp mobile is blank/invalid; prompt & save on click
     return true;
 }
 
@@ -10919,7 +10923,7 @@ window.openMobBookingSheet = function (docId) {
         </div>
         <div class="mob-sheet-sec">
             <span class="mob-sheet-lbl">All Actions</span>
-            <div class="mob-sheet-actions" onclick="if(event.target.closest('button')) closeMobBookingSheet()">${actionsHtml}</div>
+            <div class="mob-sheet-actions" onclick="if(event.target.closest('button')) closeMobBookingSheet()">${actionsHtml}${(String(actionsHtml || "").includes("v8m12StartStaffPay") || typeof v8m12StaffPayActionHtml !== "function") ? "" : v8m12StaffPayActionHtml(b)}</div>
         </div>
     `;
     sheet.classList.add("active");
@@ -12905,6 +12909,7 @@ window.approveCampOrderCommission = async function (orderId, partnerUid, partner
 };
 
 window.populateCampPartnerDropdown = function () {
+    try {
     const wrap = document.getElementById("wkCampPartnerWrap");
     const sel = document.getElementById("wkCampPartnerSelect");
     const src = String(document.getElementById("wkSource")?.value || "walkin").trim();
@@ -12916,7 +12921,7 @@ window.populateCampPartnerDropdown = function () {
     }
     wrap.style.display = "block";
     const prev = sel.value;
-    const list = (Array.isArray(allKycRequests) ? allKycRequests : []).filter(r => {
+    const list = (Array.isArray((typeof allKycProfiles !== 'undefined' && Array.isArray(allKycProfiles) ? allKycProfiles : [])) ? (typeof allKycProfiles !== 'undefined' && Array.isArray(allKycProfiles) ? allKycProfiles : []) : []).filter(r => {
         const st = String(r.status || "").toLowerCase();
         return (st === "approved" || st === "verified") && r.camp_comm_enabled === true;
     });
@@ -12928,6 +12933,7 @@ window.populateCampPartnerDropdown = function () {
             return `<option value="${uid}" data-name="${nm}">${nm}${mob ? " (" + mob + ")" : ""} — 5% ON</option>`;
         }).join("");
     if (prev && list.some(r => String(r.uid || r.docId) === prev)) sel.value = prev;
+    } catch (err) { console.warn('populateCampPartnerDropdown:', err); }
 };
 
 (function hookCampPartnerDropdown() {
@@ -12937,8 +12943,9 @@ window.populateCampPartnerDropdown = function () {
     if (typeof window.syncWalkinSampleStatusUI === "function" && !window.syncWalkinSampleStatusUI.__bhvCampPartnerWrap) {
         const orig = window.syncWalkinSampleStatusUI;
         const wrapped = function () {
-            const r = orig.apply(this, arguments);
-            populateCampPartnerDropdown();
+            let r;
+            try { r = orig.apply(this, arguments); } catch (e) { console.warn("syncWalkinSampleStatusUI:", e); }
+            try { if (typeof populateCampPartnerDropdown === "function") populateCampPartnerDropdown(); } catch (e) { console.warn("populateCampPartnerDropdown:", e); }
             return r;
         };
         wrapped.__bhvCampPartnerWrap = true;
@@ -13588,4 +13595,44 @@ window.openMemberHistoryFromPayout = function (queryKey) {
         };
         window.onWalkinAddressSelected.__bhvCityHook = true;
     }
+})();
+
+
+// =======================================================
+// ADMIN STAFF ONLINE PAY: BLANK/INVALID MOBILE AUTO-PROMPT & SAVE
+// =======================================================
+(function initAdminBlankMobileOnlinePayPrompt() {
+    const origStart = window.v8m12StartStaffPay;
+    if (typeof origStart !== "function" || origStart.__bhvBlankMobPrompt) return;
+    window.v8m12StartStaffPay = async function (orderId) {
+        try {
+            const oid = String(orderId || "").trim();
+            const bk = (typeof allBookings !== "undefined" && Array.isArray(allBookings))
+                ? allBookings.find(x => String(x.order_id || x.docId || "").trim() === oid || String(x.docId || "").trim() === oid)
+                : null;
+            if (bk && typeof v8m12CleanIndianMobile === "function" && !v8m12CleanIndianMobile(bk.mobile)) {
+                const entered = window.prompt(
+                    `Order #${oid} (${bk.patient_name || "Patient"}) · ₹${Number(bk.final_total || 0)}\n\nCashfree Online Payment के लिए मरीज़ का सही 10-अंक का मोबाइल नंबर डालें (6-9 से शुरू):`
+                );
+                if (entered === null) return;
+                const cleanMob = v8m12CleanIndianMobile(String(entered).replace(/\D/g, "").slice(-10));
+                if (!cleanMob) {
+                    if (typeof showMsg === "function") showMsg("कृपया सही 10-अंक का भारतीय मोबाइल नंबर डालें (6, 7, 8 या 9 से शुरू होने वाला)।", "Mobile Required");
+                    else alert("Please enter a valid 10-digit Indian mobile number.");
+                    return;
+                }
+                await db.collection("bookings").doc(bk.docId || oid).update({
+                    mobile: cleanMob,
+                    updated_at: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                bk.mobile = cleanMob;
+                if (typeof showAdminToast === "function") showAdminToast("Mobile saved (" + cleanMob + ") — Opening Cashfree...", "success");
+            }
+        } catch (err) {
+            if (typeof showMsg === "function") showMsg("Mobile save failed: " + (err?.message || err), "Error");
+            return;
+        }
+        return origStart.apply(this, arguments);
+    };
+    window.v8m12StartStaffPay.__bhvBlankMobPrompt = true;
 })();
