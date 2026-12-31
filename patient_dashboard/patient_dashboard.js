@@ -617,16 +617,63 @@ window.exitDashCampCard = function () {
     }
 };
 
-window.restoreDashCampCard = function () {
-    try { bhvSetUnifiedCampDismissed(dashLiveCampData, false); } catch (e) {}
-    const sheet = document.getElementById("mobileMenuSheet");
-    if (sheet && sheet.classList.contains("active")) {
-        toggleMobileMenu();
+window.restoreDashCampCard = function (e) {
+    if (e && typeof e.preventDefault === "function") e.preventDefault();
+    if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+
+    // 1. Clear BOTH unified dismiss keys so card is guaranteed not dismissed
+    try {
+        localStorage.removeItem("bhavya_camp_dismissed_id");
+        localStorage.removeItem("bhavya_dash_camp_dismissed_id");
+    } catch (err) {}
+    if (typeof bhvSetUnifiedCampDismissed === "function") {
+        bhvSetUnifiedCampDismissed(dashLiveCampData, false);
     }
-    switchTab("overview");
-    renderDashCampCardUI(dashLiveCampData);
-    const mainEl = document.querySelector(".main-content");
-    if (mainEl) mainEl.scrollTo({ top: 0, behavior: "smooth" });
+
+    // 2. Close mobile bottom menu sheet cleanly (without toggling it open)
+    try {
+        const sheet = document.getElementById("mobileMenuSheet");
+        const backdrop = document.getElementById("menuBackdrop");
+        const isOpen = !!(sheet && (sheet.classList.contains("active") || sheet.classList.contains("show") || sheet.classList.contains("open")));
+        if (isOpen && typeof toggleMobileMenu === "function") {
+            toggleMobileMenu();
+        }
+        if (sheet) sheet.classList.remove("active", "show", "open");
+        if (backdrop) backdrop.classList.remove("active", "show", "open");
+        document.body.style.overflow = "";
+    } catch (err) {}
+
+    // 3. Switch back to Overview (Home) tab where #dashCampCard sits
+    try {
+        const ovNav = document.querySelector('.nav-item[data-tab="overview"]');
+        if (typeof switchTab === "function") switchTab("overview", ovNav || null);
+    } catch (err) {}
+
+    // 4. Re-render and force card visible
+    if (typeof renderDashCampCardUI === "function") {
+        renderDashCampCardUI(dashLiveCampData);
+    }
+    const card = document.getElementById("dashCampCard");
+    const mobRestore = document.getElementById("mobileMenuCampRestore");
+    const deskRestore = document.getElementById("desktopMenuCampRestore");
+    const isLive = (typeof bhvIsCampLiveNow === "function")
+        ? bhvIsCampLiveNow(dashLiveCampData)
+        : !!(dashLiveCampData && dashLiveCampData.active === true);
+
+    if (card && isLive) {
+        card.style.display = "flex";
+        if (mobRestore) mobRestore.style.display = "none";
+        if (deskRestore) deskRestore.style.display = "none";
+        if (typeof setDashMenuCampDot === "function") setDashMenuCampDot(false);
+        setTimeout(() => {
+            try { card.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (err) {}
+        }, 120);
+        if (typeof showToast === "function") {
+            showToast("Health Camp offer dashboard par wapas aa gaya hai!", "success");
+        }
+    } else if (typeof showToast === "function") {
+        showToast("Health Camp abhi live nahi hai.", "info");
+    }
 };
 
 window.addEventListener("resize", () => {
