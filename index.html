@@ -1781,24 +1781,49 @@ function bhvGetCampMapUrl(cfg) {
 }
 
         function syncHomeCampMapBtn(campData) {
-            const ctaCol = document.querySelector("#campBookingSection .camp-cta-col");
-            const mapUrl = bhvGetCampMapUrl(campData);
-            let btn = document.getElementById("btnHomeCampMapLink");
-            if (!mapUrl || !ctaCol) {
-                if (btn) btn.style.display = "none";
+            const sub = document.getElementById("campTimingSub");
+            const oldCtaBtn = document.getElementById("btnHomeCampMapLink");
+            if (oldCtaBtn && oldCtaBtn.closest(".camp-cta-col")) oldCtaBtn.remove();
+
+            const venue = String((campData && campData.camp_address) || "").trim();
+            const mapUrl = (typeof bhvGetCampMapUrl === "function") ? bhvGetCampMapUrl(campData) : "";
+            let wrap = document.getElementById("homeCampLocationWrap");
+
+            if (!sub || (!venue && !mapUrl)) {
+                if (wrap) wrap.style.display = "none";
                 return;
             }
-            if (!btn) {
-                btn = document.createElement("a");
-                btn.id = "btnHomeCampMapLink";
-                btn.target = "_blank";
-                btn.rel = "noopener noreferrer";
-                btn.style.cssText = "display:inline-flex; align-items:center; justify-content:center; gap:6px; background:#ffffff; color:#065f46; border:1.5px solid #34d399; padding:9px 14px; border-radius:11px; font-size:12.5px; font-weight:800; text-decoration:none; white-space:nowrap;";
-                ctaCol.appendChild(btn);
+            if (!wrap) {
+                wrap = document.createElement("div");
+                wrap.id = "homeCampLocationWrap";
+                wrap.style.cssText = "margin-top:8px; display:flex; flex-direction:column; gap:6px; align-items:flex-start;";
+                sub.insertAdjacentElement("afterend", wrap);
             }
-            btn.href = mapUrl;
-            btn.innerHTML = '<i class="fas fa-map-marker-alt" style="color:#059669;"></i> Camp Location Map ↗';
-            btn.style.display = "inline-flex";
+            wrap.innerHTML = "";
+            if (venue) {
+                const addrDiv = document.createElement("div");
+                addrDiv.style.cssText = "font-size:12px; font-weight:700; color:#065f46; line-height:1.4; display:flex; align-items:flex-start; gap:6px;";
+                const ico = document.createElement("i");
+                ico.className = "fas fa-map-marker-alt";
+                ico.style.cssText = "color:#059669; margin-top:2px; flex-shrink:0;";
+                const sp = document.createElement("span");
+                sp.textContent = venue;
+                addrDiv.appendChild(ico);
+                addrDiv.appendChild(sp);
+                wrap.appendChild(addrDiv);
+            }
+            if (mapUrl) {
+                const a = document.createElement("a");
+                a.id = "btnHomeCampMapLink";
+                a.href = mapUrl;
+                a.target = "_blank";
+                a.rel = "noopener noreferrer";
+                a.style.cssText = "display:inline-flex; align-items:center; gap:6px; background:#ffffff; color:#065f46; border:1.5px solid #34d399; padding:7px 12px; border-radius:9px; font-size:12px; font-weight:800; text-decoration:none; cursor:pointer;";
+                a.onclick = function (ev) { if (ev) ev.stopPropagation(); };
+                a.innerHTML = '<i class="fas fa-directions" style="color:#059669;"></i> Open Camp Location in Google Maps ↗';
+                wrap.appendChild(a);
+            }
+            wrap.style.display = "flex";
         }
 
         function applyCampBannerUI(campData) {
