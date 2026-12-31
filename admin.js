@@ -13728,3 +13728,127 @@ window.closeCampControlModal = function () {
         m.style.display = "";
     }
 };
+
+// === BHAVYA CAMP V2: IST AUTO ON/OFF & UNIFIED SKIP KEY ===
+function bhvGetCampRuntimeState(cfg, nowMs) {
+    const now = typeof nowMs === "number" ? nowMs : Date.now();
+    if (!cfg || cfg.active !== true) {
+        return { live: false, state: "OFF", startMs: 0, endMs: 0 };
+    }
+    const sd = String(cfg.camp_start_date || "").trim();
+    const ed = String(cfg.camp_end_date || sd).trim() || sd;
+    const st = String(cfg.camp_start_time || "").trim();
+    const et = String(cfg.camp_end_time || "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(sd) && /^\d{4}-\d{2}-\d{2}$/.test(ed) && /^\d{2}:\d{2}$/.test(st) && /^\d{2}:\d{2}$/.test(et)) {
+        const startMs = Date.parse(sd + "T" + st + ":00+05:30");
+        const endMs = Date.parse(ed + "T" + et + ":00+05:30");
+        if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs) {
+            if (now < startMs) return { live: false, state: "SCHEDULED", startMs: startMs, endMs: endMs };
+            if (now > endMs) return { live: false, state: "EXPIRED", startMs: startMs, endMs: endMs };
+            return { live: true, state: "LIVE", startMs: startMs, endMs: endMs };
+        }
+    }
+    return { live: true, state: "LIVE", startMs: 0, endMs: 0 };
+}
+function bhvIsCampLiveNow(cfg, nowMs) {
+    return bhvGetCampRuntimeState(cfg, nowMs).live === true;
+}
+function bhvGetUnifiedCampDismissKey(cfg) {
+    if (!cfg) return "";
+    return [
+        String(cfg.area_name || "").trim(),
+        String(cfg.camp_start_date || "").trim(),
+        String(cfg.camp_end_date || "").trim(),
+        String(cfg.camp_start_time || "").trim(),
+        String(cfg.camp_end_time || "").trim(),
+        String(cfg.camp_date || "").trim()
+    ].join("|");
+}
+function bhvIsUnifiedCampDismissed(cfg) {
+    const k = bhvGetUnifiedCampDismissKey(cfg);
+    if (!k) return false;
+    try {
+        return localStorage.getItem("bhavya_camp_dismissed_id") === k ||
+               localStorage.getItem("bhavya_dash_camp_dismissed_id") === k;
+    } catch (e) { return false; }
+}
+function bhvSetUnifiedCampDismissed(cfg, dismissed) {
+    const k = bhvGetUnifiedCampDismissKey(cfg);
+    try {
+        if (dismissed && k) {
+            localStorage.setItem("bhavya_camp_dismissed_id", k);
+            localStorage.setItem("bhavya_dash_camp_dismissed_id", k);
+        } else {
+            localStorage.removeItem("bhavya_camp_dismissed_id");
+            localStorage.removeItem("bhavya_dash_camp_dismissed_id");
+        }
+    } catch (e) {}
+}
+
+
+window.sendCampBroadcastPush = async function (overrideCfg = null, fromSave = false) {
+    if (!hasTabAccess("camp")) return;
+    const cfg = overrideCfg || currentCampSettings || {};
+    const rt = bhvGetCampRuntimeState(cfg);
+    if (!cfg.active || rt.state === "EXPIRED") {
+        return showMsg("Pehle Health Camp ko ON ya valid upcoming time par Schedule karein, phir Push Notification bhejein.", "Camp Not Active");
+    }
+    const area = String(cfg.area_name || "Bahadurgarh").trim();
+    const timing = String(cfg.camp_date || "").trim();
+    const venue = String(cfg.camp_address || "").trim();
+    const v1 = Number(cfg.vip_1_price || 0);
+    const title = rt.state === "SCHEDULED"
+        ? `Upcoming Health Camp: ${area}`
+        : `Health Camp Live at ${area}!`;
+    const bodyParts = [];
+    if (timing) bodyParts.push(timing);
+    if (venue) bodyParts.push(venue);
+    bodyParts.push(v1 > 0
+        ? `Special Camp Test Rates & Camp VIP from ₹${v1}. Book your slot online now!`
+        : "Special Camp Test & Package Rates open now. Pre-book your slot online!");
+    const body = bodyParts.join(" • ").slice(0, 220);
+
+    const intro = fromSave
+        ? "Camp settings save ho gayi hain!\n\nKya aap abhi SABHI registered patients ko ye Camp Push Notification bhejna chahte hain?"
+        : "Kya aap abhi SABHI registered patients ko ye Camp Push Notification bhejna chahte hain?";
+    if (!confirm(`${intro}\n\nTitle: ${title}\nMessage: ${body}`)) {
+        return;
+    }
+
+    const btn1 = document.getElementById("btnSendCampPushAll");
+    const btn2 = document.getElementById("btnQuickCampPush");
+    if (btn1) { btn1.disabled = true; btn1.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...'; }
+    if (btn2) btn2.disabled = true;
+    try {
+        await queuePushNotification({
+            target: "all",
+            title: title,
+            body: body,
+            url: "/booking/booking.html?mode=camp",
+            type: "camp"
+        });
+        const curKey = bhvGetUnifiedCampDismissKey(cfg);
+        await db.collection("settings").doc("camp_mode").set({
+            last_camp_push_key: curKey,
+            last_camp_push_by: (currentStaff && currentStaff.email) || "admin",
+            last_camp_push_at: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true }).catch(() => {});
+        showAdminToast("All Patients ko Camp Push Notification bhej diya gaya hai!", "success");
+    } catch (err) {
+        showMsg("Camp Push bhejne mein dikkat aayi: " + (err && err.message ? err.message : err), "Push Error");
+    } finally {
+        if (btn1) { btn1.disabled = false; btn1.innerHTML = '<i class="fas fa-paper-plane"></i> Send Camp Push'; }
+        if (btn2) btn2.disabled = false;
+    }
+};
+
+
+if (!window.__bhvAdminCampAutoTimer) {
+    window.__bhvAdminCampAutoTimer = setInterval(() => {
+        try {
+            if (typeof currentCampSettings !== "undefined" && currentCampSettings && currentCampSettings.active === true && typeof renderCampSettingsUI === "function") {
+                renderCampSettingsUI();
+            }
+        } catch (e) {}
+    }, 30000);
+}
