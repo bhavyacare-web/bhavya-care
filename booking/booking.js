@@ -862,7 +862,7 @@ function handleHeaderPincodeChange(rawVal, silent = false) {
         const newPinEl = document.getElementById("newAddrPincode");
         if (newPinEl && !newPinEl.value) newPinEl.value = cleanPin;
 
-        const campActive = isCampBookingMode && campConfig && campConfig.active;
+        const campActive = isCampBookingMode && bhvIsCampLiveNow(campConfig);
         if (!campActive && selectedFulfillmentGlobal === "center") {
             const clusters = buildSmartLabClusters();
             if (clusters.every(c => c.homeEligible)) {
@@ -1158,7 +1158,7 @@ function getCartItemPricingSummary(item) {
     const liveSvc = findCatalogServiceById(item.service_id);
     const isFreeVip = isVipFreePackage(item.service_id);
     const isSurp = isSurpriseItem(item);
-    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const campActive = isCampBookingMode && bhvIsCampLiveNow(campConfig);
     const campP = getCampRate(item);
     const isCampItem = campActive && campP > 0 && !isFreeVip && !isSurp;
 
@@ -1387,7 +1387,7 @@ function startLiveCampConfigListener() {
     campRealtimeUnsub = db.collection("settings").doc("camp_mode").onSnapshot((doc) => {
         campConfig = doc.exists ? doc.data() : { active: false, area_name: "", camp_date: "", vip_1_price: 0, vip_2_price: 0 };
         try { localStorage.setItem("bhavya_camp_mode_cache", JSON.stringify(campConfig)); } catch (e) {}
-        if (!campConfig.active) {
+        if (!bhvIsCampLiveNow(campConfig)) {
             isCampBookingMode = false;
             sessionStorage.removeItem("bhavya_booking_mode");
         }
@@ -1412,7 +1412,7 @@ function goToCampVipFromBooking() {
 
 // === BHAVYA CAMP MODE: VENUE ADDRESS & CAMP TIMING HELPERS (ONLY CAMP MODE) ===
 function isCampBookingActiveNow() {
-    return !!(typeof isCampBookingMode !== "undefined" && isCampBookingMode && typeof campConfig !== "undefined" && campConfig && campConfig.active === true);
+    return !!(typeof isCampBookingMode !== "undefined" && isCampBookingMode && typeof campConfig !== "undefined" && bhvIsCampLiveNow(campConfig));
 }
 
 function bhvCampPad2(n) {
@@ -1695,7 +1695,12 @@ function applyCampModeState() {
     const txt = document.getElementById("campBannerText");
     if (!banner) return;
 
-    const isCampLive = !!(campConfig && campConfig.active === true);
+    const isCampLive = bhvIsCampLiveNow(campConfig);
+    if (!isCampLive && isCampBookingMode) {
+        isCampBookingMode = false;
+        try { sessionStorage.removeItem("bhavya_booking_mode"); } catch (e) {}
+    }
+
     const area = String((campConfig && campConfig.area_name) || "Bahadurgarh").trim();
     const timing = (campConfig && campConfig.camp_date) ? ` (${campConfig.camp_date})` : "";
 
@@ -1706,40 +1711,63 @@ function applyCampModeState() {
         banner.style.display = "none";
     }
 
-    // Camp VIP Membership Offer Strip on Booking Page (Hidden for Active/Pending VIP)
-    let vipCard = document.getElementById("bookingCampVipCard");
+    // Unified Top Health Camp Banner on Booking Page (Respects Skip/× from Home, Dashboard & Booking)
+    let topCard = document.getElementById("bookingCampVipCard");
+    const isDismissed = bhvIsUnifiedCampDismissed(campConfig);
     const campVip1 = Number((campConfig && campConfig.vip_1_price) || 0);
     const campVip2 = Number((campConfig && campConfig.vip_2_price) || 0);
     const campVipExtra = Number((campConfig && campConfig.vip_extra_member_price) || 1600);
-    const showCampVip = isCampLive && (campVip1 > 0 || campVip2 > 0) && userPlanStatus !== "vip" && userPlanStatus !== "pending" && currentView === "booking";
+    const showVipOffer = (campVip1 > 0 || campVip2 > 0) && userPlanStatus !== "vip" && userPlanStatus !== "pending";
 
-    if (!showCampVip) {
-        if (vipCard) vipCard.style.display = "none";
+    // Hide completely if camp is not live, not on booking view, or skipped by patient
+    if (!isCampLive || currentView !== "booking" || isDismissed) {
+        if (topCard) topCard.style.display = "none";
         return;
     }
 
-    if (!vipCard) {
-        vipCard = document.createElement("div");
-        vipCard.id = "bookingCampVipCard";
-        vipCard.style.cssText = "max-width:820px; margin:10px auto 0; background:linear-gradient(135deg,#fffbeb 0%,#fef3c7 100%); border:1.5px solid #f59e0b; border-radius:14px; padding:11px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; box-shadow:0 4px 12px rgba(245,158,11,0.14);";
-        banner.insertAdjacentElement("afterend", vipCard);
+    if (!topCard) {
+        topCard = document.createElement("div");
+        topCard.id = "bookingCampVipCard";
+        topCard.style.cssText = "position:relative; max-width:860px; margin:10px auto 12px; background:linear-gradient(135deg,#ecfdf5 0%,#f0fdf4 55%,#fffbeb 100%); border:1.5px solid #34d399; border-radius:15px; padding:12px 38px 12px 14px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; box-shadow:0 6px 18px rgba(5,150,105,0.12);";
+        const bView = document.getElementById("bookingView");
+        if (bView && bView.parentNode) {
+            bView.parentNode.insertBefore(topCard, bView);
+        } else {
+            banner.insertAdjacentElement("afterend", topCard);
+        }
     }
 
     const chipStyle = "background:#ffffff;color:#92400e;border:1px solid #fcd34d;padding:3px 8px;border-radius:7px;font-size:11px;font-weight:800;";
-    let chips = "";
-    if (campVip1 > 0) chips += `<span style="${chipStyle}">1 Member: ₹${campVip1.toLocaleString("en-IN")}</span>`;
-    if (campVip2 > 0) chips += `<span style="${chipStyle}">2 Members: ₹${campVip2.toLocaleString("en-IN")}</span>`;
-    chips += `<span style="${chipStyle}">3rd+ Member: +₹${campVipExtra.toLocaleString("en-IN")}/person</span>`;
+    let vipHtml = "";
+    if (showVipOffer) {
+        let chips = "";
+        if (campVip1 > 0) chips += `<span style="${chipStyle}">1 Member: ₹${campVip1.toLocaleString("en-IN")}</span>`;
+        if (campVip2 > 0) chips += `<span style="${chipStyle}">2 Members: ₹${campVip2.toLocaleString("en-IN")}</span>`;
+        chips += `<span style="${chipStyle}">3rd+ Member: +₹${campVipExtra.toLocaleString("en-IN")}/person</span>`;
+        vipHtml = `<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">${chips}</div>`;
+    }
 
-    vipCard.innerHTML = `
-        <div style="flex:1; min-width:200px;">
-            <div style="font-size:12px; font-weight:900; color:#92400e;"><i class="fas fa-crown" style="color:#d97706;"></i> Camp VIP Membership Offer (6 Months) • ${escapeHtml(area)} (Pay at Camp Only)</div>
-            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:5px;">${chips}</div>
+    const testBtnHtml = isCampBookingMode
+        ? `<span style="background:#d1fae5; color:#065f46; border:1px solid #6ee7b7; padding:8px 12px; border-radius:10px; font-size:12px; font-weight:800; display:inline-flex; align-items:center; gap:6px;"><i class="fas fa-check-circle"></i> Camp Test Rates Active</span>`
+        : `<button type="button" onclick="bhvActivateCampModeFromBanner()" style="background:linear-gradient(135deg,#059669 0%,#047857 100%); color:#ffffff; border:none; padding:9px 14px; border-radius:10px; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap;"><i class="fas fa-microscope"></i> Book Camp Tests / Packages</button>`;
+
+    const vipBtnHtml = showVipOffer
+        ? `<button type="button" onclick="goToCampVipFromBooking()" style="background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%); color:#ffffff; border:none; padding:9px 14px; border-radius:10px; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap;"><i class="fas fa-crown"></i> Book Camp VIP</button>`
+        : "";
+
+    topCard.innerHTML = `
+        <button type="button" onclick="bhvDismissBookingCampBanner()" aria-label="Skip Health Camp Offer" title="Skip Health Camp Offer" style="position:absolute; top:9px; right:9px; width:26px; height:26px; border-radius:50%; border:1px solid rgba(6,95,70,0.28); background:#ffffff; color:#065f46; font-size:16px; font-weight:900; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">&times;</button>
+        <div style="flex:1; min-width:220px;">
+            <div style="font-size:13px; font-weight:900; color:#065f46;"><i class="fas fa-campground"></i> Health Camp Live at ${escapeHtml(area)}${escapeHtml(timing)}</div>
+            <div style="font-size:11.5px; color:#334155; font-weight:600; margin-top:2px;">Special Camp Test/Package Rates${showVipOffer ? " &amp; Exclusive 6-Month Camp VIP Offer" : ""} • Pay at Camp Desk.</div>
+            ${vipHtml}
         </div>
-        <button type="button" onclick="goToCampVipFromBooking()" style="background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%); color:#ffffff; border:none; padding:9px 14px; border-radius:10px; font-size:12px; font-weight:800; cursor:pointer; white-space:nowrap;">
-            <i class="fas fa-crown"></i> Book Camp VIP
-        </button>`;
-    vipCard.style.display = "flex";
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+            ${testBtnHtml}
+            ${vipBtnHtml}
+            <button type="button" onclick="bhvDismissBookingCampBanner()" style="background:#ffffff; color:#64748b; border:1px solid #cbd5e1; padding:8px 11px; border-radius:10px; font-size:11.5px; font-weight:800; cursor:pointer;">Skip</button>
+        </div>`;
+    topCard.style.display = "flex";
 }
 
 function exitCampMode() {
@@ -1939,7 +1967,7 @@ function ensureFirstAddressPreselected() {
             sum3.innerText = formatCheckoutCompactAddressPill(firstOrSelected);
         }
         if (selectedFulfillmentGlobal !== "center") {
-            updateStep3AddressPreviewCard(firstOrSelected, { campActive: !!(isCampBookingMode && campConfig && campConfig.active), campArea: campConfig?.area_name });
+            updateStep3AddressPreviewCard(firstOrSelected, { campActive: !!(isCampBookingMode && bhvIsCampLiveNow(campConfig)), campArea: campConfig?.area_name });
         }
     }
     return firstOrSelected;
@@ -2367,7 +2395,7 @@ function handleBannerDisplay() {
     const banner = document.getElementById("pendingWarningBanner");
     if (banner) banner.style.display = (isPendingVip && currentView === "booking") ? "block" : "none";
 
-    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const campActive = isCampBookingMode && bhvIsCampLiveNow(campConfig);
     const cartWarn = document.getElementById("cartPendingVipWarning");
     if (cartWarn) {
         cartWarn.style.display = (isPendingVip && !isBookingForOtherPatient && !campActive && currentView === "cart") ? "flex" : "none";
@@ -2812,7 +2840,7 @@ function renderServices(searchQuery = "") {
         }
     }
 
-    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const campActive = isCampBookingMode && bhvIsCampLiveNow(campConfig);
     if (campActive && !searchQuery) {
         filtered = [...filtered].sort((a, b) => (getCampRate(b) > 0 ? 1 : 0) - (getCampRate(a) > 0 ? 1 : 0));
     }
@@ -4116,7 +4144,7 @@ function selectSavedAddress(addrId) {
 
         if (addr.pincode) handleHeaderPincodeChange(addr.pincode, true);
 
-        const campActive = isCampBookingMode && campConfig && campConfig.active;
+        const campActive = isCampBookingMode && bhvIsCampLiveNow(campConfig);
         const clusters = buildSmartLabClusters();
         if (!campActive && isPincodeServiceable(addr.pincode) && clusters.every(c => c.homeEligible)) {
             selectedFulfillmentGlobal = "home";
@@ -4315,7 +4343,7 @@ async function saveNewCollectionAddress() {
 
     handleHeaderPincodeChange(pincode, true);
 
-    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const campActive = isCampBookingMode && bhvIsCampLiveNow(campConfig);
     const clusters = buildSmartLabClusters();
     if (!campActive && isPincodeServiceable(pincode) && clusters.every(c => c.homeEligible)) {
         selectedFulfillmentGlobal = "home";
@@ -4353,7 +4381,7 @@ async function saveNewCollectionAddress() {
 }
 
 function confirmStep3Address() {
-    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const campActive = isCampBookingMode && bhvIsCampLiveNow(campConfig);
     const isCentreMode = campActive || selectedFulfillmentGlobal === "center" || !hasNonVipEcgItemsInCart();
 
     if (campActive) {
@@ -4736,7 +4764,7 @@ function buildSmartLabClusters() {
 
     let remaining = [...regularItems];
     let clusterCounter = 1;
-    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const campActive = isCampBookingMode && bhvIsCampLiveNow(campConfig);
 
     while (remaining.length > 0) {
         const labFreq = new Map();
@@ -4789,7 +4817,7 @@ function buildSmartLabClusters() {
 
 function autoAssignGroupLabs() {
     renderedLabClusters = buildSmartLabClusters();
-    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const campActive = isCampBookingMode && bhvIsCampLiveNow(campConfig);
     const activeAddr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
     const activePin = (activeAddr && activeAddr.pincode) || document.getElementById("headerPincodeInput")?.value || bookingData.pincode || "";
     const canHome = !campActive && (activePin.length !== 6 || isPincodeServiceable(activePin));
@@ -4976,7 +5004,7 @@ function renderSelectedPackagesSection() {
         }
     }
 
-    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const campActive = isCampBookingMode && bhvIsCampLiveNow(campConfig);
     let html = "";
 
     cart.forEach((item, idx) => {
@@ -5317,7 +5345,7 @@ async function applyCodeOrReferral() {
         const promoSnap = await db.collection("promo_codes").doc(code).get();
         if (promoSnap.exists) {
             const promo = promoSnap.data();
-            const campActiveNow = Boolean(isCampBookingMode && campConfig && campConfig.active);
+            const campActiveNow = Boolean(isCampBookingMode && bhvIsCampLiveNow(campConfig));
             const vRes = await bhvValidatePromoRulesForBooking(code, promo, {
                 campActive: campActiveNow,
                 subtotal: Number(finalBill.subtotal || 0),
@@ -5401,7 +5429,7 @@ function calculateFinalBill() {
     let isHomeCollection = false;
     let hasVipPackage = false;
 
-    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const campActive = isCampBookingMode && bhvIsCampLiveNow(campConfig);
     const orderIsVip = isCurrentOrderVipEligible();
     const eligibleSubtotal = getEligibleReferralAndWalletSubtotal();
 
@@ -5672,7 +5700,7 @@ function validateCheckout() {
         (!singleMember || !getMemberVipPackageStatus(singleMember, item.service_id).eligible)
     );
 
-    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const campActive = isCampBookingMode && bhvIsCampLiveNow(campConfig);
     const isCentreMode = campActive || selectedFulfillmentGlobal === "center" || !hasNonVipEcgItemsInCart();
     const addr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
     const headerPin = String(document.getElementById("headerPincodeInput")?.value || "").replace(/\D/g, "");
@@ -5753,7 +5781,7 @@ function v8mReview(camp,centre) {
 }
 function v8mQuoteKey() {
     return JSON.stringify([selectedFulfillmentGlobal,selectedAddressId,selectedCollectionDate,selectedCollectionTime,
-        vipEcgCollectionDate,vipEcgCollectionTime,!!(isCampBookingMode && campConfig && campConfig.active),
+        vipEcgCollectionDate,vipEcgCollectionTime,!!(isCampBookingMode && bhvIsCampLiveNow(campConfig)),
         getSelectedSingleMember()?.id,cart.map(i=>[i.service_id,i.fulfillment,i.quantity]),finalBill]);
 }
 async function finalizeBooking() {
@@ -5787,7 +5815,7 @@ async function v8mSaveBooking() {
         return;
     }
 
-    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const campActive = isCampBookingMode && bhvIsCampLiveNow(campConfig);
     const isCentreMode = campActive || selectedFulfillmentGlobal === "center" || !hasNonVipEcgItemsInCart();
     const addr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
     const headerPin = String(document.getElementById("headerPincodeInput")?.value || "").replace(/\D/g, "");
@@ -6593,7 +6621,7 @@ function addSurpriseToCart() {
         raw_label: "Bhavya Diagnostics (NABL)"
     };
 
-    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const campActive = isCampBookingMode && bhvIsCampLiveNow(campConfig);
     const activeAddr = savedAddresses.find(a => a.id === selectedAddressId) || savedAddresses[0];
     const pin = (activeAddr && activeAddr.pincode) || document.getElementById("headerPincodeInput")?.value || "";
     const canHome = !campActive && (pin.length !== 6 || isPincodeServiceable(pin)) && isSurpriseHomeEligible(surpriseService);
@@ -7164,7 +7192,7 @@ function renderBkSummaryMiniCards() {
         wrap.style.display = "none";
         return;
     }
-    const campActive = isCampBookingMode && campConfig && campConfig.active;
+    const campActive = isCampBookingMode && bhvIsCampLiveNow(campConfig);
     const html = cart.map((it, idx) => {
         const pSum = typeof getCartItemPricingSummary === "function" ? getCartItemPricingSummary(it) : { lineTotal: Number(it.price || 0), lineMrp: Number(it.mrp || 0), vipDiscount: 0, isDuplicateCovered: false };
         const labInfo = getLabAccreditationInfo(it.selected_lab_name, it.selected_lab_id);
@@ -7863,3 +7891,96 @@ window.openVipPromo = function () {
         window.toggleAddAddressSubform.__bhvAddrFillHook = true;
     }
 })();
+
+
+// === BHAVYA CAMP V2: IST AUTO ON/OFF & UNIFIED SKIP KEY ===
+function bhvGetCampRuntimeState(cfg, nowMs) {
+    const now = typeof nowMs === "number" ? nowMs : Date.now();
+    if (!cfg || cfg.active !== true) {
+        return { live: false, state: "OFF", startMs: 0, endMs: 0 };
+    }
+    const sd = String(cfg.camp_start_date || "").trim();
+    const ed = String(cfg.camp_end_date || sd).trim() || sd;
+    const st = String(cfg.camp_start_time || "").trim();
+    const et = String(cfg.camp_end_time || "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(sd) && /^\d{4}-\d{2}-\d{2}$/.test(ed) && /^\d{2}:\d{2}$/.test(st) && /^\d{2}:\d{2}$/.test(et)) {
+        const startMs = Date.parse(sd + "T" + st + ":00+05:30");
+        const endMs = Date.parse(ed + "T" + et + ":00+05:30");
+        if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs) {
+            if (now < startMs) return { live: false, state: "SCHEDULED", startMs: startMs, endMs: endMs };
+            if (now > endMs) return { live: false, state: "EXPIRED", startMs: startMs, endMs: endMs };
+            return { live: true, state: "LIVE", startMs: startMs, endMs: endMs };
+        }
+    }
+    return { live: true, state: "LIVE", startMs: 0, endMs: 0 };
+}
+function bhvIsCampLiveNow(cfg, nowMs) {
+    return bhvGetCampRuntimeState(cfg, nowMs).live === true;
+}
+function bhvGetUnifiedCampDismissKey(cfg) {
+    if (!cfg) return "";
+    return [
+        String(cfg.area_name || "").trim(),
+        String(cfg.camp_start_date || "").trim(),
+        String(cfg.camp_end_date || "").trim(),
+        String(cfg.camp_start_time || "").trim(),
+        String(cfg.camp_end_time || "").trim(),
+        String(cfg.camp_date || "").trim()
+    ].join("|");
+}
+function bhvIsUnifiedCampDismissed(cfg) {
+    const k = bhvGetUnifiedCampDismissKey(cfg);
+    if (!k) return false;
+    try {
+        return localStorage.getItem("bhavya_camp_dismissed_id") === k ||
+               localStorage.getItem("bhavya_dash_camp_dismissed_id") === k;
+    } catch (e) { return false; }
+}
+function bhvSetUnifiedCampDismissed(cfg, dismissed) {
+    const k = bhvGetUnifiedCampDismissKey(cfg);
+    try {
+        if (dismissed && k) {
+            localStorage.setItem("bhavya_camp_dismissed_id", k);
+            localStorage.setItem("bhavya_dash_camp_dismissed_id", k);
+        } else {
+            localStorage.removeItem("bhavya_camp_dismissed_id");
+            localStorage.removeItem("bhavya_dash_camp_dismissed_id");
+        }
+    } catch (e) {}
+}
+
+window.bhvDismissBookingCampBanner = function () {
+    bhvSetUnifiedCampDismissed(campConfig, true);
+    const card = document.getElementById("bookingCampVipCard");
+    if (card) card.style.display = "none";
+    if (typeof showToast === "function") showToast("Health Camp offer skipped.", "info");
+};
+
+window.bhvActivateCampModeFromBanner = function () {
+    if (!bhvIsCampLiveNow(campConfig)) {
+        if (typeof showToast === "function") showToast("Health Camp is currently closed.", "error");
+        return;
+    }
+    isCampBookingMode = true;
+    try { sessionStorage.setItem("bhavya_booking_mode", "camp"); } catch (e) {}
+    applyCampModeState();
+    if (typeof syncCartPricesWithCurrentPlan === "function") syncCartPricesWithCurrentPlan();
+    const sInp = document.getElementById("searchInput");
+    if (typeof renderServices === "function") renderServices((sInp && sInp.value ? sInp.value : "").toLowerCase());
+    if (typeof showToast === "function") showToast("Health Camp Test & Package rates activated!", "success");
+};
+
+if (!window.__bhvBookingCampAutoTimer) {
+    window.__bhvBookingCampAutoTimer = setInterval(() => {
+        try {
+            if (typeof campConfig !== "undefined" && campConfig && campConfig.active === true) {
+                const liveNow = bhvIsCampLiveNow(campConfig);
+                if (!liveNow && isCampBookingMode) {
+                    exitCampMode();
+                } else if (typeof applyCampModeState === "function") {
+                    applyCampModeState();
+                }
+            }
+        } catch (e) {}
+    }, 30000);
+}
