@@ -122,7 +122,7 @@ function getTotalSelectedMembers() {
 }
 
 function isCampVipActiveNow() {
-    if (!isCampVipMode || !campConfig || campConfig.active !== true) return false;
+    if (!isCampVipMode || !bhvIsCampLiveNow(campConfig)) return false;
     return Number(campConfig.vip_1_price || 0) > 0 || Number(campConfig.vip_2_price || 0) > 0;
 }
 
@@ -2632,3 +2632,70 @@ The new family member has been added to your Active VIP Plan and ID Card!`, "ðŸŽ
         }, 1200);
     });
 })();
+
+
+// === BHAVYA CAMP V2: IST AUTO ON/OFF & UNIFIED SKIP KEY ===
+function bhvGetCampRuntimeState(cfg, nowMs) {
+    const now = typeof nowMs === "number" ? nowMs : Date.now();
+    if (!cfg || cfg.active !== true) {
+        return { live: false, state: "OFF", startMs: 0, endMs: 0 };
+    }
+    const sd = String(cfg.camp_start_date || "").trim();
+    const ed = String(cfg.camp_end_date || sd).trim() || sd;
+    const st = String(cfg.camp_start_time || "").trim();
+    const et = String(cfg.camp_end_time || "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(sd) && /^\d{4}-\d{2}-\d{2}$/.test(ed) && /^\d{2}:\d{2}$/.test(st) && /^\d{2}:\d{2}$/.test(et)) {
+        const startMs = Date.parse(sd + "T" + st + ":00+05:30");
+        const endMs = Date.parse(ed + "T" + et + ":00+05:30");
+        if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs) {
+            if (now < startMs) return { live: false, state: "SCHEDULED", startMs: startMs, endMs: endMs };
+            if (now > endMs) return { live: false, state: "EXPIRED", startMs: startMs, endMs: endMs };
+            return { live: true, state: "LIVE", startMs: startMs, endMs: endMs };
+        }
+    }
+    return { live: true, state: "LIVE", startMs: 0, endMs: 0 };
+}
+function bhvIsCampLiveNow(cfg, nowMs) {
+    return bhvGetCampRuntimeState(cfg, nowMs).live === true;
+}
+function bhvGetUnifiedCampDismissKey(cfg) {
+    if (!cfg) return "";
+    return [
+        String(cfg.area_name || "").trim(),
+        String(cfg.camp_start_date || "").trim(),
+        String(cfg.camp_end_date || "").trim(),
+        String(cfg.camp_start_time || "").trim(),
+        String(cfg.camp_end_time || "").trim(),
+        String(cfg.camp_date || "").trim()
+    ].join("|");
+}
+function bhvIsUnifiedCampDismissed(cfg) {
+    const k = bhvGetUnifiedCampDismissKey(cfg);
+    if (!k) return false;
+    try {
+        return localStorage.getItem("bhavya_camp_dismissed_id") === k ||
+               localStorage.getItem("bhavya_dash_camp_dismissed_id") === k;
+    } catch (e) { return false; }
+}
+function bhvSetUnifiedCampDismissed(cfg, dismissed) {
+    const k = bhvGetUnifiedCampDismissKey(cfg);
+    try {
+        if (dismissed && k) {
+            localStorage.setItem("bhavya_camp_dismissed_id", k);
+            localStorage.setItem("bhavya_dash_camp_dismissed_id", k);
+        } else {
+            localStorage.removeItem("bhavya_camp_dismissed_id");
+            localStorage.removeItem("bhavya_dash_camp_dismissed_id");
+        }
+    } catch (e) {}
+}
+
+if (!window.__bhvVipCampAutoTimer) {
+    window.__bhvVipCampAutoTimer = setInterval(() => {
+        try {
+            if (typeof campConfig !== "undefined" && campConfig && campConfig.active === true && typeof updatePlanPricesUI === "function") {
+                updatePlanPricesUI();
+            }
+        } catch (e) {}
+    }, 30000);
+}
