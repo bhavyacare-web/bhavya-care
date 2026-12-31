@@ -437,7 +437,7 @@ let dashLiveCampData = { active: false };
 
 function getDashCampDismissKey(campData) {
     if (!campData) return "";
-    return `${String(campData.area_name || "").trim()}|${String(campData.camp_date || "").trim()}`;
+    return bhvGetUnifiedCampDismissKey(campData);
 }
 
 function setDashMenuCampDot(show) {
@@ -474,11 +474,11 @@ function renderDashCampCardUI(campData) {
 
     const isDesktop = window.innerWidth > 768;
 
-    if (dashLiveCampData && dashLiveCampData.active === true) {
+    if (bhvIsCampLiveNow(dashLiveCampData)) {
         const area = String(dashLiveCampData.area_name || "Bahadurgarh").trim();
         const timing = String(dashLiveCampData.camp_date || "").trim();
         const campKey = getDashCampDismissKey(dashLiveCampData);
-        const isDismissed = localStorage.getItem("bhavya_dash_camp_dismissed_id") === campKey;
+        const isDismissed = bhvIsUnifiedCampDismissed(dashLiveCampData);
 
         if (title) title.innerText = `Health Camp Live at ${area}`;
         if (sub) sub.innerText = timing
@@ -533,7 +533,7 @@ window.exitDashCampCard = function () {
     if (!card) return;
 
     const campKey = getDashCampDismissKey(dashLiveCampData);
-    try { localStorage.setItem("bhavya_dash_camp_dismissed_id", campKey); } catch (e) {}
+    bhvSetUnifiedCampDismissed(dashLiveCampData, true);
 
     const mobMenuBtn = document.getElementById("dashBottomMenuBtn") || document.querySelector(".bottom-nav .nav-item.mobile-only");
     const deskRestore = document.getElementById("desktopMenuCampRestore");
@@ -617,7 +617,7 @@ window.exitDashCampCard = function () {
 };
 
 window.restoreDashCampCard = function () {
-    try { localStorage.removeItem("bhavya_dash_camp_dismissed_id"); } catch (e) {}
+    try { bhvSetUnifiedCampDismissed(dashLiveCampData, false); } catch (e) {}
     const sheet = document.getElementById("mobileMenuSheet");
     if (sheet && sheet.classList.contains("active")) {
         toggleMobileMenu();
@@ -6883,3 +6883,70 @@ window.goToBookingPortalFromSearch = function () {
         window.renderDashProfileMembersAndAddresses.__bhvAddrCacheHook = true;
     }
 })();
+
+
+// === BHAVYA CAMP V2: IST AUTO ON/OFF & UNIFIED SKIP KEY ===
+function bhvGetCampRuntimeState(cfg, nowMs) {
+    const now = typeof nowMs === "number" ? nowMs : Date.now();
+    if (!cfg || cfg.active !== true) {
+        return { live: false, state: "OFF", startMs: 0, endMs: 0 };
+    }
+    const sd = String(cfg.camp_start_date || "").trim();
+    const ed = String(cfg.camp_end_date || sd).trim() || sd;
+    const st = String(cfg.camp_start_time || "").trim();
+    const et = String(cfg.camp_end_time || "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(sd) && /^\d{4}-\d{2}-\d{2}$/.test(ed) && /^\d{2}:\d{2}$/.test(st) && /^\d{2}:\d{2}$/.test(et)) {
+        const startMs = Date.parse(sd + "T" + st + ":00+05:30");
+        const endMs = Date.parse(ed + "T" + et + ":00+05:30");
+        if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs) {
+            if (now < startMs) return { live: false, state: "SCHEDULED", startMs: startMs, endMs: endMs };
+            if (now > endMs) return { live: false, state: "EXPIRED", startMs: startMs, endMs: endMs };
+            return { live: true, state: "LIVE", startMs: startMs, endMs: endMs };
+        }
+    }
+    return { live: true, state: "LIVE", startMs: 0, endMs: 0 };
+}
+function bhvIsCampLiveNow(cfg, nowMs) {
+    return bhvGetCampRuntimeState(cfg, nowMs).live === true;
+}
+function bhvGetUnifiedCampDismissKey(cfg) {
+    if (!cfg) return "";
+    return [
+        String(cfg.area_name || "").trim(),
+        String(cfg.camp_start_date || "").trim(),
+        String(cfg.camp_end_date || "").trim(),
+        String(cfg.camp_start_time || "").trim(),
+        String(cfg.camp_end_time || "").trim(),
+        String(cfg.camp_date || "").trim()
+    ].join("|");
+}
+function bhvIsUnifiedCampDismissed(cfg) {
+    const k = bhvGetUnifiedCampDismissKey(cfg);
+    if (!k) return false;
+    try {
+        return localStorage.getItem("bhavya_camp_dismissed_id") === k ||
+               localStorage.getItem("bhavya_dash_camp_dismissed_id") === k;
+    } catch (e) { return false; }
+}
+function bhvSetUnifiedCampDismissed(cfg, dismissed) {
+    const k = bhvGetUnifiedCampDismissKey(cfg);
+    try {
+        if (dismissed && k) {
+            localStorage.setItem("bhavya_camp_dismissed_id", k);
+            localStorage.setItem("bhavya_dash_camp_dismissed_id", k);
+        } else {
+            localStorage.removeItem("bhavya_camp_dismissed_id");
+            localStorage.removeItem("bhavya_dash_camp_dismissed_id");
+        }
+    } catch (e) {}
+}
+
+if (!window.__bhvDashCampAutoTimer) {
+    window.__bhvDashCampAutoTimer = setInterval(() => {
+        try {
+            if (typeof dashLiveCampData !== "undefined" && dashLiveCampData && dashLiveCampData.active === true && typeof renderDashCampCardUI === "function") {
+                renderDashCampCardUI(dashLiveCampData);
+            }
+        } catch (e) {}
+    }, 30000);
+}
