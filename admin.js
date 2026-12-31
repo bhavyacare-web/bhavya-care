@@ -1249,10 +1249,54 @@ function renderCampSettingsUI() {
     const v2El = document.getElementById("campVip2Input");
     const vExtraEl = document.getElementById("campVipExtraInput");
 
-    const isActive = currentCampSettings && currentCampSettings.active === true;
-    if (badge) {
-        badge.className = isActive ? "badge b-completed" : "badge b-cancelled";
-        badge.innerText = isActive ? `CAMP LIVE • ${currentCampSettings.area_name || "ACTIVE"}` : "CAMP OFF";
+    const rt = bhvGetCampRuntimeState(currentCampSettings);
+    const areaTxt = String((currentCampSettings && currentCampSettings.area_name) || "ACTIVE").trim();
+    const fmtBrief = (ms) => {
+        if (!ms) return "";
+        try {
+            return new Date(ms).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
+        } catch (e) { return ""; }
+    };
+    let badgeCls = "badge b-cancelled";
+    let badgeTxt = "CAMP OFF";
+    let summaryTxt = "Tap button to set Camp Area, Auto ON/OFF timing, VIP offer & Push Alert.";
+
+    if (rt.state === "LIVE") {
+        badgeCls = "badge b-completed";
+        badgeTxt = `CAMP LIVE • ${areaTxt}`;
+        summaryTxt = `${currentCampSettings.camp_date || areaTxt}${rt.endMs ? " • Auto OFF: " + fmtBrief(rt.endMs) : ""}`;
+    } else if (rt.state === "SCHEDULED") {
+        badgeCls = "badge b-confirmed";
+        badgeTxt = `SCHEDULED • ${areaTxt}`;
+        summaryTxt = `Auto ON: ${fmtBrief(rt.startMs)} → Auto OFF: ${fmtBrief(rt.endMs)}`;
+    } else if (rt.state === "EXPIRED") {
+        badgeCls = "badge b-cancelled";
+        badgeTxt = `AUTO ENDED • ${areaTxt}`;
+        summaryTxt = `Camp time ended (${fmtBrief(rt.endMs)}). Auto turned OFF.`;
+        if (currentCampSettings && currentCampSettings.active === true && !window.__bhvCampAutoOffBusy && typeof db !== "undefined" && hasTabAccess("camp")) {
+            window.__bhvCampAutoOffBusy = true;
+            db.collection("settings").doc("camp_mode").set({
+                active: false,
+                auto_turned_off_at: firebase.firestore.FieldValue.serverTimestamp(),
+                auto_off_reason: "SCHEDULE_ENDED"
+            }, { merge: true }).catch(() => {}).finally(() => { setTimeout(() => { window.__bhvCampAutoOffBusy = false; }, 15000); });
+        }
+    }
+
+    if (badge) { badge.className = badgeCls; badge.innerText = badgeTxt; }
+    const modalBadge = document.getElementById("campModalStatusBadge");
+    if (modalBadge) { modalBadge.className = badgeCls; modalBadge.innerText = badgeTxt; }
+    const sumEl = document.getElementById("campCompactSummaryText");
+    if (sumEl) sumEl.innerText = summaryTxt;
+    const qPushBtn = document.getElementById("btnQuickCampPush");
+    if (qPushBtn) qPushBtn.style.display = (rt.state === "LIVE" || rt.state === "SCHEDULED") ? "inline-flex" : "none";
+    const pushHint = document.getElementById("campPushStatusHint");
+    if (pushHint) {
+        const curKey = bhvGetUnifiedCampDismissKey(currentCampSettings);
+        const alreadySent = !!(currentCampSettings && currentCampSettings.last_camp_push_key && currentCampSettings.last_camp_push_key === curKey);
+        pushHint.innerText = alreadySent
+            ? "Is camp schedule ke liye Push Alert bheja ja chuka hai ✓ (Dobara bhejne ke liye button dabayein)."
+            : "Start time par Camp auto ON aur end time par auto OFF hoga. Niche button se sabhi patients ko push bhejein.";
     }
     if (areaEl && document.activeElement !== areaEl) areaEl.value = currentCampSettings.area_name || "";
     if (dateEl && document.activeElement !== dateEl) dateEl.value = currentCampSettings.camp_date || "";
@@ -1366,10 +1410,35 @@ async function saveCampModeSettings(turnOn) {
             updated_at: firebase.firestore.FieldValue.serverTimestamp()
         }, { merge: true });
 
-        showAdminToast(
-            turnOn ? `🏕️ Health Camp LIVE at ${area}!` : "Health Camp turned OFF.",
-            turnOn ? "success" : "error"
-        );
+        const savedCfg = {
+            active: turnOn === true,
+            area_name: area,
+            camp_date: campDate,
+            camp_address: campAddress,
+            camp_pincode: campPincode,
+            camp_start_date: campStartDate,
+            camp_end_date: campEndDate,
+            camp_start_time: campStartTime,
+            camp_end_time: campEndTime,
+            vip_1_price: vip1,
+            vip_2_price: vip2,
+            vip_extra_member_price: vipExtra
+        };
+        const rtAfter = bhvGetCampRuntimeState(savedCfg);
+        if (turnOn && rtAfter.state === "EXPIRED") {
+            showAdminToast("Warning: Camp End Time pehle hi nikal chuka hai — timing aage ki select karein.", "error");
+        } else if (turnOn && rtAfter.state === "SCHEDULED") {
+            showAdminToast(`Health Camp Scheduled (${area}) — Start time par Auto ON ho jayega!`, "success");
+        } else {
+            showAdminToast(
+                turnOn ? `🏕️ Health Camp LIVE at ${area}!` : "Health Camp turned OFF.",
+                turnOn ? "success" : "error"
+            );
+        }
+        if (typeof closeCampControlModal === "function") closeCampControlModal();
+        if (turnOn && rtAfter.state !== "EXPIRED" && typeof sendCampBroadcastPush === "function") {
+            setTimeout(() => { sendCampBroadcastPush(savedCfg, true); }, 250);
+        }
     } catch (err) {
         showMsg("Error saving camp status: " + err.message, "Error");
     } finally {

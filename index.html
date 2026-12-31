@@ -1424,7 +1424,8 @@ body.has-home-cart-bar { padding-bottom: 84px !important; }
             <span class="bhv-ecb-cta notranslate"><i class="fas fa-phone-alt"></i> 89501 12467</span>
         </a>
             <!-- LIVE HEALTH CAMP BOOKING OPTION -->
-            <div id="campBookingSection" class="camp-live-card">
+            <div id="campBookingSection" class="camp-live-card" style="position:relative;">
+                <button type="button" onclick="exitCampBannerHome()" aria-label="Skip Health Camp Offer" title="Skip Health Camp Offer" style="position:absolute; top:10px; right:10px; width:28px; height:28px; border-radius:50%; border:1px solid rgba(6,95,70,0.28); background:#ffffff; color:#065f46; font-size:17px; font-weight:900; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; z-index:3;">&times;</button>
                 <div class="camp-live-flex">
                     <div style="flex: 1; min-width: 240px;">
                         <div class="camp-live-pill"><span class="camp-pulse-dot"></span> Health Camp Booking Open</div>
@@ -1679,9 +1680,70 @@ body.has-home-cart-bar { padding-bottom: 84px !important; }
         // =======================================================
         let lastHomeCampData = { active: false };
 
+
+// === BHAVYA CAMP V2: IST AUTO ON/OFF & UNIFIED SKIP KEY ===
+function bhvGetCampRuntimeState(cfg, nowMs) {
+    const now = typeof nowMs === "number" ? nowMs : Date.now();
+    if (!cfg || cfg.active !== true) {
+        return { live: false, state: "OFF", startMs: 0, endMs: 0 };
+    }
+    const sd = String(cfg.camp_start_date || "").trim();
+    const ed = String(cfg.camp_end_date || sd).trim() || sd;
+    const st = String(cfg.camp_start_time || "").trim();
+    const et = String(cfg.camp_end_time || "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(sd) && /^\d{4}-\d{2}-\d{2}$/.test(ed) && /^\d{2}:\d{2}$/.test(st) && /^\d{2}:\d{2}$/.test(et)) {
+        const startMs = Date.parse(sd + "T" + st + ":00+05:30");
+        const endMs = Date.parse(ed + "T" + et + ":00+05:30");
+        if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs) {
+            if (now < startMs) return { live: false, state: "SCHEDULED", startMs: startMs, endMs: endMs };
+            if (now > endMs) return { live: false, state: "EXPIRED", startMs: startMs, endMs: endMs };
+            return { live: true, state: "LIVE", startMs: startMs, endMs: endMs };
+        }
+    }
+    return { live: true, state: "LIVE", startMs: 0, endMs: 0 };
+}
+function bhvIsCampLiveNow(cfg, nowMs) {
+    return bhvGetCampRuntimeState(cfg, nowMs).live === true;
+}
+function bhvGetUnifiedCampDismissKey(cfg) {
+    if (!cfg) return "";
+    return [
+        String(cfg.area_name || "").trim(),
+        String(cfg.camp_start_date || "").trim(),
+        String(cfg.camp_end_date || "").trim(),
+        String(cfg.camp_start_time || "").trim(),
+        String(cfg.camp_end_time || "").trim(),
+        String(cfg.camp_date || "").trim()
+    ].join("|");
+}
+function bhvIsUnifiedCampDismissed(cfg) {
+    const k = bhvGetUnifiedCampDismissKey(cfg);
+    if (!k) return false;
+    try {
+        return localStorage.getItem("bhavya_camp_dismissed_id") === k ||
+               localStorage.getItem("bhavya_dash_camp_dismissed_id") === k;
+    } catch (e) { return false; }
+}
+function bhvSetUnifiedCampDismissed(cfg, dismissed) {
+    const k = bhvGetUnifiedCampDismissKey(cfg);
+    try {
+        if (dismissed && k) {
+            localStorage.setItem("bhavya_camp_dismissed_id", k);
+            localStorage.setItem("bhavya_dash_camp_dismissed_id", k);
+        } else {
+            bhvSetUnifiedCampDismissed(lastHomeCampData, false);
+            localStorage.removeItem("bhavya_dash_camp_dismissed_id");
+        }
+    } catch (e) {}
+}
+
         function getHomeCampDismissKey(campData) {
-            if (!campData) return "";
-            return `${String(campData.area_name || "").trim()}|${String(campData.camp_date || "").trim()}`;
+            return bhvGetUnifiedCampDismissKey(campData);
+        }
+        if (!window.__bhvHomeCampAutoTimer) {
+            window.__bhvHomeCampAutoTimer = setInterval(() => {
+                try { if (typeof applyCampBannerUI === "function" && lastHomeCampData && lastHomeCampData.active === true) applyCampBannerUI(lastHomeCampData); } catch (e) {}
+            }, 30000);
         }
 
         function applyCampBannerUI(campData) {
@@ -1696,11 +1758,11 @@ body.has-home-cart-bar { padding-bottom: 84px !important; }
             const menuRestoreTxt = document.getElementById("menuCampRestoreText");
             if (!section) return;
 
-            if (campData && campData.active === true) {
+            if (bhvIsCampLiveNow(campData)) {
                 const area = String(campData.area_name || "Bahadurgarh").trim();
                 const timing = String(campData.camp_date || "").trim();
                 const campKey = getHomeCampDismissKey(campData);
-                const isDismissed = localStorage.getItem("bhavya_camp_dismissed_id") === campKey;
+                const isDismissed = bhvIsUnifiedCampDismissed(campData);
 
                 if (heading) heading.innerText = `Health Camp Live at ${area}`;
                 if (sub) {
@@ -1746,7 +1808,7 @@ body.has-home-cart-bar { padding-bottom: 84px !important; }
             if (!card) return;
 
             const campKey = getHomeCampDismissKey(lastHomeCampData);
-            try { localStorage.setItem("bhavya_camp_dismissed_id", campKey); } catch (e) {}
+            bhvSetUnifiedCampDismissed(lastHomeCampData, true);
 
             const menuBtn = document.getElementById("main-menu-btn");
             const userMenu = document.getElementById("user-menu-container");
@@ -1796,7 +1858,7 @@ body.has-home-cart-bar { padding-bottom: 84px !important; }
 
         function restoreCampBannerHome(e) {
             if (e) e.preventDefault();
-            try { localStorage.removeItem("bhavya_camp_dismissed_id"); } catch (err) {}
+            try { bhvSetUnifiedCampDismissed(lastHomeCampData, false); } catch (err) {}
             const dd = document.getElementById("myDropdown");
             if (dd) dd.classList.remove("show-menu");
             applyCampBannerUI(lastHomeCampData);
