@@ -567,9 +567,12 @@ function updateStep3AddressPreviewCard(addr, opts = {}) {
     if (!box) return;
     if (opts.campActive) {
         const campName = String(opts.campArea || "Health Camp Desk").trim();
+        const campVenue = String((typeof campConfig !== "undefined" && campConfig && campConfig.camp_address) || "").trim();
+        const campMapUrl = (typeof bhvGetCampMapUrl === "function" && typeof campConfig !== "undefined") ? bhvGetCampMapUrl(campConfig) : "";
+        const mapHtml = campMapUrl ? ` &bull; <a href="${escapeHtml(campMapUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="color:#059669; font-weight:800;">Open Camp Map ↗</a>` : "";
         box.innerHTML = `<div class="acc-addr-preview-main">
             <div class="acc-addr-preview-title"><i class="fas fa-campground" style="color:#059669;"></i> Health Camp Visit &bull; ${escapeHtml(campName)}</div>
-            <div class="acc-addr-preview-line">Sample will be collected at the Health Camp Desk.</div>
+            <div class="acc-addr-preview-line">${escapeHtml(campVenue || "Sample will be collected at the Health Camp Desk.")}${mapHtml}</div>
         </div><span class="acc-addr-preview-edit">View</span>`;
         box.style.display = "flex";
         return;
@@ -1754,6 +1757,11 @@ function applyCampModeState() {
     const vipBtnHtml = showVipOffer
         ? `<button type="button" onclick="goToCampVipFromBooking()" style="background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%); color:#ffffff; border:none; padding:9px 14px; border-radius:10px; font-size:12px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap;"><i class="fas fa-crown"></i> Book Camp VIP</button>`
         : "";
+    const campMapUrl = (typeof bhvGetCampMapUrl === "function") ? bhvGetCampMapUrl(campConfig) : "";
+    const mapBtnHtml = campMapUrl
+        ? `<a href="${escapeHtml(campMapUrl)}" target="_blank" rel="noopener noreferrer" style="background:#ffffff; color:#065f46; border:1.5px solid #34d399; padding:8px 12px; border-radius:10px; font-size:12px; font-weight:800; text-decoration:none; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;"><i class="fas fa-map-marker-alt" style="color:#059669;"></i> Camp Map ↗</a>`
+        : "";
+    if (typeof syncBookingSuccessCampMapBtn === "function") syncBookingSuccessCampMapBtn(campConfig);
 
     topCard.innerHTML = `
         <button type="button" onclick="bhvDismissBookingCampBanner()" aria-label="Skip Health Camp Offer" title="Skip Health Camp Offer" style="position:absolute; top:9px; right:9px; width:26px; height:26px; border-radius:50%; border:1px solid rgba(6,95,70,0.28); background:#ffffff; color:#065f46; font-size:16px; font-weight:900; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">&times;</button>
@@ -1765,6 +1773,7 @@ function applyCampModeState() {
         <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
             ${testBtnHtml}
             ${vipBtnHtml}
+            ${mapBtnHtml}
             <button type="button" onclick="bhvDismissBookingCampBanner()" style="background:#ffffff; color:#64748b; border:1px solid #cbd5e1; padding:8px 11px; border-radius:10px; font-size:11.5px; font-weight:800; cursor:pointer;">Skip</button>
         </div>`;
     topCard.style.display = "flex";
