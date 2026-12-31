@@ -506,6 +506,7 @@ function renderDashCampCardUI(campData) {
             }
         }
 
+        if (typeof syncDashCampMapBtn === "function") syncDashCampMapBtn(dashLiveCampData);
         if (mobRestoreTxt) mobRestoreTxt.innerText = `Health Camp: ${area} — Show Offer`;
         if (deskRestoreTxt) deskRestoreTxt.innerText = `Health Camp (${area})`;
 
@@ -6936,7 +6937,7 @@ function bhvSetUnifiedCampDismissed(cfg, dismissed) {
             localStorage.setItem("bhavya_dash_camp_dismissed_id", k);
         } else {
             localStorage.removeItem("bhavya_camp_dismissed_id");
-            localStorage.removeItem("bhavya_dash_camp_dismissed_id");
+            bhvSetUnifiedCampDismissed(dashLiveCampData, false);
         }
     } catch (e) {}
 }
@@ -6949,4 +6950,59 @@ if (!window.__bhvDashCampAutoTimer) {
             }
         } catch (e) {}
     }, 30000);
+}
+
+
+// === BHAVYA CAMP GPS MAP LINK HELPERS ===
+function bhvParseCoordsFromMapLink(rawUrl) {
+    const s = String(rawUrl || "").trim();
+    if (!s) return null;
+    const patterns = [
+        /[?&](?:q|query|ll|destination)=(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/i,
+        /@(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/i,
+        /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/i
+    ];
+    for (const re of patterns) {
+        const m = re.exec(s);
+        if (m) {
+            const lat = Number(m[1]);
+            const lng = Number(m[2]);
+            if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat !== 0 || lng !== 0)) {
+                return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
+            }
+        }
+    }
+    return null;
+}
+function bhvGetCampMapUrl(cfg) {
+    if (!cfg || typeof cfg !== "object") return "";
+    const rawLink = String(cfg.camp_map_link || "").trim();
+    if (/^https?:\/\/\S+/i.test(rawLink)) return rawLink;
+    const lat = Number(cfg.camp_lat);
+    const lng = Number(cfg.camp_lng);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat !== 0 || lng !== 0)) {
+        return `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+    }
+    return "";
+}
+
+function syncDashCampMapBtn(campData) {
+    const sub = document.getElementById("dashCampSub");
+    const mapUrl = bhvGetCampMapUrl(campData);
+    let link = document.getElementById("dashCampMapLinkBtn");
+    if (!mapUrl || !sub) {
+        if (link) link.style.display = "none";
+        return;
+    }
+    if (!link) {
+        link = document.createElement("a");
+        link.id = "dashCampMapLinkBtn";
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.style.cssText = "display:inline-flex; align-items:center; gap:5px; margin-top:7px; background:#ffffff; color:#065f46; border:1px solid #34d399; padding:5px 10px; border-radius:8px; font-size:11.5px; font-weight:800; text-decoration:none;";
+        sub.insertAdjacentElement("afterend", link);
+    }
+    link.href = mapUrl;
+    link.innerHTML = '<i class="fas fa-map-marker-alt" style="color:#059669;"></i> Open Camp Location in Google Maps ↗';
+    link.style.display = "inline-flex";
 }
