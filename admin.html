@@ -1854,6 +1854,7 @@ table.responsive-table td small{line-height:1.45}
                         <button type="button" id="btnOpenCampControlModal" class="btn-act btn-green" onclick="if(typeof openCampControlModal==='function'){openCampControlModal();}else{var m=document.getElementById('campControlModal');if(m){m.classList.add('active');m.style.display='flex';}}" style="padding:9px 14px; font-size:12.5px;">
                             <i class="fas fa-sliders-h"></i> Camp Mode Settings
                         </button>
+                        <button type="button" id="btnQuickPinCampGps" class="btn-act btn-amber" onclick="quickPinCampGpsFromBar()" style="padding:9px 12px; font-size:12.5px;" title="Camp venue par pahunch kar 1 tap mein exact GPS save karein"><i class="fas fa-map-marker-alt"></i> Pin Camp GPS</button>
                         <button type="button" id="btnQuickCampPush" class="btn-act btn-blue" onclick="sendCampBroadcastPush()" style="padding:9px 12px; font-size:12.5px; display:none;">
                             <i class="fas fa-bell"></i> Push Alert
                         </button>
@@ -3486,7 +3487,7 @@ table.responsive-table td small{line-height:1.45}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="custom-alert.js"></script>
     <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
-    <script src="admin.js?v=c4campv2c"></script>
+    <script src="admin.js?v=c5campgps"></script>
     <script src="admin-whatsapp.js?v=8"></script>
 
     <!-- WALK-IN DOB/DIRECT AGE (YRS/MOS/DAYS) & PUSH BANNER PREVIEW HELPERS -->
@@ -4118,6 +4119,24 @@ table.responsive-table td small{line-height:1.45}
                     <div style="margin-top:10px;">
                         <label class="form-label">Complete Camp Venue Address (Shown on Checkout instead of Centre Address) *</label>
                         <textarea id="campAddressInput" rows="2" class="full-input" placeholder="e.g. Sector-6 Community Park, Near Water Tank, Bahadurgarh, Haryana - 124507"></textarea>
+                    </div>
+                    <div id="campGpsSectionWrap" style="margin-top:10px; padding:10px 12px; border-radius:11px; background:#f0fdf4; border:1px solid #86efac;">
+                        <label class="form-label" style="margin-top:0; color:#065f46;"><i class="fas fa-map-marker-alt"></i> Camp Exact GPS Location (Optional — Form ya baad mein Camp pahunch kar pin karein)</label>
+                        <input type="hidden" id="campLatInput" value="">
+                        <input type="hidden" id="campLngInput" value="">
+                        <input type="url" id="campMapLinkInput" class="full-input" placeholder="Google Maps link paste karein ya neeche GPS button dabayein (Optional)" oninput="if(typeof onCampMapLinkManualInput==='function') onCampMapLinkManualInput()">
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+                            <button type="button" id="btnCaptureCampGps" onclick="captureCampGpsInModal()" class="btn-act btn-green" style="padding:7px 11px; font-size:12px; margin:0;">
+                                <i class="fas fa-crosshairs"></i> Use Current GPS
+                            </button>
+                            <button type="button" id="btnSaveCampGpsOnly" onclick="saveCampGpsOnly()" class="btn-act btn-blue" style="padding:7px 11px; font-size:12px; margin:0;">
+                                <i class="fas fa-map-pin"></i> Update GPS Only
+                            </button>
+                            <button type="button" id="btnClearCampGps" onclick="clearCampGpsInModal()" class="btn-act btn-gray" style="padding:7px 10px; font-size:12px; margin:0;">
+                                <i class="fas fa-times"></i> Clear
+                            </button>
+                        </div>
+                        <div id="campGpsPreviewLine" style="font-size:11.5px; color:#475569; margin-top:6px; font-weight:700;">GPS not pinned yet (Optional — Camp venue pahunch kar bhi 1 tap mein pin kar sakte hain).</div>
                     </div>
 
                     <div class="three-col-grid" style="margin-top:10px;">

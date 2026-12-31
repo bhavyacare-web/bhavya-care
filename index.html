@@ -1746,6 +1746,61 @@ function bhvSetUnifiedCampDismissed(cfg, dismissed) {
             }, 30000);
         }
 
+        
+// === BHAVYA CAMP GPS MAP LINK HELPERS ===
+function bhvParseCoordsFromMapLink(rawUrl) {
+    const s = String(rawUrl || "").trim();
+    if (!s) return null;
+    const patterns = [
+        /[?&](?:q|query|ll|destination)=(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/i,
+        /@(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/i,
+        /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/i
+    ];
+    for (const re of patterns) {
+        const m = re.exec(s);
+        if (m) {
+            const lat = Number(m[1]);
+            const lng = Number(m[2]);
+            if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat !== 0 || lng !== 0)) {
+                return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
+            }
+        }
+    }
+    return null;
+}
+function bhvGetCampMapUrl(cfg) {
+    if (!cfg || typeof cfg !== "object") return "";
+    const rawLink = String(cfg.camp_map_link || "").trim();
+    if (/^https?:\/\/\S+/i.test(rawLink)) return rawLink;
+    const lat = Number(cfg.camp_lat);
+    const lng = Number(cfg.camp_lng);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat !== 0 || lng !== 0)) {
+        return `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+    }
+    return "";
+}
+
+        function syncHomeCampMapBtn(campData) {
+            const ctaCol = document.querySelector("#campBookingSection .camp-cta-col");
+            const mapUrl = bhvGetCampMapUrl(campData);
+            let btn = document.getElementById("btnHomeCampMapLink");
+            if (!mapUrl || !ctaCol) {
+                if (btn) btn.style.display = "none";
+                return;
+            }
+            if (!btn) {
+                btn = document.createElement("a");
+                btn.id = "btnHomeCampMapLink";
+                btn.target = "_blank";
+                btn.rel = "noopener noreferrer";
+                btn.style.cssText = "display:inline-flex; align-items:center; justify-content:center; gap:6px; background:#ffffff; color:#065f46; border:1.5px solid #34d399; padding:9px 14px; border-radius:11px; font-size:12.5px; font-weight:800; text-decoration:none; white-space:nowrap;";
+                ctaCol.appendChild(btn);
+            }
+            btn.href = mapUrl;
+            btn.innerHTML = '<i class="fas fa-map-marker-alt" style="color:#059669;"></i> Camp Location Map ↗';
+            btn.style.display = "inline-flex";
+        }
+
         function applyCampBannerUI(campData) {
             lastHomeCampData = campData || { active: false };
             const section = document.getElementById("campBookingSection");
@@ -1857,13 +1912,50 @@ function bhvSetUnifiedCampDismissed(cfg, dismissed) {
         }
 
         function restoreCampBannerHome(e) {
-            if (e) e.preventDefault();
-            try { bhvSetUnifiedCampDismissed(lastHomeCampData, false); } catch (err) {}
-            const dd = document.getElementById("myDropdown");
-            if (dd) dd.classList.remove("show-menu");
-            applyCampBannerUI(lastHomeCampData);
-            const card = document.getElementById("campBookingSection");
-            if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+            if (e && typeof e.preventDefault === "function") e.preventDefault();
+            if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+
+            // Clear BOTH unified dismiss keys so banner always comes back immediately
+            try {
+                localStorage.removeItem("bhavya_camp_dismissed_id");
+                localStorage.removeItem("bhavya_dash_camp_dismissed_id");
+            } catch (err) {}
+            if (typeof bhvSetUnifiedCampDismissed === "function") {
+                bhvSetUnifiedCampDismissed(lastHomeCampData, false);
+            }
+
+            // Close header 3-dot / user dropdown menu cleanly
+            try {
+                const restoreLink = document.getElementById("menu-camp-restore");
+                const drop = restoreLink ? restoreLink.closest("#user-dropdown, #main-dropdown, .dropdown-menu, .user-dropdown, .menu-dropdown") : null;
+                if (drop) {
+                    drop.classList.remove("show", "active", "open");
+                    if (drop.style && drop.style.display && drop.style.display !== "none") {
+                        drop.style.display = "none";
+                    }
+                }
+                document.querySelectorAll(".dropdown-menu.show, .dropdown-content.show, .user-dropdown.show, #user-dropdown.show, #main-dropdown.show").forEach(el => {
+                    el.classList.remove("show", "active", "open");
+                });
+                const dd = document.getElementById("dropdown-menu") || document.getElementById("user-dropdown");
+                if (dd) dd.classList.remove("show", "active", "open");
+            } catch (err) {}
+
+            if (typeof applyCampBannerUI === "function") {
+                applyCampBannerUI(lastHomeCampData);
+            }
+            const section = document.getElementById("campBookingSection");
+            const menuRestore = document.getElementById("menu-camp-restore");
+            if (section && (typeof bhvIsCampLiveNow !== "function" || bhvIsCampLiveNow(lastHomeCampData))) {
+                section.style.display = "block";
+                if (menuRestore) menuRestore.style.display = "none";
+                setTimeout(() => {
+                    try { section.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (err) {}
+                }, 80);
+            }
+            if (typeof showHomeToast === "function") {
+                showHomeToast("Health Camp offer screen par wapas aa gaya hai!", "success", false);
+            }
         }
 
         function startLiveCampListener() {

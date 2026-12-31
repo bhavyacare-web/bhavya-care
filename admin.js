@@ -1315,6 +1315,7 @@ function renderCampSettingsUI() {
     if (v1El && document.activeElement !== v1El) v1El.value = currentCampSettings.vip_1_price || "";
     if (v2El && document.activeElement !== v2El) v2El.value = currentCampSettings.vip_2_price || "";
     if (vExtraEl && document.activeElement !== vExtraEl) vExtraEl.value = currentCampSettings.vip_extra_member_price || 1600;
+    if (typeof syncAdminCampGpsUI === "function") syncAdminCampGpsUI();
 }
 
 async function saveCampModeSettings(turnOn) {
@@ -1324,6 +1325,14 @@ async function saveCampModeSettings(turnOn) {
     let campDate = document.getElementById("campDateInput").value.trim();
     const campAddress = (document.getElementById("campAddressInput")?.value || "").trim();
     const campPincode = (document.getElementById("campPincodeInput")?.value || "").replace(/\D/g, "").slice(0, 6);
+    const campMapLinkRaw = (document.getElementById("campMapLinkInput")?.value || "").trim();
+    const campMapLink = /^https?:\/\/\S+/i.test(campMapLinkRaw) ? campMapLinkRaw : "";
+    const parsedMapCoords = campMapLink ? bhvParseCoordsFromMapLink(campMapLink) : null;
+    const rawLatVal = (document.getElementById("campLatInput")?.value || "").trim();
+    const rawLngVal = (document.getElementById("campLngInput")?.value || "").trim();
+    const campLat = rawLatVal !== "" && Number.isFinite(Number(rawLatVal)) ? Number(Number(rawLatVal).toFixed(6)) : (parsedMapCoords ? parsedMapCoords.lat : "");
+    const campLng = rawLngVal !== "" && Number.isFinite(Number(rawLngVal)) ? Number(Number(rawLngVal).toFixed(6)) : (parsedMapCoords ? parsedMapCoords.lng : "");
+    const finalCampMapLink = campMapLink || ((campLat !== "" && campLng !== "") ? `https://www.google.com/maps?q=${campLat},${campLng}` : "");
     const campStartDate = (document.getElementById("campStartDateInput")?.value || "").trim();
     const rawEndDate = (document.getElementById("campEndDateInput")?.value || "").trim();
     const campEndDate = rawEndDate || campStartDate;
@@ -1399,6 +1408,9 @@ async function saveCampModeSettings(turnOn) {
             camp_date: campDate,
             camp_address: campAddress,
             camp_pincode: campPincode,
+            camp_lat: campLat,
+            camp_lng: campLng,
+            camp_map_link: finalCampMapLink,
             camp_start_date: campStartDate,
             camp_end_date: campEndDate,
             camp_start_time: campStartTime,
@@ -1416,6 +1428,9 @@ async function saveCampModeSettings(turnOn) {
             camp_date: campDate,
             camp_address: campAddress,
             camp_pincode: campPincode,
+            camp_lat: campLat,
+            camp_lng: campLng,
+            camp_map_link: finalCampMapLink,
             camp_start_date: campStartDate,
             camp_end_date: campEndDate,
             camp_start_time: campStartTime,
@@ -13852,3 +13867,216 @@ if (!window.__bhvAdminCampAutoTimer) {
         } catch (e) {}
     }, 30000);
 }
+
+
+// === BHAVYA CAMP GPS MAP LINK HELPERS ===
+function bhvParseCoordsFromMapLink(rawUrl) {
+    const s = String(rawUrl || "").trim();
+    if (!s) return null;
+    const patterns = [
+        /[?&](?:q|query|ll|destination)=(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/i,
+        /@(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/i,
+        /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/i
+    ];
+    for (const re of patterns) {
+        const m = re.exec(s);
+        if (m) {
+            const lat = Number(m[1]);
+            const lng = Number(m[2]);
+            if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat !== 0 || lng !== 0)) {
+                return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
+            }
+        }
+    }
+    return null;
+}
+function bhvGetCampMapUrl(cfg) {
+    if (!cfg || typeof cfg !== "object") return "";
+    const rawLink = String(cfg.camp_map_link || "").trim();
+    if (/^https?:\/\/\S+/i.test(rawLink)) return rawLink;
+    const lat = Number(cfg.camp_lat);
+    const lng = Number(cfg.camp_lng);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat !== 0 || lng !== 0)) {
+        return `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+    }
+    return "";
+}
+
+// === ADMIN CAMP GPS LOCATION ENGINE (FORM + 1-TAP VENUE PIN) ===
+window.syncAdminCampGpsUI = function () {
+    const cfg = (typeof currentCampSettings !== "undefined" && currentCampSettings) ? currentCampSettings : {};
+    const latEl = document.getElementById("campLatInput");
+    const lngEl = document.getElementById("campLngInput");
+    const linkEl = document.getElementById("campMapLinkInput");
+    const prevEl = document.getElementById("campGpsPreviewLine");
+    const barBtn = document.getElementById("btnQuickPinCampGps");
+
+    const savedLink = bhvGetCampMapUrl(cfg);
+    if (linkEl && document.activeElement !== linkEl) linkEl.value = savedLink;
+    if (latEl && document.activeElement !== linkEl) latEl.value = (cfg.camp_lat !== undefined && cfg.camp_lat !== null && cfg.camp_lat !== "") ? String(cfg.camp_lat) : "";
+    if (lngEl && document.activeElement !== linkEl) lngEl.value = (cfg.camp_lng !== undefined && cfg.camp_lng !== null && cfg.camp_lng !== "") ? String(cfg.camp_lng) : "";
+
+    if (prevEl) {
+        const curLink = (linkEl && linkEl.value.trim()) || savedLink;
+        const curLat = latEl ? latEl.value.trim() : "";
+        const curLng = lngEl ? lngEl.value.trim() : "";
+        if (curLink) {
+            const coordTxt = (curLat && curLng) ? `${curLat}, ${curLng}` : "Map Link Saved";
+            prevEl.innerHTML = `<span style="color:#059669;"><i class="fas fa-check-circle"></i> Camp GPS Ready (${escapeHtml(coordTxt)})</span> &bull; <a href="${escapeHtml(curLink)}" target="_blank" rel="noopener noreferrer" style="color:#0284c7; font-weight:800;">Preview on Map ↗</a>`;
+        } else {
+            prevEl.innerText = "GPS not pinned yet (Optional — Camp venue pahunch kar bhi 1 tap mein pin kar sakte hain).";
+        }
+    }
+    if (barBtn) {
+        if (savedLink) {
+            barBtn.innerHTML = '<i class="fas fa-map-marker-alt"></i> Update GPS ✓';
+            barBtn.title = "Camp GPS pinned hai — nayi location set karne ke liye tap karein";
+        } else {
+            barBtn.innerHTML = '<i class="fas fa-map-marker-alt"></i> Pin Camp GPS';
+            barBtn.title = "Camp venue par pahunch kar 1 tap mein exact GPS save karein";
+        }
+    }
+};
+
+window.onCampMapLinkManualInput = function () {
+    const linkEl = document.getElementById("campMapLinkInput");
+    const latEl = document.getElementById("campLatInput");
+    const lngEl = document.getElementById("campLngInput");
+    const prevEl = document.getElementById("campGpsPreviewLine");
+    const val = String(linkEl?.value || "").trim();
+    const coords = bhvParseCoordsFromMapLink(val);
+    if (latEl) latEl.value = coords ? String(coords.lat) : "";
+    if (lngEl) lngEl.value = coords ? String(coords.lng) : "";
+    if (prevEl) {
+        if (/^https?:\/\/\S+/i.test(val)) {
+            const cTxt = coords ? `${coords.lat}, ${coords.lng}` : "Google Maps Link";
+            prevEl.innerHTML = `<span style="color:#059669;"><i class="fas fa-check-circle"></i> Link Ready (${escapeHtml(cTxt)})</span> &bull; <a href="${escapeHtml(val)}" target="_blank" rel="noopener noreferrer" style="color:#0284c7; font-weight:800;">Preview ↗</a>`;
+        } else if (!val) {
+            prevEl.innerText = "GPS cleared — Save ya Update GPS Only dabayein.";
+        } else {
+            prevEl.innerHTML = '<span style="color:#dc2626;">Valid https:// Google Maps link paste karein ya Use Current GPS dabayein.</span>';
+        }
+    }
+};
+
+function bhvReadDeviceGpsPromise() {
+    return new Promise((resolve, reject) => {
+        if (!navigator.geolocation) {
+            return reject(new Error("Is browser/phone mein GPS geolocation supported nahi hai."));
+        }
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                const lat = Number(pos.coords.latitude.toFixed(6));
+                const lng = Number(pos.coords.longitude.toFixed(6));
+                const acc = Math.round(Number(pos.coords.accuracy || 0));
+                resolve({ lat, lng, acc, mapUrl: `https://www.google.com/maps?q=${lat},${lng}` });
+            },
+            (err) => {
+                const msg = err && err.code === 1
+                    ? "Location permission denied. Browser mein Location allow karke dobara try karein."
+                    : (err && err.code === 3 ? "GPS signal slow hai — khuli jagah mein dobara try karein." : "GPS location capture nahi ho saki.");
+                reject(new Error(msg));
+            },
+            { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
+    });
+}
+
+window.captureCampGpsInModal = async function () {
+    const btn = document.getElementById("btnCaptureCampGps");
+    const prevEl = document.getElementById("campGpsPreviewLine");
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Reading GPS...'; }
+    try {
+        const g = await bhvReadDeviceGpsPromise();
+        const latEl = document.getElementById("campLatInput");
+        const lngEl = document.getElementById("campLngInput");
+        const linkEl = document.getElementById("campMapLinkInput");
+        if (latEl) latEl.value = String(g.lat);
+        if (lngEl) lngEl.value = String(g.lng);
+        if (linkEl) linkEl.value = g.mapUrl;
+        if (prevEl) {
+            prevEl.innerHTML = `<span style="color:#059669;"><i class="fas fa-check-circle"></i> GPS Captured (${g.lat}, ${g.lng}${g.acc ? " • ±" + g.acc + "m" : ""})</span> &bull; <a href="${escapeHtml(g.mapUrl)}" target="_blank" rel="noopener noreferrer" style="color:#0284c7; font-weight:800;">Preview on Map ↗</a>`;
+        }
+        if (typeof showAdminToast === "function") showAdminToast(`GPS captured (±${g.acc || "?"}m) — ab Save ya Update GPS Only dabayein.`, "success");
+    } catch (err) {
+        if (typeof showMsg === "function") showMsg(err.message || String(err), "GPS Error");
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-crosshairs"></i> Use Current GPS'; }
+    }
+};
+
+window.clearCampGpsInModal = function () {
+    const latEl = document.getElementById("campLatInput");
+    const lngEl = document.getElementById("campLngInput");
+    const linkEl = document.getElementById("campMapLinkInput");
+    const prevEl = document.getElementById("campGpsPreviewLine");
+    if (latEl) latEl.value = "";
+    if (lngEl) lngEl.value = "";
+    if (linkEl) linkEl.value = "";
+    if (prevEl) prevEl.innerText = "GPS cleared — save karne ke liye 'Update GPS Only' ya 'Save & Turn Camp ON' dabayein.";
+};
+
+window.saveCampGpsOnly = async function () {
+    if (!hasTabAccess("camp")) return;
+    const rawLink = String(document.getElementById("campMapLinkInput")?.value || "").trim();
+    const mapLink = /^https?:\/\/\S+/i.test(rawLink) ? rawLink : "";
+    if (rawLink && !mapLink) {
+        return showMsg("Please enter a valid https:// Google Maps link or use 'Use Current GPS'.", "Invalid Map Link");
+    }
+    const parsed = mapLink ? bhvParseCoordsFromMapLink(mapLink) : null;
+    const rawLat = String(document.getElementById("campLatInput")?.value || "").trim();
+    const rawLng = String(document.getElementById("campLngInput")?.value || "").trim();
+    const lat = rawLat !== "" && Number.isFinite(Number(rawLat)) ? Number(Number(rawLat).toFixed(6)) : (parsed ? parsed.lat : "");
+    const lng = rawLng !== "" && Number.isFinite(Number(rawLng)) ? Number(Number(rawLng).toFixed(6)) : (parsed ? parsed.lng : "");
+    const finalLink = mapLink || ((lat !== "" && lng !== "") ? `https://www.google.com/maps?q=${lat},${lng}` : "");
+
+    const btn = document.getElementById("btnSaveCampGpsOnly");
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...'; }
+    try {
+        await db.collection("settings").doc("camp_mode").set({
+            camp_lat: lat,
+            camp_lng: lng,
+            camp_map_link: finalLink,
+            camp_gps_updated_by: (currentStaff && currentStaff.email) || "staff",
+            camp_gps_updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        showAdminToast(finalLink ? "Camp GPS Location updated! Patients ko ab Map Directions dikhenge." : "Camp GPS Location हटा दी गई है।", "success");
+    } catch (err) {
+        showMsg("GPS update error: " + (err && err.message ? err.message : err), "Error");
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-map-pin"></i> Update GPS Only'; }
+    }
+};
+
+window.quickPinCampGpsFromBar = async function () {
+    if (!hasTabAccess("camp")) return;
+    const btn = document.getElementById("btnQuickPinCampGps");
+    const origHtml = btn ? btn.innerHTML : "";
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Pinning GPS...'; }
+    try {
+        const g = await bhvReadDeviceGpsPromise();
+        const area = String((currentCampSettings && currentCampSettings.area_name) || "Health Camp").trim();
+        const ok = confirm(
+            `Camp Exact GPS Pin Confirm Karein?\n\n` +
+            `Camp Area: ${area}\n` +
+            `Coordinates: ${g.lat}, ${g.lng}${g.acc ? ` (Accuracy ±${g.acc}m)` : ""}\n` +
+            `Map: ${g.mapUrl}\n\n` +
+            `Isse sirf Camp Location update hogi (timing/status change nahi hoga).`
+        );
+        if (!ok) return;
+        await db.collection("settings").doc("camp_mode").set({
+            camp_lat: g.lat,
+            camp_lng: g.lng,
+            camp_map_link: g.mapUrl,
+            camp_gps_accuracy: g.acc || 0,
+            camp_gps_updated_by: (currentStaff && currentStaff.email) || "staff",
+            camp_gps_updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        showAdminToast(`Camp GPS pinned (±${g.acc || "?"}m)! Patients ko ab exact Map link dikhega.`, "success");
+    } catch (err) {
+        showMsg(err && err.message ? err.message : String(err), "GPS Error");
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = origHtml || '<i class="fas fa-map-marker-alt"></i> Pin Camp GPS'; }
+        if (typeof syncAdminCampGpsUI === "function") syncAdminCampGpsUI();
+    }
+};
