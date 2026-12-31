@@ -13705,3 +13705,26 @@ window.openMemberHistoryFromPayout = function (queryKey) {
     };
     window.v8m12StartStaffPay.__bhvBlankMobPrompt = true;
 })();
+
+window.openCampControlModal = function () {
+    try {
+        if (typeof renderCampSettingsUI === "function") renderCampSettingsUI();
+    } catch (err) {
+        console.warn("renderCampSettingsUI error:", err);
+    }
+    const m = document.getElementById("campControlModal");
+    if (m) {
+        m.classList.add("active");
+        m.style.display = "flex";
+    } else if (typeof showAdminToast === "function") {
+        showAdminToast("Camp Settings modal missing in HTML — hard refresh karein.", "error");
+    }
+};
+
+window.closeCampControlModal = function () {
+    const m = document.getElementById("campControlModal");
+    if (m) {
+        m.classList.remove("active");
+        m.style.display = "";
+    }
+};

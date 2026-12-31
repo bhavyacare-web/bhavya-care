@@ -1455,6 +1455,16 @@ table.responsive-table td small{line-height:1.45}
 }
 </style>
 
+<style id="bhvCampModalForceCss">
+#campControlModal {
+    position: fixed !important; inset: 0 !important; z-index: 10090 !important;
+    background: rgba(15, 23, 42, 0.58) !important; align-items: center !important; justify-content: center !important;
+    padding: 12px !important;
+}
+#campControlModal.active {
+    display: flex !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important;
+}
+</style>
 </head>
 <body>
 <div id="bhvAdminRestoreSplash" aria-live="polite"><div class="bhv-ars-spin"></div><div style="font-size:15px;font-weight:700;letter-spacing:0.2px;">Restoring Admin Session…</div></div>
@@ -1841,7 +1851,7 @@ table.responsive-table td small{line-height:1.45}
                         <div id="campCompactSummaryText" style="font-size:12px; color:#475569; margin-top:3px; line-height:1.35;">Tap button to set Camp Area, Auto ON/OFF timing, VIP offer &amp; Push Alert.</div>
                     </div>
                     <div class="camp-compact-actions">
-                        <button type="button" id="btnOpenCampControlModal" class="btn-act btn-green" onclick="openCampControlModal()" style="padding:9px 14px; font-size:12.5px;">
+                        <button type="button" id="btnOpenCampControlModal" class="btn-act btn-green" onclick="if(typeof openCampControlModal==='function'){openCampControlModal();}else{var m=document.getElementById('campControlModal');if(m){m.classList.add('active');m.style.display='flex';}}" style="padding:9px 14px; font-size:12.5px;">
                             <i class="fas fa-sliders-h"></i> Camp Mode Settings
                         </button>
                         <button type="button" id="btnQuickCampPush" class="btn-act btn-blue" onclick="sendCampBroadcastPush()" style="padding:9px 12px; font-size:12.5px; display:none;">
@@ -3476,7 +3486,7 @@ table.responsive-table td small{line-height:1.45}
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
     <script src="custom-alert.js"></script>
     <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
-    <script src="admin.js?v=c4campv2"></script>
+    <script src="admin.js?v=c4campv2b"></script>
     <script src="admin-whatsapp.js?v=8"></script>
 
     <!-- WALK-IN DOB/DIRECT AGE (YRS/MOS/DAYS) & PUSH BANNER PREVIEW HELPERS -->
