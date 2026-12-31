@@ -1868,6 +1868,7 @@ function bhvGetCampMapUrl(cfg) {
                     if (btnCampVip) btnCampVip.style.display = "none";
                 }
 
+                syncHomeCampMapBtn(campData);
                 if (menuRestoreTxt) menuRestoreTxt.innerText = `Health Camp: ${area} (Show)`;
 
                 if (isDismissed) {
